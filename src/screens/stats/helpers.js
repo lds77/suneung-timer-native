@@ -112,6 +112,16 @@ export function buildMonthCalendarCells(sessions, year, month, todayStr) {
   return cells;
 }
 
+// 할 일 기록(완료한 할 일·못 한 일)이 있는 날 — 월간 달력은 공부 기록이 있는 날만 날짜 상세를 열었는데,
+// 못 한 일은 공부를 안 한 날에 가장 보고 싶은 기록이라 그날도 열리게 한다 (2026-12-02). 잔디 탭은 원래 지난 날을 모두 연다
+export function todoRecordDates(todoLog, todoMissed) {
+  const dates = new Set();
+  [todoLog, todoMissed].forEach(list => {
+    (Array.isArray(list) ? list : []).forEach(e => { if (e && e.date) dates.add(e.date); });
+  });
+  return dates;
+}
+
 // 시간대별 상세 (타임라인 팝업) — 세션이 여러 시간에 걸쳐도 분 단위로 정확히 분배
 export function buildHourlyDetail(sessions, subjects) {
   return Array.from({ length: 24 }, (_, h) => {

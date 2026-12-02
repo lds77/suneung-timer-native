@@ -23,7 +23,7 @@ import {
   getSessionSubject, fmtDiff, getStreakTitle, stripLeadingEmoji,
   buildHeatmapWeeks, calcLongestStreak, calcPersonalBests,
   analyzeTimeZones, buildMonthCalendarCells, buildHourlyDetail, aggregateSubjectTotals,
-  calcWeekPlanRate, formatHM, formatDetailDate,
+  calcWeekPlanRate, formatHM, formatDetailDate, todoRecordDates,
 } from './stats/helpers';
 import { DayDetailContent, SubjectRatioCard } from './stats/components/DayDetail';
 import GoalRing from './stats/components/GoalRing';
@@ -249,6 +249,8 @@ export default function StatsScreen() {
     () => buildMonthCalendarCells(app.sessions, viewMonth.getFullYear(), viewMonth.getMonth(), today),
     [app.sessions, viewMonth, today]
   );
+  // 공부 기록이 없어도 할 일 기록(완료·못 한 일)이 있는 날은 눌러서 날짜 상세를 연다 (stats/helpers.todoRecordDates)
+  const todoDates = useMemo(() => todoRecordDates(app.todoLog, app.todoMissed), [app.todoLog, app.todoMissed]);
   const monthTotalSec = calendarData.filter(Boolean).reduce((s, d) => s + d.sec, 0);
   const monthStudyDays = calendarData.filter(d => d && d.sec > 0).length;
   const monthTotalDays = calendarData.filter(Boolean).length;
@@ -810,8 +812,10 @@ export default function StatsScreen() {
           <View key={ri} style={S.calRow}>
             {calendarData.slice(ri * 7, ri * 7 + 7).map((cell, ci) => {
               if (!cell) return <View key={`e${ri * 7 + ci}`} style={S.calCell} />;
+              // 공부 기록이 없어도 할 일 기록(완료·못 한 일)이 있으면 연다
+              const openable = cell.sec > 0 || todoDates.has(cell.date);
               return (
-                <TouchableOpacity key={cell.date} style={[S.calCell, cell.isToday && { borderWidth: 1.5, borderColor: T.accent, borderRadius: 6 }]} onPress={() => cell.sec > 0 && setDayDetailDate(cell.date)} activeOpacity={cell.sec > 0 ? 0.7 : 1}>
+                <TouchableOpacity key={cell.date} style={[S.calCell, cell.isToday && { borderWidth: 1.5, borderColor: T.accent, borderRadius: 6 }]} onPress={() => openable && setDayDetailDate(cell.date)} activeOpacity={openable ? 0.7 : 1}>
                   <View style={[S.calDot, { backgroundColor: getHeatColor(cell.sec) }]}>
                     <Text style={[S.calDay, { color: cell.sec > 0 ? (cell.sec / monthMaxSec > 0.5 ? 'white' : T.text) : T.sub }]}>{cell.day}</Text>
                   </View>

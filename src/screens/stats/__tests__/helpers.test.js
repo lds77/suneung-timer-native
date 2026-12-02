@@ -4,7 +4,7 @@ import {
   getSessionSubject, fmtDiff, getStreakTitle, BUILTIN_SUBJECTS,
   buildHeatmapWeeks, calcLongestStreak, calcPersonalBests,
   analyzeTimeZones, buildMonthCalendarCells, buildHourlyDetail, aggregateSubjectTotals,
-  calcWeekPlanRate,
+  calcWeekPlanRate, todoRecordDates,
 } from '../helpers';
 import { getTier } from '../../../constants/presets';
 
@@ -299,5 +299,21 @@ describe('calcWeekPlanRate — 주간 플래너 달성률 onlyWeek/skipWeeks 필
   test('플래너 비활성/미사용이면 null', () => {
     expect(calcWeekPlanRate([WED], { enabled: false, wed: { plans: [{ id: 'p1', targetMin: 60 }] } }, [])).toBeNull();
     expect(calcWeekPlanRate([WED], null, [])).toBeNull();
+  });
+});
+
+describe('todoRecordDates — 공부 안 한 날도 할 일 기록이 있으면 월간 달력에서 연다', () => {
+  test('완료한 할 일과 못 한 일의 날짜를 모은다', () => {
+    const log = [{ id: 'a', date: '2026-12-02' }, { id: 'b', date: '2026-12-01' }];
+    const missed = [{ id: 'c', date: '2026-11-30' }, { id: 'a2', date: '2026-12-02' }];
+    const dates = todoRecordDates(log, missed);
+    expect([...dates].sort()).toEqual(['2026-11-30', '2026-12-01', '2026-12-02']);
+  });
+  test('못 한 일만 있는 날도 들어간다 (그날 공부·완료가 없어도)', () => {
+    expect(todoRecordDates([], [{ id: 'x', date: '2026-12-02' }]).has('2026-12-02')).toBe(true);
+  });
+  test('빈 값·깨진 항목은 건너뛴다', () => {
+    expect(todoRecordDates(null, undefined).size).toBe(0);
+    expect(todoRecordDates([null, {}, { date: '' }], 'x').size).toBe(0);
   });
 });
