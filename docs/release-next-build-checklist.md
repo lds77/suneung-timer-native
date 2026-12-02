@@ -22,7 +22,8 @@
 - [x] **EAS iOS testflight 빌드** `10f8f949-3016-4a3e-8f39-a8276b829686` (12/2, 사용자 승인) — 13:44 완료 →
   `eas submit --id … --profile production` 13:50 App Store Connect 업로드 성공(EAS 제출 `7a521af6-5f52-460a-b616-21b83a57e184`).
   수출 규정은 `ITSAppUsesNonExemptEncryption: false`라 따로 답할 것 없음 — Apple 처리 뒤 TestFlight에 1.0.45(64)
-- [ ] 사용자 저녁 확인: 아이폰 TestFlight 1.0.45(64) + 안드 미리보기 두 대로 `docs/review-lounge-sound-2026-12-02.md` 「실기기 두 대로 볼 것」
+- [x] 사용자 저녁 확인: 아이폰 TestFlight 1.0.45(64) + 안드 미리보기 두 대로 `docs/review-lounge-sound-2026-12-02.md` 「실기기 두 대로 볼 것」 —
+  **통과** (12/3 0시대, 사용자: 「라운지, 사운드 둘다 확인했고 잘 동작해. 앱스토어랑 구글플레이 두곳다 미리 제출준비도 다 하자」)
 - [ ] 통과하면(사용자 결정): iOS 64 심사 제출 + App Store 설명 문장 교체 · 안드 vc80 AAB → Play 내부 테스트 → 프로덕션 + Play 설명 · 블로그 글 수정 요청
   (문안 `docs/release-drafts-lounge-sound-2026-12.md`). 아스트라 3차 검증은 12/6 16:20 이후 — 지적이 나오면 1.0.45 OTA로
 - **12/2 밤 더함 — 할 일의 하루(기본 새벽 4시)·못 한 일** (`c8b4d03`, 사용자 「같이해서 제출할까?」 → 1.0.45에 함께). 12/1 Play 리뷰 반영,
@@ -34,7 +35,8 @@
   - [x] **안드 미리보기 `yeolgong-preview-1.0.45-20261202-todo2.apk` 실기기 통과** (12/3 0시, 사용자: 「확인순서대로 다 잘 동작해」) —
     폰 시계 12/3 01:00(반복 할 일 안 사라짐·체크가 전날로) → 04:10(목록 넘김·「못 한 일」·「다음 날로」·공부 안 한 날 월간 칸 열림)
   - [ ] **iOS build 65**(EAS testflight, 「안드로이드에서 문제없으면 65를 걸겠다」에 사용자 통과 답) → TestFlight에서 할 일 확인 → 65를 심사에
-  - [ ] 안드 vc80 AAB(EAS production, 사용자 승인) → Play 내부 테스트 → 프로덕션
+  - [ ] 안드 vc80 AAB(EAS production — 사용자 「두곳다 미리 제출준비도 다 하자」, 12/3) → Play 내부 테스트 → 프로덕션.
+    작업 트리의 옛 음원 12개(미커밋)는 코드가 안 부른다(`assets/focus-mixes`만 씀) — 업로드에 섞여도 AAB 내용은 같다
   - [ ] 출시 노트·Play 리뷰 답글 갱신·블로그 지침서 「출시됨」 — 문안 `docs/release-drafts-lounge-sound-2026-12.md` 5절. 사이트 `help.html`은 고쳐 둠
 
 ## 0-AAAAW. 2026-11-24 — 「집중 모드에서 화면 어둡게」 켜고 끄기 (사용자 메일 제보: 밝기 조절이 안 된다)
