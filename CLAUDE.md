@@ -410,6 +410,19 @@ docs/                     설계·릴리스 문서. release-next-build-checklist
   → `@yeolgong/widgetTodoDirty` 플래그 → 앱 복귀 시 todos/todoLog 재로드 (자동저장 덮어쓰기 방지). iOS는 보기 전용
 - ※iOS 위젯 타겟명은 디렉터리와 같은 ASCII('widgets') 필수, apple-targets는 patch-package 패치 유지 필요
 
+### 할 일의 하루 · 못 한 일 (1.0.45~, 미출시 — 기록 `docs/review-todo-day-2026-12-02.md`)
+- 12/1 Play 리뷰: 새벽까지 공부하면 날짜가 넘어가 전날 할 일을 체크하지 못했다 + 못 한 일을 통계에서 보고 싶다
+- **할 일은 「하루가 바뀌는 시각」(0~6시, 기본 새벽 4시, `settings.todoDayStartHour`)에 다음 날로 넘어간다.** 그 전에 체크한 일은
+  전날 한 일, 요일 반복도 그 시각까지 남는다. 계산은 `format.todoDayOf` · `todoUtils.currentTodoDay`(설정 탭 「할 일」).
+  ★**공부 기록·통계·스터디룸 날짜는 자정 그대로**★ — 새벽 0~4시엔 「오늘 공부」는 새 날, 「오늘 할 일」은 전날로 보인다(의도)
+- ★**하루는 뒤로 가지 않는다 — 그 새벽에만**★: 자정에 넘긴 뒤 새벽에 시각을 늦추면 계산상 어제가 되는데, 달력 날짜가 마지막으로 넘긴
+  날과 같을 때만 그날을 붙잡는다(안 그러면 오늘 반복 항목이 지워지고 어제 것이 다시 생긴다). 폰 시계를 되돌린 경우는 붙잡지 않는다
+- 하루가 넘어갈 때(로드·앱 복귀 `rolloverTodoDay`) 그날 오늘 탭에서 체크 못 한 일 → `todoMissed`(별도 저장 키, 백업 포함, 상한 2000)
+  → 통계 날짜 상세 「못 한 일」(다음 날로 이어진 일은 「다음 날로」). ★완료 이력(todoLog)과 섞지 말 것★ — 옛 앱·위젯은 todoLog를 전부 「완료」로 읽는다
+- ★`todoMissed` 상태 선언을 `todos`보다 앞으로 옮기지 말 것★ — 복귀 리셋이 todos updater의 결과를 같은 렌더의 todoMissed updater로 넘긴다(훅 갱신 순서)
+- 완료 이력은 `recordTodoLog`(앱·안드 위젯 공용): 체크는 그날 기록만, 해제는 가장 최근 하나만. 예전엔 id로 통째 지워 **고정 할 일의 어제 완료가 사라졌다**
+- iOS 위젯(네이티브)은 스냅샷 날짜(자정)로 완료 표시를 정리한다 — 앱을 안 연 새벽엔 위젯과 앱이 잠깐 다를 수 있다(보기만)
+
 ### 할 일 세부 항목 (1.0.42~, 미출시)
 - 사용자 메일 피드백(2026-10-13): 큰 할 일 아래 한 단계 체크리스트. 부모 todo 안의 `subtasks: [{ id, text, done }]` —
   별도 저장 키·최상위 todo 없음. 순수 로직은 `todoUtils.js`(`getSubtasks`/`normalizeSubtasks`/`mergeSubtaskDone`/
@@ -511,6 +524,8 @@ powershell -ExecutionPolicy Bypass -File scripts/build-release.ps1 production
 6. **알림 테스트**: 실기기 + EAS 빌드로만 검증 가능
 7. **날짜 코드는 반드시 `format.js`의 `getToday()`/`toDateStr()` 사용** — `toISOString()`은 UTC라
    KST 새벽 0~9시에 하루 밀림 (이 클래스 버그를 6월·7월 두 번 일소함). 'YYYY-MM-DD' 파싱은 `+ 'T00:00:00'`
+   ★**단 할 일의 「오늘」은 `todoUtils.currentTodoDay(settings)`**★(1.0.45~) — 설정한 시각(기본 새벽 4시)에 바뀐다.
+   할 일 표시·체크 기록·리셋·반복 생성에 `getToday()`를 쓰면 새벽에 하루가 갈린다. 공부 기록·통계는 계속 `getToday()`
 8. **로직 변경 후 `npm test`** (Jest 641개, 순수 로직만 — RN 의존 코드는 EAS 빌드+실기기).
    ★**레이아웃은 테스트가 없다**★ — 태블릿/가로/글자크기 관련 변경은 통과해도 검증된 게 아니다
 9. **UI 문구에 이모지 금지** — 필요하면 Ionicons 사용
