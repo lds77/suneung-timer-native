@@ -81,10 +81,14 @@ describe('getWidgetData 과목 합산', () => {
 
 describe('getWidgetData 오늘 할 일', () => {
   const today = todayStr();
+  // 아래 세 검사는 자정 기준(0시)으로 고정 — 할 일의 하루 기본값(새벽 4시)이면 0~4시에 돌릴 때 하루가 갈린다.
+  // 새벽 기준 동작은 맨 아래 「할 일의 하루」 검사가 시각을 고정해서 본다
+  const MIDNIGHT = { todoDayStartHour: 0 };
 
   test('오늘 탭 판정(My Day)과 동일 — 오늘 목록 + 기한 도래분, 미래 기한/템플릿 제외, 미완료 먼저', async () => {
     seed({
       subjects: SUBJECTS,
+      settings: MIDNIGHT,
       todos: [
         { id: 'a', text: '완료한 것', scope: 'today', done: true, completedAt: Date.now() },
         { id: 'b', text: '오늘 목록', scope: 'today', done: false },
@@ -104,6 +108,7 @@ describe('getWidgetData 오늘 할 일', () => {
     const yesterday = Date.now() - 86400000 * 1;
     seed({
       subjects: SUBJECTS,
+      settings: MIDNIGHT,
       todos: [
         { id: 'a', text: '어제 완료', scope: 'today', done: true, completedAt: yesterday },
         { id: 'b', text: '오늘 완료', scope: 'today', done: true, completedAt: Date.now() },
@@ -119,11 +124,52 @@ describe('getWidgetData 오늘 할 일', () => {
 
   test('8개 초과는 잘리지만 카운트는 전체 기준', async () => {
     const many = Array.from({ length: 11 }, (_, i) => ({ id: `t${i}`, text: `할일${i}`, scope: 'today', done: i < 2, completedAt: i < 2 ? Date.now() : null }));
-    seed({ subjects: SUBJECTS, todos: many });
+    seed({ subjects: SUBJECTS, settings: MIDNIGHT, todos: many });
     const d = await getWidgetData();
     expect(d.todos.length).toBe(8);
     expect(d.todoTotal).toBe(11);
     expect(d.todoDone).toBe(2);
+  });
+
+  // 2026-12-02 Play 리뷰 — 새벽까지 공부하면 날짜가 넘어가 전날 할 일을 체크하지 못했다
+  test('할 일의 하루: 새벽 4시 기준이면 새벽 1시 반에도 전날 할 일과 그 완료가 보이고, 공부 날짜는 자정 기준 그대로', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 3, 1, 30) }); // 12/3 01:30 (로컬)
+    try {
+      seed({
+        subjects: SUBJECTS,
+        settings: { todoDayStartHour: 4, lastTodoResetDate: '2026-12-02' },
+        todos: [
+          { id: 'a', text: '밤 11시 완료', scope: 'today', done: true, completedAt: new Date(2026, 11, 2, 23, 0).getTime() },
+          { id: 'b', text: '새벽 1시 완료', scope: 'today', done: true, completedAt: new Date(2026, 11, 3, 1, 0).getTime() },
+          { id: 'c', text: '전날 완료', scope: 'today', done: true, completedAt: new Date(2026, 11, 1, 22, 0).getTime() }, // 12/1 → 제외
+          { id: 'd', text: '12/2 기한 목록', scope: 'list_x', done: false, dueDate: '2026-12-02' },   // 오늘(12/2) 등장
+          { id: 'e', text: '12/3 기한 목록', scope: 'list_x', done: false, dueDate: '2026-12-03' },   // 아직 내일 → 제외
+          { id: 'f', text: '미완료', scope: 'today', done: false },
+        ],
+      });
+      const d = await getWidgetData();
+      expect(d.todos.map(t => t.id)).toEqual(['d', 'f', 'a', 'b']);
+      expect(d.todoDone).toBe(2);
+      expect(d.todoTotal).toBe(4);
+      expect(d.date).toBe('2026-12-03'); // 공부 시간·iOS 위젯의 자정 판정은 달력 날짜 그대로
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('할 일의 하루: 설정을 못 읽어도 기본 시각으로 계산한다', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 3, 1, 30) });
+    try {
+      const { DEFAULT_TODO_DAY_START_HOUR } = require('../../utils/todoUtils');
+      seed({ subjects: SUBJECTS, settings: null,
+        todos: [{ id: 'e', text: '12/3 기한 목록', scope: 'list_x', done: false, dueDate: '2026-12-03' }] });
+      mockStore['@yeolgong/settings'] = null;
+      const d = await getWidgetData();
+      // 기본 시각이 2시 이후면 새벽 1시 반은 아직 12/2 → 12/3 기한은 내일 것
+      expect(d.todos.map(t => t.id)).toEqual(DEFAULT_TODO_DAY_START_HOUR >= 2 ? [] : ['e']);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 

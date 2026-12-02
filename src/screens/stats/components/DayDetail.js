@@ -85,11 +85,14 @@ function SessionCard({ sess, subjects, T, S }) {
   );
 }
 
-// 날짜 상세 본문: 요약 3카드 + 과목 비율 + 세션 기록 + 완료한 할 일 + 빈 상태.
+// 날짜 상세 본문: 요약 3카드 + 과목 비율 + 세션 기록 + 완료한 할 일 + 못 한 일 + 빈 상태.
 // 헤더(제목/닫기)와 스크롤 래퍼는 호출부(인라인/모달) 소유.
-export function DayDetailContent({ dayDetail, subjects, todoLog, T, S }) {
+// 할 일의 날짜는 할 일의 하루(새벽 4시 등 설정한 시각에 바뀜)라 세션 날짜(자정)와 새벽에 하루 다를 수 있다.
+export function DayDetailContent({ dayDetail, subjects, todoLog, todoMissed, T, S }) {
   if (!dayDetail) return null;
-  const doneTodos = (todoLog || []).filter(e => e.date === dayDetail.date);
+  const doneTodos = (todoLog || []).filter(e => e && e.date === dayDetail.date);
+  // 못 한 일 — 그날이 넘어갈 때 체크하지 못한 할 일 (1.0.45부터 쌓임, todoUtils.applyDailyTodoReset)
+  const missedTodos = (todoMissed || []).filter(e => e && e.date === dayDetail.date);
   return (
     <>
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
@@ -131,6 +134,21 @@ export function DayDetailContent({ dayDetail, subjects, todoLog, T, S }) {
             <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 3 }}>
               <Ionicons name="checkmark-circle" size={14} color={e.subjectColor || '#27AE60'} />
               <Text style={{ fontSize: 13, color: T.text, flex: 1 }} numberOfLines={2}>{e.text}</Text>
+              {e.subjectLabel && <Text style={{ fontSize: 11, color: T.sub }}>{e.subjectLabel}</Text>}
+            </View>
+          ))}
+        </View>
+      )}
+      {/* 못 한 일 (그날이 넘어갈 때 체크하지 못한 할 일 — 2026-12-02 Play 리뷰 요청) */}
+      {missedTodos.length > 0 && (
+        <View style={[S.card, { backgroundColor: T.card, borderColor: T.border }]}>
+          <Text style={[S.secLabel, { color: T.sub }]}>못 한 일 {missedTodos.length}</Text>
+          {missedTodos.map(e => (
+            <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 3 }}>
+              <Ionicons name="ellipse-outline" size={14} color={e.subjectColor || T.sub} />
+              <Text style={{ fontSize: 13, color: T.text, flex: 1 }} numberOfLines={2}>{e.text}</Text>
+              {/* 지워지지 않고 다음 날 할 일로 이어진 항목 */}
+              {e.carried && <Text style={{ fontSize: 11, color: T.sub }}>다음 날로</Text>}
               {e.subjectLabel && <Text style={{ fontSize: 11, color: T.sub }}>{e.subjectLabel}</Text>}
             </View>
           ))}

@@ -54,6 +54,19 @@ export const toDateStr = (d) => {
 export const getToday = () => toDateStr(new Date());
 
 /**
+ * 할 일의 하루 — 「하루가 바뀌는 시각」(startHour시, 0~6) 전이면 전날로 본다.
+ * 새벽까지 공부하다 자정을 넘겨도 그 전에 체크한 할 일이 전날 한 일로 남게 하려는 것
+ * (2026-12-02 Play 리뷰: 날짜가 넘어가 전날 할 일을 체크하지 못했다).
+ * ★할 일 전용이다★ — 공부 기록(세션)·통계·스터디룸 날짜는 자정 기준 getToday()를 그대로 쓴다.
+ * 시각을 빼는 것은 로컬 시각 연산(setHours)이라 toDateStr 규칙(로컬 날짜)과 맞는다.
+ */
+export const todoDayOf = (at, startHour = 0) => {
+  const d = new Date(at);
+  if (startHour > 0) d.setHours(d.getHours() - startHour);
+  return toDateStr(d);
+};
+
+/**
  * 어제 날짜를 YYYY-MM-DD 형태로 (로컬 기준)
  */
 export const getYesterday = () => {

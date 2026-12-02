@@ -198,7 +198,7 @@ test('실제 reloadAllData: 복원 전 dedupe id를 폐기하고 복원 세션�
     migrateSoundSettings: jest.fn(() => ({ focusMixId: 'night-train', soundVolume: 40 })),
   };
   for (const name of ['Settings', 'Subjects', 'Sessions', 'DDays', 'Todos', 'CountupFavs', 'Favs',
-    'TodoLog', 'WeeklySchedule', 'ReviewNotes']) {
+    'TodoLog', 'TodoMissed', 'WeeklySchedule', 'ReviewNotes']) {
     bindings[`load${name}`] = async () => name === 'Sessions' ? restored : [];
     bindings[`set${name}`] = jest.fn();
   }
@@ -216,11 +216,12 @@ test('실제 reloadAllData: 복원 전 dedupe id를 폐기하고 복원 세션�
 });
 
 test('실제 addTodo 편집 경로: 반복 실행 항목의 ID를 템플릿으로 바꾸지 않는다', () => {
-  const { editTodoInPlace } = require('../todoUtils');
+  const { editTodoInPlace, currentTodoDay } = require('../todoUtils');
   const fields = { text: '복습', isTemplate: true, repeatDays: [0, 1, 2, 3, 4, 5, 6] };
   let todos = [{ ...fields, id: 'template' }, { ...fields, id: 'instance',
     isTemplate: false, templateId: 'template', done: true }];
-  const add = callback('addTodo', { editTodoInPlace, setTodos: fn => { todos = fn(todos); } });
+  const add = callback('addTodo', { editTodoInPlace, currentTodoDay, settingsRef: { current: {} },
+    setTodos: fn => { todos = fn(todos); } });
   add({ ...fields, memo: '수정', replaceId: 'instance' });
   expect(todos).toHaveLength(2);
   expect(todos.find(t => t.id === 'instance')).toMatchObject({ isTemplate: false, done: true, memo: '수정' });

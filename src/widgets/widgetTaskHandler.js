@@ -11,6 +11,7 @@ import { TodayPlanWidget } from './TodayPlanWidget';
 import { TodayTodoWidget } from './TodayTodoWidget';
 import { getWidgetData } from './widgetData';
 import { headlessHeartbeat } from '../utils/studyRoom';
+import { currentTodoDay, recordTodoLog } from '../utils/todoUtils'; // 순수 함수 — 헤드리스 안전
 
 const nameToWidget = {
   StudyTime: StudyTimeWidget,
@@ -22,18 +23,14 @@ const nameToWidget = {
 
 const TODOS_KEY = '@yeolgong/todos';
 const TODO_LOG_KEY = '@yeolgong/todoLog';
+const SETTINGS_KEY = '@yeolgong/settings';
 export const WIDGET_TODO_DIRTY_KEY = '@yeolgong/widgetTodoDirty';
 
-// 로컬 YYYY-MM-DD (format.js toDateStr와 동일 규칙 — UTC 금지)
-const localDateStr = (ms) => {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
-
 // 위젯에서 할일 체크/해제 — 앱이 꺼진 헤드리스에서 storage에 직접 반영.
-// useAppState.toggleTodo와 동일 규칙: done/completedAt + 완료 로그 upsert(체크)/회수(해제, id 멱등, cap 1000).
+// useAppState.toggleTodo와 동일 규칙: done/completedAt + 완료 로그(todoUtils.recordTodoLog — 체크는 그날 기록만,
+// 해제는 가장 최근 완료 하나만 회수, cap 1000). 날짜는 할 일의 하루(설정한 시각 전이면 전날 — currentTodoDay).
 // dirty 플래그를 남겨 앱이 살아 있으면 복귀 시 todos를 재로드하게 한다 (자동저장이 덮어쓰는 것 방지).
-async function toggleTodoInStorage(id) {
+export async function toggleTodoInStorage(id) {
   try {
     const raw = await AsyncStorage.getItem(TODOS_KEY);
     const todos = raw ? JSON.parse(raw) : [];
@@ -50,14 +47,12 @@ async function toggleTodoInStorage(id) {
       log = logRaw ? JSON.parse(logRaw) : [];
       if (!Array.isArray(log)) log = [];
     } catch { log = []; }
-    log = log.filter(e => e && e.id !== id);
-    if (done) {
-      log.push({
-        id, date: localDateStr(completedAt), text: t.text,
-        subjectLabel: t.subjectLabel ?? null, subjectColor: t.subjectColor ?? null, scope: t.scope ?? 'today',
-      });
-      if (log.length > 1000) log = log.slice(log.length - 1000);
-    }
+    let settings = null;
+    try {
+      const sRaw = await AsyncStorage.getItem(SETTINGS_KEY);
+      settings = sRaw ? JSON.parse(sRaw) : null;
+    } catch { settings = null; } // 못 읽으면 기본 시각(todoDayStartHourOf 기본값)으로
+    log = recordTodoLog(log, t, done, currentTodoDay(settings, completedAt ?? Date.now()));
 
     await AsyncStorage.setItem(TODOS_KEY, JSON.stringify(next));
     await AsyncStorage.setItem(TODO_LOG_KEY, JSON.stringify(log));

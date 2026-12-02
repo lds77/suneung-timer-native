@@ -10,6 +10,7 @@ const KEYS = {
   DDAYS: '@yeolgong/ddays',
   TODOS: '@yeolgong/todos',
   TODO_LOG: '@yeolgong/todoLog',
+  TODO_MISSED: '@yeolgong/todoMissed',
   DAILY_RECORDS: '@yeolgong/dailyRecords',
   TIMER_SNAPSHOT: '@yeolgong/timerSnapshot',
   COUNTUP_FAVS: '@yeolgong/countupFavs',
@@ -75,6 +76,11 @@ export const loadTodos = () => loadJSON(KEYS.TODOS, []);
 export const saveTodoLog = (log) => saveJSON(KEYS.TODO_LOG, log);
 export const loadTodoLog = () => loadJSON(KEYS.TODO_LOG, []);
 
+// ── 못 한 일 기록 (하루가 넘어갈 때 그날 체크하지 못한 할 일 — 통계 탭 날짜 상세용, 1.0.45~) ──
+// ★완료 로그와 키를 나눈다★ — 옛 앱·위젯은 todoLog의 모든 항목을 「완료」로 읽는다
+export const saveTodoMissed = (log) => saveJSON(KEYS.TODO_MISSED, log);
+export const loadTodoMissed = () => loadJSON(KEYS.TODO_MISSED, []);
+
 // ── 오답노트 (영구 학습 노트 — 일일 리셋과 독립, 삭제 전까지 보존) ──
 export const saveReviewNotes = (notes) => saveJSON(KEYS.REVIEW_NOTES, notes);
 export const loadReviewNotes = () => loadJSON(KEYS.REVIEW_NOTES, []);
@@ -132,7 +138,7 @@ export const clearAllData = async () => {
 
 // ── 백업/복원 ──
 const BACKUP_KEYS = [
-  'SETTINGS', 'SUBJECTS', 'SESSIONS', 'DDAYS', 'TODOS', 'TODO_LOG',
+  'SETTINGS', 'SUBJECTS', 'SESSIONS', 'DDAYS', 'TODOS', 'TODO_LOG', 'TODO_MISSED',
   'DAILY_RECORDS', 'COUNTUP_FAVS', 'FAVS', 'WEEKLY_SCHEDULE', 'REVIEW_NOTES',
 ];
 
@@ -140,7 +146,7 @@ const BACKUP_KEYS = [
 // 크래시해 앱이 재설치 전까지 먹통이 되므로, 형태가 안 맞는 키는 복원에서 제외한다.
 const BACKUP_KEY_SHAPES = {
   SETTINGS: 'object', SUBJECTS: 'array', SESSIONS: 'array', DDAYS: 'array',
-  TODOS: 'array', TODO_LOG: 'array', DAILY_RECORDS: 'object', COUNTUP_FAVS: 'array', FAVS: 'array',
+  TODOS: 'array', TODO_LOG: 'array', TODO_MISSED: 'array', DAILY_RECORDS: 'object', COUNTUP_FAVS: 'array', FAVS: 'array',
   WEEKLY_SCHEDULE: 'object', REVIEW_NOTES: 'array',
 };
 

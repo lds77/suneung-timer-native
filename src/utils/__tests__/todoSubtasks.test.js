@@ -1,4 +1,4 @@
-const { normalizeSubtasks, getSubtasks, toggleTodoSubtask, editTodoInPlace, applyDailyTodoReset, syncSubtaskRows } = require('../todoUtils');
+const { normalizeSubtasks, getSubtasks, toggleTodoSubtask, editTodoInPlace, applyDailyTodoReset, syncSubtaskRows, currentTodoDay } = require('../todoUtils');
 const { makeNoteFromTodo } = require('../reviewNotes');
 const { generateId, getToday } = require('../format');
 const fs = require('fs');
@@ -274,8 +274,8 @@ test.each([false, true])('실제 addTodo → 체크 → 수정 경로 (반복=%s
   const ast = parser.parse(source, { sourceType: 'module', plugins: ['jsx'] });
   const provider = ast.program.body.find(n => n.declaration?.id?.name === 'AppProvider').declaration;
   let todos = [];
-  const bindings = { generateId, getToday, normalizeSubtasks, editTodoInPlace, toggleTodoSubtask,
-    setTodos: update => { todos = update(todos); } };
+  const bindings = { generateId, getToday, normalizeSubtasks, editTodoInPlace, toggleTodoSubtask, currentTodoDay,
+    settingsRef: { current: {} }, setTodos: update => { todos = update(todos); } };
   const callback = name => {
     const declaration = provider.body.body.flatMap(n => n.declarations || []).find(n => n.id.name === name);
     const fn = declaration.init.arguments[0];

@@ -23,6 +23,7 @@ import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { exportBackupData, importBackupData } from '../utils/storage';
 import { getToday } from '../utils/format';
+import { TODO_DAY_START_HOURS, DEFAULT_TODO_DAY_START_HOUR, todoDayStartHourOf, todoDayStartLabel } from '../utils/todoUtils';
 import { backupRowSub } from '../utils/backupNudge';
 import { buildDefaultSchedule, hasScheduleTemplate, hasScheduleContent, describeScheduleLoss } from '../utils/scheduleTemplate';
 import { usageStats, cleanupOrphans, formatBytes } from '../utils/attachments';
@@ -431,6 +432,7 @@ export default function SettingsScreen() {
   const guideScrollRef = useRef(null);
   const [showGoalPicker, setShowGoalPicker] = useState(false);
   const [showSchoolPicker, setShowSchoolPicker] = useState(false);
+  const [showTodoDayPicker, setShowTodoDayPicker] = useState(false); // 할 일 — 하루가 바뀌는 시각
   const [showFocusPicker, setShowFocusPicker] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showHeaderBgPicker, setShowHeaderBgPicker] = useState(false);
@@ -546,10 +548,10 @@ export default function SettingsScreen() {
   // 모달 닫힐 때 키보드 자동 dismiss (배경 TextInput 포커스 방지)
   const prevModalOpen = useRef(false);
   useEffect(() => {
-    const anyOpen = showGuide || showGoalPicker || showSchoolPicker || showFocusPicker || showColorPicker || showHeaderBgPicker || showStylePicker || showFontPicker;
+    const anyOpen = showGuide || showGoalPicker || showSchoolPicker || showTodoDayPicker || showFocusPicker || showColorPicker || showHeaderBgPicker || showStylePicker || showFontPicker;
     if (!anyOpen && prevModalOpen.current) Keyboard.dismiss();
     prevModalOpen.current = anyOpen;
-  }, [showGuide, showGoalPicker, showSchoolPicker, showFocusPicker, showColorPicker, showHeaderBgPicker, showStylePicker, showFontPicker]);
+  }, [showGuide, showGoalPicker, showSchoolPicker, showTodoDayPicker, showFocusPicker, showColorPicker, showHeaderBgPicker, showStylePicker, showFontPicker]);
 
 
   return (
@@ -611,6 +613,23 @@ export default function SettingsScreen() {
             </View>}
             onPress={() => openPicker(setShowSchoolPicker)}
           />
+        </Section>
+
+        {/* 할 일 — 하루가 바뀌는 시각 (2026-12-02 Play 리뷰: 새벽까지 공부하면 전날 할 일을 체크하지 못했다) */}
+        <Section T={T} title="할 일" icon="checkbox-outline">
+          {(() => {
+            const h = todoDayStartHourOf(app.settings);
+            return (
+              <Row T={T} label="하루가 바뀌는 시각"
+                sub={h === 0 ? '자정에 다음 날 할 일로 넘어가요' : `${todoDayStartLabel(h)} 전에 체크한 할 일은 전날 한 일로 남아요`}
+                right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Text style={{ fontSize: 14, fontWeight: '700', color: T.accent }}>{todoDayStartLabel(h)}</Text>
+                  <Text testID="chevron" style={{ fontSize: 16, color: T.sub }}>›</Text>
+                </View>}
+                onPress={() => openPicker(setShowTodoDayPicker)}
+              />
+            );
+          })()}
         </Section>
 
         {/* 🔥 공부 모드 */}
@@ -1161,7 +1180,7 @@ export default function SettingsScreen() {
 
               {/* 통계 */}
               <GuideSection id="stats" title="통계 탭 활용법" color="#A29BFE" T={T} openId={openGuideId} onOpen={setOpenGuideId} scrollRef={guideScrollRef}>
-                {'공부 기록을 다양한 방식으로 분석할 수 있어요.\n\n일간\n오늘 공부한 시간, 목표 달성률, 간트 차트(시간대별 공부 블록)를 볼 수 있어요. 세션을 탭하면 메모를 수정할 수 있어요.\n\n주간\n이번 주 공부량 그래프와 시간대별 집중 패턴을 확인해요.\n← → 버튼으로 지난 주 기록도 볼 수 있고, 주간 플래너 달성률도 표시돼요.\n주간 리포트에서 울트라모드 세션 수도 확인할 수 있어요.\n\n월간\n달력 형식으로 매일 공부 시간을 한눈에 확인해요.\n날짜를 탭하면 그날의 세션 상세 내역이 나와요.\n\n잔디\n최근 4개월의 공부 기록을 한눈에 볼 수 있어요.\n칸을 탭하면 그날의 상세 내역, 아래엔 공부 일기(메모 모음)도 확인할 수 있어요.\n\n과목\n과목별 공부 시간을 7일·30일·전체 기간으로 비교해볼 수 있어요.\n\n세션 뱃지:\n• Verified — 이탈 0회 달성\n• Ultra — 울트라모드로 완료'}
+                {'공부 기록을 다양한 방식으로 분석할 수 있어요.\n\n일간\n오늘 공부한 시간, 목표 달성률, 간트 차트(시간대별 공부 블록)를 볼 수 있어요. 세션을 탭하면 메모를 수정할 수 있어요.\n\n주간\n이번 주 공부량 그래프와 시간대별 집중 패턴을 확인해요.\n← → 버튼으로 지난 주 기록도 볼 수 있고, 주간 플래너 달성률도 표시돼요.\n주간 리포트에서 울트라모드 세션 수도 확인할 수 있어요.\n\n월간\n달력 형식으로 매일 공부 시간을 한눈에 확인해요.\n날짜를 탭하면 그날의 세션 상세 내역이 나와요. 그날 완료한 할 일과 못 한 일도 함께 보여요.\n\n잔디\n최근 4개월의 공부 기록을 한눈에 볼 수 있어요.\n칸을 탭하면 그날의 상세 내역, 아래엔 공부 일기(메모 모음)도 확인할 수 있어요.\n\n과목\n과목별 공부 시간을 7일·30일·전체 기간으로 비교해볼 수 있어요.\n\n세션 뱃지:\n• Verified — 이탈 0회 달성\n• Ultra — 울트라모드로 완료'}
               </GuideSection>
 
               {/* 잔디 */}
@@ -1187,6 +1206,11 @@ export default function SettingsScreen() {
               {/* 스마트 할 일 */}
               <GuideSection id="todo" title="스마트 할 일" color="#00B894" T={T} openId={openGuideId} onOpen={setOpenGuideId} scrollRef={guideScrollRef}>
                 {'집중탭 하단의 할 일 카드에서 사용해요.\n\n목록으로 정리\n• 오늘 — 오늘 처리할 할 일이 모여요\n• D-Day — 시험에 연결된 체크리스트예요. D-Day별로 묶여 보여요\n• + 버튼으로 "기말"처럼 나만의 목록을 만들 수 있어요\n\n추가와 편집\n• 입력창에 적고 추가를 누르면 끝! 옆의 옵션 버튼으로 과목·목록·날짜·반복·우선순위·메모까지 한 번에 설정할 수 있어요\n• 날짜를 미래로 정하면 "예정"에 있다가 그날 오늘 할 일로 자동으로 올라와요\n• 오른쪽 핸들(=)을 끌어서 순서를 바꿀 수 있어요\n\n집중 시작 — 타이머 연동\n• 할 일을 탭해 펼치고 "집중 시작"을 누르면 그 할 일로 타이머가 바로 시작돼요\n• 공부를 마치면 결과 화면에서 완료 체크까지 한 번에! 공부한 시간도 할 일에 누적 표시돼요\n• 오늘 못 한 할 일은 "내일로"로 미룰 수 있어요\n\n반복 할 일\n• 매일, 주중, 주말, 직접선택으로 반복 주기를 설정할 수 있어요\n• 해당 요일에 자동으로 오늘 할 일에 추가돼요\n'
+                + (() => {
+                  // 할 일의 하루가 바뀌는 시각 (설정 > 할 일) — 지금 설정값으로 말한다
+                  const h = todoDayStartHourOf(app.settings);
+                  return `\n새벽까지 공부할 때\n• 할 일은 ${todoDayStartLabel(h)}에 다음 날로 넘어가요${h > 0 ? '. 그 전에 체크한 할 일은 전날 한 일로 남아요' : ''}\n• 이 시각은 설정 > 할 일에서 바꿀 수 있어요\n• 끝내 체크하지 못한 일은 통계 탭에서 날짜를 누르면 "못 한 일"로 볼 수 있어요\n`;
+                })()
                 + (Platform.OS === 'android' ? '\n홈 화면의 오늘 할 일 위젯에서는 앱을 열지 않고도 바로 체크할 수 있어요\n' : '')
                 + '\n시험이 7일 이내로 다가오면 집중탭에 경고 배너가 표시돼요'}
               </GuideSection>
@@ -1421,6 +1445,34 @@ export default function SettingsScreen() {
               </TouchableOpacity>
             );
           })}
+        </View>
+      </Modal>
+
+      {/* 할 일 — 하루가 바뀌는 시각 피커 */}
+      <Modal visible={showTodoDayPicker} transparent animationType="slide" onShow={onPickerShow}>
+        <TouchableOpacity style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} activeOpacity={1} onPress={() => { if (!backdropLocked.current) setShowTodoDayPicker(false); }} />
+        <View style={{ position: 'absolute', bottom: 0, left: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, right: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, maxHeight: isLandscape ? '95%' : '92%', backgroundColor: T.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingBottom: 36 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, paddingBottom: 6 }}>
+            <Text style={{ fontSize: 16, fontWeight: '900', color: T.text }}>하루가 바뀌는 시각</Text>
+            <TouchableOpacity onPress={() => setShowTodoDayPicker(false)}><Text style={{ fontSize: 14, color: T.sub }}>닫기</Text></TouchableOpacity>
+          </View>
+          <Text style={{ fontSize: 12, color: T.sub, lineHeight: 18, paddingHorizontal: 20, paddingBottom: 10 }}>
+            {'이 시각 전에 체크한 할 일은 전날 한 일로 남고, 반복 할 일도 이 시각에 다음 날 것으로 바뀌어요.\n공부 시간 기록은 지금처럼 자정에 나뉘어요.'}
+          </Text>
+          <ScrollView>
+            {TODO_DAY_START_HOURS.map(h => {
+              const sel = todoDayStartHourOf(app.settings) === h;
+              return (
+                <TouchableOpacity key={h} onPress={() => { app.updateSettings({ todoDayStartHour: h }); setShowTodoDayPicker(false); }}
+                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 24, backgroundColor: sel ? T.accent + '15' : 'transparent' }}>
+                  <Text style={{ fontSize: 15, fontWeight: sel ? '900' : '600', color: sel ? T.accent : T.text }}>
+                    {todoDayStartLabel(h)}{h === DEFAULT_TODO_DAY_START_HOUR ? ' (기본)' : ''}
+                  </Text>
+                  {sel && <Text style={{ fontSize: 16, color: T.accent }}>✓</Text>}
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
         </View>
       </Modal>
 

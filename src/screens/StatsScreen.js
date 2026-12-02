@@ -11,7 +11,6 @@ import { getTheme } from '../constants/colors';
 import { CHARACTERS } from '../constants/characters';
 import { getTier, TIERS } from '../constants/presets';
 import { formatDuration, formatShort, formatDDay, getToday, getWeekStartStr } from '../utils/format';
-import { isTodayVisible } from '../utils/todoUtils';
 import RunningTimersBar from '../components/RunningTimersBar';
 import { calcAverageDensity, getDensityBreakdown } from '../utils/density';
 import CharacterAvatar from '../components/CharacterAvatar';
@@ -428,7 +427,7 @@ export default function StatsScreen() {
             <Text style={{ fontSize: 16, color: T.sub }}>✕</Text>
           </TouchableOpacity>
         </View>
-        <DayDetailContent dayDetail={dayDetail} subjects={app.subjects} todoLog={app.todoLog} T={T} S={S} />
+        <DayDetailContent dayDetail={dayDetail} subjects={app.subjects} todoLog={app.todoLog} todoMissed={app.todoMissed} T={T} S={S} />
       </>
     );
   };
@@ -528,7 +527,7 @@ export default function StatsScreen() {
   );
 
   const renderTodayTodoCard = () => {
-    const todayTodos = app.todos.filter(t => isTodayVisible(t, getToday()));
+    const todayTodos = app.getTodayTodos();
     if (todayTodos.length === 0) return null;
     const doneCnt = todayTodos.filter(t => t.done).length;
     const pct = Math.round((doneCnt / todayTodos.length) * 100);
@@ -1322,7 +1321,7 @@ export default function StatsScreen() {
       }
     } catch {}
     // 이미지 공유 실패 시 텍스트 공유 폴백
-    const weekTodosAll = app.todos.filter(t => isTodayVisible(t, getToday()));
+    const weekTodosAll = app.getTodayTodos();
     const weekTodoRate = weekTodosAll.length > 0
       ? Math.round((weekTodosAll.filter(t => t.done).length / weekTodosAll.length) * 100)
       : null;
@@ -1864,7 +1863,7 @@ export default function StatsScreen() {
 
                 {/* 이번 주 할일 완료율 */}
                 {(() => {
-                  const wTodos = app.todos.filter(t => isTodayVisible(t, getToday()));
+                  const wTodos = app.getTodayTodos();
                   if (wTodos.length === 0) return null;
                   const wDone = wTodos.filter(t => t.done).length;
                   const wPct = Math.round((wDone / wTodos.length) * 100);
@@ -2348,7 +2347,7 @@ export default function StatsScreen() {
             </View>
             <ScrollView style={{ maxHeight: winH * 0.88 - 110 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 20 }}>
               {/* 본문은 가로모드 인라인과 공용 (stats/components/DayDetail.js) */}
-              <DayDetailContent dayDetail={dayDetail} subjects={app.subjects} todoLog={app.todoLog} T={T} S={S} />
+              <DayDetailContent dayDetail={dayDetail} subjects={app.subjects} todoLog={app.todoLog} todoMissed={app.todoMissed} T={T} S={S} />
             </ScrollView>
           </View>
         </View>

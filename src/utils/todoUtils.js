@@ -2,7 +2,7 @@
 // 할일 순수 로직 — 오늘 탭 표시 판정(My Day), 기한 뱃지, 날짜 칩, 드래그 정렬, 일일 리셋 파이프라인.
 // 날짜 문자열은 전부 'YYYY-MM-DD' (KST 로컬, format.js toDateStr 규칙). UTC 파싱 금지.
 
-import { toDateStr, generateId } from './format';
+import { toDateStr, generateId, todoDayOf } from './format';
 
 // 폼 전용: 끝 빈 칸 하나를 유지한다. 중간 빈 칸과 기존 행 객체/ID는 보존한다.
 // makeId를 주입해 행 생성도 테스트 가능하게 한다. 저장 시에는 normalizeSubtasks 사용.
@@ -75,17 +75,70 @@ export const sweepOrphanExamTodos = (todos, ddays) => {
   return kept.length === (todos || []).length ? { todos, swept: false } : { todos: kept, swept: true };
 };
 
+// ── 할 일의 하루 (2026-12-02 Play 리뷰 — 새벽까지 공부하면 전날 할 일을 체크하지 못했다) ──
+// 할 일은 「하루가 바뀌는 시각」(0~6시)이 지나야 다음 날로 넘어간다. 그 전에 체크한 일은 전날 한 일이다.
+// ★할 일만 해당한다★ 공부 기록·통계·스터디룸 날짜는 자정 기준 그대로(getToday).
+export const TODO_DAY_START_HOURS = [0, 1, 2, 3, 4, 5, 6];
+export const DEFAULT_TODO_DAY_START_HOUR = 4;
+export const todoDayStartHourOf = (settings) => {
+  const h = settings?.todoDayStartHour;
+  return TODO_DAY_START_HOURS.includes(h) ? h : DEFAULT_TODO_DAY_START_HOUR;
+};
+export const todoDayStartLabel = (h) => (h === 0 ? '자정' : `새벽 ${h}시`);
+
+// 지금 할 일의 하루. 자정에 이미 오늘로 넘긴 뒤 새벽에 설정을 늦추면(0시→4시) 계산상 하루가 어제로
+// 돌아가는데, 그때는 이미 넘어간 날(lastTodoResetDate)을 그대로 쓴다 — 뒤로 가게 두면 이미 만든
+// 오늘 반복 항목이 「지난날 것」으로 지워지고 어제 것이 다시 생긴다. 새 시각은 다음 날부터 적용된다.
+// ★그 새벽(달력 날짜가 마지막으로 넘긴 날과 같을 때)에만 붙잡는다★ — 폰 시계를 앞으로 돌려 확인한 뒤
+// 되돌린 경우까지 붙잡으면 목록이 하루 넘게 「내일」에 묶인다. 그때는 예전처럼 지금 날짜를 따른다.
+export const currentTodoDay = (settings, now = Date.now()) => {
+  const day = todoDayOf(now, todoDayStartHourOf(settings));
+  const last = settings?.lastTodoResetDate;
+  return last && diffDays(day, last) === 1 && todoDayOf(now) === last ? last : day;
+};
+
 // '오늘' 탭 표시 판정 (My Day 모델):
 // - 오늘 목록 소속(scope today/null)은 기한이 없거나 도래했을 때 표시 (미래 기한은 '예정' 섹션으로 분리)
 // - 다른 목록 소속은 기한이 도래(지남 포함)하면 오늘 탭에도 등장.
-//   완료된 것은 완료한 그날만 표시 (오래전 완료가 계속 쌓이는 것 방지)
-export const isTodayVisible = (t, todayStr) => {
+//   완료된 것은 완료한 그날만 표시 (오래전 완료가 계속 쌓이는 것 방지).
+//   「그날」은 할 일의 하루다 — startHour는 todoDayStartHourOf(settings)
+export const isTodayVisible = (t, todayStr, startHour = 0) => {
   if (t.isTemplate) return false;
   const inTodayList = t.scope === 'today' || t.scope == null;
   if (inTodayList) return !t.dueDate || t.dueDate <= todayStr;
   if (!t.dueDate || t.dueDate > todayStr) return false;
-  if (t.done) return !!t.completedAt && toDateStr(new Date(t.completedAt)) === todayStr;
+  if (t.done) return !!t.completedAt && todoDayOf(t.completedAt, startHour) === todayStr;
   return true;
+};
+
+// 완료 이력(todoLog) 갱신 — 앱 체크(useAppState.toggleTodo)와 안드 위젯 체크(widgetTaskHandler)가 같이 쓴다.
+// 같은 할 일을 다른 날 또 완료할 수 있다(고정 반복 할 일은 매일 같은 id). 그래서 체크는 그날 기록만 바꾸고,
+// 해제는 가장 최근 완료 기록 하나만 거둔다. ★예전엔 id로 전부 지워, 고정 할 일을 오늘 체크하면 어제 완료가 통계에서 사라졌다★
+export const TODO_LOG_MAX = 1000;
+export const recordTodoLog = (log, todo, done, day) => {
+  const list = Array.isArray(log) ? log.filter(Boolean) : [];
+  if (!done) {
+    let last = -1;
+    list.forEach((e, i) => { if (e.id === todo.id) last = i; });
+    return last < 0 ? list : [...list.slice(0, last), ...list.slice(last + 1)];
+  }
+  const next = [...list.filter(e => !(e.id === todo.id && e.date === day)), {
+    id: todo.id, date: day, text: todo.text,
+    subjectLabel: todo.subjectLabel ?? null, subjectColor: todo.subjectColor ?? null, scope: todo.scope ?? 'today',
+  }];
+  return next.length > TODO_LOG_MAX ? next.slice(next.length - TODO_LOG_MAX) : next;
+};
+
+// 못 한 일 기록(todoMissed)에 이번에 넘어간 날의 항목을 더한다. 같은 날·같은 할 일은 하나만 둔다.
+// 매일 미루는 일이 많으면 빨리 쌓이므로 상한을 완료 이력보다 넉넉히 둔다.
+export const TODO_MISSED_MAX = 2000;
+export const mergeTodoMissed = (log, entries) => {
+  const base = Array.isArray(log) ? log.filter(Boolean) : [];
+  if (!entries?.length) return Array.isArray(log) ? log : base;
+  const keyOf = (e) => `${e.date}|${e.id}`;
+  const fresh = new Set(entries.map(keyOf));
+  const next = [...base.filter(e => !fresh.has(keyOf(e))), ...entries];
+  return next.length > TODO_MISSED_MAX ? next.slice(next.length - TODO_MISSED_MAX) : next;
 };
 
 // '오늘' 탭의 예정 섹션: 오늘 목록 소속인데 기한이 미래인 항목
@@ -221,8 +274,12 @@ export const computeDropIndex = (heights, fromIndex, dy) => {
 // 2) needsReset(마지막 리셋일 != today)이면: 오늘 목록의 완료된 일반 항목 삭제
 //    (커스텀 목록/시험/템플릿은 유지), repeat(고정) 항목은 done만 리셋
 // 3) 오늘 요일에 해당하는 반복 템플릿의 인스턴스 생성 (같은 날 것이 이미 있으면 스킵 — 멱등)
-// 반환: { todos, changed } — changed면 저장 필요
-export const applyDailyTodoReset = (list, { today, needsReset }) => {
+// 4) 못 한 일: 넘어가는 날(endedDay = 마지막으로 넘긴 날)에 오늘 탭에 있었는데 끝내 체크하지 못한 항목을
+//    missed로 돌려준다 — 호출부가 todoMissed에 남기고 통계 탭 날짜 상세가 보여 준다.
+//    carried는 지워지지 않고 다음 날로 넘어가는 항목(일반 할 일·기한 지난 목록 할 일)
+// today는 할 일의 하루(currentTodoDay), startHour는 todoDayStartHourOf(settings)
+// 반환: { todos, changed, missed } — changed면 저장 필요
+export const applyDailyTodoReset = (list, { today, needsReset, endedDay = null, startHour = 0 }) => {
   const todayDay = new Date(today + 'T00:00:00').getDay();
   const isStaleTemplateInstance = (t) =>
     !t.isTemplate && t.templateId && t.createdDate !== today && !t.done;
@@ -251,7 +308,20 @@ export const applyDailyTodoReset = (list, { today, needsReset }) => {
   });
   const todos = generated.length > 0 ? [...next, ...generated] : next;
   const changed = todos.length !== list.length || todos.some((t, i) => t !== list[i]);
-  return { todos, changed };
+  // 앞으로 넘어갈 때만 남긴다 — 폰 시계를 되돌려 endedDay가 today보다 늦으면 그날은 끝난 날이 아니다
+  let missed = [];
+  if (needsReset && endedDay && endedDay < today) {
+    const kept = new Set(todos.map(t => t.id));
+    const missedOn = (t) => !t.isTemplate && !t.done
+      // 반복 실행 항목은 그날 만들어진 것만 — 다른 날 것은 그날의 할 일이 아니었다
+      && (t.templateId ? t.createdDate === endedDay : isTodayVisible(t, endedDay, startHour));
+    missed = list.filter(missedOn).map(t => ({
+      id: t.id, date: endedDay, text: t.text,
+      subjectLabel: t.subjectLabel ?? null, subjectColor: t.subjectColor ?? null, scope: t.scope ?? 'today',
+      carried: kept.has(t.id) && !t.repeat && !t.templateId,
+    }));
+  }
+  return { todos, changed, missed };
 };
 
 // 월 캘린더 셀: 앞쪽 빈칸(null) + { date: 'YYYY-MM-DD', day: n } — 일요일 시작

@@ -5,8 +5,8 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Alert, KeyboardAvoidingView, Platform, Vibration, Keyboard, AppState, Animated, PanResponder } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { calcDDay, generateId, getToday, formatDuration } from '../../utils/format';
-import { isTodayVisible, isUpcoming, dueBadge, nextDates, dateChipLabel, computeDropIndex, isTodoDuplicate, findEditableTodoInstance, getSubtasks } from '../../utils/todoUtils';
+import { calcDDay, generateId, formatDuration } from '../../utils/format';
+import { isTodayVisible, isUpcoming, dueBadge, nextDates, dateChipLabel, computeDropIndex, isTodoDuplicate, findEditableTodoInstance, getSubtasks, currentTodoDay, todoDayStartHourOf } from '../../utils/todoUtils';
 import { getTodoMessage } from '../../constants/characters';
 import TodoFormSheet from './TodoFormSheet';
 import ReviewNotesScreen from '../ReviewNotesScreen';
@@ -160,8 +160,10 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
       : (scope === 'today' || scope == null) ? todayLabel
         : (todoLists.find(l => l.id === scope)?.name ?? '목록');
   const MAX_TODO_LISTS = 8;
+  // 「오늘」은 할 일의 하루 — 설정한 시각(기본 새벽 4시) 전이면 아직 전날이다 (공부 기록의 자정과 다르다)
+  const todoDateToday = currentTodoDay(app.settings);
+  const todoHour = todoDayStartHourOf(app.settings);
   // 모달 날짜(기한) 칩 후보: 오늘 + 다음 6일
-  const todoDateToday = getToday();
   const todoDateChoices = [todoDateToday, ...nextDates(todoDateToday, 6)];
 
   // 백업 복원 등으로 선택 중인 목록이 사라졌을 때 필터 자동 복구
@@ -287,7 +289,7 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
     const f = buildTodoFields(fields);
     // 중복(같은 과목·목록에 같은 이름)이면 조용히 막히므로 사전 판정 — 시트 유지해 이름을 바꿀 수 있게.
     // 과목/목록을 옮길 때 대상에 같은 이름이 있는 경우가 대표적 (사장님 신고: 과학→수학 이동 시 안 넘어감)
-    const currentInstance = findEditableTodoInstance(app.todos, todo, getToday());
+    const currentInstance = findEditableTodoInstance(app.todos, todo, todoDateToday);
     if (isTodoDuplicate(app.todos, f, currentInstance?.id || todo.id)) {
       app.showToastCustom('옮기려는 곳에 같은 할 일이 이미 있어요', 'paengi');
       return;
@@ -303,14 +305,14 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
     <>
         {/* 할 일 */}
         {(() => {
-          const todayStr = getToday();
+          const todayStr = todoDateToday; // 할 일의 하루 (위 주석)
           const tomorrowStr = nextDates(todayStr, 1)[0];
           // 완료만 아래로 (안정 정렬 — 미완료끼리는 배열 순서 = 드래그로 정한 수동 순서)
           const sortTodos = (list) => [...list].sort((a, b) => (a.done === b.done ? 0 : a.done ? 1 : -1));
 
           // scope 필터 적용 — '오늘'은 오늘 목록 + 기한 도래 항목 (My Day 모델)
           const visibleTodos = app.todos.filter(t => !t.isTemplate && (() => {
-            if (todoScopeFilter === 'today') return isTodayVisible(t, todayStr);
+            if (todoScopeFilter === 'today') return isTodayVisible(t, todayStr, todoHour);
             if (todoScopeFilter === 'all') return true;
             return t.scope === todoScopeFilter; // 'exam' + 커스텀 목록
           })());
@@ -375,7 +377,7 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
                   Vibration.vibrate([0, 30]);
                   // 올클리어 체크: 완료로 바꿀 때만
                   if (!wasDone) {
-                    const todayList = app.todos.filter(x => isTodayVisible(x, todayStr));
+                    const todayList = app.todos.filter(x => isTodayVisible(x, todayStr, todoHour));
                     const nowDone = todayList.filter(x => x.id === t.id ? true : x.done).length;
                     if (nowDone === todayList.length && todayList.length > 0) {
                       app.showToastCustom('오늘 할 일 올클리어!', app.settings.mainCharacter || 'toru');
@@ -530,7 +532,7 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
           };
 
           // 오늘 완료 카운트 (캐릭터 메시지용)
-          const todayTodos = app.todos.filter(t => isTodayVisible(t, todayStr));
+          const todayTodos = app.todos.filter(t => isTodayVisible(t, todayStr, todoHour));
           const doneCount = todayTodos.filter(t => t.done).length;
           const allDone = doneCount > 0 && doneCount === todayTodos.length;
 
@@ -559,7 +561,7 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
                 {[{ id: 'today', label: todayLabel }, ...todoLists.map(l => ({ id: l.id, label: l.name })), { id: 'exam', label: examLabel }, { id: 'all', label: '전체' }].map(opt => {
                   const sel = todoScopeFilter === opt.id;
                   const cnt = opt.id === 'all' ? 0 : app.todos.filter(t => !t.isTemplate && (
-                    opt.id === 'today' ? isTodayVisible(t, todayStr) : t.scope === opt.id
+                    opt.id === 'today' ? isTodayVisible(t, todayStr, todoHour) : t.scope === opt.id
                   )).length;
                   return (
                     <TouchableOpacity key={opt.id} onPress={() => setTodoScopeFilter(opt.id)} onLongPress={() => onLongPressTodoTab(opt.id)}

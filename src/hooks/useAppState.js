@@ -12,9 +12,9 @@ import { workKey } from '../utils/loungeOverlap';
 import { readRoomStatus, subscribeRoomConnection, subscribeRoomLayout } from '../utils/studyRoom';
 import { DEFAULT_MIX, migrateSoundSettings } from '../constants/focusMixes';
 import { createFocusMixPlayer } from '../utils/focusMixPlayer';
-import { saveSettings, loadSettings, saveSubjects, loadSubjects, saveSessions, loadSessions, saveDDays, loadDDays, saveTodos, loadTodos, saveTodoLog, loadTodoLog, saveCountupFavs, loadCountupFavs, saveFavs, loadFavs, saveWeeklySchedule, loadWeeklySchedule, saveTimerSnapshot, loadTimerSnapshot, clearTimerSnapshot, consumeWidgetTodoDirty, saveReviewNotes, loadReviewNotes } from '../utils/storage';
+import { saveSettings, loadSettings, saveSubjects, loadSubjects, saveSessions, loadSessions, saveDDays, loadDDays, saveTodos, loadTodos, saveTodoLog, loadTodoLog, saveTodoMissed, loadTodoMissed, saveCountupFavs, loadCountupFavs, saveFavs, loadFavs, saveWeeklySchedule, loadWeeklySchedule, saveTimerSnapshot, loadTimerSnapshot, clearTimerSnapshot, consumeWidgetTodoDirty, saveReviewNotes, loadReviewNotes } from '../utils/storage';
 import { getToday, getYesterday, toDateStr, getWeekStartStr, generateId, formatDuration } from '../utils/format';
-import { isTodayVisible, applyReorder, applyDailyTodoReset, sweepOrphanExamTodos, editTodoInPlace, normalizeSubtasks, toggleTodoSubtask } from '../utils/todoUtils';
+import { isTodayVisible, applyReorder, applyDailyTodoReset, sweepOrphanExamTodos, editTodoInPlace, normalizeSubtasks, toggleTodoSubtask, currentTodoDay, todoDayStartHourOf, DEFAULT_TODO_DAY_START_HOUR, recordTodoLog, mergeTodoMissed } from '../utils/todoUtils';
 import { makeNoteFromTodo } from '../utils/reviewNotes';
 import { deleteFiles as deleteAttachmentFiles } from '../utils/attachments';
 import { shouldNudgeBackup } from '../utils/backupNudge';
@@ -115,7 +115,10 @@ const DEFAULT_SETTINGS = {
   iosWidgetGuideSeen: false, // 홈 화면 위젯 1회성 안내 표시 여부 (iOS) — 기존 사용자도 1회 노출되도록 별도 플래그
   exactAlarmGuideShown: false, // Android 12+ 정확한 알람 권한 안내 표시 여부
   giveUpCount: 0, giveUpDate: '', // 오늘 그만하기 횟수 추적
-  lastTodoResetDate: '', // 할일 자동 초기화 날짜 추적
+  lastTodoResetDate: '', // 할일 자동 초기화 날짜 추적 (할 일의 하루 — currentTodoDay)
+  // 할 일의 하루가 바뀌는 시각 0~6시 (2026-12-02 Play 리뷰: 새벽까지 공부하면 전날 할 일을 체크 못 했다).
+  // 이 시각 전에 체크한 할 일은 전날 한 일이다. ★할 일만★ — 공부 기록·통계는 자정 기준 그대로. 설정 탭 '할 일'
+  todoDayStartHour: DEFAULT_TODO_DAY_START_HOUR,
   // 집중탭 '반복 할 일 템플릿' 목록 접기 (사용자 요청 2026-08-10 — 개수가 늘면 메인이 어수선하다).
   // ★설정에 두는 이유★: 계획 카드 접기(planCardCollapsed)처럼 로컬 state로 두면 앱을 껐다 켤
   // 때마다 다시 펼쳐진다. 접어둔 사람은 계속 접혀 있길 원하므로 기기에 남긴다. 기본은 펼침(기존 동작)
@@ -161,6 +164,9 @@ export function AppProvider({ children }) {
   const [ddays, setDDays] = useState([]);
   const [todos, setTodos] = useState([]);
   const [todoLog, setTodoLog] = useState([]); // 완료 이력 (통계용 — 리셋 삭제와 무관하게 보존)
+  // 못 한 일 — 하루가 넘어갈 때 그날 체크하지 못한 할 일 (통계 탭 날짜 상세). ★todos보다 뒤에 선언★:
+  // 자정 넘김 리셋이 setTodos 계산 결과를 이 상태의 갱신으로 넘긴다(같은 렌더에서 훅은 선언 순서대로 갱신된다)
+  const [todoMissed, setTodoMissed] = useState([]);
   const [reviewNotes, setReviewNotes] = useState([]); // 오답노트 (영구 학습 노트 — 일일 리셋과 독립)
   // 즐겨찾기 설정 (FocusScreen에서 사용)
   const [favs, setFavs] = useState([]);
@@ -601,6 +607,28 @@ export function AppProvider({ children }) {
     showToastCustom('60초간 자유시간! 빠르게 다녀와~', 'taco');
   }, []);
 
+  // 할 일의 하루가 바뀌었으면 일일 리셋 — 앱을 재시작하지 않고 하루를 넘긴 경우(앱 복귀 때 호출).
+  // (리셋은 원래 로드 시에만 돌아 밤새 켜두면 어제 완료 잔존/반복 인스턴스 미생성이었음)
+  // lastTodoResetDate가 비어 있으면 아직 초기 로드 전 — 로드 쪽 리셋에 맡긴다.
+  // 할 일의 하루는 자정이 아니라 설정한 시각(기본 새벽 4시)에 바뀐다 — currentTodoDay
+  const rolloverTodoDay = useCallback(() => {
+    const s = settingsRef.current;
+    const todayNow = currentTodoDay(s);
+    if (!s.lastTodoResetDate || s.lastTodoResetDate === todayNow) return;
+    const resetOpts = { today: todayNow, needsReset: true, endedDay: s.lastTodoResetDate, startHour: todoDayStartHourOf(s) };
+    // 리셋은 위젯 체크 재로드까지 반영된 최신 todos(prev)로 계산해야 해서 updater 안에서 돈다.
+    // 그 계산이 낸 못 한 일을 아래 setTodoMissed가 받는다 — todos 훅이 todoMissed 훅보다 먼저
+    // 선언돼 있어 같은 렌더에서 먼저 계산된다(updater가 다시 돌아도 같은 값, 병합은 날짜·id로 멱등)
+    const missedBox = { entries: [] };
+    setTodos(prev => {
+      const r = applyDailyTodoReset(prev, resetOpts);
+      missedBox.entries = r.missed;
+      return r.todos;
+    });
+    setTodoMissed(prev => mergeTodoMissed(prev, missedBox.entries));
+    setSettings(prev => ({ ...prev, lastTodoResetDate: todayNow }));
+  }, []);
+
   // AppState 핸들링
   useEffect(() => {
     // 콜드스타트: 프로세스가 죽었다 살아난 경우 'active' 이벤트가 안 오므로 여기서 한 번 정리
@@ -868,14 +896,8 @@ export function AppProvider({ children }) {
             if (Array.isArray(td)) setTodos(td);
             if (Array.isArray(tl)) setTodoLog(tl);
           }
-          // 자정 넘김: 앱을 재시작하지 않고 날이 바뀐 경우에도 할일 일일 리셋 실행
-          // (리셋은 원래 로드 시에만 돌아 밤새 켜두면 어제 완료 잔존/반복 인스턴스 미생성이었음)
-          // lastTodoResetDate가 비어 있으면 아직 초기 로드 전 — 로드 쪽 리셋에 맡긴다
-          const todayNow = getToday();
-          if (settingsRef.current.lastTodoResetDate && settingsRef.current.lastTodoResetDate !== todayNow) {
-            setTodos(prev => applyDailyTodoReset(prev, { today: todayNow, needsReset: true }).todos);
-            setSettings(prev => ({ ...prev, lastTodoResetDate: todayNow }));
-          }
+          // 하루 넘김: 할 일의 하루가 바뀌었으면 일일 리셋 (재로드 뒤 — 위 순서 주석)
+          rolloverTodoDay();
         });
 
         // 홈 화면 위젯 갱신 (외부에서 자정 넘김/데이터 변동 반영, iOS는 실행 중 앵커 포함)
@@ -2190,9 +2212,14 @@ export function AppProvider({ children }) {
         setSettings({ ...DEFAULT_SETTINGS, ...s });
       } if (subj) setSubjects(subj);
       if (sess) { sessionsRef.current = sess; setSessions(sess); } if (dd) setDDays(dd);
-      // 할일 매일 자동 초기화: 완료된 일반 항목 삭제, 반복 항목은 done만 리셋
-      const today = getToday();
+      // 할일 매일 자동 초기화: 완료된 일반 항목 삭제, 반복 항목은 done만 리셋.
+      // 「오늘」은 할 일의 하루(설정한 시각에 바뀜, 기본 새벽 4시) — 공부 기록의 자정과 다르다
       const mergedSettings = s ? { ...DEFAULT_SETTINGS, ...s } : DEFAULT_SETTINGS;
+      const today = currentTodoDay(mergedSettings);
+      // 못 한 일 기록 — 할 일이 손상돼 아래 리셋을 건너뛰어도 먼저 읽어 둔다(빈 상태로 자동 저장되면 기록이 지워진다)
+      const tmRaw = await loadTodoMissed();
+      const prevMissed = Array.isArray(tmRaw) ? tmRaw : [];
+      setTodoMissed(prevMissed);
       if (td) {
         // 새 필드 마이그레이션 (기존 todo에 없는 필드 기본값 추가)
         let migrated = td.map(t => ({
@@ -2227,10 +2254,17 @@ export function AppProvider({ children }) {
         // 일일 리셋 파이프라인 (규칙/구현: todoUtils.applyDailyTodoReset, 테스트 有)
         // — 지난날 반복 인스턴스 정리 + (날 바뀌었으면) 완료 항목 리셋 + 오늘 반복 인스턴스 생성
         const needsReset = mergedSettings.lastTodoResetDate !== today;
-        const { todos: finalTodos, changed } = applyDailyTodoReset(migrated, { today, needsReset });
+        const { todos: finalTodos, changed, missed } = applyDailyTodoReset(migrated, {
+          today, needsReset, endedDay: mergedSettings.lastTodoResetDate || null,
+          startHour: todoDayStartHourOf(mergedSettings),
+        });
         setTodos(finalTodos);
+        // 못 한 일 — 넘어간 날 체크하지 못한 일을 남긴다(통계 탭 날짜 상세)
+        const nextMissed = mergeTodoMissed(prevMissed, missed);
+        if (nextMissed !== prevMissed) setTodoMissed(nextMissed);
         if (needsReset) {
           await saveTodos(finalTodos); // 크래시 대비 즉시 저장
+          if (nextMissed !== prevMissed) await saveTodoMissed(nextMissed);
           setSettings(prev => ({ ...prev, lastTodoResetDate: today }));
         } else if (changed || orphanSwept) {
           // 같은 날 재실행의 자가 치유(지난날 중복 정리 등)도 즉시 저장
@@ -2352,10 +2386,11 @@ export function AppProvider({ children }) {
       } else {
         saveTodos(todos); saveTodoLog(todoLog);
       }
+      saveTodoMissed(todoMissed); // 위젯은 못 한 일을 건드리지 않는다 — 재로드 대상 아님
       saveCountupFavs(countupFavs); saveFavs(favs); if (weeklySchedule) saveWeeklySchedule(weeklySchedule);
       saveReviewNotes(reviewNotes);
     }, 500);
-  }, [settings, subjects, sessions, ddays, todos, todoLog, countupFavs, favs, weeklySchedule, reviewNotes, loading, restoring]);
+  }, [settings, subjects, sessions, ddays, todos, todoLog, todoMissed, countupFavs, favs, weeklySchedule, reviewNotes, loading, restoring]);
 
   // 백업 넛지 — 로드 완료 후 1회 판정 (기록 20세션+, 마지막 백업/넛지에서 30일 경과 시 토스트)
   useEffect(() => {
@@ -2905,7 +2940,8 @@ export function AppProvider({ children }) {
     const replaceId = o.replaceId ?? null; // 수정 저장: 이 id 자리에 교체 삽입 (맨 뒤로 밀리면 드래그 순서가 깨짐)
     if (replaceId) {
       const { replaceId: ignored, ...fields } = o;
-      setTodos(prev => editTodoInPlace(prev, replaceId, fields));
+      const todoToday = currentTodoDay(settingsRef.current); // 할 일의 하루 — 새벽엔 아직 전날 반복 항목을 고친다
+      setTodos(prev => editTodoInPlace(prev, replaceId, fields, todoToday));
       return;
     }
     const tmplId = generateId('todo_');
@@ -2946,8 +2982,9 @@ export function AppProvider({ children }) {
       const items = [newTmpl];
       // 반복 템플릿이면 오늘 요일에 해당할 경우 인스턴스도 즉시 생성
       if (isTemplate && repeatDays && repeatDays.length > 0) {
-        const todayDay = new Date().getDay();
-        const todayStr = getToday();
+        // 「오늘」은 할 일의 하루 — 새벽 4시 전이면 아직 전날이라 요일도 전날 것 (리셋 파이프라인과 같은 기준)
+        const todayStr = currentTodoDay(settingsRef.current);
+        const todayDay = new Date(todayStr + 'T00:00:00').getDay();
         if (repeatDays.includes(todayDay)) {
           items.push({
             id: generateId('todo_'), text: text.trim(), done: false, completedAt: null,
@@ -2969,16 +3006,10 @@ export function AppProvider({ children }) {
     const done = !t.done;
     const completedAt = done ? Date.now() : null;
     setTodos(prev => prev.map(x => x.id === id ? { ...x, done, completedAt } : x));
-    // 완료 이력 로그 — 리셋으로 항목이 삭제돼도 통계에서 조회 가능. 체크 해제 시 회수 (id로 멱등)
-    setTodoLog(prev => {
-      const rest = prev.filter(e => e.id !== id);
-      if (!done) return rest;
-      const next = [...rest, {
-        id, date: toDateStr(new Date(completedAt)), text: t.text,
-        subjectLabel: t.subjectLabel ?? null, subjectColor: t.subjectColor ?? null, scope: t.scope ?? 'today',
-      }];
-      return next.length > 1000 ? next.slice(next.length - 1000) : next;
-    });
+    // 완료 이력 로그 — 리셋으로 항목이 삭제돼도 통계에서 조회 가능. 체크 해제 시 가장 최근 완료만 회수.
+    // 날짜는 할 일의 하루 — 새벽 4시 전에 체크한 일은 전날 한 일 (규칙: todoUtils.recordTodoLog, 위젯과 공용)
+    const day = currentTodoDay(settingsRef.current, completedAt ?? Date.now());
+    setTodoLog(prev => recordTodoLog(prev, t, done, day));
   }, [todos]);
   const toggleSubtask = useCallback((todoId, subtaskId) => {
     setTodos(prev => toggleTodoSubtask(prev, todoId, subtaskId));
@@ -2992,15 +3023,22 @@ export function AppProvider({ children }) {
   const reorderTodos = useCallback((orderedIds) => setTodos(prev => applyReorder(prev, orderedIds)), []);
   // (반복 인스턴스 생성은 applyDailyTodoReset 파이프라인으로 통합 — 로드/자정 넘김 두 경로 공용)
 
-  // 할일 헬퍼 함수 — '오늘'은 오늘 목록 소속 + 기한 도래 항목 (isTodayVisible, My Day 모델)
-  const getTodayTodos = useCallback(() =>
-    todos.filter(t => isTodayVisible(t, getToday())),
-  [todos]);
+  // 할일 헬퍼 함수 — '오늘'은 오늘 목록 소속 + 기한 도래 항목 (isTodayVisible, My Day 모델).
+  // 「오늘」은 할 일의 하루(currentTodoDay) — 공부 기록의 오늘(getToday, 자정)과 새벽에 다를 수 있다
+  const getTodayTodos = useCallback(() => {
+    const s = settingsRef.current;
+    const day = currentTodoDay(s);
+    const hour = todoDayStartHourOf(s);
+    return todos.filter(t => isTodayVisible(t, day, hour));
+  }, [todos]);
   const getTodosBySubject = useCallback((subjectId) =>
     todos.filter(t => !t.isTemplate && t.subjectId === subjectId),
   [todos]);
   const getTodoCompletionRate = useCallback(() => {
-    const todayT = todos.filter(t => isTodayVisible(t, getToday()));
+    const s = settingsRef.current;
+    const day = currentTodoDay(s);
+    const hour = todoDayStartHourOf(s);
+    const todayT = todos.filter(t => isTodayVisible(t, day, hour));
     if (todayT.length === 0) return 0;
     return Math.round((todayT.filter(t => t.done).length / todayT.length) * 100);
   }, [todos]);
@@ -3170,6 +3208,8 @@ export function AppProvider({ children }) {
     if (td) setTodos(td);
     const tl = await loadTodoLog();
     if (Array.isArray(tl)) setTodoLog(tl);
+    const tm = await loadTodoMissed();
+    if (Array.isArray(tm)) setTodoMissed(tm);
     if (Array.isArray(cuf)) setCountupFavs(cuf);
     if (Array.isArray(fv)) setFavs(fv);
     const ws = await loadWeeklySchedule();
@@ -3184,7 +3224,7 @@ export function AppProvider({ children }) {
       subjects, addSubject, removeSubject, updateSubject, editSubject, reorderSubjects,
       sessions, todaySessions, todayTotalSec, runningTodaySec, recordSession, updateSessionMemo, updateSessionSelfRating, deleteSessions, updateSessionDuration,
       ddays, addDDay, removeDDay, updateDDay, setPrimaryDDay,
-      todos, addTodo, toggleTodo, toggleSubtask, removeTodo, removeTodosByScope, toggleTodoRepeat, updateTodo, reorderTodos, todoLog,
+      todos, addTodo, toggleTodo, toggleSubtask, removeTodo, removeTodosByScope, toggleTodoRepeat, updateTodo, reorderTodos, todoLog, todoMissed,
       getTodayTodos, getTodosBySubject, getTodoCompletionRate, getExamTodos, mood,
       reviewNotes, addReviewNote, updateReviewNote, deleteReviewNotes, archiveTodoToNote, markReviewed, unmarkReviewed, toggleMastered,
       timers, addTimer, pauseTimer, resumeTimer, stopTimer, restartTimer, resetTimer, removeTimer, addLap, setTimers,
