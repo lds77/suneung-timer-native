@@ -289,13 +289,3 @@ export const FIXED_TYPES = [
   { type: 'commute',  label: '이동',           icon: 'bus-outline',        color: '#B2BEC3' },
   { type: 'custom',   label: '직접입력',       icon: 'pencil-outline',     color: '#DFE6E9' },
 ];
-
-// 화이트노이즈 옵션
-export const SOUNDS = [
-  { id: 'none',   name: '끄기',   icon: 'volume-mute-outline' },
-  { id: 'rain',   name: '빗소리', icon: 'rainy-outline' },
-  { id: 'cafe',   name: '카페',   icon: 'cafe-outline' },
-  { id: 'fire',   name: '모닥불', icon: 'flame-outline' },
-  { id: 'wave',   name: '파도',   icon: 'water-outline' },
-  { id: 'forest', name: '숲속',   icon: 'leaf-outline' },
-];

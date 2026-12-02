@@ -235,6 +235,12 @@ export const buildPhaseNotifSpecs = (timer, nowMs = Date.now()) => {
 //   notif: { title, body } | null   (즉시 발송할 알림 — 발송 여부/조건은 호출부 담당)
 //   next: 다음 타이머 상태            (completed의 result/seqSessionIds는 호출부가 채움)
 // }
+// 지금 휴식 중인가 — 뽀모·연속의 휴식 페이즈, 그리고 사용자가 넣은 「쉬는시간」 항목(isBreak, 페이즈는 work).
+// 종료 경로마다 따로 적던 판정이 isBreak를 빠뜨려, 쉬는시간 항목을 중간에 끝내면 공부로 기록됐다(2026-12-02 아스트라 검증)
+export const inStudyBreak = (t) => !!t && (
+  (t.type === 'pomodoro' && t.pomoPhase !== 'work') ||
+  (t.type === 'sequence' && (t.seqPhase !== 'work' || !!t.seqItems?.[t.seqIndex]?.isBreak))
+);
 // 세션은 5분(300초) 이상 + 쉬는시간 항목(isBreak)이 아닐 때만 (불변식 5·7).
 // 연속모드 세션은 timerType 'countdown'으로 기록 (불변식 6).
 export const seqFlipCore = (t, nowMs = Date.now()) => {

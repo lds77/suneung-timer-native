@@ -173,3 +173,16 @@ describe('멈춘 시각·모드 저장 (saveMyEnded / loadMyEnded)', () => {
     expect(await api.loadMyEnded()).toBeNull(); // 저장된 것 없음
   });
 });
+
+test('a server rejecting the lounge window still receives current presence', async () => {
+  const timer = { type: 'free', status: 'running', startedAt: Date.now(), id: 't' };
+  const payload = core.buildPresence(timer, { today: '2027-01-15' });
+  const sent = api.syncPresence(payload, timer);
+  await flush();
+  expect(mockDb.calls[0].patch.workWindow.closed).toBe(false);
+  mockDb.pending[0].reject(denied()); await flush();
+  expect(mockDb.calls[1].patch).toEqual(payload);
+  mockDb.pending[1].resolve(); await sent;
+  await api.syncPresence(payload, timer);
+  expect(mockDb.calls).toHaveLength(2);
+});

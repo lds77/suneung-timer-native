@@ -6,6 +6,17 @@
 2026-07-19 작성 — 메모리/커밋에 흩어진 대기 항목 통합. 어떤 모델/세션이든 이 문서만으로
 다음 릴리스를 진행할 수 있게 하는 것이 목적. 절차 기준: CLAUDE.md 빌드/배포 섹션.
 
+## 0-AAAAX. 2026-12-02 — 라운지 함께한 시간·새 집중 사운드 (미출시, `sdk56` 미커밋) · RTDB `workWindow` 규칙 게시
+
+- 아스트라 구현 → 오푸스 교차 검토·수정 1~3차 → 기록 `docs/review-lounge-sound-2026-12-02.md`(실기기 볼 것 10가지, 출시 때 고칠 스토어 설명·블로그 글).
+  미리보기 `dist/yeolgong-preview-1.0.44-20261202-lounge.apk`. Jest 725
+- **RTDB 규칙 게시 12/2** (사용자 「게시하고」): `docs/firebase-database.rules.json`의 `status/.../$uid/workWindow` 검사 한 덩어리.
+  게시 전 운영 규칙 = HEAD 판(`firebase database:get /.settings/rules`로 구조 대조), 게시 뒤 다시 받아 작업 트리 판과 같음 확인.
+  배포 폴더 `C:\tmp\yeolgong-rules-deploy`(`prod-20261202.json` = 게시 전 운영본, `working.json` = 게시한 판, `prod-after-20261202.json` = 게시 뒤 운영본).
+  되돌리기: `firebase.json`의 `"rules"`를 `prod-20261202.json`으로 바꿔 그 폴더에서 `firebase deploy --only database`.
+  옛 앱은 이 칸을 안 쓴다 — 규칙만 먼저 나가도 영향 없다
+- 사이트 그림 셋·문구(작업 트리) — 출시해 `main`에 합칠 때 공개
+
 ## 0-AAAAW. 2026-11-24 — 「집중 모드에서 화면 어둡게」 켜고 끄기 (사용자 메일 제보: 밝기 조절이 안 된다)
 
 - 설정 → 공부 모드, 기본 켜짐(`focusDimBrightness`). 구현 아스트라 → `3cfc612`. 미리보기 `20261124c-dim-toggle` 실기기 두 가지 통과

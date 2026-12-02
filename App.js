@@ -1,6 +1,8 @@
 // App.js
 // 열공 멀티타이머 — 메인 진입점
 
+import LoungeSeats from './src/components/LoungeSeats';
+import { isLoungeCode } from './src/utils/studyRoomCore';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
@@ -680,12 +682,12 @@ function LockOverlay() {
           </View>
         )}
 
-        {/* 우리 방 집중 인원 — 잠금 상태(공부 중)에서도 '같이 있는 느낌'. 비탭 표시 */}
-        {app.roomStudyingCount > 0 && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 20, marginTop: -4 }}>
-            <Ionicons name="people" size={isTabletLock ? 16 : 13} color="rgba(255,255,255,0.6)" />
-            <Text style={{ fontSize: subFontSize, fontWeight: '700', color: 'rgba(255,255,255,0.6)' }}>우리 방에서 {app.roomStudyingCount}명이 함께 집중 중</Text>
-          </View>
+        {/* 잠금 화면은 상태만 표시하고, 방 이동은 잠금 해제 후 집중 탭에서 한다. */}
+        {app.settings.studyRoomEnabled && app.myStudyRoom && (
+          <LoungeSeats snapshot={app.roomSeatsSnapshot} hidden={app.blockedRoomMembers.uids} T={T}
+            publicRoom={isLoungeCode(app.myStudyRoom)} arrival={app.loungeSeats.arrival}
+            groupFocus={!isLoungeCode(app.myStudyRoom) && app.roomFocusActive}
+            color="#F9C46C" muted="#D6D8DA" fontScale={fs} />
         )}
 
         {/* 잠깐 쉬기 */}

@@ -42,6 +42,10 @@ export default function ResultModal() {
   const [editHour, setEditHour] = useState(0);
   const [editMin, setEditMin] = useState(0);
   const reviewId = resultSessionId(app.completedResultData);
+  const summary = app.completedResultData;
+  const ids = new Set(summary?.isSeq ? summary.seqSessionIds : [reviewId]);
+  const together = summary ? app.sessions.reduce((sec, session) =>
+    sec + (ids.has(session.id) ? Math.min(session.durationSec, session.loungeTogetherSec || 0) : 0), 0) : 0;
   useEffect(() => {
     setResultSelfRating(null);
     setResultMemo('');
@@ -97,6 +101,11 @@ export default function ResultModal() {
               size={32} color={T.accent} style={{ textAlign: 'center', alignSelf: 'center', marginBottom: 2 }} />
             <Text style={[S.selfRatingTitle, { color: T.text }]}>{app.completedResultData?.planAchieved ? '계획 달성!' : '공부 완료!'}</Text>
             {/* 결과 정보 */}
+            {summary && together === 0 && app.sessions.some(s => ids.has(s.id) && s.loungeTogetherSec === 0) &&
+              <Text style={{ color: T.sub, textAlign: 'center', marginVertical: 6 }}>라운지에 공부한 자리의 온기를 남겼어요.</Text>}
+            {together > 0 && <Text style={{ color: T.sub, textAlign: 'center', marginVertical: 6 }}>
+              {together < 60 ? '이번 공부는 라운지 옆자리와 잠시 함께했어요.' : '이번 공부 중 ' + Math.floor(together / 60) + '분을 라운지에서 함께했어요.'}
+            </Text>}
             {app.completedResultData?.result && (() => {
               const selfBonus = (resultSelfRating === 'fire' || resultSelfRating === 'perfect') ? 3 : 0;
               const displayDensity = Math.max(56, Math.min(103, (app.completedResultData.result.density || 0) + selfBonus));

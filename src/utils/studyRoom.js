@@ -7,9 +7,10 @@
 // 모든 공개 함수는 설정 없음/미로그인 상태에서 조용히 no-op 또는 null 반환 — 호출부 가드 불필요.
 
 import Constants from 'expo-constants';
+import { workKey, workWindow } from './loungeOverlap';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  genRoomCode, isValidRoomCode, MAX_ROOM_MEMBERS, presenceSig, PRESENCE_MODES,
+  validateNickname, genRoomCode, isValidRoomCode, MAX_ROOM_MEMBERS, presenceSig, PRESENCE_MODES,
   LOUNGE_CODES, isLoungeCode, loungeNameFor, todayStudySec, staleJoinCandidates, heartbeatEligible,
   buildFocusSession, buildReport, buildCheer,
 } from './studyRoomCore';
@@ -20,7 +21,7 @@ import { durableAuthStorage } from './durableAuthStorage';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { initializeAuth, getAuth, getReactNativePersistence, signInAnonymously } from 'firebase/auth';
 import {
-  getDatabase, ref, get, set, update, remove, onValue, onDisconnect, serverTimestamp, push,
+  getDatabase, ref, get, set, runTransaction, update, remove, onValue, onDisconnect, serverTimestamp, push,
 } from 'firebase/database';
 
 const getConfig = () => Constants.expoConfig?.extra?.firebase || null;
@@ -32,6 +33,9 @@ let auth = null;
 let db = null;
 let cachedRoomId; // undefined = 미조회, null = 방 없음
 let lastPresenceSig = null;
+let enteredAt = 0;
+let lastWindow = null;
+let windowUnsupported = false;
 let disconnectArmed = false;
 let connectedUnsub = null;
 let reconciling = null; // 진행 중인 멤버십 확인 (앱 시작과 방 화면이 겹쳐도 한 번만)
@@ -61,8 +65,18 @@ export const loadMyEnded = async () => {
     return { at, mode: PRESENCE_MODES.includes(v?.mode) ? v.mode : null };
   } catch { return null; }
 };
+const roomListeners = new Set();
+export const subscribeMembershipChanges = listener => {
+  roomListeners.add(listener);
+  return () => roomListeners.delete(listener);
+};
 const persistRoomId = (id) => {
+  const changed = cachedRoomId !== id;
   cachedRoomId = id;
+  if (changed) {
+    enteredAt = Date.now(); lastWindow = null; lastPresenceSig = null;
+    roomListeners.forEach(listener => listener());
+  }
   if (id) AsyncStorage.setItem(ROOM_ID_KEY, id).catch(() => {});
   else AsyncStorage.removeItem(ROOM_ID_KEY).catch(() => {});
 };
@@ -232,10 +246,28 @@ export const joinRoom = async (codeRaw, profile) => {
 };
 
 // 공개 라운지 입장 — 자리가 있는 첫 호점에 참여, 방이 없으면 생성(첫 입장자가 개설)
-export const joinLounge = async (profile) => {
+async function claimLoungePointer(uid, code, added) {
+  const pointer = ref(db, 'users/' + uid + '/roomId');
+  const result = await runTransaction(pointer, current => current == null || current === code ? code : undefined, { applyLocally: false });
+  if (result.committed) {
+    persistRoomId(code);
+    return { ok: true, roomId: code };
+  }
+  const current = result.snapshot.val();
+  if (added) await remove(ref(db, 'rooms/' + code + '/members/' + uid));
+  persistRoomId(current);
+  return { ok: false, hasRoom: !!current };
+}
+export const joinLounge = async (profile, keepRoom = false) => {
   const uid = await ensureSignedIn();
   if (!uid) return { ok: false, reason: '연결에 실패했어요' };
-  const prevId = await fetchMyRoomId();
+  // The timer shortcut must never leave a private room, even on a stale local cache.
+  let prevId;
+  if (keepRoom) {
+    try { prevId = (await get(ref(db, 'users/' + uid + '/roomId'))).val(); }
+    catch { return { ok: false, reason: '현재 방을 확인하지 못했어요. 다시 시도해 주세요.' }; }
+    if (prevId && !isLoungeCode(prevId)) { persistRoomId(prevId); return { ok: false, hasRoom: true }; }
+  } else prevId = await fetchMyRoomId();
   if (prevId) {
     if (isLoungeCode(prevId)) {
       // 이미 라운지 소속 — 있던 호점으로 재입장 (자리 순번/선택 보존, 다른 호점으로 중복 가입 방지)
@@ -247,6 +279,7 @@ export const joinLounge = async (profile) => {
         }
       } catch {}
     }
+    if (keepRoom) return { ok: false, reason: '기존 자리를 확인하지 못했어요. 스터디룸에서 확인해 주세요.' };
     await leaveRoom();
   }
   for (const code of LOUNGE_CODES) {
@@ -259,6 +292,7 @@ export const joinLounge = async (profile) => {
             theme: 'cafe', // 라운지는 스터디카페 테마 고정
             members: { [uid]: { nickname: profile.nickname, character: profile.character || 'toru', joinedAt: serverTimestamp() } },
           });
+          if (keepRoom) return claimLoungePointer(uid, code, true);
           await set(ref(db, `users/${uid}/roomId`), code);
           persistRoomId(code);
           return { ok: true, roomId: code };
@@ -271,6 +305,7 @@ export const joinLounge = async (profile) => {
       let room = snap.val();
       if (room.members?.[uid]) {
         // 이미 이 호점 멤버 (방어적 — 위 prevId 처리로 보통 도달 안 함). 레코드 재작성 없이 복귀
+        if (keepRoom) return claimLoungePointer(uid, code, false);
         await set(ref(db, `users/${uid}/roomId`), code);
         persistRoomId(code);
         return { ok: true, roomId: code };
@@ -281,6 +316,10 @@ export const joinLounge = async (profile) => {
         const re = await get(ref(db, `rooms/${code}`));
         room = re.val() || room;
         if (Object.keys(room.members || {}).length >= MAX_ROOM_MEMBERS) continue; // 여전히 만석 → 다음 호점
+      }
+      if (keepRoom) {
+        await set(ref(db, 'rooms/' + code + '/members/' + uid), { nickname: profile.nickname, character: profile.character || 'toru', joinedAt: serverTimestamp() });
+        return claimLoungePointer(uid, code, true);
       }
       await update(ref(db), {
         [`rooms/${code}/members/${uid}`]: { nickname: profile.nickname, character: profile.character || 'toru', joinedAt: serverTimestamp() },
@@ -293,6 +332,20 @@ export const joinLounge = async (profile) => {
     }
   }
   return { ok: false, reason: '라운지가 모두 가득 찼어요. 잠시 후 다시 시도해 주세요' };
+};
+
+export const joinLoungeFromTimer = async draft => {
+  const uid = await ensureSignedIn();
+  if (!uid) return { ok: false, reason: '연결하지 못했어요. 다시 시도해 주세요.' };
+  const profile = (await get(ref(db, 'users/' + uid))).val();
+  if (profile?.roomId && !isLoungeCode(profile.roomId)) { persistRoomId(profile.roomId); return { ok: false, hasRoom: true }; }
+  if (profile?.nickname) return joinLounge(profile, true);
+  if (!draft) return { ok: false, needsProfile: true };
+  const name = validateNickname(draft.nickname);
+  if (!name.ok) return { ok: false, reason: name.reason };
+  const entry = { nickname: name.value, character: draft.character };
+  if (!await saveProfile(entry)) return { ok: false, reason: '닉네임을 저장하지 못했어요.' };
+  return joinLounge(entry, true);
 };
 
 export const leaveRoom = async () => {
@@ -500,8 +553,16 @@ export const reportMember = async (roomId, reportedUid, reportedNick, byNick) =>
 // 취소(방 나가기로 read 권한 상실 등) 시 cb(null) — 옛 방 스냅샷이 카운트에 잔존하는 것 방지
 export const subscribeRoomStatus = (roomId, cb) => {
   if (!initApp() || !roomId) return () => {};
-  return onValue(ref(db, `status/${roomId}`), s => cb(s.val()), () => cb(null));
+  return onValue(ref(db, `status/${roomId}`), s => cb(s.val(), true), () => cb(null, false));
 };
+
+export const readRoomStatus = async roomId => (await get(ref(db, 'status/' + roomId))).val();
+export const subscribeRoomLayout = (roomId, cb) => {
+  if (!initApp() || !roomId) return () => {};
+  return onValue(ref(db, 'rooms/' + roomId), snap => cb(snap.val()), () => cb(null));
+};
+
+export const subscribeRoomConnection = cb => onValue(ref(db, '.info/connected'), s => cb(s.val() === true), () => cb(false));
 
 // 모듈 캐시 roomId 노출 — useAppState의 카운트 구독이 방 이동/나가기를 폴링 없이 감지
 // (leave/join/create가 같은 JS 컨텍스트에서 persistRoomId로 갱신). undefined = 아직 미조회
@@ -539,7 +600,7 @@ let endedAtUnsupported = false;
 const isPermissionDenied = (e) => /permission[_ ]denied/i.test(`${e?.code || ''} ${e?.message || ''}`);
 const withoutEndedAt = (p) => { const r = { ...p }; delete r.endedAt; return r; };
 
-export const syncPresence = async (payload) => {
+export const syncPresence = async (payload, timer) => {
   if (!isStudyRoomAvailable()) return;
   const uid = uidOrNull();
   if (!uid) return; // 화면에서 로그인하기 전에는 전송하지 않음 (자동 가입 방지)
@@ -547,19 +608,37 @@ export const syncPresence = async (payload) => {
   if (!roomId) return;
   // 공부 시작의 endedAt: null(삭제)은 규칙 검증을 받지 않으므로 그대로 둔다 — 빼는 것은 숫자일 때뿐
   const send = endedAtUnsupported && payload?.endedAt != null ? withoutEndedAt(payload) : payload;
-  const sig = presenceSig(send);
+  let next = send;
+  if (isLoungeCode(roomId) && timer !== undefined) {
+    if (timer && !workKey(timer)) next = { ...next, subjectLabel: '휴식 중' };
+    lastWindow = workWindow(lastWindow, timer, (!timer && payload.endedAt) || Date.now(), enteredAt);
+    if (!windowUnsupported) next = { ...next, workWindow: lastWindow || null };
+  }
+  const sig = presenceSig(next) + (next.workWindow ? JSON.stringify(next.workWindow) : '');
   if (sig === lastPresenceSig) return;
   lastPresenceSig = sig;
   const gen = ++presenceGen;
   const target = ref(db, `status/${roomId}/${uid}`);
   try {
     setupPresence(roomId, uid);
-    await update(target, send);
+    await update(target, next);
   } catch (e) {
     // ★늦게 돌아온 실패는 아무것도 하지 않는다 (2026-11-11 아스트라 W-01).
     //   쉬는 중 전송 A가 늦게 거부되는 사이 다시 공부를 시작해 B가 나갔다면, A를 줄여 다시 보내는 순간
     //   B의 '공부 중'을 '쉬는 중'으로 덮는다. 그 뒤엔 같은 B를 다시 불러도 sig가 같아 고쳐지지도 않았다
-    if (gen !== presenceGen) return;
+    if (gen !== presenceGen || roomId !== cachedRoomId) return;
+    // Older deployed rules may not yet accept the optional overlap evidence.
+    if (next.workWindow && !windowUnsupported && isPermissionDenied(e)) {
+      const { workWindow: omitted, ...base } = next;
+      try {
+        await update(target, base);
+        if (gen === presenceGen) { windowUnsupported = true; lastPresenceSig = presenceSig(base); }
+        return;
+      } catch (retryError) {
+        if (gen !== presenceGen || roomId !== cachedRoomId) return;
+        if (!isPermissionDenied(retryError)) { lastPresenceSig = null; return; }
+      }
+    }
     // ★권한 거부일 때만 endedAt을 뺀다. 다른 오류까지 칸 미지원으로 보면 안 된다.
     //   실제로 보낸 것(endedAt 없는 판)을 기억한다 — 다 보낸 것으로 기억하면 같은 상태에서 다시 안 보낸다 (W-05)
     if (send.endedAt != null && isPermissionDenied(e)) {

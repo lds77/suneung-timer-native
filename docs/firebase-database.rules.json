@@ -89,6 +89,14 @@
           ".write": "auth != null && ((auth.uid === $uid && root.child('rooms').child($roomId).child('members').child($uid).exists()) || (!newData.exists() && (!data.child('updatedAt').exists() || data.child('updatedAt').val() < now - 1209600000)))",
           ".validate": "newData.hasChildren(['updatedAt'])",
           "state": { ".validate": "newData.isString() && newData.val().matches(/^(studying|idle|bg)$/)" },
+          "workWindow": {
+            ".validate": "$roomId.matches(/^STUDY[2-5]$/) && newData.hasChildren(['timer', 'from', 'until', 'closed']) && newData.child('until').val() >= newData.child('from').val() && newData.child('from').val() >= newData.child('timer').val()",
+            "timer": { ".validate": "newData.isNumber() && newData.val() > 0" },
+            "from": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
+            "until": { ".validate": "newData.isNumber() && newData.val() <= now + 86400000" },
+            "closed": { ".validate": "newData.isBoolean()" },
+            "$other": { ".validate": false }
+          },
           "subjectLabel": { ".validate": "newData.isString() && newData.val().length <= 60" },
           "startedAt": { ".validate": "newData.isNumber()" },
           "mode": { ".validate": "newData.isString() && newData.val().matches(/^(book|fire|ultra)$/)" },

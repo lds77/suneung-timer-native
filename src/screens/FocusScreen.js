@@ -22,6 +22,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { createStyles } from './focus/styles';
 import { hexLuminance, getSchoolDefaultFavs, resolveIcon, CalendarIcon } from './focus/helpers';
 
+import LoungeSeats from '../components/LoungeSeats';
+import LoungeEntry from './focus/LoungeEntry';
+import { isStudyRoomAvailable } from '../utils/studyRoom';
+import { isLoungeCode } from '../utils/studyRoomCore';
+import FocusSoundCard from './focus/FocusSoundCard';
+
 export default function FocusScreen() {
   const app = useApp();
   const navigation = useNavigation();
@@ -55,6 +61,7 @@ export default function FocusScreen() {
   const subjectTimeChoices = school === 'elementary_lower' ? [10, 15, 20, 25] : school === 'elementary_upper' ? [15, 20, 25, 30] : school === 'middle' ? [25, 30, 40, 45] : [30, 45, 60, 90];
   const [showAdd, setShowAdd] = useState(false);
   const [timerViewMode, setTimerViewMode] = useState('default'); // 'default' | 'full' | 'mini'
+  const roomAfterDismiss = useRef(false);
   const [clockFullscreen, setClockFullscreen] = useState(false);
   const [addType, setAddType] = useState('countdown');
   const [addMin, setAddMin] = useState(25);
@@ -375,6 +382,37 @@ export default function FocusScreen() {
     Alert.alert(t.label, '타이머 옵션', opts);
   };
 
+  const landscapeTimerOpen = isLandscape && timerViewMode === 'full' && nonLapActive.length > 0;
+  const openCurrentRoom = () => {
+    navigation.navigate('Stats');
+    app.requestOpenStudyRoom();
+  };
+  const onRoomPress = () => {
+    if (landscapeTimerOpen) {
+      roomAfterDismiss.current = Platform.OS === 'ios';
+      setTimerViewMode('default');
+      if (roomAfterDismiss.current) return;
+    }
+    openCurrentRoom();
+  };
+  const onTimerDismiss = () => {
+    if (roomAfterDismiss.current) {
+      roomAfterDismiss.current = false;
+      openCurrentRoom();
+    }
+  };
+  const renderRoomStatus = () => {
+    if (app.settings.studyRoomEnabled && app.myStudyRoom) {
+      const publicRoom = isLoungeCode(app.myStudyRoom);
+      return <LoungeSeats snapshot={app.roomSeatsSnapshot} hidden={app.blockedRoomMembers.uids} T={T}
+        publicRoom={publicRoom} arrival={publicRoom ? app.loungeSeats.arrival : 0} groupFocus={!publicRoom && app.roomFocusActive}
+        color={T.accent} muted={T.text} fontScale={fs} onPress={onRoomPress} />;
+    }
+    if (isStudyRoomAvailable() && !app.myStudyRoom && (!app.settings.studyRoomEnabled || app.myStudyRoom === null)) {
+      return <LoungeEntry app={app} T={T} />;
+    }
+    return null;
+  };
   const renderLargeTimer = (t) => {
     const isA = t.status === 'running', isP = t.status === 'paused';
     const display = getDisplay(t);
@@ -876,20 +914,6 @@ export default function FocusScreen() {
           })}</View>
         )}
 
-        {/* 우리 방 집중 인원 — 방 화면을 안 봐도 공부 중 '같이 있는 느낌' (탭 → 스터디룸) */}
-        {(app.roomStudyingCount > 0 || app.roomFocusActive) && (
-          <TouchableOpacity style={[S.roomPill, { backgroundColor: T.accent + '14', borderColor: T.accent + '44' }]}
-            onPress={() => { navigation.navigate('Stats'); app.requestOpenStudyRoom(); }} activeOpacity={0.7}>
-            <Ionicons name={app.roomFocusActive ? 'flame' : 'people'} size={14} color={T.accent} />
-            <Text style={[S.roomPillText, { color: T.accent }]}>
-              {app.roomFocusActive
-                ? `우리 방 다같이 집중 진행 중${app.roomStudyingCount > 0 ? ` · ${app.roomStudyingCount}명 집중` : ''}`
-                : `우리 방에서 ${app.roomStudyingCount}명이 함께 집중 중`}
-            </Text>
-            <Ionicons name="chevron-forward" size={13} color={T.accent} />
-          </TouchableOpacity>
-        )}
-
         {/* 진행률 */}
         <View style={[S.progCard, { backgroundColor: T.card, borderColor: T.border }]}>
           <View style={S.progRow}><Text style={[S.progLabel, { color: T.sub }]}>오늘</Text><Text style={[S.progVal, { color: T.accent }]}>{formatDuration(realToday)}</Text></View>
@@ -1018,81 +1042,7 @@ export default function FocusScreen() {
     <>
         {/* (즐겨찾기 카드는 과목탭으로 이전 — src/screens/focus/FavoritesCard.js, 2026-07-19) */}
 
-        {/* 노이즈 */}
-        {(() => {
-          const activeSounds = app.settings.activeSounds ?? [];
-          const toggleSound = (id) => {
-            if (activeSounds.includes(id)) {
-              app.updateSettings({ activeSounds: activeSounds.filter(x => x !== id) });
-            } else if (activeSounds.length >= 3) {
-              app.showToastCustom('최대 3개까지 선택할 수 있어요', 'paengi');
-            } else {
-              app.updateSettings({ activeSounds: [...activeSounds, id] });
-            }
-          };
-          return (
-        <View style={[S.noiseCard, { backgroundColor: T.card, borderColor: T.border }]}>
-          <View style={{ marginBottom: 6 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                <Ionicons name="musical-notes-outline" size={14} color={T.sub} />
-                <Text style={[S.secTitle, { color: T.sub }]}>집중 사운드(백색소음)</Text>
-              </View>
-              <TouchableOpacity
-                style={[S.nb, { flex: 0, paddingHorizontal: 7, paddingVertical: 3, borderColor: activeSounds.length === 0 ? T.accent : T.border, backgroundColor: activeSounds.length === 0 ? T.accent : T.surface }]}
-                onPress={() => app.updateSettings({ activeSounds: [] })}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Ionicons name="volume-mute-outline" size={13} color={activeSounds.length === 0 ? 'white' : T.text} />
-                  <Text style={[S.nbT, { color: activeSounds.length === 0 ? 'white' : T.text }]}>끄기</Text>
-                </View>
-              </TouchableOpacity>
-            </View>
-            <Text style={{ fontSize: 11, color: T.sub, opacity: 0.7, marginBottom: activeSounds.length > 0 ? 6 : 8 }}>최대 3개 동시 선택 가능 — 믹스해보세요</Text>
-            {activeSounds.length > 0 && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <TouchableOpacity
-                  onPress={() => app.updateSettings({ soundVolume: Math.max(10, (app.settings.soundVolume ?? 70) - 10) })}
-                  style={{ padding: 4 }}>
-                  <Ionicons name="volume-low-outline" size={18} color={T.sub} />
-                </TouchableOpacity>
-                <View style={[S.volTrack, { backgroundColor: T.surface2 }]}>
-                  {[10,20,30,40,50,60,70,80,90,100].map(v => (
-                    <TouchableOpacity
-                      key={v}
-                      onPress={() => app.updateSettings({ soundVolume: v })}
-                      style={[S.volDot, { backgroundColor: v <= (app.settings.soundVolume ?? 70) ? T.accent : T.border }]}
-                    />
-                  ))}
-                </View>
-                <TouchableOpacity
-                  onPress={() => app.updateSettings({ soundVolume: Math.min(100, (app.settings.soundVolume ?? 70) + 10) })}
-                  style={{ padding: 4 }}>
-                  <Ionicons name="volume-high-outline" size={18} color={T.sub} />
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-          <View style={{ gap: 4 }}>
-            <View style={S.noiseRow}>
-              {[{ id: 'rain', icon: 'rainy-outline', t: '빗소리' }, { id: 'wave', icon: 'water-outline', t: '파도' }, { id: 'forest', icon: 'leaf-outline', t: '숲속' }, { id: 'fire', icon: 'flame-outline', t: '모닥불' }, { id: 'cafe', icon: 'cafe-outline', t: '카페' }].map(s => (
-                <TouchableOpacity key={s.id} style={[S.nb, { borderColor: activeSounds.includes(s.id) ? T.accent : T.border, backgroundColor: activeSounds.includes(s.id) ? T.accent : T.surface }]} onPress={() => toggleSound(s.id)}>
-                  <Ionicons name={s.icon} size={18} color={activeSounds.includes(s.id) ? 'white' : T.sub} />
-                  <Text style={[S.nbT, { color: activeSounds.includes(s.id) ? 'white' : T.text, marginTop: 1 }]} numberOfLines={1}>{s.t}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-            <View style={S.noiseRow}>
-              {[{ id: 'train', icon: 'train-outline', t: '기차' }, { id: 'library', icon: 'library-outline', t: '도서관' }, { id: 'clock', icon: 'time-outline', t: '시계' }, { id: 'space', icon: 'planet-outline', t: '우주' }, { id: 'writing', icon: 'pencil-outline', t: '필기' }].map(s => (
-                <TouchableOpacity key={s.id} style={[S.nb, { borderColor: activeSounds.includes(s.id) ? T.accent : T.border, backgroundColor: activeSounds.includes(s.id) ? T.accent : T.surface }]} onPress={() => toggleSound(s.id)}>
-                  <Ionicons name={s.icon} size={18} color={activeSounds.includes(s.id) ? 'white' : T.sub} />
-                  <Text style={[S.nbT, { color: activeSounds.includes(s.id) ? 'white' : T.text, marginTop: 1 }]} numberOfLines={1}>{s.t}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-        </View>
-          );
-        })()}
+        <FocusSoundCard app={app} T={T} />
 
         {/* 타임어택 / 커스텀 */}
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 4, marginBottom: 8 }}>
@@ -1112,6 +1062,7 @@ export default function FocusScreen() {
   return (
     <KeyboardAvoidingView style={[S.container, { backgroundColor: T.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={56}>
 
+      {!landscapeTimerOpen && renderRoomStatus()}
       {/* ═══ 타이머 고정 영역: 기본 / 전체 / 미니 ═══ */}
       {nonLapActive.length > 0 && timerViewMode === 'mini' && !isLandscape && (
         <View style={[{ borderBottomWidth: 1, borderBottomColor: T.border, backgroundColor: T.card }, isTablet && { maxWidth: contentMaxW, width: '100%', alignSelf: 'center' }]}>
@@ -1269,8 +1220,9 @@ export default function FocusScreen() {
 
 
       {/* ── 가로모드 전체화면 링 타이머 Modal ── */}
-      <Modal visible={isLandscape && timerViewMode === 'full' && nonLapActive.length > 0} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setTimerViewMode('default')}>
+      <Modal visible={landscapeTimerOpen} onDismiss={onTimerDismiss} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setTimerViewMode('default')}>
         <View style={{ flex: 1, backgroundColor: T.bg }}>
+          {renderRoomStatus()}
           {nonLapActive.length > 0 && renderFullTimer(nonLapActive[0])}
         </View>
       </Modal>

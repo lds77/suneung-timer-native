@@ -6,18 +6,12 @@ import * as Brightness from 'expo-brightness';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 
-const SOUND_FILES = {
-  rain:    require('../../assets/sounds/rain.mp3'),
-  cafe:    require('../../assets/sounds/cafe.mp3'),
-  fire:    require('../../assets/sounds/fire.mp3'),
-  wave:    require('../../assets/sounds/wave.mp3'),
-  forest:  require('../../assets/sounds/forest.mp3'),
-  train:   require('../../assets/sounds/train.mp3'),
-  library: require('../../assets/sounds/Library.mp3'),
-  clock:   require('../../assets/sounds/clock.mp3'),
-  space:   require('../../assets/sounds/space.mp3'),
-  writing: require('../../assets/sounds/writing.mp3'),
-};
+import useLoungeSeats from './useLoungeSeats';
+import useBlockedRoomMembers from './useBlockedRoomMembers';
+import { workKey } from '../utils/loungeOverlap';
+import { readRoomStatus, subscribeRoomConnection, subscribeRoomLayout } from '../utils/studyRoom';
+import { DEFAULT_MIX, migrateSoundSettings } from '../constants/focusMixes';
+import { createFocusMixPlayer } from '../utils/focusMixPlayer';
 import { saveSettings, loadSettings, saveSubjects, loadSubjects, saveSessions, loadSessions, saveDDays, loadDDays, saveTodos, loadTodos, saveTodoLog, loadTodoLog, saveCountupFavs, loadCountupFavs, saveFavs, loadFavs, saveWeeklySchedule, loadWeeklySchedule, saveTimerSnapshot, loadTimerSnapshot, clearTimerSnapshot, consumeWidgetTodoDirty, saveReviewNotes, loadReviewNotes } from '../utils/storage';
 import { getToday, getYesterday, toDateStr, getWeekStartStr, generateId, formatDuration } from '../utils/format';
 import { isTodayVisible, applyReorder, applyDailyTodoReset, sweepOrphanExamTodos, editTodoInPlace, normalizeSubtasks, toggleTodoSubtask } from '../utils/todoUtils';
@@ -31,9 +25,9 @@ import { syncOngoingNotif } from '../utils/ongoingNotif';
 import { pinScreen, unpinScreen, isScreenPinned, scheduleLockAlarm, cancelLockAlarm, scheduleWidgetRefresh, cancelWidgetRefresh, isScreenOff, awayMsSinceScreenOn, screenWentOffAround, screenStateSupported, armAwayWatch, disarmAwayWatch, isInCall, msSinceCall } from '../utils/screenPin';
 import { isRealAwayAfterScreenOn, awayMinMs, IOS_AWAY_NOTIF_DELAY_SEC, ANDROID_AWAY_NOTIF_DELAY_SEC, AWAY_NOW_ID, AWAY_NOTIF_IDS, wasIdleBeforeBackground, awayMsAfterCall, awayMsAfterBreak, iosAwayBeforeLockMs } from '../utils/focusAway';
 import { setShield, shieldSupported, setLockWatch, consumeScreenLock, lockDetectSupported, callDetectSupported, isInCallIOS, msSinceCallIOS, consumeCallHeldIOS } from '../utils/focusShield';
-import { realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, breakEndsAtMs } from '../utils/timerCore';
+import { inStudyBreak, realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, breakEndsAtMs } from '../utils/timerCore';
 import { syncPresence as syncStudyRoomPresence, forcePresenceResync, heartbeatPresence, subscribeRoomStatus as subscribeStudyRoomStatus, subscribeFocusSession as subscribeStudyFocusSession, subscribeMyCheers as subscribeStudyMyCheers, reconcileMembership as reconcileStudyRoomMembership, getMyUid as getMyStudyRoomUid, getCachedRoomId as getCachedStudyRoomId, saveMyEnded as saveStudyEnded, loadMyEnded as loadStudyEnded } from '../utils/studyRoom';
-import { buildPresence as buildStudyPresence, todayStudySec as studyRoomTodaySec, trackPresence as trackStudyPresence, EMPTY_PRESENCE_TRACK as EMPTY_STUDY_PRESENCE_TRACK, displayStatus as studyRoomDisplayStatus, focusSessionView as studyFocusSessionView, cheerView as studyCheerView, isLoungeCode as isStudyLoungeCode } from '../utils/studyRoomCore';
+import { buildPresence as buildStudyPresence, todayStudySec as studyRoomTodaySec, trackPresence as trackStudyPresence, EMPTY_PRESENCE_TRACK as EMPTY_STUDY_PRESENCE_TRACK, focusSessionView as studyFocusSessionView, cheerView as studyCheerView, isLoungeCode as isStudyLoungeCode } from '../utils/studyRoomCore';
 import { getRandomMessage } from '../constants/characters';
 import { spanMinutes } from '../screens/planner/helpers';
 import { enqueueResult, nextPendingResult, resultSessionId, updatePendingResult, sequenceResultData } from '../utils/pendingResults';
@@ -93,7 +87,7 @@ const RESULT_MODAL_MIN_SEC = 300;
 
 const DEFAULT_SETTINGS = {
   mainCharacter: 'toru', dailyGoalMin: 360, pomodoroWorkMin: 25, pomodoroBreakMin: 5,
-  activeSounds: [], soundVolume: 70, darkMode: false, notifEnabled: true,
+  focusMixId: DEFAULT_MIX.id, soundVolume: 70, darkMode: false, notifEnabled: true,
   timerOngoingNotif: true, // 안드: 타이머 실행 중 상단바/잠금화면 상시 알림 (iOS Live Activity 대응물)
   appBlockEnabled: false, // iOS 울트라모드 앱 차단 (Screen Time) — 설정탭에서 켬
   // 'normal' | 'focus' | 'exam' (🔥모드 공부 모드) — 타이머 시작 팝업의 기본 선택값이자 마지막 선택.
@@ -178,6 +172,11 @@ export function AppProvider({ children }) {
   // ═══ 타이머 ═══
   const [timers, setTimers] = useState([]);
   const timersRef = useRef([]); timersRef.current = timers;
+  const lounge = useLoungeSeats(timersRef);
+  // ★기록한 뒤에 확인된 함께한 시간은 그 세션을 올리기만 한다 (2026-12-02 아스트라 검증 P2-1).
+  //   아이폰은 잠금에서 깨면 타이머 완료가 방 상태보다 먼저 처리돼, 그 판이 늘 0초로 남았다. 줄이지는 않는다
+  lounge.lateRef.current = (sessionId, sec) => setSessions(prev => prev.map(s =>
+    s.id === sessionId && sec > (s.loungeTogetherSec || 0) ? { ...s, loungeTogetherSec: Math.min(s.durationSec || sec, sec) } : s));
 
   // 완료 결과 모달 데이터 (null이면 모달 숨김)
   // { timerId, label, totalSec, result, seqSummary? }
@@ -211,7 +210,8 @@ export function AppProvider({ children }) {
   // StudyRoomScreen이 소비(입장 제안)한 뒤 클리어. 클립보드 감지와 같은 joinByCode 경로 사용
   const [pendingStudyRoomCode, setPendingStudyRoomCode] = useState(null);
   // '우리 방 N명 집중 중' — 나 말고 방에서 지금 공부 중인 인원 (집중 화면/잠금 오버레이 표시용)
-  const [roomStudyingCount, setRoomStudyingCount] = useState(0);
+  const [roomSeatsSnapshot, setRoomSeatsSnapshot] = useState(null);
+  const blockedRoomMembers = useBlockedRoomMembers();
   // 집중탭 pill 등에서 '스터디룸 바로 열기' 요청 (타임스탬프 — StatsScreen이 감지해 모달 오픈)
   const [openStudyRoomAt, setOpenStudyRoomAt] = useState(0);
   // 방에서 '다같이 집중' 세션이 진행 중인지 (방 화면 밖에서도 인지 — pill 문구 확장)
@@ -331,7 +331,9 @@ export function AppProvider({ children }) {
       cancelTimerNotif(t.id);
       const result = calcResult(t, t.elapsedSec, { seqPartial: true });
       // 휴식 페이즈 중 종료는 기록하지 않는다 (불변식 5 — 직전 work는 seqFlip이 이미 기록)
-      if (t.seqPhase === 'work' && t.elapsedSec >= 300) {
+      // ★사용자가 넣은 「쉬는시간」 항목(isBreak)도 휴식이다 — 페이즈는 work라 6분째 종료가 6분 공부로 기록됐다
+      //   (2026-12-02 아스트라 검증). 완주 경로(seqFlip)는 이미 isBreak를 본다
+      if (!inStudyBreak(t) && t.elapsedSec >= 300) {
         const mode = focusModeRef.current || 'screen_off';
         const ufState = ultraRef.current;
         const sessId = recordSessionInternal({ subjectId: t.subjectId, label: t.label, startedAt: t.startedAt, durationSec: t.elapsedSec, mode: 'countdown', pauseCount: t.pauseCount, focusMode: mode, exitCount: mode === 'screen_on' ? (ufState.exitCount || 0) : 0, timerType: 'countdown', completionRatio: Math.min(1, t.elapsedSec / Math.max(1, t.totalSec)), dedupeKey: `complete|${t.id}|${t.startedAt}` });
@@ -981,7 +983,7 @@ export function AppProvider({ children }) {
             todaySec: studyRoomTodaySec(sessionsRef.current, todayStr2), today: todayStr2,
             focusMode: focusModeRef.current,
             ultraFocusLevel: settingsRef.current?.ultraFocusLevel || 'normal',
-          }));
+          }), activeT);
         }
       }
     });
@@ -1254,7 +1256,7 @@ export function AppProvider({ children }) {
     }
     // 뽀모도로/연속모드 휴식 페이즈 중 종료(그만하기 등) → 휴식 시간을 공부로 기록하지 않음
     //   (이전 work 페이즈는 pomoFlip/seqFlip이 이미 세션으로 기록함)
-    const inBreakPhase = (t.type === 'pomodoro' && t.pomoPhase !== 'work') || (t.type === 'sequence' && t.seqPhase !== 'work');
+    const inBreakPhase = inStudyBreak(t);
     if (t.type !== 'lap' && !inBreakPhase && (t.elapsedSec >= 300 || ((t.planId || t.todoId) && t.elapsedSec >= 30))) {
       const exitCnt = mode === 'screen_on' ? (ufState.exitCount || 0) : 0;
       // 카운트다운: 중도 종료(그만하기 등)도 이 경로로 올 수 있으므로 실제 경과 시간만 기록
@@ -1999,7 +2001,15 @@ export function AppProvider({ children }) {
         scheduleCapNotif(t);
       }
     }
-    setTimers(prev => prev.map(t => t.id === id && t.status === 'paused' ? { ...t, status: 'running', resumedAt: Date.now(), elapsedSecAtResume: t.elapsedSec } : t));
+    // ★리셋된(한 번도 안 돈) 타이머를 시작하면 시작 시각을 새로 찍는다 (2026-12-02 아스트라 검증).
+    //   리셋은 pomoSet·seqIndex만 0으로 돌리고 startedAt을 남겨, 다시 완주한 세트가 앞 실행과 같은 dedupeKey
+    //   (pomo|id|startedAt|0)를 받아 「이미 기록됨」으로 버려졌다 — 50분 공부가 25분 한 건으로 남았다(불변식 3).
+    //   새 시각은 불변식 4(세션 날짜 = 시작일)에도 맞다. 일시정지했다 재개한 타이머는 resumedAt이 있어 그대로다
+    const now = Date.now();
+    setTimers(prev => prev.map(t => t.id === id && t.status === 'paused' ? {
+      ...t, status: 'running', resumedAt: now, elapsedSecAtResume: t.elapsedSec,
+      ...(t.resumedAt == null && !t.elapsedSec ? { startedAt: now } : {}),
+    } : t));
   }, []);
 
   // 결과 모달이 뜨지 않는 종료(5분 미만·휴식 페이즈)에는 아무 피드백도 없었다 (2026-08-04 제보).
@@ -2010,7 +2020,7 @@ export function AppProvider({ children }) {
   //   같거나 크므로, '미기록' 안내가 실제로는 기록된 세션에 뜨는 일은 없다
   const stopFeedbackToast = (t) => {
     if (!t || t.type === 'lap' || t.status === 'completed') return;
-    const inBreak = (t.type === 'pomodoro' && t.pomoPhase !== 'work') || (t.type === 'sequence' && t.seqPhase !== 'work');
+    const inBreak = inStudyBreak(t);
     if (inBreak) { showToastCustom('휴식을 끝냈어요 · 휴식 시간은 기록하지 않아요', 'toru'); return; }
     const el = wallElapsedSec(t, Date.now());
     const minRec = (t.planId || t.todoId) ? 30 : 300; // 불변식 7
@@ -2024,7 +2034,7 @@ export function AppProvider({ children }) {
     setTimers(prev => prev.map(t => {
       if (t.id !== id) return t;
       // 휴식 페이즈 중 중지 → 휴식 시간을 공부 세션으로 기록하지 않음 (work 페이즈는 flip 시 이미 기록됨)
-      const inBreakPhase = (t.type === 'pomodoro' && t.pomoPhase !== 'work') || (t.type === 'sequence' && t.seqPhase !== 'work');
+      const inBreakPhase = inStudyBreak(t);
       if (t.type !== 'lap' && !inBreakPhase && (t.elapsedSec >= 300 || ((t.planId || t.todoId) && t.elapsedSec >= 30)) && t.status !== 'completed') {
         const mode = focusModeRef.current || 'screen_off';
         const ufState = ultraRef.current;
@@ -2075,7 +2085,7 @@ export function AppProvider({ children }) {
     cancelTimerNotif(id); // 예약 알림 취소
     setTimers(prev => {
       const t = prev.find(timer => timer.id === id);
-      const inBreakPhase = t && ((t.type === 'pomodoro' && t.pomoPhase !== 'work') || (t.type === 'sequence' && t.seqPhase !== 'work'));
+      const inBreakPhase = t && (inStudyBreak(t));
       if (t && !inBreakPhase && (t.status === 'running' || t.status === 'paused') && t.elapsedSec >= 300) {
         const mode = focusModeRef.current || 'screen_off';
         const ufState = ultraRef.current;
@@ -2109,76 +2119,6 @@ export function AppProvider({ children }) {
     }));
   }, []);
 
-  // ═══ 집중 사운드 ═══
-  const soundRefsMap = useRef({}); // { [id]: AudioPlayer (expo-audio) }
-
-  const stopAllSounds = async () => {
-    const entries = Object.entries(soundRefsMap.current);
-    soundRefsMap.current = {};
-    for (const [, s] of entries) {
-      try { s.pause(); } catch {}
-      try { s.remove(); } catch {}
-    }
-  };
-
-  // 녹음 중 집중 사운드 잠시 멈추기 (오답노트 음성 메모).
-  // iOS는 녹음을 시작하면 오디오 세션 카테고리가 바뀌어 재생이 죽거나 녹음에 백색소음이
-  // 섞여 들어간다. settings.activeSounds는 건드리지 않는다 — 사용자의 선택을 지워버리면
-  // 녹음이 끝난 뒤 되돌릴 수가 없다(저장까지 되어 영구 손실)
-  const suspendSounds = useCallback(() => {
-    Object.values(soundRefsMap.current).forEach(s => { try { s.pause(); } catch {} });
-  }, []);
-  const resumeSounds = useCallback(() => {
-    Object.values(soundRefsMap.current).forEach(s => { try { s.play(); } catch {} });
-  }, []);
-
-  // activeSounds 변경 시 — 추가/제거 diff 처리
-  useEffect(() => {
-    if (loading) return;
-    const activeSounds = settings.activeSounds ?? [];
-    const currentIds = Object.keys(soundRefsMap.current);
-
-    const toRemove = currentIds.filter(id => !activeSounds.includes(id));
-    for (const id of toRemove) {
-      const s = soundRefsMap.current[id];
-      delete soundRefsMap.current[id];
-      if (s) { try { s.pause(); } catch {} try { s.remove(); } catch {} }
-    }
-
-    const toAdd = activeSounds.filter(id => !currentIds.includes(id) && SOUND_FILES[id]);
-    if (toAdd.length === 0) return;
-
-    let cancelled = false;
-    const loadNew = async () => {
-      await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true });
-      for (const id of toAdd) {
-        if (cancelled) break;
-        try {
-          const player = createAudioPlayer(SOUND_FILES[id]);
-          player.loop = true;
-          player.volume = (settings.soundVolume ?? 70) / 100;
-          if (cancelled) { try { player.remove(); } catch {} break; }
-          soundRefsMap.current[id] = player;
-          player.play();
-        } catch {}
-      }
-    };
-    loadNew();
-    return () => { cancelled = true; };
-  }, [settings.activeSounds, loading]);
-
-  // 볼륨 변경 시 (사운드 교체 없이 볼륨만)
-  useEffect(() => {
-    if (loading) return;
-    const vol = (settings.soundVolume ?? 70) / 100;
-    Object.values(soundRefsMap.current).forEach(s => { try { s.volume = vol; } catch {} });
-  }, [settings.soundVolume, loading]);
-
-  // 앱 종료 시 정리
-  useEffect(() => {
-    return () => { stopAllSounds(); };
-  }, []);
-
   // 토스트
   const [toast, setToast] = useState({ visible: false, message: '', char: 'toru' });
   const toastRef = useRef(null);
@@ -2193,6 +2133,20 @@ export function AppProvider({ children }) {
     toastRef.current = setTimeout(() => setToast(p => ({ ...p, visible: false })), 3000);
   }, []);
 
+  const [focusSoundPlaying, setFocusSoundPlaying] = useState(false);
+  const soundPlayer = useMemo(() => createFocusMixPlayer({
+    prepare: () => setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true }),
+    open: source => createAudioPlayer(source),
+    onPlaying: setFocusSoundPlaying,
+    onError: () => showToastCustom('소리를 재생하지 못했어요. 다시 눌러 주세요.'),
+  }), [showToastCustom]);
+  useLayoutEffect(() => { soundPlayer.setVolume(settings.soundVolume); }, [soundPlayer, settings.soundVolume]);
+  useEffect(() => () => soundPlayer.dispose(), [soundPlayer]);
+  const playFocusMix = useCallback(mix => {
+    setSettings(prev => prev.focusMixId === mix.id ? prev : { ...prev, focusMixId: mix.id });
+    soundPlayer.play(mix);
+  }, [soundPlayer]);
+
   // 초기 로드
   useEffect(() => {
     (async () => {
@@ -2202,6 +2156,7 @@ export function AppProvider({ children }) {
       await Notifications.requestPermissionsAsync({
         ios: { allowAlert: true, allowBadge: false, allowSound: true },
       });
+      await lounge.hydrate();
       let [s, subj, sess, dd, td, cuf, fv, tl, rn] = await Promise.all([loadSettings(), loadSubjects(), loadSessions(), loadDDays(), loadTodos(), loadCountupFavs(), loadFavs(), loadTodoLog(), loadReviewNotes()]);
       // 형태 방어: 손상된 저장값(비배열 등)이 있으면 그 키만 무시 — .filter/.map 크래시로 앱이 먹통되는 것 방지
       if (s && (typeof s !== 'object' || Array.isArray(s))) s = null;
@@ -2229,11 +2184,7 @@ export function AppProvider({ children }) {
         }
         // schoolLevel 마이그레이션: 'elementary' → 'elementary_upper'
         if (s.schoolLevel === 'elementary') s.schoolLevel = 'elementary_upper';
-        // soundId → activeSounds 마이그레이션
-        if (!Array.isArray(s.activeSounds)) {
-          s.activeSounds = (s.soundId && s.soundId !== 'none') ? [s.soundId] : [];
-        }
-        delete s.soundId;
+        s = migrateSoundSettings(s);
         // 할일 시험 탭 기본 라벨 개명: 시험대비 → D-Day (구 기본값 그대로인 경우만 — 직접 바꾼 사용자는 유지)
         if (s.todoLabelExam === '시험대비') s.todoLabelExam = 'D-Day';
         setSettings({ ...DEFAULT_SETTINGS, ...s });
@@ -2493,7 +2444,7 @@ export function AppProvider({ children }) {
       focusMode: focusModeRef.current,
       ultraFocusLevel: settingsRef.current?.ultraFocusLevel || 'normal',
       endedAt: track.endedAt, endedMode: track.endedMode,
-    }));
+    }), active);
   }, [noteStudyPresence]);
   useEffect(() => {
     // 스터디룸을 꺼 둔 동안 끝난 공부를 다시 켰을 때 '방금 멈춤'으로 뒤늦게 잡지 않는다 (아스트라 W-03)
@@ -2521,23 +2472,31 @@ export function AppProvider({ children }) {
   // '우리 방 N명 집중 중' 구독 — 방 화면을 닫아도 방의 집중 인원을 집중탭/잠금 오버레이에 표시.
   // 켠 유저만 리스너 1개. 스테일(60분 신뢰창) 판정이 시간에 따라 바뀌므로 30초마다 재계산.
   useEffect(() => {
-    if (loading || !settings.studyRoomEnabled) { setRoomStudyingCount(0); setRoomFocusActive(false); return; }
+    if (loading || !settings.studyRoomEnabled) { setRoomSeatsSnapshot(null); setRoomFocusActive(false); return; }
     let unsub = null;
     let unsubFs = null;    // 다같이 집중 세션 (방 밖 인지)
     let unsubCheer = null; // 내가 받은 응원 (토스트)
+    let disconnect = null;
+    let connected = false;
+    let snapshotVersion = 0;
+    let unsubLayout = null;
+    let layout = null;
+    let haveSnapshot = false;
+    let readSnapshot = null;   // 지금 방의 상태 한 번 읽기 (trySubscribe가 만든다)
+    let readingVersion = -1;   // 그 읽기가 날아가 있는 상태 버전 — 같은 버전은 겹쳐 보내지 않는다
+    let statusDenied = false;  // 상태 구독이 권한 거부로 끝났다 — 다시 읽어도 실패하므로 재시도하지 않는다
     let lastStatus = null;
     let lastFs = null;
     let alive = true;
     const recompute = () => {
       const myUid = getMyStudyRoomUid();
       const now = Date.now();
-      const today = getToday();
-      let n = 0;
-      Object.entries(lastStatus || {}).forEach(([uid, st]) => {
-        if (uid === myUid) return; // 나는 제외 — '나 말고 함께 집중 중인 사람'
-        if (studyRoomDisplayStatus(st, { nowMs: now, today }).studying) n += 1;
-      });
-      if (alive) setRoomStudyingCount(n);
+      if (!alive) return;
+      if (connected && haveSnapshot && layout && subRoomId === getCachedStudyRoomId() && myUid) {
+        const roomId = subRoomId, status = lastStatus, currentLayout = layout;
+        setRoomSeatsSnapshot(prev => prev?.roomId === roomId && prev.status === status && prev.layout === currentLayout && prev.uid === myUid
+          ? prev : { roomId, uid: myUid, status, layout: currentLayout });
+      } else setRoomSeatsSnapshot(null);
       // 진행 중 판정은 시간이 지나면 스스로 바뀌므로 15초 재계산에 함께 태운다
       // (pill은 '진행 중' 정적 표기 — 남은 시간 라이브 카운트는 방 화면 몫, 초당 리렌더 회피)
       if (alive) setRoomFocusActive(!!studyFocusSessionView(lastFs, now).active);
@@ -2555,7 +2514,45 @@ export function AppProvider({ children }) {
       // 앱을 켠 것이 곧 생존 신호다. 복귀 직후에도 내 상태가 바로 보이게 한 번 보낸다
       sendStudyPresence();
       subRoomId = roomId;
-      unsub = subscribeStudyRoomStatus(roomId, (status) => { lastStatus = status; recompute(); });
+      const publicRoom = isStudyLoungeCode(roomId);
+      unsubLayout = subscribeRoomLayout(roomId, next => {
+        if (!alive || roomId !== getCachedStudyRoomId()) return;
+        layout = next; recompute();
+      });
+      // 재연결 뒤 방 상태를 한 번 읽는다. ★실패해도 15초 점검이 다시 부른다(아래 setInterval) —
+      //   재연결 뒤 데이터가 그대로면 onValue가 다시 안 불려, 한 번 실패로 미니 좌석이 「자리 확인 중」에 머물렀다(2026-12-02 검토)
+      // ★같은 상태 버전의 읽기는 한 번만 — 응답이 늦으면 15초마다 겹쳐 쌓이고, 같은 버전끼리 늦게 온 옛 응답이
+      //   새 응답을 덮었다(아스트라 검증). 새 버전(재연결·상태 변화)이면 다시 읽고, 옛 버전 응답은 아래 비교가 버린다
+      readSnapshot = () => {
+        const version = snapshotVersion;
+        if (readingVersion === version) return;
+        readingVersion = version;
+        readRoomStatus(roomId).then(status => {
+          if (!alive || !connected || version !== snapshotVersion || roomId !== getCachedStudyRoomId()) return;
+          haveSnapshot = true; lastStatus = status;
+          if (publicRoom) lounge.receive(roomId, status);
+          recompute();
+        }).catch(() => {}).finally(() => { if (readingVersion === version) readingVersion = -1; });
+      };
+      disconnect = subscribeRoomConnection(online => {
+        if (!alive || roomId !== getCachedStudyRoomId()) return;
+        ++snapshotVersion;
+        connected = online; haveSnapshot = false;
+        recompute();
+        if (!online) {
+          if (publicRoom) lounge.receive(roomId, null, false);
+          return;
+        }
+        readSnapshot();
+      });
+      unsub = subscribeStudyRoomStatus(roomId, (status, allowed) => {
+        if (!alive || roomId !== getCachedStudyRoomId()) return;
+        snapshotVersion++;
+        statusDenied = !allowed;
+        lastStatus = status; haveSnapshot = allowed;
+        if (publicRoom && (connected || !allowed)) lounge.receive(allowed ? roomId : null, status);
+        recompute();
+      });
       // 다같이 집중 — 방 밖에서도 인지 (라운지는 B 자체가 미노출이라 구독하지 않음)
       if (!isStudyLoungeCode(roomId)) {
         unsubFs = subscribeStudyFocusSession(roomId, (fs) => {
@@ -2589,6 +2586,10 @@ export function AppProvider({ children }) {
       });
     };
     const dropSubs = () => {
+      unsubLayout?.(); unsubLayout = null; layout = null;
+      disconnect?.(); disconnect = null;
+      connected = false; haveSnapshot = false; readSnapshot = null; statusDenied = false; readingVersion = -1;
+      lounge.receive(null);
       if (unsub) { unsub(); unsub = null; }
       if (unsubFs) { unsubFs(); unsubFs = null; }
       if (unsubCheer) { unsubCheer(); unsubCheer = null; }
@@ -2606,10 +2607,14 @@ export function AppProvider({ children }) {
         lastFsToastRef.current = 0;
         recompute();
       }
-      if (unsub) recompute(); else trySubscribe();
+      if (unsub) {
+        recompute();
+        if (connected && haveSnapshot && isStudyLoungeCode(subRoomId)) lounge.sample();
+        else if (connected && !haveSnapshot && !statusDenied) readSnapshot?.(); // 재연결 뒤 읽기가 실패했으면 다시
+      } else trySubscribe();
     }, 15 * 1000);
     return () => { alive = false; clearInterval(iv); dropSubs(); };
-  }, [settings.studyRoomEnabled, loading, showToastCustom, sendStudyPresence]);
+  }, [settings.studyRoomEnabled, loading, showToastCustom, sendStudyPresence, lounge.membership, lounge.sample, lounge.receive]);
 
   // 타이머 스냅샷 자동 저장 (앱 강제종료 대비) — 스로틀 방식 (5초마다 최대 1회)
   // 디바운스는 1초 틱마다 리셋되어 영원히 실행되지 않으므로 스로틀을 사용
@@ -2742,6 +2747,14 @@ export function AppProvider({ children }) {
       schoolLevel: settingsRef.current?.schoolLevel || 'high',
       ultraFocusLevel: ultraLevel,
     });
+    const timer = timersRef.current.find(t => dedupeKey === ['complete', t.id, t.startedAt].join('|'));
+    const key = (timer && workKey(timer)) || dedupeKey;
+    const together = lounge.ledger.seconds(key, durationSec, Date.now());
+    if (together > 0 || (lounge.ledger.participated(key) && isStudyLoungeCode(getCachedStudyRoomId()))) {
+      newSess.loungeTogetherSec = together;
+    }
+    // 보지 못한 구간(화면 잠금)은 방 상태가 뒤늦게 와서 확인될 수 있다 — 그때 이 세션을 올린다(lounge.lateRef)
+    lounge.recorded(key, newSess.id, durationSec);
     setSessions(prev => [...prev, newSess]);
     if (subjectId) setSubjects(prev => prev.map(s => s.id === subjectId ? { ...s, totalElapsedSec: (s.totalElapsedSec || 0) + durationSec } : s));
     updateStreak();
@@ -3141,7 +3154,11 @@ export function AppProvider({ children }) {
     const [s, subj, sess, dd, td, cuf, fv] = await Promise.all([
       loadSettings(), loadSubjects(), loadSessions(), loadDDays(), loadTodos(), loadCountupFavs(), loadFavs(),
     ]);
-    if (s) setSettings({ ...DEFAULT_SETTINGS, ...s });
+    lounge.reset();
+    if (s) {
+      soundPlayer.pause();
+      setSettings({ ...DEFAULT_SETTINGS, ...migrateSoundSettings(s) });
+    }
     if (subj) setSubjects(subj);
     if (sess) {
       sessionDedupeRef.current.clear();
@@ -3159,7 +3176,7 @@ export function AppProvider({ children }) {
     if (ws) setWeeklySchedule(ws);
     const rn = await loadReviewNotes();
     if (Array.isArray(rn)) setReviewNotes(rn);
-  }, []);
+  }, [soundPlayer]);
 
   return (
     <AppContext.Provider value={{
@@ -3177,11 +3194,14 @@ export function AppProvider({ children }) {
       showExactAlarmModal, dismissExactAlarmModal: () => setShowExactAlarmModal(false),
       pendingReportTab, clearPendingReportTab: () => setPendingReportTab(null),
       pendingStudyRoomCode, setPendingStudyRoomCode,
-      roomStudyingCount, roomFocusActive,
+      roomFocusActive, blockedRoomMembers,
+      roomSeatsSnapshot: roomSeatsSnapshot?.roomId === lounge.membership ? roomSeatsSnapshot : null,
+      myStudyRoom: lounge.membership, loungeSeats: lounge.seats,
       openStudyRoomAt, requestOpenStudyRoom: () => setOpenStudyRoomAt(Date.now()),
       clearOpenStudyRoom: () => setOpenStudyRoomAt(0),
       toast, showToast, showToastCustom,
-      suspendSounds, resumeSounds,   // 오답노트 녹음 중 집중 사운드 일시정지
+      focusSoundPlaying, playFocusMix, pauseFocusMix: soundPlayer.pause,
+      suspendSounds: soundPlayer.suspend, resumeSounds: soundPlayer.resume,   // 오답노트 녹음 중 집중 사운드 일시정지
       focusMode, activateScreenOnMode, activateScreenOffMode, deactivateFocusMode,
       applyFocusBrightness, restoreBrightness, notifyScreenLocked,
       screenLocked, setScreenLocked, noteUserTouch,

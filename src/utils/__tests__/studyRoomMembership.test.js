@@ -89,6 +89,12 @@ jest.mock('firebase/database', () => ({
     const value = mockRead(path);
     return { exists: () => value != null, val: () => value ?? null };
   },
+  runTransaction: async ({ path }, transform) => {
+    if (mockDb.beforeClaim) { mockDb.beforeClaim(); mockDb.beforeClaim = null; }
+    const value = transform(mockRead(path) ?? null);
+    if (value !== undefined) mockCommit([[path, value]]);
+    return { committed: value !== undefined, snapshot: { val: () => mockRead(path) ?? null } };
+  },
   set: async ({ path }, value) => mockCommit([[path, value]]),
   remove: async ({ path }) => mockCommit([[path, null]]),
   update: async ({ path }, patch) => mockCommit(Object.entries(patch).map(
@@ -242,4 +248,22 @@ describe('subscribeRoom', () => {
     const data = await firstEmit('STUDY2');
     expect(data.status.mate.state).toBe('studying');
   });
+});
+
+test('timer entry leaves a private room intact', async () => {
+  mockDb.tree.users.kid.roomId = 'ABCDEF';
+  await expect(api.joinLoungeFromTimer()).resolves.toMatchObject({ hasRoom: true });
+  expect(mockDb.writes).toEqual([]);
+});
+test('timer entry seats a roomless member', async () => {
+  delete mockDb.tree.users.kid.roomId;
+  await expect(api.joinLoungeFromTimer()).resolves.toMatchObject({ ok: true, roomId: 'STUDY2' });
+  expect(mockRead('rooms/STUDY2/members/kid').nickname).toBe('아이');
+});
+test('a concurrent private room selection wins over timer entry', async () => {
+  delete mockDb.tree.users.kid.roomId;
+  mockDb.beforeClaim = () => { mockDb.tree.users.kid.roomId = 'ABCDEF'; };
+  await expect(api.joinLoungeFromTimer()).resolves.toMatchObject({ hasRoom: true });
+  expect(mockRead('users/kid/roomId')).toBe('ABCDEF');
+  expect(mockRead('rooms/STUDY2/members/kid')).toBeUndefined();
 });

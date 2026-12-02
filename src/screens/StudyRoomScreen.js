@@ -7,9 +7,10 @@ import {
   StyleSheet, Share, ActivityIndicator, KeyboardAvoidingView, Platform, Vibration,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { seatAppearance, warmOutline, alphaHex, WARM_FILL_ALPHA, WARM_BORDER_ALPHA } from '../utils/roomSeatAppearance';
 import { useApp } from '../hooks/useAppState';
 import { getTheme } from '../constants/colors';
+import StudySeatDesk, { DeskTop } from '../components/StudySeatDesk';
 import CharacterAvatar from '../components/CharacterAvatar';
 import Toast from '../components/Toast';
 import { getToday, formatShort } from '../utils/format';
@@ -26,17 +27,12 @@ import {
   startFocusSession, clearFocusSession, reportMember, sendCheer,
 } from '../utils/studyRoom';
 
-const BLOCKED_KEY = '@yeolgong/studyRoomBlocked'; // 숨긴 사용자 uid 목록 (로컬 전용)
 
 // ── 온기·책 더미 (2026-11-11 사용자 결정) ──
 // 온기: 방금 전까지 공부하고 간 자리를 그 사람이 공부하던 모드 색으로 옅게 — 30분 동안 점점 옅어지다 사라진다(warmLevel).
 //   ★주황 한 색이던 것을 바꿨다 (2026-11-11 사용자: 집중·울트라와 비슷해 헷갈린다). 자리가 '식어 가는' 모양이다.
 //   공부 중은 모드 색 테두리·모드 이름·흐르는 시간, 식어 가는 자리는 옅은 점선·바탕과 「방금 전」으로 구분
-const STUDY_FILL_ALPHA = 0.16; // 세 모드 공부 중 배경을 가볍게. 종료 직후 온기(6%)보다는 선명하게 유지
-const WARM_BORDER_ALPHA = 0.30; // 공부 중 실선보다 옅은 점선도 배경과 함께 식는다
-const WARM_FILL_ALPHA = 0.06; // 종료 직후에도 마지막 모드가 보이되, 30분 동안 옅어진다
 const WARM_LEGEND_MODE = 'book'; // 범례 견본은 기본 모드 색
-const alphaHex = (a) => Math.round(Math.min(1, Math.max(0, a)) * 255).toString(16).padStart(2, '0');
 // 책 더미: 오늘 공부한 양을 숫자 대신 책 1~3권으로. 별은 평점(30분 = '별 하나짜리')으로 읽혀서 쌓이는 그림을 골랐다.
 //   빈 책은 그리지 않는다 — '덜 채웠다'로 보인다. 나도 남과 똑같이 보인다(정확한 기록은 통계)
 // ★책으로 보이게 하는 단서 (2026-11-11 사용자 「막대바 같고 책이라고 잘 안 느껴진다」):
@@ -108,7 +104,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
   const [roomTheme, setRoomTheme] = useState('cafe'); // 방 생성 시 테마 (카페/독서실/교실)
   const [codeInput, setCodeInput] = useState('');
   const [customMin, setCustomMin] = useState(''); // 다같이 집중 직접 시간 입력
-  const [blockedUids, setBlockedUids] = useState([]); // 숨긴 사용자 (로컬 차단 — H 최소 안전)
+  const blockedUids = app.blockedRoomMembers.uids || [];
   const [showRoster, setShowRoster] = useState(false); // '오늘 이 방' 리스트 펼침
   const [editing, setEditing] = useState(false);       // 프로필 수정 시트
   const [editNick, setEditNick] = useState('');
@@ -121,14 +117,6 @@ export default function StudyRoomScreen({ visible, onClose }) {
     const iv = setInterval(() => setTick(x => x + 1), 1000);
     return () => clearInterval(iv);
   }, [visible, step]);
-
-  // 숨긴 사용자 목록 로드 (로컬)
-  useEffect(() => {
-    if (!visible) return;
-    AsyncStorage.getItem(BLOCKED_KEY).then(raw => {
-      try { setBlockedUids(raw ? JSON.parse(raw) : []); } catch { setBlockedUids([]); }
-    }).catch(() => {});
-  }, [visible]);
 
   // 열 때 초기화: 프로필 → 방 조회
   useEffect(() => {
@@ -184,7 +172,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
     syncPresence(buildPresence(active, {
       todaySec: todayStudySec(app.sessions, getToday()), today: getToday(),
       focusMode: app.focusMode, ultraFocusLevel: app.settings.ultraFocusLevel || 'normal',
-    }));
+    }), active);
     return unsub;
   }, [visible, step, roomId]);
 
@@ -324,9 +312,9 @@ export default function StudyRoomScreen({ visible, onClose }) {
   const renderIntro = () => (
     <View>
       <View style={[S.card, { backgroundColor: T.card, borderColor: T.border }]}>
-        <Text style={[S.cardTitle, { color: T.text }]}>친구와 같이 공부해요</Text>
+        <Text style={[S.cardTitle, { color: T.text }]}>열공라운지에서 같이 공부해요</Text>
         <Text style={[S.desc, { color: T.sub }]}>
-          방 코드를 아는 친구들끼리 서로의 공부 상태를 실시간으로 봐요.{'\n'}
+          혼자 와도 공개 라운지에 앉을 수 있어요. 친구와는 방 코드로 만나요.{'\n'}
           공유되는 건 닉네임, 캐릭터, 지금 공부 중인지, 오늘 공부시간뿐이에요.{'\n'}
           통계·플래너 등 상세 기록은 절대 공유되지 않아요.
         </Text>
@@ -410,15 +398,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
   };
 
   // ── 숨기기/신고 (H 최소 안전) ──
-  const persistBlocked = (next) => { AsyncStorage.setItem(BLOCKED_KEY, JSON.stringify(next)).catch(() => {}); };
-  const hideMember = (uid) => setBlockedUids(prev => {
-    if (prev.includes(uid)) return prev;
-    const next = [...prev, uid]; persistBlocked(next); return next;
-  });
-  const unblockAll = () => setBlockedUids(() => { persistBlocked([]); return []; });
-  const unhideMember = (uid) => setBlockedUids(prev => {
-    const next = prev.filter(u => u !== uid); persistBlocked(next); return next;
-  });
+  const { hide: hideMember, clear: unblockAll, unhide: unhideMember } = app.blockedRoomMembers;
   const reportAndHide = async (m) => {
     hideMember(m.uid);
     const ok = await reportMember(roomId, m.uid, m.displayName, profile?.nickname);
@@ -545,7 +525,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
           <TouchableOpacity key={no}
             style={[S.seat, !theme.partition && S.seatEmptyTile, partitionStyle, { borderColor: T.border, opacity: theme.partition ? 0.55 : 1 }]}
             onPress={() => handleSit(no)} activeOpacity={0.6}>
-            <View style={[S.seatDesk, { backgroundColor: T.border, opacity: 0.45 }]} />
+            <DeskTop color={T.border} opacity={0.45} />
             <Text style={{ fontSize: 7, color: T.sub, opacity: 0.7, marginTop: 2 }}>빈자리</Text>
           </TouchableOpacity>
         );
@@ -560,14 +540,13 @@ export default function StudyRoomScreen({ visible, onClose }) {
               { text: '취소', style: 'cancel' },
             ])} activeOpacity={0.7}>
             <Ionicons name="eye-off-outline" size={16} color={T.sub} />
-            <View style={[S.seatDesk, { backgroundColor: T.border, opacity: 0.6 }]} />
+            <DeskTop color={T.border} opacity={0.6} />
             <Text style={[S.seatName, { color: T.sub }]} numberOfLines={1}>숨긴 사용자</Text>
           </TouchableOpacity>
         );
       }
-      const modeColor = MODE_COLOR[m.mode] || T.accent;
+      const { frame, desk, modeColor } = seatAppearance(m, T, theme, mine);
       const warm = m.studying ? 0 : (m.warm || 0); // 방금 전까지 공부한 자리 — 0~1, 30분에 걸쳐 옅어짐
-      const warmColor = MODE_COLOR[m.warmMode] || MODE_COLOR.book;
       const stack = todayStack(m.todaySec);
       // 다른 사람 좌석은 탭 → 숨기기/신고 메뉴, 내 자리는 비탭
       const SeatCont = mine ? View : TouchableOpacity;
@@ -579,15 +558,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
           style={[
             S.seat,
             partitionStyle,
-            { backgroundColor: m.studying ? modeColor + alphaHex(STUDY_FILL_ALPHA) : T.surface2, borderColor: m.studying ? modeColor : T.border },
-            theme.partition && !m.studying && { borderColor: T.sub + '55' },
-            mine && { borderWidth: 2 },
-            // 온기는 옅은 배경과 가는 점선. 내 자리·독서실도 네 변을 같은 굵기로 맞춰 점선을 표시한다
-            warm > 0 && [S.warmOutline, {
-              backgroundColor: warmColor + alphaHex(WARM_FILL_ALPHA * warm),
-              borderColor: warmColor + alphaHex(WARM_BORDER_ALPHA * warm),
-            }],
-            m.maybeAway && { opacity: 0.55 },
+            frame,
           ]}>
           {m.studying && (
             <Text style={[S.seatMode, { color: modeColor }]} numberOfLines={1}>{MODE_LABEL[m.mode] || '일반'}</Text>
@@ -606,12 +577,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
               {m.cheer.count > 1 && <Text style={S.seatCheerCount}>{m.cheer.count}</Text>}
             </View>
           )}
-          <View style={{ opacity: m.studying ? 1 : 0.5 + 0.4 * warm }}>
-            <CharacterAvatar characterId={m.character} size={24} />
-          </View>
-          <View style={[S.seatDesk, m.studying ? { backgroundColor: theme.desk }
-            : warm > 0 ? { backgroundColor: theme.desk, opacity: 0.35 + 0.5 * warm }
-            : { backgroundColor: T.border }]} />
+          <StudySeatDesk character={m.character} {...desk} />
           <Text style={[S.seatName, { color: T.text }]} numberOfLines={1}>{m.displayName}</Text>
           {m.studying ? (
             <Text style={[S.seatInfo, { color: modeColor }]} numberOfLines={1}>
@@ -893,8 +859,7 @@ const S = StyleSheet.create({
   },
   seatMode: { fontSize: 7, fontWeight: '900', letterSpacing: 0.3, marginBottom: 1, maxWidth: '96%' },
   seatEmptyTile: { borderStyle: 'dashed', backgroundColor: 'transparent' },
-  warmOutline: { borderStyle: 'dashed', borderWidth: 1, borderTopWidth: 1, borderRightWidth: 1, borderBottomWidth: 1, borderLeftWidth: 1 },
-  seatDesk: { alignSelf: 'stretch', height: 5, borderRadius: 3, marginTop: 2, marginHorizontal: 5 },
+  warmOutline,
   seatName: { fontSize: 8, fontWeight: '800', marginTop: 3, maxWidth: '96%' },
   seatInfo: { fontSize: 7.5, fontWeight: '700', marginTop: 1, maxWidth: '96%' },
   seatMineDot: { position: 'absolute', top: 4, right: 4, width: 7, height: 7, borderRadius: 4 },

@@ -753,3 +753,12 @@ describe('cheerView (응원 표시 상태)', () => {
     expect(cheerView(node, NOW).count).toBe(1);
   });
 });
+
+// 2026-12-02 아스트라 검증 — 친구 방에서 「쉬는시간」 항목이 공부 중으로 보이던 것
+test('buildPresence: 연속 타이머의 「쉬는시간」 항목은 휴식 중으로 보낸다', () => {
+  const now = 1800000000000;
+  const seq = { type: 'sequence', status: 'running', label: '쉬는시간', startedAt: now - 60000, resumedAt: now - 60000,
+    seqPhase: 'work', seqIndex: 1, seqItems: [{ label: '수학' }, { label: '쉬는시간', isBreak: true }], totalSec: 900, elapsedSecAtResume: 0 };
+  expect(buildPresence(seq, { nowMs: now }).subjectLabel).toBe('휴식 중');
+  expect(buildPresence({ ...seq, seqIndex: 0, label: '수학' }, { nowMs: now }).subjectLabel).toBe('수학');
+});

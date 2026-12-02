@@ -271,6 +271,7 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
   // 재생 주도권 — 어느 줄이 울릴지 부모가 정한다(동시 재생 방지). 실제 플레이어는 각 줄이 갖는다
   const [playingFile, setPlayingFile] = useState(null);
   const stoppingRef = useRef(false);   // 자동 정지와 사용자 정지가 겹쳐 두 번 저장되는 것 방지
+  const startingRef = useRef(false);   // 녹음 시작을 빠르게 두 번 누른 것 막기
   const stopPlayback = () => setPlayingFile(null);
 
   // 파일에서 오디오 첨부 — 녹음과 같은 칸을 나눠 쓴다
@@ -297,6 +298,7 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
   const finishRecording = async ({ discard = false } = {}) => {
     if (stoppingRef.current) return;
     stoppingRef.current = true;
+    let stillRecording = false;
     try {
       const ms = recState.durationMillis || 0;
       await recorder.stop();
@@ -316,9 +318,18 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
       // null 가드: 비동기(피커·저장) 사이에 편집기가 닫히면 e가 null이라 `e.attachments`에서 터진다
       setEditor(e => (e ? { ...e, attachments: [...(e.attachments || []), item] } : e));
     } catch {
+      // ★녹음기가 정말 멈췄을 때만 세션을 되돌리고 집중 사운드를 다시 켠다 (2026-12-02 검토·아스트라 검증).
+      //   stop()이 던졌는데 녹음이 아직 돌면 그대로 둔다 — 소리를 되살리면 녹음에 섞이고, 화면을 「녹음 끝」으로
+      //   바꾸면 다시 멈출 길이 없다. 멈췄으면 되살린다 — 안 그러면 새 재생기가 멈춤(suspend) 표시에 묶여
+      //   앱을 다시 켤 때까지 재생 단추는 「재생 중」인데 소리가 안 났다. 이미 되살렸으면 resumeSounds는 아무것도 안 한다
+      try { stillRecording = !!recorder.isRecording; } catch { stillRecording = false; }
+      if (!stillRecording) {
+        try { await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, shouldPlayInBackground: true }); } catch {}
+        app.resumeSounds?.();
+      }
       app.showToastCustom('녹음을 마치지 못했어요', 'paengi');
     } finally {
-      setRecording(false);
+      if (!stillRecording) setRecording(false);
       stoppingRef.current = false;
     }
   };
@@ -327,6 +338,9 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
     if (!canAddAudio(editor?.attachments)) {
       app.showToastCustom(`음성 메모는 ${MAX_AUDIO}개까지예요`, 'paengi'); return;
     }
+    // ★빠르게 두 번 누르면 둘째 준비가 실패해 아래 catch가 첫 녹음 중에 집중 사운드를 되살렸다 (2026-12-02 아스트라 검증)
+    if (startingRef.current || recorder.isRecording) return;
+    startingRef.current = true;
     try {
       const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) {
@@ -347,6 +361,8 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
       try { await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, shouldPlayInBackground: true }); } catch {}
       app.resumeSounds?.();
       app.showToastCustom('녹음을 시작하지 못했어요', 'paengi');
+    } finally {
+      startingRef.current = false;
     }
   };
 

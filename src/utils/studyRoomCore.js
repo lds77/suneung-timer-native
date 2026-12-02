@@ -129,7 +129,9 @@ export const buildPresence = (activeTimer, { todaySec = 0, today, nowMs = Date.n
   const running = !!t && t.type !== 'lap' && t.status === 'running';
   const inBreak = running && (
     (t.type === 'pomodoro' && t.pomoPhase !== 'work') ||
-    (t.type === 'sequence' && t.seqPhase === 'break')
+    // ★사용자가 넣은 「쉬는시간」 항목(isBreak, 페이즈는 work)도 휴식이다 — 친구 방에서 '쉬는시간'이라는 라벨로 나가
+    //   쉬는 사람을 「함께 공부 중」으로 셌다 (2026-12-02 아스트라 검증). 라운지는 syncPresence가 이미 휴식으로 보낸다
+    (t.type === 'sequence' && (t.seqPhase === 'break' || !!t.seqItems?.[t.seqIndex]?.isBreak))
   );
   const endKnown = !running && Number.isFinite(endedAt) && endedAt > 0;
   return {

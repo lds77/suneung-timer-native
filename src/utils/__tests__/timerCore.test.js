@@ -468,3 +468,16 @@ describe('breakEndsAtMs', () => {
     expect(breakEndsAtMs(undefined, now)).toBeNull();
   });
 });
+
+// 2026-12-02 아스트라 검증 — 사용자가 넣은 「쉬는시간」 항목도 휴식이다(중도 종료가 공부로 기록되던 것)
+test('inStudyBreak: 뽀모·연속 휴식 페이즈와 「쉬는시간」 항목은 휴식, 공부 항목은 아니다', () => {
+  const { inStudyBreak } = require('../timerCore');
+  const seq = { type: 'sequence', seqPhase: 'work', seqIndex: 1, seqItems: [{ label: '수학' }, { label: '쉬는시간', isBreak: true }] };
+  expect(inStudyBreak(seq)).toBe(true);
+  expect(inStudyBreak({ ...seq, seqIndex: 0 })).toBe(false);
+  expect(inStudyBreak({ ...seq, seqIndex: 0, seqPhase: 'break' })).toBe(true);
+  expect(inStudyBreak({ type: 'pomodoro', pomoPhase: 'break' })).toBe(true);
+  expect(inStudyBreak({ type: 'pomodoro', pomoPhase: 'work' })).toBe(false);
+  expect(inStudyBreak({ type: 'countdown' })).toBe(false);
+  expect(inStudyBreak(null)).toBe(false);
+});

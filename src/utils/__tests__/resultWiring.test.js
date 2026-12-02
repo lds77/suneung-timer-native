@@ -11,7 +11,7 @@ const callback = (name, bindings) => {
   const fn = declaration.init.type === 'CallExpression' ? declaration.init.arguments[0] : declaration.init;
   return new Function(...Object.keys(bindings), `return (${source.slice(fn.start, fn.end)});`)(...Object.values(bindings));
 };
-const { seqFlipCore, pomoFlipCore, restoreTimerCore, calcTimerResult, buildSessionRecord } = require('../timerCore');
+const { seqFlipCore, pomoFlipCore, restoreTimerCore, calcTimerResult, buildSessionRecord, inStudyBreak } = require('../timerCore');
 const { sequenceResultData, nextPendingResult, resultSessionId, updatePendingResult } = require('../pendingResults');
 
 test.each([true, false])('실제 seqFlip: 짧은 항목 완료 결과 보존 (skipNotif=%s)', skipNotif => {
@@ -54,7 +54,7 @@ const completionBindings = timer => {
         records.push(record);
         return record.id;
       },
-      setCompletedResultData: enqueue, calcResult: calcTimerResult,
+      setCompletedResultData: enqueue, calcResult: calcTimerResult, inStudyBreak,
       focusModeRef: { current: 'screen_off' }, ultraRef: { current: {} },
       RESULT_MODAL_MIN_SEC: 300, cancelTimerNotif: jest.fn(), stopFeedbackToast: jest.fn(),
       planResultExtras: () => ({}),
@@ -192,14 +192,22 @@ test('실제 reloadAllData: 복원 전 dedupe id를 폐기하고 복원 세션�
   const restored = [{ id: 'restored' }];
   const sessionDedupeRef = { current: new Map([['key', 'old-session']]) };
   const sessionsRef = { current: [{ id: 'old-session' }] };
-  const bindings = { sessionDedupeRef, sessionsRef, DEFAULT_SETTINGS: {} };
+  const bindings = {
+    sessionDedupeRef, sessionsRef, DEFAULT_SETTINGS: {},
+    lounge: { reset: jest.fn() }, soundPlayer: { pause: jest.fn() },
+    migrateSoundSettings: jest.fn(() => ({ focusMixId: 'night-train', soundVolume: 40 })),
+  };
   for (const name of ['Settings', 'Subjects', 'Sessions', 'DDays', 'Todos', 'CountupFavs', 'Favs',
     'TodoLog', 'WeeklySchedule', 'ReviewNotes']) {
     bindings[`load${name}`] = async () => name === 'Sessions' ? restored : [];
     bindings[`set${name}`] = jest.fn();
   }
   bindings.setTimers = jest.fn();
+  bindings.loadSettings = async () => ({ soundId: 'train', soundVolume: 40 });
   await callback('reloadAllData', bindings)();
+  expect(bindings.soundPlayer.pause).toHaveBeenCalledTimes(1);
+  expect(bindings.migrateSoundSettings).toHaveBeenCalledWith({ soundId: 'train', soundVolume: 40 });
+  expect(bindings.setSettings).toHaveBeenCalledWith({ focusMixId: 'night-train', soundVolume: 40 });
   expect(sessionDedupeRef.current.size).toBe(0);
   expect(sessionsRef.current).toBe(restored);
   expect(bindings.setSessions).toHaveBeenCalledWith(restored);
@@ -261,4 +269,25 @@ test('실제 리마인더 effect: 전체 알림 OFF→ON만 변경해도 예약�
   } finally {
     jest.useRealTimers();
   }
+});
+
+// 2026-12-02 아스트라 검증 — 뽀모도로 리셋 뒤 다시 완주한 세트가 앞 실행과 같은 dedupeKey를 받아 버려지던 것
+test('실제 resumeTimer: 리셋된 타이머를 시작하면 시작 시각을 새로 찍고, 일시정지했다 재개한 타이머는 그대로 둔다', () => {
+  const timersRef = { current: [
+    { id: 'reset', type: 'pomodoro', status: 'paused', startedAt: 100, resumedAt: null, elapsedSec: 0, pomoSet: 0, pomoPhase: 'work' },
+    { id: 'paused', type: 'pomodoro', status: 'paused', startedAt: 200, resumedAt: 250, elapsedSec: 600, pomoSet: 1, pomoPhase: 'work' },
+  ] };
+  const resume = callback('resumeTimer', {
+    timersRef, setTimers: update => { timersRef.current = update(timersRef.current); },
+    scheduleTimerNotif: jest.fn(), getRealRemainingSec: () => 0, scheduleAllPhaseNotifs: jest.fn(), scheduleCapNotif: jest.fn(),
+  });
+  const before = Date.now();
+  resume('reset');
+  resume('paused');
+  const [reset, paused] = timersRef.current;
+  expect(reset.startedAt).toBeGreaterThanOrEqual(before);
+  expect(reset.resumedAt).toBe(reset.startedAt);
+  expect(paused.startedAt).toBe(200);
+  expect(paused.elapsedSecAtResume).toBe(600);
+  expect([reset.status, paused.status]).toEqual(['running', 'running']);
 });
