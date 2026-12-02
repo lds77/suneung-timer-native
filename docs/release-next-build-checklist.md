@@ -16,6 +16,15 @@
   되돌리기: `firebase.json`의 `"rules"`를 `prod-20261202.json`으로 바꿔 그 폴더에서 `firebase deploy --only database`.
   옛 앱은 이 칸을 안 쓴다 — 규칙만 먼저 나가도 영향 없다
 - 사이트 그림 셋·문구(작업 트리) — 출시해 `main`에 합칠 때 공개
+- **1.0.45로 올림** (`6b88ecf`, iOS build64 · 안드 vc80 예약). runtimeVersion이 appVersion이라 1.0.44 OTA와 갈린다 — 이 기능은 OTA가 아니라 스토어 판으로 낸다
+  (새 음원 약 19MB를 OTA로 모든 사용자에게 내려받게 하지 않고, App Store 설명의 「최대 3개 동시」를 같은 날 바꾸려면 버전 제출이 필요하다)
+- [x] 12/2 sdk56 푸시(`5978636..6b88ecf`, 사용자 승인) · 로컬 `expo export` iOS·안드 번들 정상 · 안드 미리보기 APK(08:46)는 지금 코드와 같다 → 사용자가 외부에서 확인
+- [x] **EAS iOS testflight 빌드** `10f8f949-3016-4a3e-8f39-a8276b829686` (12/2, 사용자 승인) — 13:44 완료 →
+  `eas submit --id … --profile production` 13:50 App Store Connect 업로드 성공(EAS 제출 `7a521af6-5f52-460a-b616-21b83a57e184`).
+  수출 규정은 `ITSAppUsesNonExemptEncryption: false`라 따로 답할 것 없음 — Apple 처리 뒤 TestFlight에 1.0.45(64)
+- [ ] 사용자 저녁 확인: 아이폰 TestFlight 1.0.45(64) + 안드 미리보기 두 대로 `docs/review-lounge-sound-2026-12-02.md` 「실기기 두 대로 볼 것」
+- [ ] 통과하면(사용자 결정): iOS 64 심사 제출 + App Store 설명 문장 교체 · 안드 vc80 AAB → Play 내부 테스트 → 프로덕션 + Play 설명 · 블로그 글 수정 요청
+  (문안 `docs/release-drafts-lounge-sound-2026-12.md`). 아스트라 3차 검증은 12/6 16:20 이후 — 지적이 나오면 1.0.45 OTA로
 
 ## 0-AAAAW. 2026-11-24 — 「집중 모드에서 화면 어둡게」 켜고 끄기 (사용자 메일 제보: 밝기 조절이 안 된다)
 
