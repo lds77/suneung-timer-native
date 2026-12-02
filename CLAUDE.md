@@ -410,7 +410,7 @@ docs/                     설계·릴리스 문서. release-next-build-checklist
   → `@yeolgong/widgetTodoDirty` 플래그 → 앱 복귀 시 todos/todoLog 재로드 (자동저장 덮어쓰기 방지). iOS는 보기 전용
 - ※iOS 위젯 타겟명은 디렉터리와 같은 ASCII('widgets') 필수, apple-targets는 patch-package 패치 유지 필요
 
-### 할 일의 하루 · 못 한 일 (1.0.45~, 미출시 — 기록 `docs/review-todo-day-2026-12-02.md`)
+### 할 일의 하루 · 못 한 일 (1.0.45~, Android 2026-12-03 공개 · iOS 심사 중 — 기록 `docs/review-todo-day-2026-12-02.md`)
 - 12/1 Play 리뷰: 새벽까지 공부하면 날짜가 넘어가 전날 할 일을 체크하지 못했다 + 못 한 일을 통계에서 보고 싶다
 - **할 일은 「하루가 바뀌는 시각」(0~6시, 기본 새벽 4시, `settings.todoDayStartHour`)에 다음 날로 넘어간다.** 그 전에 체크한 일은
   전날 한 일, 요일 반복도 그 시각까지 남는다. 계산은 `format.todoDayOf` · `todoUtils.currentTodoDay`(설정 탭 「할 일」).
