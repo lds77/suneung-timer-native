@@ -8,7 +8,7 @@ module.exports = {
   expo: {
     name: IS_PREVIEW ? '열공메이트(테스트)' : '열공메이트',
     slug: 'yeolgong-timer',
-    version: '1.0.44', // iOS 1.0.44(build63)이 2026-11-17 출시 — 안드는 아직 1.0.43(vc78). 다음 안드 정식 빌드를 이 버전으로 내면 런타임이 합쳐진다
+    version: '1.0.45', // 1.0.45(iOS build64 · 안드 vc80) = 라운지 같이 앉기·함께한 시간 + 새 집중 사운드(2026-12-02). 1.0.44는 두 플랫폼 모두 출시(11/17·11/24)
     platforms: ['ios', 'android'], // web 제외 — SDK 56 eas update가 web 번들까지 export 시도하는 것 방지
     scheme: 'yeolgong',           // 위젯 딥링크용 (yeolgong://start?subjectId=...)
     // OTA(EAS Update): JS-only 수정을 스토어 심사 없이 배포.
@@ -53,7 +53,8 @@ module.exports = {
       // build63 = 1.0.44 (2026-11-15 빌드·11/17 출시): 라운지 온기 — 앱 코드는 sdk56(aea0ff4)과 같고 버전 두 줄만 달랐다.
       //           아스트라가 저장소 밖 임시 사본에서 빌드해 기록이 없었다(11/23 찾아 로컬 태그 ios-1.0.44-b63-snapshot으로 보존)
       // build62 = 1.0.44 진단 전용(0cc487f) — 심사에 안 냄
-      buildNumber: '63',
+      // build64 = 1.0.45 (2026-12-02): 라운지 같이 앉기·옆자리·함께한 시간 + 새 집중 사운드 10가지. TestFlight 확인 뒤 그대로 심사 후보
+      buildNumber: '64',
       // 위젯 익스텐션 타겟 서명을 위해 필요 (Apple Developer 팀 ID)
       appleTeamId: process.env.APPLE_TEAM_ID || undefined,
       entitlements: {
@@ -95,7 +96,8 @@ module.exports = {
       //        (1.0.41은 iOS 전용 메타데이터 릴리스라 안드엔 건너뛴 번호다)
       // vc78: approved lounge warmth UI bundled for Play; keep runtime 1.0.43 for the live OTA.
       // vc79 = 1.0.44: R8 켜기 + 16KB datastore
-      versionCode: 79, // 1.0.40(vc72): 시간 입력 개편 + 스터디룸 2건 + 첨부 백업 제외(withAttachmentsNotBackedUp)
+      // vc80 = 1.0.45 (예정): 라운지 같이 앉기·함께한 시간 + 새 집중 사운드 — screen.portrait not-required 확인(체크리스트 0-AAAAR)
+      versionCode: 80, // 1.0.40(vc72): 시간 입력 개편 + 스터디룸 2건 + 첨부 백업 제외(withAttachmentsNotBackedUp)
       //           + 사진 포함 백업(zip) + 오답노트 음성 메모(RECORD_AUDIO·withMicrophoneNotRequired).
       //           ★권한 추가 — Play 검토의 '지원 기기 변경사항' 반드시 확인(규칙 12)★
       // vc70=1.0.39(2026-08-01 제출, 심사 중): 화면 끄기/잠금은 이탈 아님 + 🔥모드 화면 꺼짐을 시스템에 맡김.
