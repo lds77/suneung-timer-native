@@ -11,7 +11,7 @@
   <meta name="keywords" content="열공메이트 사용법, 열공메이트 시간수정, 공부타이머 사용법, 공부타이머앱 사용법, 열공메이트 도움말, 열공메이트 백업, 열공메이트 위젯, 열공메이트 스터디룸, 집중밀도">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://lds77.github.io/suneung-timer-native/help.html">
-  <link rel="stylesheet" href="css/site.css?v=20260806b">
+  <link rel="stylesheet" href="css/site.css?v=20261203">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="열공메이트">
   <meta property="og:url" content="https://lds77.github.io/suneung-timer-native/help.html">
@@ -62,7 +62,9 @@
       { "@type": "Question", "name": "홈 화면 위젯은 어떻게 추가하나요?", "acceptedAnswer": { "@type": "Answer", "text": "iPhone은 홈 화면 빈 곳을 길게 누르고 왼쪽 위 + 버튼에서 열공메이트를 고르면 되고, Android는 홈 화면 빈 곳을 길게 눌러 위젯 목록에서 열공메이트를 찾아 끌어다 놓으면 됩니다. 오늘 공부, 시험 D-Day, 과목 바로 시작, 오늘 계획, 오늘 할 일 5종이 있습니다." } },
       { "@type": "Question", "name": "회원가입이나 로그인이 필요한가요?", "acceptedAnswer": { "@type": "Answer", "text": "필요 없습니다. 공부 기록은 기기 안에만 저장되며 계정을 만들지 않습니다. 스터디룸만 익명으로 접속해 닉네임과 공부 상태를 공유하고, 공부 기록과 통계는 공유되지 않습니다." } },
       { "@type": "Question", "name": "오답노트는 어떻게 쓰나요?", "acceptedAnswer": { "@type": "Answer", "text": "과목 탭의 오답노트에서 + 버튼으로 틀린 문제와 틀린 이유를 적고, 과목과 챕터를 달아두면 시험 범위대로 묶어 볼 수 있습니다. 다시 풀어봤으면 복습 완료를 눌러 횟수를 쌓고, 확실해진 문제는 마스터로 표시하면 '복습 필요만' 목록에서 빠집니다." } },
-      { "@type": "Question", "name": "공부 잔디의 색깔은 무슨 뜻인가요?", "acceptedAnswer": { "@type": "Answer", "text": "연한 색은 일반 모드로 공부한 날, 초록은 집중 모드로 공부한 날, 금색은 이탈 없이 Verified를 달성한 날, 빨강은 울트라 모드로 공부한 날입니다." } }
+      { "@type": "Question", "name": "공부 잔디의 색깔은 무슨 뜻인가요?", "acceptedAnswer": { "@type": "Answer", "text": "연한 색은 일반 모드로 공부한 날, 초록은 집중 모드로 공부한 날, 금색은 이탈 없이 Verified를 달성한 날, 빨강은 울트라 모드로 공부한 날입니다." } },
+      { "@type": "Question", "name": "새벽까지 공부하면 할 일은 언제 다음 날로 넘어가나요?", "acceptedAnswer": { "@type": "Answer", "text": "할 일은 자정이 아니라 새벽 4시에 다음 날로 넘어갑니다. 그 전에 체크한 할 일은 전날 한 일로 기록되고, 요일 반복 할 일도 그 시각까지 그대로 있습니다. 시각은 설정 > 할 일 > 하루가 바뀌는 시각에서 자정부터 새벽 6시까지 고를 수 있습니다. 공부 시간 기록은 그대로 자정 기준입니다." } },
+      { "@type": "Question", "name": "체크하지 못한 할 일은 어디서 보나요?", "acceptedAnswer": { "@type": "Answer", "text": "하루가 넘어갈 때 체크하지 못한 할 일은 그날의 '못 한 일'로 남습니다. 통계 탭의 월간 달력이나 잔디에서 날짜를 누르면 그날의 완료한 할 일과 못 한 일이 함께 나옵니다." } }
     ]
   }
   </script>
@@ -94,6 +96,18 @@
 <div class="breadcrumb"><a href="index.html">홈</a> › 기능도움말</div>
 
 <section class="section" style="padding-top:28px;">
+
+  <!-- 새로 나온 기능 — 업데이트할 때마다 바꾼다. 묶음(hgroup)이 아니라서 검색·분류와 상관없이 늘 보인다 -->
+  <div class="hnew" id="new">
+    <p class="hnew-title">새로 나온 기능 <span>2026년 12월 업데이트 · 1.0.45</span></p>
+    <ul>
+      <li><a class="textlink" href="#sound">집중 사운드 10가지 장면</a> — 비 오는 자습실·한옥 처마·고요한 찻집처럼 여러 소리를 미리 엮어 둔 장면 하나를 골라 틀어요.</li>
+      <li><a class="textlink" href="#lounge-sit">집중 탭에서 라운지에 같이 앉기</a> — 타이머 위에 내 자리와 옆자리가 보이고, 공부를 마치면 함께한 시간을 알려 줘요.</li>
+      <li><a class="textlink" href="#todo-day">새벽까지 공부해도 할 일은 그날 할 일</a> — 할 일은 자정이 아니라 새벽 4시에 다음 날로 넘어가요. 시각은 바꿀 수 있어요.</li>
+      <li><a class="textlink" href="#todo-missed">못 한 일 기록</a> — 끝내 체크하지 못한 할 일은 통계 탭에서 날짜를 누르면 볼 수 있어요.</li>
+    </ul>
+    <p class="hnew-foot">앱을 최신 버전으로 업데이트하면 바로 쓸 수 있어요.</p>
+  </div>
 
   <div class="help-tools">
     <div class="help-search">
@@ -268,10 +282,31 @@
       </div>
     </details>
 
-    <details class="hitem" id="sound" data-cat="timer" data-k="사운드 백색소음 빗소리 카페 음악 소리 집중사운드">
-      <summary>집중 사운드(백색소음) 켜기</summary>
+    <details class="hitem" id="sound" data-cat="timer" data-k="사운드 백색소음 빗소리 카페 음악 소리 집중사운드 장면 믹스 비오는자습실 한옥처마 찻집 밤기차 산장 장작 파도 바닷가 개울 연필 겹치기 여러개 시계소리">
+      <summary>집중 사운드(백색소음) 켜기 — 10가지 장면</summary>
       <div class="hbody">
-        <p>집중 탭의 <strong>집중 사운드</strong>에서 재생 버튼을 누르거나 소리 이름을 눌러 10가지 믹스 중 하나를 들어보세요. 완료를 누르면 목록이 닫힙니다. 마지막 선택과 음량은 다음에도 유지됩니다. 타이머와 함께 돌아가며 다른 앱의 음악과 같이 틀어도 됩니다.</p>
+        <p><span class="path">집중</span> 탭 아래쪽 <strong>집중 사운드</strong> 카드에서 재생 버튼을 누르면 바로 들립니다.</p>
+        <img class="hshot" src="screenshots/cap-sound-card.png" width="720" height="183" loading="lazy" alt="집중 탭의 집중 사운드 카드 — 왼쪽 재생 버튼, 고른 장면 이름 '고요한 찻집', 오른쪽 음량 막대">
+        <ol>
+          <li><strong>장면 이름</strong>(예: 고요한 찻집)을 누르면 10가지 장면 목록이 열립니다.</li>
+          <li>목록에서 장면을 누르면 그 소리가 바로 나옵니다. 마음에 들 때까지 눌러 들어 보세요.</li>
+          <li><strong>완료</strong>를 누르면 목록이 닫힙니다. 음량은 카드 오른쪽 막대로 맞춥니다.</li>
+        </ol>
+        <p>장면마다 어울리는 소리를 미리 엮어 두었습니다.</p>
+        <ul>
+          <li><strong>비 오는 자습실</strong> — 창밖 비 · 환풍기 · 필기</li>
+          <li><strong>새벽 서재</strong> — 실내 바람 · 책장 넘기는 소리</li>
+          <li><strong>비 오는 밤기차</strong> — 기차 바퀴 · 차창의 빗소리</li>
+          <li><strong>숲속 개울가</strong> — 흐르는 물 · 나뭇잎</li>
+          <li><strong>눈 내린 산장</strong> — 장작 · 창밖 겨울바람</li>
+          <li><strong>안개 낀 바닷가</strong> — 잔잔한 파도 · 자갈</li>
+          <li><strong>한옥 처마</strong> — 잔비 · 처마 끝 물방울</li>
+          <li><strong>연필 공방</strong> — 연필 · 종이 스치는 소리</li>
+          <li><strong>고요한 찻집</strong> — 끓는 찻물 · 찻잔</li>
+          <li><strong>궤도 관측실</strong> — 환기 바람 · 낮은 모터음</li>
+        </ul>
+        <p>마지막에 고른 장면과 음량은 다음에도 그대로입니다. 타이머와 함께 돌아가며, 다른 앱의 음악과 같이 틀어도 됩니다.</p>
+        <p class="note">예전처럼 소리를 하나씩 골라 최대 3개까지 겹쳐 트는 방식과 시계 소리는 이번 업데이트(1.0.45)에서 빠졌습니다. 대신 장면 하나에 여러 소리가 이미 어울리게 섞여 있습니다.</p>
       </div>
     </details>
   </div>
@@ -456,7 +491,7 @@
       <div class="hbody">
         <p><strong>타이머를 시작한 날</strong>로 기록됩니다. 밤 11시에 시작해 새벽 1시에 끝낸 공부는 전부 시작한 날의 기록입니다.</p>
         <p>하루를 마무리하는 감각과 맞추기 위한 기준입니다. 새벽 공부를 그날 기록으로 남기고 싶다면 자정 이후에 타이머를 새로 시작하세요.</p>
-        <p><strong>할 일은 자정이 아니라 새벽 4시</strong>에 다음 날로 넘어갑니다. 새벽 1시에 체크한 할 일은 전날 한 일로 남고, 요일 반복 할 일도 그 시각까지 그대로 있습니다. 이 시각은 설정 &gt; 할 일 &gt; '하루가 바뀌는 시각'에서 자정~새벽 6시로 바꿀 수 있습니다.</p>
+        <p><strong>할 일은 자정이 아니라 새벽 4시</strong>에 다음 날로 넘어갑니다. 새벽 1시에 체크한 할 일은 전날 한 일로 남습니다 — <a class="textlink" href="#todo-day">새벽까지 공부할 때 할 일</a></p>
       </div>
     </details>
   </div>
@@ -527,8 +562,40 @@
           <li><strong>예정</strong> — 날짜를 미래로 정하면 예정에 있다가 그날 자동으로 오늘 할 일이 됩니다.</li>
           <li><strong>반복</strong> — 매일·주중·주말·직접 선택으로 정하면 해당 요일에 자동으로 올라옵니다. 정해둔 반복은 할 일 카드 맨 아래 <strong>'반복 할 일 템플릿'</strong> 목록에 모이고, 개수가 많아 화면이 복잡하면 <strong>제목줄을 눌러 접어둘 수 있습니다</strong>(접은 상태는 그대로 유지됩니다).</li>
           <li><strong>미루기</strong> — 오늘 못 한 일은 '내일로'로 넘길 수 있습니다.</li>
-          <li><strong>새벽까지 공부할 때</strong> — 할 일은 새벽 4시(설정 &gt; 할 일에서 바꿀 수 있음)에 다음 날로 넘어갑니다. 끝내 체크하지 못한 일은 통계 탭에서 날짜를 누르면 <strong>'못 한 일'</strong>로 남아 있습니다.</li>
+          <li><strong>새벽까지 공부할 때</strong> — 할 일은 자정이 아니라 새벽 4시에 다음 날로 넘어가고(<a class="textlink" href="#todo-day">자세히</a>), 끝내 체크하지 못한 일은 <a class="textlink" href="#todo-missed">'못 한 일'</a>로 남습니다.</li>
           <li><strong>순서</strong> — 오른쪽 핸들을 끌어 순서를 바꿉니다.</li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="hitem" id="todo-day" data-cat="plan" data-k="새벽공부 새벽 할일 하루가바뀌는시각 바뀌는시각 새벽4시 4시 자정 넘어감 체크 전날 어제 밤샘 반복할일 초기화 리셋 시각변경">
+      <summary>새벽까지 공부하면 할 일은 언제 다음 날로 넘어가나요?</summary>
+      <div class="hbody">
+        <p>할 일은 자정이 아니라 <strong>새벽 4시</strong>에 다음 날로 넘어갑니다. 밤 11시부터 새벽 2시까지 공부하는 날에도 그날 할 일 목록이 그대로 남아 있고, 새벽 1시에 체크한 일은 <strong>전날 한 일</strong>로 기록됩니다.</p>
+        <ul>
+          <li><strong>새벽 4시가 지나면</strong> — 체크한 할 일이 정리되고 새날의 할 일이 시작됩니다. 요일 반복 할 일도 이때 다음 날 것으로 바뀝니다.</li>
+          <li><strong>체크하지 못한 일</strong> — 직접 적은 할 일은 지워지지 않고 다음 날로 이어지고, 요일 반복 할 일은 그날 것이 정리된 뒤 반복하는 요일에 새로 올라옵니다. 어느 쪽이든 넘어간 날의 <a class="textlink" href="#todo-missed">못 한 일</a>로 남습니다.</li>
+          <li><strong>공부 시간 기록은 그대로 자정 기준</strong>입니다 — <a class="textlink" href="#midnight">자정을 넘긴 공부의 날짜</a></li>
+        </ul>
+        <p>시각은 <span class="path">설정 › 할 일 › 하루가 바뀌는 시각</span>에서 자정부터 새벽 6시까지 고를 수 있습니다. 새벽 4시 전에 일어나 하루를 시작한다면 더 이른 시각(또는 자정)으로, 새벽 공부가 4시를 넘긴다면 5~6시로 맞추세요.</p>
+        <img class="hshot" src="screenshots/cap-todo-daystart.png" width="720" height="208" loading="lazy" alt="설정 탭의 할 일 — 하루가 바뀌는 시각 '새벽 4시', 설명 '새벽 4시 전에 체크한 할 일은 전날 한 일로 남아요'">
+      </div>
+    </details>
+
+    <details class="hitem" id="todo-missed" data-cat="plan" data-k="못한일 못한할일 체크못함 미완료 안한일 기록 어제할일 지난할일 다음날로 날짜상세 완료한할일 통계 달력">
+      <summary>체크하지 못한 할 일은 어디서 보나요? ('못 한 일')</summary>
+      <div class="hbody">
+        <p>하루가 넘어갈 때 끝내 체크하지 못한 할 일은 그날의 <strong>못 한 일</strong>로 남습니다.</p>
+        <ol>
+          <li><span class="path">통계</span> 탭에서 <strong>월간</strong>(또는 <strong>잔디</strong>)을 엽니다.</li>
+          <li>보고 싶은 <strong>날짜</strong>를 누릅니다.</li>
+          <li>그날의 공부 기록 아래에 <strong>완료한 할 일</strong>과 <strong>못 한 일</strong>이 함께 나옵니다.</li>
+        </ol>
+        <img class="hshot hshot-tall" src="screenshots/cap-month-calendar.png" width="540" height="795" loading="lazy" alt="통계 탭 월간 — 한 달 공부 요약과 달력. 날짜를 누르면 그날 상세가 열린다">
+        <ul>
+          <li>못 한 일 옆의 <strong>다음 날로</strong> 표시는 그 일이 지워지지 않고 다음 날 할 일로 이어졌다는 뜻입니다.</li>
+          <li>공부를 하지 않은 날도 할 일 기록이 있으면 달력에서 눌러 볼 수 있습니다.</li>
+          <li>못 한 일은 1.0.45 업데이트 뒤부터 쌓입니다. 그전 날짜에는 나오지 않습니다.</li>
         </ul>
       </div>
     </details>
@@ -618,7 +685,7 @@
         <ul>
           <li><strong>일간</strong> — 오늘 공부 시간, 목표 달성률, 시간대별 공부 블록. 세션을 누르면 메모를 고칠 수 있습니다.</li>
           <li><strong>주간</strong> — 이번 주 공부량 그래프와 시간대별 집중 패턴. ← → 버튼으로 지난 주도 볼 수 있고 계획 달성률이 함께 나옵니다.</li>
-          <li><strong>월간</strong> — 달력 형식으로 한 달을 봅니다. 날짜를 누르면 그날 상세 기록(공부 세션·완료한 할 일·못 한 일)이 열립니다.</li>
+          <li><strong>월간</strong> — 달력 형식으로 한 달을 봅니다. 날짜를 누르면 그날 상세 기록(공부 세션·완료한 할 일·<a class="textlink" href="#todo-missed">못 한 일</a>)이 열립니다.</li>
           <li><strong>과목</strong> — 과목별 공부 시간을 7일·30일·전체 기간으로 비교합니다.</li>
         </ul>
       </div>
@@ -649,7 +716,23 @@
   <div class="hgroup" id="room">
     <h2>스터디룸</h2>
 
-    <details class="hitem" id="room-join" data-cat="room" data-k="스터디룸 같이공부 친구 방만들기 코드 참여 입장 라운지 같이앉기 옆자리 함께한시간">
+    <details class="hitem" id="lounge-sit" data-cat="room" data-k="같이앉기 라운지 열공라운지 내자리 옆자리 함께한시간 함께공부 집중탭 바로앉기 온기 모르는사람">
+      <summary>집중 탭에서 라운지에 같이 앉기 (내 자리·옆자리·함께한 시간)</summary>
+      <div class="hbody">
+        <p>방을 만들거나 코드를 받지 않아도 됩니다. <span class="path">집중</span> 탭 맨 위의 <strong>열공라운지 · 같이 앉기</strong>를 누르면 전국 사용자가 함께 쓰는 공개 라운지에 바로 자리를 잡습니다.</p>
+        <ol>
+          <li><strong>같이 앉기</strong>를 누릅니다. 처음이면 라운지에서 쓸 닉네임(2~12자)을 적고 <strong>이 이름으로 앉기</strong>를 누릅니다.</li>
+          <li>자리를 잡으면 그 줄이 <strong>열공라운지 · 내 자리</strong>로 바뀌고, 내 자리와 옆자리가 작게 보입니다. 줄을 누르면 라운지 좌석 도면이 열립니다.
+            <img class="hshot" src="screenshots/cap-lounge-mine.png" width="720" height="97" loading="lazy" alt="집중 탭 맨 위 '열공라운지 · 내 자리' 줄 — 내 자리와 옆자리 캐릭터"></li>
+          <li>이 줄은 옆자리 소식도 알려 줍니다. 옆에서 누가 공부 중이면 <strong>같은 방에서 누군가 함께 공부 중</strong>, 방금 공부를 마친 자리가 있으면 <strong>옆자리에 온기가 남아 있어요</strong>가 나옵니다.
+            <img class="hshot" src="screenshots/cap-lounge-warm-bar.png" width="720" height="100" loading="lazy" alt="타이머를 켠 채 보이는 줄 — 공부 중인 내 자리(초록 테두리)와 '옆자리에 온기가 남아 있어요'"></li>
+          <li>5분 넘게 공부하고 마치면 결과 화면에서 <strong>이번 공부 중 N분을 라운지에서 함께했어요</strong>처럼, 같은 시간에 공부한 사람과 함께한 시간을 알려 줍니다. 함께한 사람이 없었다면 <strong>라운지에 공부한 자리의 온기를 남겼어요</strong>가 나옵니다.</li>
+        </ol>
+        <p class="note">옆자리에는 닉네임과 캐릭터, 공부 상태·시간이 보입니다(<a class="textlink" href="#room-privacy">공유되는 것</a>). 이미 친구와 쓰는 방에 들어가 있으면 같은 자리에 <strong>우리 방 · 내 자리</strong>가 보이고, 라운지로 옮기려면 통계 탭의 스터디룸에서 방을 고르면 됩니다.</p>
+      </div>
+    </details>
+
+    <details class="hitem" id="room-join" data-cat="room" data-k="스터디룸 같이공부 친구 방만들기 코드 참여 입장 라운지">
       <summary>친구와 같이 공부하기 (방 만들기·코드 참여)</summary>
       <div class="hbody">
         <p><span class="path">통계</span> 탭 위쪽의 스터디룸 배너로 들어갑니다.</p>
@@ -659,7 +742,7 @@
           <li><strong>코드로 참여</strong> — 친구가 준 6자리 코드를 넣습니다. 한 방에 최대 30명까지 들어올 수 있습니다.</li>
         </ul>
         <p>방을 나가도 코드가 있으면 다시 들어올 수 있습니다.</p>
-        <p><span class="path">집중</span> 탭 위쪽에서도 됩니다. 아직 방에 없으면 <strong>열공라운지 · 같이 앉기</strong>를 눌러 바로 라운지 자리에 앉고, 앉은 뒤에는 그 자리에 내 자리와 옆자리가 보입니다. 라운지에서 공부를 마쳤을 때 같은 시간에 공부한 사람이 있었다면, 함께한 시간을 결과 화면에서 알려 줍니다.</p>
+        <p>방 없이 바로 라운지에 앉고 싶다면 <span class="path">집중</span> 탭 맨 위의 <a class="textlink" href="#lounge-sit">열공라운지 · 같이 앉기</a>를 누르세요.</p>
       </div>
     </details>
 

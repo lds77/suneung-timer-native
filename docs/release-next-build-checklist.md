@@ -57,8 +57,13 @@
     - ★ASC 첫 「심사에 추가」에서 **본문이 빈 「계약 업데이트」 창**(단추 「승인」 하나)이 떴다. 계약은 전부 정상이었다 — 비즈니스: 유료·무료 앱 계약 「활성화됨」
       (「새로운 계약 사용 가능」 없음) / developer.apple.com: DPLA 10/30판 11/1 수락. 「승인」은 누르지 않고 버전 화면을 새로 열어 다시 누르니 정상 — 밤새 열어 둔 화면의 낡은 상태로 보인다
     - ★Play 콘솔 주소의 앱 번호는 두 앱이 비슷하다 — 주소만 보고 앱을 고르지 말고 탭 제목(「게시 개요 | 열공메이트 …」)으로 확인한다
+  - [x] **사이트 새 기능 안내 준비 12/3** (사용자 「변경분도 웹페이지에 가이드 잘해주자」, 사용자가 드라이브에 올린 캡처 세 장 06:10~06:13) —
+    도움말 맨 위 「새로 나온 기능」 상자(`#new`) · 새 항목 `#todo-day`·`#todo-missed`·`#lounge-sit` · `#sound` 장면 10가지 목록과 고르는 순서 ·
+    FAQ(도움말 2·첫 화면 1) · 기능 쪽(집중 할 일·통계 월간·스터디룸)과 활용법 4·6절에 한 문단씩 · 그림 다섯(`screenshots/cap-todo-daystart`·`cap-month-calendar`·
+    `cap-sound-card`·`cap-lounge-mine`·`cap-lounge-warm-bar`) · CSS `.hnew`·`.hshot`(버전 v=20261203) · sitemap lastmod. 에고 브라우저로 휴대폰·컴퓨터 폭 확인.
+    블로그 지침서 앵커 표 63개(새 앵커는 「출시 뒤 공개 — 그전엔 링크하지 말 것」) + 사본 동기화. **공개는 main 합치기 때**
   - [ ] 출시 뒤: `docs/store-description-1041.txt`(App Store)·`store-description-play-1040.txt`(Play)·12월 초안의 사운드 문장을 바뀐 글로 · Play 리뷰 답글 갱신 ·
-    블로그 지침서 「출시됨」 · 블로그 글 수정 요청 · main 합치기(사이트 help.html 등 함께 공개) — 문안 `docs/release-drafts-lounge-sound-2026-12.md` 1·2·3·5·6절
+    블로그 지침서 「출시됨」 · 블로그 글 수정 요청 · main 합치기(사이트 help.html 등 함께 공개 — 위 안내 포함) — 문안 `docs/release-drafts-lounge-sound-2026-12.md` 1·2·3·5·6절
 
 ## 0-AAAAW. 2026-11-24 — 「집중 모드에서 화면 어둡게」 켜고 끄기 (사용자 메일 제보: 밝기 조절이 안 된다)
 

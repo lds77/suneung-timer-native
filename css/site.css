@@ -537,6 +537,30 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   font-size: 0.9rem;
   color: var(--muted);
 }
+/* 도움말 항목 안의 앱 화면 — 밝은 앱 화면이라 어두운 바탕에서 테두리로 감싼다 */
+.hshot {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  margin: 12px 0;
+}
+.hshot-tall { max-width: 270px; }
+/* 도움말 맨 위 '새로 나온 기능' — 업데이트할 때마다 내용을 바꾼다 */
+.hnew {
+  border: 1px solid rgba(167, 139, 250, 0.32);
+  background: rgba(167, 139, 250, 0.08);
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin-bottom: 22px;
+}
+.hnew-title { font-weight: 800; font-size: 1rem; color: #e9e4ff; margin-bottom: 8px; }
+.hnew-title span { font-weight: 600; font-size: 0.84rem; color: var(--muted); margin-left: 6px; }
+.hnew ul { list-style: none; margin: 0; padding: 0; }
+.hnew li { margin: 7px 0; color: var(--muted); font-size: 0.93rem; }
+.hnew-foot { margin-top: 10px; font-size: 0.86rem; color: var(--muted-2); }
 .hempty { text-align: center; padding: 52px 20px; color: var(--muted); }
 .hempty[hidden] { display: none; }
 .hempty strong { color: var(--text); }
