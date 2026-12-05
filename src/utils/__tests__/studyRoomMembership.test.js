@@ -28,13 +28,18 @@ const mockWrite = (path, value) => {
 const mockIsMember = (roomId) => !!mockRead(`rooms/${roomId}/members/${mockDb.me}`);
 
 const mockAllowed = (path, value) => {
-  const [top, roomId, uid, field] = path.split('/');
+  const [top, roomId, uid, field, child] = path.split('/');
   if (top === 'users') return roomId === mockDb.me;
   if (top === 'status') return value == null ? true : uid === mockDb.me && mockIsMember(roomId);
   if (top === 'cheers') return value == null;
   if (top === 'rooms' && uid === 'members') {
     const target = field;
-    if (target !== mockDb.me) return false;
+    if (target !== mockDb.me) {
+      const cutoff = Date.now() - 14 * 86400000;
+      return value == null && (mockRead(`rooms/${roomId}/members/${target}/joinedAt`) || 0) < cutoff
+        && (mockRead(`status/${roomId}/${target}/updatedAt`) || 0) < cutoff;
+    }
+    if (child === 'seat') return mockIsMember(roomId) && typeof value === 'number';
     if (value == null) return true;
     return !!mockRead(`rooms/${roomId}`) && !!value.nickname && !!value.joinedAt;
   }
@@ -86,6 +91,10 @@ jest.mock('firebase/database', () => ({
   serverTimestamp: () => Date.now(),
   get: async ({ path }) => {
     if (mockDb.offline) throw new Error('offline');
+    if (path === 'rooms/STUDY2/members' && mockDb.beforeReadMembers) {
+      mockDb.beforeReadMembers();
+      mockDb.beforeReadMembers = null;
+    }
     const value = mockRead(path);
     return { exists: () => value != null, val: () => value ?? null };
   },
@@ -130,6 +139,7 @@ beforeEach(() => {
   jest.resetModules();
   mockDb.me = 'kid';
   mockDb.offline = false;
+  mockDb.beforeReadMembers = null;
   mockDb.writes = [];
   mockDb.tree = {
     users: { kid: { nickname: '아이', character: 'toru', roomId: 'STUDY2' } },
@@ -172,7 +182,7 @@ describe('reconcileMembership', () => {
   });
 
   test('있던 라운지가 찼으면 다음 호점으로 간다', async () => {
-    mockDb.tree.rooms.STUDY2 = filledRoom('열공 라운지', 30);
+    mockDb.tree.rooms.STUDY2 = filledRoom('열공 라운지', 120);
     const r = await api.reconcileMembership();
     expect(r.roomId).toBe('STUDY3');
     expect(mockRead('users/kid/roomId')).toBe('STUDY3');
@@ -181,7 +191,7 @@ describe('reconcileMembership', () => {
 
   test('라운지가 전부 찼으면 로비로 가고 이유를 한 번 알린다', async () => {
     ['STUDY2', 'STUDY3', 'STUDY4', 'STUDY5'].forEach((code) => {
-      mockDb.tree.rooms[code] = filledRoom('열공 라운지', 30);
+      mockDb.tree.rooms[code] = filledRoom('열공 라운지', code === 'STUDY2' ? 120 : 30);
     });
     await expect(api.reconcileMembership()).resolves.toEqual({ roomId: null, known: true });
     expect(mockRead('users/kid/roomId')).toBeUndefined();
@@ -259,6 +269,64 @@ test('timer entry seats a roomless member', async () => {
   delete mockDb.tree.users.kid.roomId;
   await expect(api.joinLoungeFromTimer()).resolves.toMatchObject({ ok: true, roomId: 'STUDY2' });
   expect(mockRead('rooms/STUDY2/members/kid').nickname).toBe('아이');
+});
+
+test.each(['joinLounge', 'joinRoom', 'joinLoungeFromTimer'])('%s — 31번째 회원은 STUDY2의 31번에 앉는다', async entry => {
+  delete mockDb.tree.users.kid.roomId;
+  mockDb.tree.rooms.STUDY2 = filledRoom('열공 라운지', 30);
+  const profile = mockDb.tree.users.kid;
+  const args = entry === 'joinRoom' ? ['STUDY2', profile] : [profile];
+  await expect(api[entry](...args)).resolves.toMatchObject({ ok: true, roomId: 'STUDY2' });
+  expect(mockRead('rooms/STUDY2/members/kid/seat')).toBe(31);
+});
+
+test('위층에 자리가 있어도 1층의 가장 낮은 빈 번호부터 채운다', async () => {
+  delete mockDb.tree.users.kid.roomId;
+  const room = filledRoom('열공 라운지', 34);
+  Object.values(room.members).forEach((m, i) => { m.seat = i + 1; });
+  delete room.members.m5;
+  delete room.members.m8;
+  mockDb.tree.rooms.STUDY2 = room;
+  await api.joinLounge(mockDb.tree.users.kid);
+  expect(mockRead('rooms/STUDY2/members/kid/seat')).toBe(6);
+});
+
+test('120번째 자리에 다른 기기가 먼저 들어오면 잠정 멤버를 지우고 STUDY3으로 간다', async () => {
+  delete mockDb.tree.users.kid.roomId;
+  const room = filledRoom('열공 라운지', 119);
+  mockDb.tree.rooms.STUDY2 = room;
+  mockDb.beforeReadMembers = () => { room.members.other = { ...member('동료'), joinedAt: Date.now(), seat: 120 }; };
+  await expect(api.joinLoungeFromTimer()).resolves.toMatchObject({ roomId: 'STUDY3', ok: true });
+  expect(mockRead('rooms/STUDY2/members/kid')).toBeUndefined();
+  expect(Object.keys(room.members)).toHaveLength(120);
+  expect(mockRead('users/kid/roomId')).toBe('STUDY3');
+});
+
+test('만석에서 앞의 장기 회원 20명을 보존하고 뒤의 유령이 비운 1층을 채운다', async () => {
+  delete mockDb.tree.users.kid.roomId;
+  const room = filledRoom('열공 라운지', 120);
+  mockDb.tree.rooms.STUDY2 = room;
+  Object.values(room.members).forEach((m, i) => { m.seat = i + 1; });
+  for (let i = 0; i <= 20; i++) {
+    room.members['m' + i].joinedAt = LONG_AGO();
+    if (i < 20) mockDb.tree.status.STUDY2['m' + i] = { updatedAt: Date.now() };
+  }
+  await expect(api.joinLoungeFromTimer()).resolves.toMatchObject({ roomId: 'STUDY2', ok: true });
+  expect(room.members.m20).toBeUndefined();
+  expect(room.members.m19.seat).toBe(20);
+  expect(room.members.kid.seat).toBe(21);
+});
+
+test('층 경계의 빈자리로 이동하고 잘못된 번호는 쓰지 않는다', async () => {
+  mockDb.tree.rooms.STUDY2.members.kid = member('아이');
+  await api.ensureSignedIn();
+  for (const seat of [1, 31, 61, 91, 120]) {
+    await expect(api.setMySeat('STUDY2', seat)).resolves.toBe(true);
+    expect(mockRead('rooms/STUDY2/members/kid/seat')).toBe(seat);
+  }
+  for (const seat of [0, 121, 1.5, '31']) await expect(api.setMySeat('STUDY2', seat)).resolves.toBe(false);
+  mockDb.tree.rooms.ABCDEF = { members: { kid: member('아이') } };
+  await expect(api.setMySeat('ABCDEF', 31)).resolves.toBe(false);
 });
 test('a concurrent private room selection wins over timer entry', async () => {
   delete mockDb.tree.users.kid.roomId;

@@ -1,4 +1,4 @@
-import { displayStatus, STALE_MS, isLoungeCode } from './studyRoomCore';
+import { displayStatus, loungeStudyUntil, isLoungeCode } from './studyRoomCore';
 
 export function workKey(t) {
   if (!t || t.type === 'lap' || !t.startedAt) return null;
@@ -20,12 +20,8 @@ export function loungePeers(status, me, now) {
   for (const [uid, st] of Object.entries(status || {})) {
     if (!me || uid === me || !st) continue;
     const view = displayStatus(st, { nowMs: now });
-    let until = st.plannedEndAt || (st.updatedAt || 0) + STALE_MS;
-    // ★상대가 올린 공부 끝 시각(뽀모도로 세트 끝 등)을 넘겨 세지 않는다 (2026-12-02 아스트라 검증).
-    //   휴식 전환을 못 알린 폰(잠금 등)은 휴식 중에도 '공부 중'으로 남아, 25분 세트 + 5분 휴식이 함께 30분으로 셌다
-    const w = st.workWindow;
-    if (w && !w.closed && w.timer === st.startedAt && Number.isFinite(w.until)) until = Math.min(until, w.until);
-    if (view.studying && st.subjectLabel !== '휴식 중' && until > now && st.startedAt <= now) active.set(uid, until);
+    const until = loungeStudyUntil(st, view, now);
+    if (until) active.set(uid, until);
     else if (view.warm > 0) warm++;
   }
   return { active, warm };

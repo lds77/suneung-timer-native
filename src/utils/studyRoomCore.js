@@ -7,7 +7,11 @@ import { COUNTUP_MAX_SEC, wallElapsedSec } from './timerCore';
 // 방 코드: 혼동 문자(0/O/1/I/L) 제외 6자
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const ROOM_CODE_LEN = 6;
-export const MAX_ROOM_MEMBERS = 30;
+export const TOTAL_SEATS = 30; // 한 층의 도면
+const LOUNGE_FLOORS = 4;
+export const MAIN_LOUNGE_CODE = 'STUDY2';
+export const roomCapacity = code => code === MAIN_LOUNGE_CODE ? TOTAL_SEATS * LOUNGE_FLOORS : TOTAL_SEATS;
+export const isRoomSeat = (code, seat) => Number.isInteger(seat) && seat >= 1 && seat <= roomCapacity(code);
 
 export const genRoomCode = (rand = Math.random) =>
   Array.from({ length: ROOM_CODE_LEN }, () => CODE_CHARS[Math.floor(rand() * CODE_CHARS.length)]).join('');
@@ -32,9 +36,9 @@ export const extractRoomCode = (text) => {
 };
 
 // 공개 라운지 — 고정 코드의 전체 공개방. 코드가 없는 유저도 스터디룸을 체험하는 통로.
-// 첫 입장자가 방을 생성(lazy), 가득 차면(30명) 다음 호점으로 자동 안내.
+// 첫 입장자가 방을 생성(lazy), 그 방의 정원을 채우면 다음 호점으로 자동 안내.
 // 코드는 CODE_CHARS 부분집합이어야 함 (테스트로 강제)
-export const LOUNGE_CODES = ['STUDY2', 'STUDY3', 'STUDY4', 'STUDY5'];
+export const LOUNGE_CODES = [MAIN_LOUNGE_CODE, 'STUDY3', 'STUDY4', 'STUDY5'];
 export const loungeNameFor = (code) => {
   const idx = LOUNGE_CODES.indexOf(code);
   return idx <= 0 ? '열공 라운지' : `열공 라운지 ${idx + 1}`;
@@ -271,7 +275,7 @@ export const displayStatus = (status, { nowMs = Date.now(), today } = {}) => {
 };
 
 // 유령 멤버 판정 — 익명 계정은 앱 삭제 시 영영 못 돌아오는데 명단에는 남아
-// 방 정원(30)을 잠식한다. 마지막 생존 신호(가입 or 상태 갱신) 후 14일 무소식이면 정리 대상.
+// 방 정원을 잠식한다. 마지막 생존 신호(가입 or 상태 갱신) 후 14일 무소식이면 정리 대상.
 // 정리돼도 앱을 다시 켜면 자동으로 돌아오므로(studyRoom.reconcileMembership) 오탐 피해는 없음
 export const GHOST_MS = 14 * 24 * 60 * 60 * 1000;
 export const findGhostMembers = (members, status, nowMs = Date.now()) =>
@@ -321,8 +325,6 @@ export const assignSeats = (rows) =>
 // ── 방 테마 도면 ──
 // 구역별 좌석 배치 (0 = 통로/빈 공간). 각 테마마다 좌석 번호 1~30이 정확히 한 번씩 (테스트 강제).
 // partition: 칸막이(독서실 부스), board: 칠판(교실). desk: 책상 상판 색
-export const TOTAL_SEATS = 30;
-
 // 같은 Android 좌석 뷰가 다른 상태로 바뀔 때 개별 폭을 지우면 자식 클립에 NaN이 남을 수 있다.
 export function seatBorderWidths(width = 1, partition = false) {
   const base = Number.isFinite(width) ? width : 1;
@@ -382,6 +384,15 @@ export const ROOM_THEMES = {
 };
 export const themeOf = (t) => ROOM_THEMES[t] || ROOM_THEMES.cafe;
 
+export const floorForSeat = seat => isRoomSeat(MAIN_LOUNGE_CODE, seat) ? Math.ceil(seat / TOTAL_SEATS) : null;
+const openSeatCount = (code, memberCount) =>
+  Math.min(roomCapacity(code), Math.max(1, Math.ceil(memberCount / TOTAL_SEATS)) * TOTAL_SEATS);
+
+export const zonesForFloor = (theme, floor) => floor === 1 ? theme.zones : theme.zones.map(zone => ({
+  ...zone,
+  rows: zone.rows.map(row => row.map(seat => seat && seat + (floor - 1) * TOTAL_SEATS)),
+}));
+
 // 좌석 확정: 본인이 고른 seat(멤버 레코드 저장값) 우선 — 중복 선택 레이스는 먼저 입장한
 // 사람이 이기고, 밀린 사람/미선택자는 빈 좌석 앞번호부터 자동 착석 (결정적 — 모든 클라이언트 동일)
 export const resolveSeats = (rows, totalSeats = TOTAL_SEATS) => {
@@ -400,6 +411,39 @@ export const resolveSeats = (rows, totalSeats = TOTAL_SEATS) => {
   });
   return bySeat; // { 좌석번호: 멤버 }
 };
+
+// 기존 자동석(옛 앱은 seat 미저장)까지 먼저 배치한다. 새 멤버가 암묵적으로 차지한 자리를 빼앗지 않는다.
+export function firstFreeSeat(code, members) {
+  const rows = Object.entries(members || {}).map(([uid, m]) => ({ ...m, uid }));
+  const count = openSeatCount(code, rows.length + 1);
+  const occupied = resolveSeats(rows, count);
+  for (let seat = 1; seat <= count; seat++) if (!occupied[seat]) return seat;
+  return null;
+}
+
+// 사람이 빠져 층을 닫으면 위층 선호 좌석도 열린 층에 다시 배치한다. 서버의 선호 번호는 보존한다.
+export function roomFloorPlan(code, members, uid, selectedFloor) {
+  const openSeats = openSeatCount(code, members.length);
+  const bySeat = resolveSeats(members, openSeats);
+  const floors = Array.from({ length: openSeats / TOTAL_SEATS }, (_, i) => ({ number: i + 1, studying: 0 }));
+  let myFloor = 1;
+  for (const [seat, member] of Object.entries(bySeat)) {
+    const number = floorForSeat(Number(seat));
+    if (member.uid === uid) myFloor = number;
+    if (member.studyingNow && !member.hidden) floors[number - 1].studying++;
+  }
+  const floor = floors.some(f => f.number === selectedFloor) ? selectedFloor : myFloor;
+  return { bySeat, floors, floor, displayCapacity: floors.length === 1 ? TOTAL_SEATS : roomCapacity(code) };
+}
+
+// 함께한 시간과 층 탭이 같은 기준으로 공부를 센다. 휴식이나 이미 끝난 공부 구간은 제외한다.
+export function loungeStudyUntil(status, view, now) {
+  if (!view.studying || !status || status.subjectLabel === '휴식 중' || status.startedAt > now) return 0;
+  let until = status.plannedEndAt || (status.updatedAt || 0) + STALE_MS;
+  const w = status.workWindow;
+  if (w && !w.closed && w.timer === status.startedAt && Number.isFinite(w.until)) until = Math.min(until, w.until);
+  return until > now ? until : 0;
+}
 
 // 멤버 정렬('오늘 이 방'): 공부 중 → 방금 전까지(온기) → 나머지, 각 묶음 안에서는 자리 번호 순.
 //   2026-11-11 — 오늘 누적 내림차순(+순번·시상대)은 순위표로 읽혀 '부담 없이 함께'와 어긋났다.

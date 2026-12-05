@@ -10,8 +10,8 @@ import Constants from 'expo-constants';
 import { workKey, workWindow } from './loungeOverlap';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  validateNickname, genRoomCode, isValidRoomCode, MAX_ROOM_MEMBERS, presenceSig, PRESENCE_MODES,
-  LOUNGE_CODES, isLoungeCode, loungeNameFor, todayStudySec, staleJoinCandidates, heartbeatEligible,
+  validateNickname, genRoomCode, isValidRoomCode, roomCapacity, firstFreeSeat, isRoomSeat, presenceSig, PRESENCE_MODES,
+  MAIN_LOUNGE_CODE, LOUNGE_CODES, isLoungeCode, loungeNameFor, todayStudySec, staleJoinCandidates, heartbeatEligible,
   buildFocusSession, buildReport, buildCheer,
 } from './studyRoomCore';
 import { getToday } from './format';
@@ -189,6 +189,7 @@ export const createRoom = async (name, profile, theme = 'cafe') => {
   await leavePrevRoomIfAny();
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = genRoomCode();
+    if (isLoungeCode(code)) continue;
     try {
       const roomRef = ref(db, `rooms/${code}`);
       const existing = await get(roomRef);
@@ -215,31 +216,9 @@ export const joinRoom = async (codeRaw, profile) => {
   if (!isValidRoomCode(code)) return { ok: false, reason: '코드 형식이 맞지 않아요 (6자)' };
   await leavePrevRoomIfAny(code);
   try {
-    let snap = await get(ref(db, `rooms/${code}`));
+    const snap = await get(ref(db, `rooms/${code}`));
     if (!snap.exists()) return { ok: false, gone: true, reason: '그 코드의 방을 찾지 못했어요' };
-    let room = snap.val();
-    const alreadyIn = !!room.members?.[uid];
-    if (alreadyIn) {
-      // 재입장 — 멤버 레코드를 다시 쓰면 joinedAt(자리 순번)과 seat 선택이 초기화되므로 그대로 둔다
-      await set(ref(db, `users/${uid}/roomId`), code);
-      persistRoomId(code);
-      return { ok: true, roomId: code, roomName: room.name };
-    }
-    if (Object.keys(room.members || {}).length >= MAX_ROOM_MEMBERS) {
-      // 만석: 유령 후보 정리 시도 후 재확인 (전원 유령 방 잠금 방지 — 진짜 유령만 규칙이 삭제 허용)
-      await sweepGhostMembers(code, staleJoinCandidates(room.members));
-      snap = await get(ref(db, `rooms/${code}`));
-      room = snap.val() || room;
-      if (Object.keys(room.members || {}).length >= MAX_ROOM_MEMBERS) {
-        return { ok: false, full: true, reason: `방이 가득 찼어요 (최대 ${MAX_ROOM_MEMBERS}명)` };
-      }
-    }
-    await update(ref(db), {
-      [`rooms/${code}/members/${uid}`]: { nickname: profile.nickname, character: profile.character || 'toru', joinedAt: serverTimestamp() },
-      [`users/${uid}/roomId`]: code,
-    });
-    persistRoomId(code);
-    return { ok: true, roomId: code, roomName: room.name };
+    return await joinExistingRoom(code, snap.val(), uid, profile, false);
   } catch {
     return { ok: false, reason: '참여에 실패했어요. 네트워크를 확인해 주세요' };
   }
@@ -258,6 +237,68 @@ async function claimLoungePointer(uid, code, added) {
   persistRoomId(current);
   return { ok: false, hasRoom: !!current };
 }
+
+// RTDB 규칙은 자기 멤버 행에만 쓰기를 허용한다. 120번째 자리를 경합하면 잠정 등록을
+// 취소하고 명단을 다시 읽는다. 양쪽 모두 취소했다면 비어 버린 자리를 한 번 더 시도한다.
+async function reserveMainLoungeSeat(code, uid, member, members) {
+  const capacity = roomCapacity(code);
+  const list = ref(db, `rooms/${code}/members`);
+  const mine = ref(db, `rooms/${code}/members/${uid}`);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const seat = firstFreeSeat(code, members);
+    if (seat === null) return false;
+    await set(mine, { ...member, seat });
+    try {
+      if (Object.keys((await get(list)).val() || {}).length <= capacity) return true;
+    } catch (error) {
+      await remove(mine);
+      throw error;
+    }
+    await remove(mine);
+    if (attempt === 0) {
+      await new Promise(resolve => setTimeout(resolve, 40 + Math.random() * 120));
+      members = (await get(list)).val() || {};
+    }
+  }
+  return false;
+}
+
+async function joinExistingRoom(code, room, uid, profile, keepRoom) {
+  const capacity = roomCapacity(code);
+  const full = { ok: false, full: true, reason: `방이 가득 찼어요 (최대 ${capacity}명)` };
+  const membersRef = ref(db, `rooms/${code}/members`);
+  const memberPath = `rooms/${code}/members/${uid}`;
+  let members = room.members || {};
+  if (!members[uid] && Object.keys(members).length >= capacity) {
+    await sweepGhostMembers(code, staleJoinCandidates(members));
+    members = (await get(membersRef)).val() || {};
+  }
+  const added = !members[uid];
+  if (added) {
+    if (Object.keys(members).length >= capacity) return full;
+    const member = { nickname: profile.nickname, character: profile.character || 'toru', joinedAt: serverTimestamp() };
+    if (code === MAIN_LOUNGE_CODE) {
+      if (!await reserveMainLoungeSeat(code, uid, member, members)) return full;
+    } else if (keepRoom) {
+      await set(ref(db, memberPath), member);
+    } else {
+      await update(ref(db), { [memberPath]: member, [`users/${uid}/roomId`]: code });
+      persistRoomId(code);
+      return { ok: true, roomId: code, roomName: room.name };
+    }
+  }
+  // 기존 멤버는 joinedAt과 선택 좌석을 그대로 보존한다.
+  try {
+    if (keepRoom) return await claimLoungePointer(uid, code, added);
+    await set(ref(db, `users/${uid}/roomId`), code);
+  } catch (error) {
+    if (added) await remove(ref(db, memberPath));
+    throw error;
+  }
+  persistRoomId(code);
+  return { ok: true, roomId: code, roomName: room.name };
+}
+
 export const joinLounge = async (profile, keepRoom = false) => {
   const uid = await ensureSignedIn();
   if (!uid) return { ok: false, reason: '연결에 실패했어요' };
@@ -290,7 +331,7 @@ export const joinLounge = async (profile, keepRoom = false) => {
           await set(ref(db, `rooms/${code}`), {
             name: loungeNameFor(code), ownerUid: uid, createdAt: serverTimestamp(),
             theme: 'cafe', // 라운지는 스터디카페 테마 고정
-            members: { [uid]: { nickname: profile.nickname, character: profile.character || 'toru', joinedAt: serverTimestamp() } },
+            members: { [uid]: { nickname: profile.nickname, character: profile.character || 'toru', joinedAt: serverTimestamp(), ...(code === MAIN_LOUNGE_CODE && { seat: 1 }) } },
           });
           if (keepRoom) return claimLoungePointer(uid, code, true);
           await set(ref(db, `users/${uid}/roomId`), code);
@@ -299,36 +340,13 @@ export const joinLounge = async (profile, keepRoom = false) => {
         } catch {
           // 동시 첫 입장 레이스 — 다른 사람이 먼저 만들었으면 아래 일반 참여로 진행
           snap = await get(ref(db, `rooms/${code}`));
-          if (!snap.exists()) continue;
+          if (!snap.exists()) return { ok: false, reason: '라운지를 열지 못했어요. 잠시 후 다시 시도해 주세요' };
         }
       }
-      let room = snap.val();
-      if (room.members?.[uid]) {
-        // 이미 이 호점 멤버 (방어적 — 위 prevId 처리로 보통 도달 안 함). 레코드 재작성 없이 복귀
-        if (keepRoom) return claimLoungePointer(uid, code, false);
-        await set(ref(db, `users/${uid}/roomId`), code);
-        persistRoomId(code);
-        return { ok: true, roomId: code };
-      }
-      if (Object.keys(room.members || {}).length >= MAX_ROOM_MEMBERS) {
-        // 만석 호점: 유령 후보 정리 후 재확인 — 자리가 나면 이 호점을 우선 채운다
-        await sweepGhostMembers(code, staleJoinCandidates(room.members));
-        const re = await get(ref(db, `rooms/${code}`));
-        room = re.val() || room;
-        if (Object.keys(room.members || {}).length >= MAX_ROOM_MEMBERS) continue; // 여전히 만석 → 다음 호점
-      }
-      if (keepRoom) {
-        await set(ref(db, 'rooms/' + code + '/members/' + uid), { nickname: profile.nickname, character: profile.character || 'toru', joinedAt: serverTimestamp() });
-        return claimLoungePointer(uid, code, true);
-      }
-      await update(ref(db), {
-        [`rooms/${code}/members/${uid}`]: { nickname: profile.nickname, character: profile.character || 'toru', joinedAt: serverTimestamp() },
-        [`users/${uid}/roomId`]: code,
-      });
-      persistRoomId(code);
-      return { ok: true, roomId: code };
+      const result = await joinExistingRoom(code, snap.val(), uid, profile, keepRoom);
+      if (!result.full) return result;
     } catch {
-      // 생성 레이스(동시 첫 입장) 등 — 다음 호점 시도
+      return { ok: false, reason: '참여에 실패했어요. 네트워크를 확인해 주세요' };
     }
   }
   return { ok: false, reason: '라운지가 모두 가득 찼어요. 잠시 후 다시 시도해 주세요' };
@@ -444,7 +462,7 @@ export const takeMembershipNotice = () => {
 // 자리 선택 — 빈 좌석 탭 시 내 멤버 레코드에 seat 저장 (표시 배치는 resolveSeats가 결정)
 export const setMySeat = async (roomId, seat) => {
   const uid = uidOrNull();
-  if (!uid || !roomId) return false;
+  if (!uid || !roomId || !isRoomSeat(roomId, seat)) return false;
   try {
     await update(ref(db, `rooms/${roomId}/members/${uid}`), { seat });
     return true;
@@ -456,8 +474,8 @@ export const setMySeat = async (roomId, seat) => {
 export const sweepGhostMembers = async (roomId, ghostUids) => {
   const uid = uidOrNull();
   if (!uid || !roomId || !ghostUids?.length) return;
-  for (const g of ghostUids.slice(0, 20)) {
-    if (g === uid) continue;
+  const sweep = async g => {
+    if (g === uid) return;
     try {
       await update(ref(db), {
         [`rooms/${roomId}/members/${g}`]: null,
@@ -466,6 +484,10 @@ export const sweepGhostMembers = async (roomId, ghostUids) => {
     } catch {
       // 이미 다른 멤버가 정리했거나 규칙 거부(방금 활동 재개) — 무시
     }
+  };
+  // 만석 입장 전에는 status 읽기 권한이 없다. 실제 유령이 뒤에 있어도 검사하되 소량씩 보낸다.
+  for (let i = 0; i < ghostUids.length; i += 8) {
+    await Promise.all(ghostUids.slice(i, i + 8).map(sweep));
   }
 };
 

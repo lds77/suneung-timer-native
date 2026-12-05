@@ -1,7 +1,7 @@
 // 스터디룸(같이 공부) — 방 코드 기반 실시간 presence 화면. 설계: docs/realtime-study-design.md
 // Modal 전체 화면. app.config.js extra.firebase가 없으면 진입점 자체가 렌더되지 않음 (StatsScreen 가드)
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Alert,
   StyleSheet, Share, ActivityIndicator, KeyboardAvoidingView, Platform, Vibration,
@@ -17,7 +17,7 @@ import { getToday, formatShort } from '../utils/format';
 import {
   validateNickname, normalizeRoomCode, extractRoomCode, displayStatus, todayStudySec, buildPresence,
   findGhostMembers, visibleMemberEntries, withNicknameTags,
-  ROOM_THEMES, themeOf, TOTAL_SEATS, resolveSeats, seatBorderWidths,
+  ROOM_THEMES, themeOf, roomFloorPlan, zonesForFloor, loungeStudyUntil, seatBorderWidths,
   focusSessionView, fmtClock, FOCUS_SESSION_OPTIONS, FOCUS_SESSION_MAX_MIN, isLoungeCode,
   cheerView, sortMembers, todayStack,
 } from '../utils/studyRoomCore';
@@ -44,6 +44,8 @@ const BOOK_PAGES = '#FBF3E2';
 const BOOK_WIDTH_RATIO = [1, 0.86, 0.94];
 const BOOK_SHIFT = [0, 0.1, -0.07]; // 너비 대비 좌우 어긋남
 const STACK_LABEL = { 1: '오늘 1시간 미만 공부', 2: '오늘 1~3시간 공부', 3: '오늘 3시간 이상 공부' };
+const EMPTY_ROOM = {};
+const NO_BLOCKED_UIDS = [];
 function BookStack({ level, width = 16, thick = 4.5 }) {
   if (!level) return null;
   const books = Array.from({ length: level }, (_, i) => i).reverse(); // 위 → 아래 순서로 그린다
@@ -93,7 +95,9 @@ export default function StudyRoomScreen({ visible, onClose }) {
   const [step, setStep] = useState('loading'); // loading | offline | intro | lobby | room
   const [profile, setProfile] = useState(null);
   const [roomId, setRoomId] = useState(null);
-  const [roomData, setRoomData] = useState({ room: null, status: null, cheers: null });
+  const [snapshot, setRoomData] = useState(null);
+  const roomData = snapshot?.roomId === roomId ? snapshot : EMPTY_ROOM;
+  const [selectedFloor, setSelectedFloor] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const scrollRef = useRef(null);
@@ -104,14 +108,14 @@ export default function StudyRoomScreen({ visible, onClose }) {
   const [roomTheme, setRoomTheme] = useState('cafe'); // 방 생성 시 테마 (카페/독서실/교실)
   const [codeInput, setCodeInput] = useState('');
   const [customMin, setCustomMin] = useState(''); // 다같이 집중 직접 시간 입력
-  const blockedUids = app.blockedRoomMembers.uids || [];
+  const blockedUids = app.blockedRoomMembers.uids || NO_BLOCKED_UIDS;
   const [showRoster, setShowRoster] = useState(false); // '오늘 이 방' 리스트 펼침
   const [editing, setEditing] = useState(false);       // 프로필 수정 시트
   const [editNick, setEditNick] = useState('');
   const [editChar, setEditChar] = useState('toru');
 
   // 1초 틱 — 공부 중 멤버의 경과 표시용 (로컬 계산, 네트워크 없음)
-  const [, setTick] = useState(0);
+  const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!visible || step !== 'room') return;
     const iv = setInterval(() => setTick(x => x + 1), 1000);
@@ -151,22 +155,19 @@ export default function StudyRoomScreen({ visible, onClose }) {
     return () => { alive = false; };
   }, [visible]);
 
-  // 유령 멤버 정리 — 방 진입당 1회 (14일 무활동 익명 계정이 정원을 잠식하는 것 방지)
-  const sweptRef = useRef(null); // 마지막으로 정리를 시도한 roomId
-  useEffect(() => {
-    if (step !== 'room' || !roomId || sweptRef.current === roomId) return;
-    const { room, status } = roomData;
-    // status를 받기 전에 판정하면 활동 중인 사람까지 후보가 된다 (규칙이 막지만 헛쓰기다)
-    if (!room?.members || status === undefined) return;
-    sweptRef.current = roomId;
-    const ghosts = findGhostMembers(room.members, status);
-    if (ghosts.length) sweepGhostMembers(roomId, ghosts);
-  }, [roomData, step, roomId]);
-
   // 방 실시간 구독
   useEffect(() => {
     if (!visible || step !== 'room' || !roomId) return;
-    const unsub = subscribeRoom(roomId, setRoomData);
+    setSelectedFloor(null);
+    let swept = false;
+    const unsub = subscribeRoom(roomId, data => {
+      setRoomData({ roomId, ...data });
+      // 이번 입장에서 명단과 상태를 모두 받은 뒤 한 번만 정리한다.
+      if (!swept && data.room?.members && data.status !== undefined) {
+        swept = true;
+        sweepGhostMembers(roomId, findGhostMembers(data.room.members, data.status));
+      }
+    });
     // 입장 직후 내 presence 1회 반영 (이후엔 useAppState effect가 상태 변화 시 처리)
     const active = app.timers.find(t => t.type !== 'lap' && t.status === 'running') || null;
     syncPresence(buildPresence(active, {
@@ -176,11 +177,10 @@ export default function StudyRoomScreen({ visible, onClose }) {
     return unsub;
   }, [visible, step, roomId]);
 
-  // 멤버 ≤30이라 매 렌더 계산 (1초 틱 렌더에서 경과/스테일 판정이 같이 갱신됨).
-  // 좌석 도면 배치는 resolveSeats — 본인이 고른 자리 우선, 미선택자는 앞번호 자동 착석
-  const members = (() => {
+  // 1초 로컬 틱에서 온기·스테일·공부 구간 만료도 함께 갱신한다.
+  const members = useMemo(() => {
     const { room, status, cheers } = roomData;
-    if (!room?.members) return [];
+    if (!visible || step !== 'room' || !room?.members) return [];
     const today = getToday();
     const now = Date.now();
     return withNicknameTags(visibleMemberEntries(room.members, status, now)
@@ -192,11 +192,18 @@ export default function StudyRoomScreen({ visible, onClose }) {
           // 숨긴 사용자는 명단에서 빼지 않고 익명 타일로 렌더 — 빼면 그 좌석이 내 화면에서만
           // '빈자리'가 되어 앉을 수 있고, 클라이언트 간 좌석 배치가 어긋난다 (버그헌트 4번)
           hidden: blockedUids.includes(uid),
+          studyingNow: !!loungeStudyUntil(status?.[uid], d, now),
           cheer: cheerView(cheers?.[uid], now), // 최근 5분 받은 응원 (좌석 하트 뱃지)
           ...d, subjectLabel: status?.[uid]?.subjectLabel || '',
         };
       }));
-  })();
+  }, [roomData, visible, step, blockedUids, tick]);
+  const myUid = getMyUid();
+  const floorPlan = useMemo(() => roomFloorPlan(roomId, members, myUid, selectedFloor),
+    [roomId, members, myUid, selectedFloor]);
+  useEffect(() => {
+    if (selectedFloor !== null && selectedFloor !== floorPlan.floor) setSelectedFloor(null);
+  }, [selectedFloor, floorPlan.floor]);
 
   // ── 액션 ──
   const handleStart = async () => {
@@ -290,7 +297,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
       { text: '나가기', style: 'destructive', onPress: async () => {
         await leaveRoom();
         setRoomId(null);
-        setRoomData({ room: null, status: null, cheers: null });
+        setRoomData(null);
         setStep('lobby');
       } },
     ]);
@@ -302,7 +309,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
       { text: '끄고 삭제', style: 'destructive', onPress: async () => {
         await deleteMyData();
         app.updateSettings({ studyRoomEnabled: false });
-        setProfile(null); setRoomId(null); setRoomData({ room: null, status: null });
+        setProfile(null); setRoomId(null); setRoomData(null);
         onClose();
       } },
     ]);
@@ -500,7 +507,6 @@ export default function StudyRoomScreen({ visible, onClose }) {
 
   const renderRoom = () => {
     const now = Date.now();
-    const myUid = getMyUid();
     // 다같이 집중 세션 상태 (배너/시작 카드 분기). 공개 라운지는 모르는 사람끼리라 미노출 — 그룹(코드) 방 전용
     const showFocusSession = !isLoungeCode(roomId);
     const fsv = focusSessionView(roomData.room?.focusSession, now);
@@ -508,7 +514,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
     // 공부 모드 3단계 — 일반 녹색 / 집중 황금빛 주황 / 울트라 진홍. 라이트·다크별 색은 테마에서 받는다
     const MODE_COLOR = T.loungeModeColors;
     const MODE_LABEL = { book: '일반', fire: '집중', ultra: '울트라' };
-    const bySeat = resolveSeats(members);
+    const { bySeat, floors, floor, displayCapacity } = floorPlan;
     const seated = members.length;
     const theme = themeOf(roomData.room?.theme);
     // 칸막이(독서실): 좌/우/위 3면 두꺼운 테두리로 부스 느낌
@@ -602,7 +608,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ flex: 1 }}>
               <Text style={[S.cardTitle, { color: T.text }]} numberOfLines={1}>{roomData.room?.name || '스터디룸'}</Text>
-              <Text style={{ fontSize: 13, color: T.sub, marginTop: 2 }}>코드 {roomId} · {seated}/{TOTAL_SEATS}석 이용 중</Text>
+              <Text style={{ fontSize: 13, color: T.sub, marginTop: 2 }}>코드 {roomId} · {seated}/{displayCapacity}석 이용 중</Text>
             </View>
             <TouchableOpacity style={[S.iconBtn, { backgroundColor: T.accent + '18' }]} onPress={handleShareCode}>
               <Ionicons name="share-outline" size={18} color={T.accent} />
@@ -667,12 +673,26 @@ export default function StudyRoomScreen({ visible, onClose }) {
 
         {/* 좌석 도면 — 테마별 배치(카페/독서실/교실), 빈자리 탭으로 이동 */}
         <View style={[S.floorCard, { backgroundColor: T.card, borderColor: T.border }]}>
+          {floors.length > 1 && (
+            <View style={S.floorTabs}>
+              {floors.map(({ number, studying }) => (
+                <TouchableOpacity key={number} accessibilityRole="tab" accessibilityState={{ selected: number === floor }}
+                  accessibilityLabel={`${number}층, 지금 공부 중 ${studying}명`}
+                  onPress={() => setSelectedFloor(number)}
+                  style={[S.floorTab, { backgroundColor: number === floor ? T.accent + '18' : T.surface2,
+                    borderColor: number === floor ? T.accent : T.border }]}>
+                  <Text style={{ color: number === floor ? T.accent : T.text, fontWeight: '800' }}>{number}층</Text>
+                  <Text style={{ fontSize: 11, color: T.sub, textAlign: 'center' }}>공부 중 {studying}명</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
           {theme.board && (
             <View style={S.chalkboard}>
               <Text style={{ fontSize: 10, fontWeight: '800', color: '#E8F0E8', letterSpacing: 4 }}>칠판</Text>
             </View>
           )}
-          {theme.zones.map((zone, zi) => (
+          {zonesForFloor(theme, floor).map((zone, zi) => (
             <View key={zi} style={{ marginBottom: 10 }}>
               {!!zone.label && <Text style={[S.zoneLabel, { color: T.sub }]}>{zone.label}</Text>}
               {zone.rows.map((row, ri) => (
@@ -852,6 +872,9 @@ const S = StyleSheet.create({
   focusCustomInput: { fontSize: 14, fontWeight: '800', minWidth: 34, paddingVertical: 4, textAlign: 'center' },
   focusStartBtn: { width: 40, height: 40, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   floorCard: { borderRadius: 16, borderWidth: 1, padding: 12, paddingBottom: 8, marginBottom: 12 },
+  floorTabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
+  floorTab: { flexGrow: 1, flexBasis: 68, minHeight: 44, paddingVertical: 5, paddingHorizontal: 3,
+    borderWidth: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   zoneLabel: { fontSize: 10, fontWeight: '800', marginBottom: 5, letterSpacing: 0.5 },
   seatRow: { flexDirection: 'row', gap: 6, marginBottom: 6 },
   seat: {
