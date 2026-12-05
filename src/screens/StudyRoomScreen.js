@@ -7,7 +7,7 @@ import {
   StyleSheet, Share, ActivityIndicator, KeyboardAvoidingView, Platform, Vibration,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { seatAppearance, warmOutline, alphaHex, WARM_FILL_ALPHA, WARM_BORDER_ALPHA } from '../utils/roomSeatAppearance';
+import { seatAppearance, seatViewKey, warmOutline, alphaHex, WARM_FILL_ALPHA, WARM_BORDER_ALPHA } from '../utils/roomSeatAppearance';
 import { useApp } from '../hooks/useAppState';
 import { getTheme } from '../constants/colors';
 import StudySeatDesk, { DeskTop } from '../components/StudySeatDesk';
@@ -534,7 +534,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
       // 숨긴 사용자 — 좌석은 점유 유지(배치 일관성), 정체만 익명화. 탭 → 다시 보기
       if (m.hidden) {
         return (
-          <TouchableOpacity key={no}
+          <TouchableOpacity key={`${no}:hidden`}
             style={[S.seat, partitionStyle, { borderColor: T.border, backgroundColor: T.surface2, opacity: 0.45 }]}
             onPress={() => Alert.alert('숨긴 사용자', '이 사용자를 다시 보이게 할까요?', [
               { text: '다시 보기', onPress: () => unhideMember(m.uid) },
@@ -552,7 +552,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
       // 다른 사람 좌석은 탭 → 숨기기/신고 메뉴, 내 자리는 비탭
       const SeatCont = mine ? View : TouchableOpacity;
       return (
-        <SeatCont key={no}
+        <SeatCont key={`${no}:${seatViewKey(m)}`}
           onPress={mine ? undefined : () => seatMenu(m)}
           onLongPress={mine ? undefined : () => seatMenu(m)}
           activeOpacity={0.7}

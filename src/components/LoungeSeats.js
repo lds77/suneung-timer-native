@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { seatBorderWidths, themeOf } from '../utils/studyRoomCore';
-import { roomSeatPair, seatAppearance } from '../utils/roomSeatAppearance';
+import { roomSeatPair, seatAppearance, seatViewKey } from '../utils/roomSeatAppearance';
 import StudySeatDesk, { DeskTop } from './StudySeatDesk';
 
 function MiniSeat({ seat, mine, T, theme }) {
@@ -52,8 +52,8 @@ export default function LoungeSeats({ snapshot, hidden, T, arrival, publicRoom, 
       onPress={onPress} style={onPress ? ({ pressed }) => [frame, pressed && styles.pressed] : frame}>
       <View accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={styles.pair}>
         {pair ? <>
-          <MiniSeat seat={pair.mine} mine T={T} theme={theme} />
-          <MiniSeat seat={pair.neighbor} T={T} theme={theme} />
+          <MiniSeat key={`mine:${seatViewKey(pair.mine)}`} seat={pair.mine} mine T={T} theme={theme} />
+          <MiniSeat key={`neighbor:${seatViewKey(pair.neighbor)}`} seat={pair.neighbor} T={T} theme={theme} />
         </> : <Text style={{ color: muted }}>···</Text>}
       </View>
       <Text style={[styles.text, { color: muted, fontSize: Math.round(13 * fontScale) }]}>{text}</Text>

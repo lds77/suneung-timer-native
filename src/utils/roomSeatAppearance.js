@@ -41,7 +41,7 @@ export function roomSeatPair(snapshot, hidden, now) {
   const { layout, status, uid } = snapshot;
   const myself = layout?.members?.[uid];
   if (!myself) return null;
-  const mine = { character: myself.character, ...displayStatus(status?.[uid], { nowMs: now }) };
+  const mine = { uid, character: myself.character, ...displayStatus(status?.[uid], { nowMs: now }) };
   let neighbor = null;
   let best = null;
   for (const [id, member] of visibleMemberEntries(layout.members, status, now)) {
@@ -52,10 +52,20 @@ export function roomSeatPair(snapshot, hidden, now) {
     const lastStudy = status?.[id]?.endedAt || status?.[id]?.updatedAt || 0;
     if (!best || rank > best.rank || (rank === best.rank && (view.warm > best.warm || (view.warm === best.warm && lastStudy > best.lastStudy)))) {
       best = { rank, warm: view.warm, lastStudy };
-      neighbor = { character: member.character, ...view, resting };
+      neighbor = { uid: id, character: member.character, ...view, resting };
       if (rank === 3) break;
     }
   }
   return { mine, neighbor };
 }
 
+
+// ★Android는 같은 좌석 뷰를 점선(온기·빈자리) ↔ 실선으로 고쳐 칠하면 테두리와 안쪽(캐릭터·이름·책상)을 못 그리고
+//   바탕색만 남긴다 (2026-12-05 실기기: 온기 뒤 다시 공부를 시작한 자리. 방을 닫았다 열면 정상 — 바뀌는 순간에만 깨진다).
+//   네 변 폭을 늘 채워도(94891e9) 그대로였다. 그래서 그 경계를 넘거나 앉은 사람이 바뀌면 뷰를 새로 만든다.
+//   같은 상태 안의 색 변화(온기가 옅어짐, 모드 색)는 같은 뷰로 둔다 — 그쪽은 깨지지 않는다.
+export function seatViewKey(view) {
+  if (!view) return "vacant";
+  const warm = !view.studying && (view.warm || 0) > 0;
+  return `${view.uid || ""}:${warm ? "warm" : "solid"}`;
+}

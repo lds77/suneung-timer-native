@@ -1,4 +1,6 @@
-import { roomSeatPair, seatAppearance } from '../roomSeatAppearance';
+import fs from 'fs';
+import path from 'path';
+import { roomSeatPair, seatAppearance, seatViewKey } from '../roomSeatAppearance';
 import { seatBorderWidths, themeOf, WARM_MS } from '../studyRoomCore';
 
 const end = 1800000000000;
@@ -114,4 +116,50 @@ test('a member on a timer break is drawn like the room draws them, below a study
   data.layout.members.active = member('ddong');
   data.status.active = studying;
   expect(roomSeatPair(data, [], end).neighbor).toMatchObject({ character: 'ddong', resting: false });
+});
+
+/*
+ * ★ 2026-12-05 실기기: 온기(점선) 자리가 다시 공부를 시작하면 Android가 같은 뷰를 실선으로 고쳐 칠하다
+ *   캐릭터·이름·책상·테두리를 못 그리고 바탕색만 남겼다. 방을 다시 열면(뷰를 새로 만들면) 정상이었다.
+ *   그래서 점선 ↔ 실선 경계를 넘거나 앉은 사람이 바뀌면 key가 바뀌어 뷰를 새로 만든다.
+ */
+describe('seatViewKey — 점선과 실선 사이를 오가면 좌석 뷰를 새로 만든다', () => {
+  const at = (time) => roomSeatPair(snapshot, [], time).neighbor;
+  let snapshot;
+  beforeEach(() => { snapshot = room(studying, stopped); });
+
+  test('온기 → 다시 공부, 온기 → 30분 만료 모두 key가 바뀐다', () => {
+    const warm = at(end);
+    expect(warm.warm).toBeGreaterThan(0);
+    snapshot.status.peer = { ...studying, mode: 'ultra', startedAt: end + 500, updatedAt: end + 1000 };
+    expect(seatViewKey(at(end + 1000))).not.toBe(seatViewKey(warm));
+    snapshot.status.peer = stopped;
+    expect(seatViewKey(at(end + WARM_MS + 1))).not.toBe(seatViewKey(warm));
+  });
+
+  test('같은 상태 안의 변화(온기가 옅어짐, 공부 모드 색)는 같은 뷰로 둔다', () => {
+    expect(seatViewKey(at(end + 1000))).toBe(seatViewKey(at(end + WARM_MS / 2)));
+    snapshot.status.peer = { ...studying, updatedAt: end };
+    const fire = seatViewKey(at(end));
+    snapshot.status.peer = { ...studying, mode: 'ultra', updatedAt: end };
+    expect(seatViewKey(at(end))).toBe(fire);
+  });
+
+  test('앉은 사람이 바뀌거나 빈자리가 되면 key가 바뀐다', () => {
+    const peer = seatViewKey(at(end));
+    expect(peer).toContain('peer');
+    expect(seatViewKey({ uid: 'other', studying: false, warm: 0.9 })).not.toBe(peer);
+    expect(seatViewKey(null)).toBe('vacant');
+    expect(roomSeatPair(snapshot, [], end).mine.uid).toBe('me');
+  });
+
+  test('스터디룸 자리와 미니 좌석이 실제로 이 key를 쓴다', () => {
+    const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
+    const room = read('../../screens/StudyRoomScreen.js');
+    expect(room).toContain('<SeatCont key={`${no}:${seatViewKey(m)}`}');
+    expect(room).toContain('<TouchableOpacity key={`${no}:hidden`}');
+    const mini = read('../../components/LoungeSeats.js');
+    expect(mini).toContain('<MiniSeat key={`mine:${seatViewKey(pair.mine)}`}');
+    expect(mini).toContain('<MiniSeat key={`neighbor:${seatViewKey(pair.neighbor)}`}');
+  });
 });
