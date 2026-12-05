@@ -402,9 +402,9 @@ export default function StudyRoomScreen({ visible, onClose }) {
   const reportAndHide = async (m) => {
     hideMember(m.uid);
     const ok = await reportMember(roomId, m.uid, m.displayName, profile?.nickname);
-    Alert.alert(ok ? '신고 접수' : '숨김 완료',
-      ok ? '신고해 주셔서 감사해요. 해당 사용자는 이제 내 화면에서 숨겨져요.'
-         : '해당 사용자를 숨겼어요. (신고 전송은 실패했지만 숨김은 적용됐어요)');
+    Alert.alert(ok ? '운영자에게 알렸어요' : '숨김 완료',
+      ok ? '알려 주셔서 고마워요. 이 사용자는 이제 내 화면에서 숨겨져요.'
+         : '해당 사용자를 숨겼어요. (운영자에게 알리지는 못했지만 숨김은 적용됐어요)');
   };
   // ── 응원 보내기 (D) ──
   // 공개 라운지 포함 모든 방에서 가능 (2026-07-25 사용자 결정) — 익명이라 아는 사이 밖으로
@@ -422,7 +422,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
   const safetyMenu = (m) => {
     Alert.alert(m.displayName, '이 사용자를 어떻게 할까요?', [
       { text: '숨기기', onPress: () => hideMember(m.uid) },
-      { text: '신고하고 숨기기', style: 'destructive', onPress: () => reportAndHide(m) },
+      { text: '숨기고 운영자에게 알리기', onPress: () => reportAndHide(m) },
       { text: '취소', style: 'cancel' },
     ]);
   };
@@ -434,7 +434,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
     Alert.alert(m.displayName, '무엇을 할까요?', [
       // '익명으로'를 문구에 명시 — 누가 보냈는지 안 남는다는 걸 눌러보기 전에 알아야 부담이 없다
       { text: '익명으로 응원 보내기', onPress: () => handleCheer(m) },
-      { text: '숨기기·신고', onPress: () => safetyMenu(m) },
+      { text: '숨기기', onPress: () => safetyMenu(m) },
       { text: '취소', style: 'cancel' },
     ]);
   };
