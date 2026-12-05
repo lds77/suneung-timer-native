@@ -1,18 +1,18 @@
-import { displayStatus, visibleMemberEntries } from './studyRoomCore';
+import { displayStatus, seatBorderWidths, visibleMemberEntries } from './studyRoomCore';
 
 export const alphaHex = a => Math.round(Math.min(1, Math.max(0, a)) * 255).toString(16).padStart(2, '0');
 export const WARM_FILL_ALPHA = 0.06;
 export const WARM_BORDER_ALPHA = 0.30;
 export const warmOutline = {
-  borderStyle: 'dashed', borderWidth: 1, borderTopWidth: 1, borderRightWidth: 1, borderBottomWidth: 1, borderLeftWidth: 1,
+  borderStyle: 'dashed', ...seatBorderWidths(),
 };
 
-export function seatAppearance(view, T, theme, mine) {
+export function seatAppearance(view, T, theme, mine, partition = false) {
   const warm = view.studying ? 0 : view.warm || 0;
   const modeColor = T.loungeModeColors[view.mode] || T.accent;
   const warmColor = T.loungeModeColors[view.warmMode] || T.loungeModeColors.book;
   const frame = {
-    borderStyle: 'solid', borderWidth: mine ? 2 : 1,
+    borderStyle: 'solid', ...seatBorderWidths(mine ? 2 : 1, partition),
     backgroundColor: view.studying ? modeColor + alphaHex(0.16) : T.surface2,
     borderColor: view.studying ? modeColor : theme.partition ? T.sub + '55' : T.border,
     opacity: view.maybeAway ? 0.55 : 1,

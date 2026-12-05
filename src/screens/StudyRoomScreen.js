@@ -17,7 +17,7 @@ import { getToday, formatShort } from '../utils/format';
 import {
   validateNickname, normalizeRoomCode, extractRoomCode, displayStatus, todayStudySec, buildPresence,
   findGhostMembers, visibleMemberEntries, withNicknameTags,
-  ROOM_THEMES, themeOf, TOTAL_SEATS, resolveSeats,
+  ROOM_THEMES, themeOf, TOTAL_SEATS, resolveSeats, seatBorderWidths,
   focusSessionView, fmtClock, FOCUS_SESSION_OPTIONS, FOCUS_SESSION_MAX_MIN, isLoungeCode,
   cheerView, sortMembers, todayStack,
 } from '../utils/studyRoomCore';
@@ -512,9 +512,10 @@ export default function StudyRoomScreen({ visible, onClose }) {
     const seated = members.length;
     const theme = themeOf(roomData.room?.theme);
     // 칸막이(독서실): 좌/우/위 3면 두꺼운 테두리로 부스 느낌
-    const partitionStyle = theme.partition
-      ? { borderTopWidth: 4, borderLeftWidth: 3, borderRightWidth: 3, borderTopLeftRadius: 4, borderTopRightRadius: 4 }
-      : null;
+    const partitionStyle = {
+      ...seatBorderWidths(1, theme.partition),
+      ...(theme.partition && { borderTopLeftRadius: 4, borderTopRightRadius: 4 }),
+    };
 
     const renderSeat = (no, ci) => {
       if (no === 0) return <View key={`aisle-${ci}`} style={{ flex: theme.aisleFlex || 0.5 }} />;
@@ -545,7 +546,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
           </TouchableOpacity>
         );
       }
-      const { frame, desk, modeColor } = seatAppearance(m, T, theme, mine);
+      const { frame, desk, modeColor } = seatAppearance(m, T, theme, mine, theme.partition);
       const warm = m.studying ? 0 : (m.warm || 0); // 방금 전까지 공부한 자리 — 0~1, 30분에 걸쳐 옅어짐
       const stack = todayStack(m.todaySec);
       // 다른 사람 좌석은 탭 → 숨기기/신고 메뉴, 내 자리는 비탭
@@ -712,7 +713,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
                 {sortMembers(members.map(m => ({ ...m, seatNo: seatNoOf[m.uid], ...(m.hidden ? { studying: false, warm: 0 } : {}) }))).map((m, i) => {
                   const rowWarm = !m.studying && (m.warm || 0) > 0;
                   return (
-                    <View key={m.uid} style={[S.rosterRow, i > 0 && { borderTopWidth: 1, borderTopColor: T.border }]}>
+                    <View key={m.uid} style={[S.rosterRow, { borderTopWidth: i > 0 ? 1 : 0, borderTopColor: T.border }]}>
                       {m.hidden ? (
                         <Ionicons name="eye-off-outline" size={18} color={T.sub} style={{ marginHorizontal: 3 }} />
                       ) : (

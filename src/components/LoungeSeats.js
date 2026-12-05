@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { themeOf } from '../utils/studyRoomCore';
+import { seatBorderWidths, themeOf } from '../utils/studyRoomCore';
 import { roomSeatPair, seatAppearance } from '../utils/roomSeatAppearance';
 import StudySeatDesk, { DeskTop } from './StudySeatDesk';
 
@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
   },
   pair: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, width: 65 },
   seat: { width: 31, height: 30, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 7 },
-  vacant: { justifyContent: 'flex-end', paddingBottom: 3, borderStyle: 'dashed' },
+  vacant: { ...seatBorderWidths(), justifyContent: 'flex-end', paddingBottom: 3, borderStyle: 'dashed' },
   text: { flex: 1, fontWeight: '600' },
   pressed: { opacity: 0.72 },
 });

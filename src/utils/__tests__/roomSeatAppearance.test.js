@@ -1,5 +1,5 @@
 import { roomSeatPair, seatAppearance } from '../roomSeatAppearance';
-import { themeOf, WARM_MS } from '../studyRoomCore';
+import { seatBorderWidths, themeOf, WARM_MS } from '../studyRoomCore';
 
 const end = 1800000000000;
 const theme = themeOf('library');
@@ -9,6 +9,61 @@ const studying = { state: 'studying', startedAt: end - 10000, updatedAt: end, mo
 const stopped = { state: 'idle', endedAt: end, updatedAt: end, mode: 'fire' };
 const room = (me, other) => ({
   uid: 'me', layout: { members: { me: member('toru'), peer: member('taco') } }, status: { me, peer: other },
+});
+
+function expectWidths(frame, width, top, right, bottom, left) {
+  expect(frame).toMatchObject({
+    borderWidth: width, borderTopWidth: top, borderRightWidth: right,
+    borderBottomWidth: bottom, borderLeftWidth: left,
+  });
+}
+
+test('seatBorderWidths는 일반석과 칸막이의 다섯 폭을 채운다', () => {
+  expectWidths(seatBorderWidths(), 1, 1, 1, 1, 1);
+  expectWidths(seatBorderWidths(2), 2, 2, 2, 2, 2);
+  expectWidths(seatBorderWidths(1, true), 1, 4, 3, 1, 3);
+  expectWidths(seatBorderWidths(2, true), 2, 4, 3, 2, 3);
+});
+
+test('seatBorderWidths는 유한한 숫자가 아닌 폭을 기본값 1로 바꾼다', () => {
+  for (const width of [NaN, Infinity, -Infinity, null, '2']) {
+    expectWidths(seatBorderWidths(width), 1, 1, 1, 1, 1);
+  }
+});
+
+test.each([
+  ['30분 만료', stopped, end + WARM_MS],
+  ['울트라 재개 후 bg', { state: 'bg', mode: 'ultra', startedAt: end + 500, updatedAt: end + 1000 }, end + 1000],
+])('온기 → %s 전환에서 좌석의 네 변 폭이 유지된다', (_, next, now) => {
+  const cafe = themeOf('cafe');
+  const snapshot = room(studying, stopped);
+  const frameAt = time => seatAppearance(roomSeatPair(snapshot, [], time).neighbor, T, cafe, false).frame;
+  const warm = frameAt(end);
+  expect(warm.borderStyle).toBe('dashed');
+  expectWidths(warm, 1, 1, 1, 1, 1);
+
+  snapshot.status.peer = next;
+  const after = frameAt(now);
+  expect(after.borderStyle).toBe('solid');
+  expect(after.backgroundColor).toBe(next.state === 'bg' ? T.loungeModeColors.ultra + '29' : T.surface2);
+  expectWidths(after, 1, 1, 1, 1, 1);
+});
+
+test('독서실 내 자리는 온기 뒤 칸막이와 내 자리 굵기를 되찾는다', () => {
+  const snapshot = room(stopped, stopped);
+  const frameAt = time => seatAppearance(roomSeatPair(snapshot, [], time).mine, T, theme, true, theme.partition).frame;
+  const warm = frameAt(end);
+  expect(warm.borderStyle).toBe('dashed');
+  expectWidths(warm, 1, 1, 1, 1, 1);
+  const solid = frameAt(end + WARM_MS);
+  expect(solid.borderStyle).toBe('solid');
+  expectWidths(solid, 2, 4, 3, 2, 3);
+});
+
+test('라운지 미니 좌석은 독서실에서도 칸막이 없이 내 자리 굵기를 유지한다', () => {
+  const pair = roomSeatPair(room(studying, studying), [], end);
+  expectWidths(seatAppearance(pair.mine, T, theme, true).frame, 2, 2, 2, 2, 2);
+  expectWidths(seatAppearance(pair.neighbor, T, theme, false).frame, 1, 1, 1, 1, 1);
 });
 
 test('both seats use the same study color and the same thirty-minute cooling curve', () => {

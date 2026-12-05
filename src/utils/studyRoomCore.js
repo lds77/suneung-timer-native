@@ -322,6 +322,19 @@ export const assignSeats = (rows) =>
 // 구역별 좌석 배치 (0 = 통로/빈 공간). 각 테마마다 좌석 번호 1~30이 정확히 한 번씩 (테스트 강제).
 // partition: 칸막이(독서실 부스), board: 칠판(교실). desk: 책상 상판 색
 export const TOTAL_SEATS = 30;
+
+// 같은 Android 좌석 뷰가 다른 상태로 바뀔 때 개별 폭을 지우면 자식 클립에 NaN이 남을 수 있다.
+export function seatBorderWidths(width = 1, partition = false) {
+  const base = Number.isFinite(width) ? width : 1;
+  return {
+    borderWidth: base,
+    borderTopWidth: partition ? 4 : base,
+    borderRightWidth: partition ? 3 : base,
+    borderBottomWidth: base,
+    borderLeftWidth: partition ? 3 : base,
+  };
+}
+
 export const ROOM_THEMES = {
   cafe: {
     // 사설독서실 홀 느낌: 좌우 벽면 1인석 + 중앙 2인 아일랜드 (통로로 분리) + 상단 창가석.
