@@ -13,13 +13,15 @@ import { getTheme } from '../constants/colors';
 import StudySeatDesk, { DeskTop } from '../components/StudySeatDesk';
 import CharacterAvatar from '../components/CharacterAvatar';
 import Toast from '../components/Toast';
+import Constants from 'expo-constants';
+import { isPreviewBuild, isFakeUid, withPreviewFakes, withFakeHidden } from '../utils/previewFakeRoom';
 import { getToday, formatShort } from '../utils/format';
 import {
   validateNickname, normalizeRoomCode, extractRoomCode, todayStudySec, buildPresence,
   findGhostMembers, roomMemberViews, roomRoster,
   ROOM_THEMES, themeOf, roomFloorPlan, zonesForFloor, seatBorderWidths,
   focusSessionView, fmtClock, FOCUS_SESSION_OPTIONS, FOCUS_SESSION_MAX_MIN, isLoungeCode,
-  todayStack,
+  todayStack, MAIN_LOUNGE_CODE,
 } from '../utils/studyRoomCore';
 import {
   fetchProfile, saveProfile, updateProfile, reconcileMembership, takeMembershipNotice, createRoom, joinRoom, joinLounge, leaveRoom,
@@ -43,6 +45,8 @@ const BOOK_COVERS = ['#B5654A', '#4F7CAC', '#6B9A5B']; // 아래부터 테라코
 const BOOK_PAGES = '#FBF3E2';
 const BOOK_WIDTH_RATIO = [1, 0.86, 0.94];
 const BOOK_SHIFT = [0, 0.1, -0.07]; // 너비 대비 좌우 어긋남
+// 미리보기 빌드에서만 「가짜 회원 채우기」(머리 줄 「스터디룸」 길게 누르기) — 정식 앱·OTA에서는 거짓이다 (previewFakeRoom.js)
+const PREVIEW = isPreviewBuild([Constants.expoConfig?.android?.package, Constants.expoConfig?.ios?.bundleIdentifier]);
 const STACK_LABEL = { 1: '오늘 1시간 미만 공부', 2: '오늘 1~3시간 공부', 3: '오늘 3시간 이상 공부' };
 const EMPTY_ROOM = {};
 const NO_BLOCKED_UIDS = [];
@@ -98,6 +102,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
   const [snapshot, setRoomData] = useState(null);
   const roomData = snapshot?.roomId === roomId ? snapshot : EMPTY_ROOM;
   const [selectedFloor, setSelectedFloor] = useState(null);
+  const [fakeSince, setFakeSince] = useState(null); // 미리보기 가짜 회원을 켠 시각(꺼짐 null)
   const [busy, setBusy] = useState(false);
 
   const scrollRef = useRef(null);
@@ -128,6 +133,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
       setStep('loading');
       setRoomData(null);
       setSelectedFloor(null);
+      setFakeSince(null);
       return;
     }
     let alive = true;
@@ -185,8 +191,19 @@ export default function StudyRoomScreen({ visible, onClose }) {
   // 1초 로컬 틱에서 온기·스테일·공부 구간 만료도 함께 갱신한다.
   const members = useMemo(() => {
     if (!visible || step !== 'room') return [];
-    return roomMemberViews(roomData, blockedUids, getToday(), Date.now());
-  }, [roomData, visible, step, blockedUids, tick]);
+    const now = Date.now();
+    const today = getToday();
+    if (!fakeSince) return roomMemberViews(roomData, blockedUids, today, now);
+    // 미리보기 가짜 회원은 이 계산의 입력에만 — roomData 상태·서버·다른 화면에는 안 닿는다
+    const data = withPreviewFakes(roomData, { code: roomId, since: fakeSince, now, today });
+    return roomMemberViews(data, withFakeHidden(blockedUids, data), today, now);
+  }, [roomData, visible, step, blockedUids, tick, fakeSince, roomId]);
+  const toggleFake = () => {
+    if (roomId !== MAIN_LOUNGE_CODE) { app.showToastCustom('가짜 회원은 열공 라운지에서만 (미리보기)', 'toru'); return; }
+    app.showToastCustom(fakeSince ? '가짜 회원을 치웠어요 (미리보기)' : '가짜 회원 약 95명을 채웠어요 (미리보기)', 'toru');
+    setFakeSince(fakeSince ? null : Date.now());
+  };
+  const fakeNotice = () => app.showToastCustom('미리보기 가짜 회원입니다', 'toru');
   const myUid = getMyUid();
   const floorPlan = useMemo(() => roomFloorPlan(roomId, members, myUid, selectedFloor),
     [roomId, members, myUid, selectedFloor]);
@@ -389,6 +406,8 @@ export default function StudyRoomScreen({ visible, onClose }) {
 
   // 빈 좌석 탭 → 그 자리로 이동 (내 멤버 레코드에 seat 저장 — 서버 반영은 구독이 자동 갱신)
   const handleSit = async (seatNo) => {
+    // 가짜 회원을 켠 동안의 빈자리는 실제와 다르다 — 내 진짜 자리를 서버에 옮기지 않는다
+    if (fakeSince) { app.showToastCustom('미리보기 가짜 회원을 켠 동안은 자리를 옮기지 않아요', 'toru'); return; }
     Vibration.vibrate([0, 20]);
     await setMySeat(roomId, seatNo);
   };
@@ -427,6 +446,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
   // ※안드로이드 Alert는 버튼이 최대 3개 — 4개를 넘기면 RN이 뒤를 잘라 '취소'가 사라지고
   //   기본 non-cancelable이라 숨기기/신고 말고는 빠져나갈 수 없게 된다. 그래서 2단계로 나눔
   const seatMenu = (m) => {
+    if (isFakeUid(m.uid)) { fakeNotice(); return; }
     Alert.alert(m.displayName, '무엇을 할까요?', [
       // '익명으로'를 문구에 명시 — 누가 보냈는지 안 남는다는 걸 눌러보기 전에 알아야 부담이 없다
       { text: '익명으로 응원 보내기', onPress: () => handleCheer(m) },
@@ -532,7 +552,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
         return (
           <TouchableOpacity key={seatKey}
             style={[S.seat, partitionStyle, { borderColor: T.border, backgroundColor: T.surface2, opacity: 0.45 }]}
-            onPress={() => Alert.alert('숨긴 사용자', '이 사용자를 다시 보이게 할까요?', [
+            onPress={() => isFakeUid(m.uid) ? fakeNotice() : Alert.alert('숨긴 사용자', '이 사용자를 다시 보이게 할까요?', [
               { text: '다시 보기', onPress: () => unhideMember(m.uid) },
               { text: '취소', style: 'cancel' },
             ])} activeOpacity={0.7}>
@@ -782,7 +802,8 @@ export default function StudyRoomScreen({ visible, onClose }) {
           <TouchableOpacity onPress={onClose} style={S.iconBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <Ionicons name="chevron-down" size={24} color={T.text} />
           </TouchableOpacity>
-          <Text style={[S.headerTitle, { color: T.text }]}>스터디룸</Text>
+          <Text style={[S.headerTitle, { color: T.text }]}
+            onLongPress={PREVIEW && step === 'room' ? toggleFake : undefined}>스터디룸</Text>
           {profile ? (
             <TouchableOpacity onPress={openSettingsMenu} style={S.iconBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <Ionicons name="settings-outline" size={20} color={T.sub} />
