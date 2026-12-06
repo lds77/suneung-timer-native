@@ -1,4 +1,4 @@
-import { displayStatus, seatBorderWidths, visibleMemberEntries } from './studyRoomCore';
+import { displayStatus, isLoungeCode, loungeStudyUntil, seatBorderWidths, visibleMemberEntries } from './studyRoomCore';
 
 export const alphaHex = a => Math.round(Math.min(1, Math.max(0, a)) * 255).toString(16).padStart(2, '0');
 export const WARM_FILL_ALPHA = 0.06;
@@ -46,8 +46,11 @@ export function roomSeatPair(snapshot, hidden, now) {
   let best = null;
   for (const [id, member] of visibleMemberEntries(layout.members, status, now)) {
     if (id === uid || hidden.includes(id)) continue;
-    const view = displayStatus(status?.[id], { nowMs: now });
-    const resting = view.studying && status[id].subjectLabel === '휴식 중';
+    const presence = status?.[id];
+    const view = displayStatus(presence, { nowMs: now });
+    const resting = view.studying && (isLoungeCode(snapshot.roomId)
+      ? !loungeStudyUntil(presence, view, now)
+      : presence.subjectLabel === '휴식 중');
     const rank = view.studying ? (resting ? 2 : 3) : 1;
     const lastStudy = status?.[id]?.endedAt || status?.[id]?.updatedAt || 0;
     if (!best || rank > best.rank || (rank === best.rank && (view.warm > best.warm || (view.warm === best.warm && lastStudy > best.lastStudy)))) {
@@ -66,6 +69,10 @@ export function roomSeatPair(snapshot, hidden, now) {
 //   같은 상태 안의 색 변화(온기가 옅어짐, 모드 색)는 같은 뷰로 둔다 — 그쪽은 깨지지 않는다.
 export function seatViewKey(view) {
   if (!view) return "vacant";
+  if (view.hidden) return `${view.uid}:hidden`;
   const warm = !view.studying && (view.warm || 0) > 0;
   return `${view.uid || ""}:${warm ? "warm" : "solid"}`;
 }
+
+// 같은 행·열이라도 층을 건너면 다른 네이티브 뷰를 쓴다. 빈자리와 숨긴 자리도 포함한다.
+export const roomSeatViewKey = (seat, member) => `${seat}:${seatViewKey(member)}`;

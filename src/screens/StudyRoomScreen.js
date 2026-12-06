@@ -7,7 +7,7 @@ import {
   StyleSheet, Share, ActivityIndicator, KeyboardAvoidingView, Platform, Vibration,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { seatAppearance, seatViewKey, warmOutline, alphaHex, WARM_FILL_ALPHA, WARM_BORDER_ALPHA } from '../utils/roomSeatAppearance';
+import { seatAppearance, roomSeatViewKey, warmOutline, alphaHex, WARM_FILL_ALPHA, WARM_BORDER_ALPHA } from '../utils/roomSeatAppearance';
 import { useApp } from '../hooks/useAppState';
 import { getTheme } from '../constants/colors';
 import StudySeatDesk, { DeskTop } from '../components/StudySeatDesk';
@@ -15,11 +15,11 @@ import CharacterAvatar from '../components/CharacterAvatar';
 import Toast from '../components/Toast';
 import { getToday, formatShort } from '../utils/format';
 import {
-  validateNickname, normalizeRoomCode, extractRoomCode, displayStatus, todayStudySec, buildPresence,
-  findGhostMembers, visibleMemberEntries, withNicknameTags,
-  ROOM_THEMES, themeOf, roomFloorPlan, zonesForFloor, loungeStudyUntil, seatBorderWidths,
+  validateNickname, normalizeRoomCode, extractRoomCode, todayStudySec, buildPresence,
+  findGhostMembers, roomMemberViews, roomRoster,
+  ROOM_THEMES, themeOf, roomFloorPlan, zonesForFloor, seatBorderWidths,
   focusSessionView, fmtClock, FOCUS_SESSION_OPTIONS, FOCUS_SESSION_MAX_MIN, isLoungeCode,
-  cheerView, sortMembers, todayStack,
+  todayStack,
 } from '../utils/studyRoomCore';
 import {
   fetchProfile, saveProfile, updateProfile, reconcileMembership, takeMembershipNotice, createRoom, joinRoom, joinLounge, leaveRoom,
@@ -124,7 +124,12 @@ export default function StudyRoomScreen({ visible, onClose }) {
 
   // 열 때 초기화: 프로필 → 방 조회
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) {
+      setStep('loading');
+      setRoomData(null);
+      setSelectedFloor(null);
+      return;
+    }
     let alive = true;
     (async () => {
       setStep('loading');
@@ -179,31 +184,15 @@ export default function StudyRoomScreen({ visible, onClose }) {
 
   // 1초 로컬 틱에서 온기·스테일·공부 구간 만료도 함께 갱신한다.
   const members = useMemo(() => {
-    const { room, status, cheers } = roomData;
-    if (!visible || step !== 'room' || !room?.members) return [];
-    const today = getToday();
-    const now = Date.now();
-    return withNicknameTags(visibleMemberEntries(room.members, status, now)
-      .map(([uid, m]) => {
-        const d = displayStatus(status?.[uid], { nowMs: now, today });
-        return {
-          uid, nickname: m.nickname, character: m.character,
-          joinedAt: m.joinedAt || 0, seat: m.seat,
-          // 숨긴 사용자는 명단에서 빼지 않고 익명 타일로 렌더 — 빼면 그 좌석이 내 화면에서만
-          // '빈자리'가 되어 앉을 수 있고, 클라이언트 간 좌석 배치가 어긋난다 (버그헌트 4번)
-          hidden: blockedUids.includes(uid),
-          studyingNow: !!loungeStudyUntil(status?.[uid], d, now),
-          cheer: cheerView(cheers?.[uid], now), // 최근 5분 받은 응원 (좌석 하트 뱃지)
-          ...d, subjectLabel: status?.[uid]?.subjectLabel || '',
-        };
-      }));
+    if (!visible || step !== 'room') return [];
+    return roomMemberViews(roomData, blockedUids, getToday(), Date.now());
   }, [roomData, visible, step, blockedUids, tick]);
   const myUid = getMyUid();
   const floorPlan = useMemo(() => roomFloorPlan(roomId, members, myUid, selectedFloor),
     [roomId, members, myUid, selectedFloor]);
   useEffect(() => {
-    if (selectedFloor !== null && selectedFloor !== floorPlan.floor) setSelectedFloor(null);
-  }, [selectedFloor, floorPlan.floor]);
+    if (floorPlan.floors.length === 1 || selectedFloor !== floorPlan.floor) setSelectedFloor(null);
+  }, [selectedFloor, floorPlan.floor, floorPlan.floors.length]);
 
   // ── 액션 ──
   const handleStart = async () => {
@@ -526,10 +515,11 @@ export default function StudyRoomScreen({ visible, onClose }) {
     const renderSeat = (no, ci) => {
       if (no === 0) return <View key={`aisle-${ci}`} style={{ flex: theme.aisleFlex || 0.5 }} />;
       const m = bySeat[no];
+      const seatKey = roomSeatViewKey(no, m);
       const mine = m && m.uid === myUid;
       if (!m) {
         return (
-          <TouchableOpacity key={no}
+          <TouchableOpacity key={seatKey}
             style={[S.seat, !theme.partition && S.seatEmptyTile, partitionStyle, { borderColor: T.border, opacity: theme.partition ? 0.55 : 1 }]}
             onPress={() => handleSit(no)} activeOpacity={0.6}>
             <DeskTop color={T.border} opacity={0.45} />
@@ -540,7 +530,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
       // 숨긴 사용자 — 좌석은 점유 유지(배치 일관성), 정체만 익명화. 탭 → 다시 보기
       if (m.hidden) {
         return (
-          <TouchableOpacity key={`${no}:hidden`}
+          <TouchableOpacity key={seatKey}
             style={[S.seat, partitionStyle, { borderColor: T.border, backgroundColor: T.surface2, opacity: 0.45 }]}
             onPress={() => Alert.alert('숨긴 사용자', '이 사용자를 다시 보이게 할까요?', [
               { text: '다시 보기', onPress: () => unhideMember(m.uid) },
@@ -558,7 +548,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
       // 다른 사람 좌석은 탭 → 숨기기/신고 메뉴, 내 자리는 비탭
       const SeatCont = mine ? View : TouchableOpacity;
       return (
-        <SeatCont key={`${no}:${seatViewKey(m)}`}
+        <SeatCont key={seatKey}
           onPress={mine ? undefined : () => seatMenu(m)}
           onLongPress={mine ? undefined : () => seatMenu(m)}
           activeOpacity={0.7}
@@ -724,13 +714,9 @@ export default function StudyRoomScreen({ visible, onClose }) {
             <Text style={[S.cardTitle, { color: T.text, flex: 1, fontSize: 15 }]}>오늘 이 방</Text>
             <Ionicons name={showRoster ? 'chevron-up' : 'chevron-down'} size={16} color={T.sub} />
           </TouchableOpacity>
-          {showRoster && (() => {
-            const seatNoOf = {};
-            Object.keys(bySeat).forEach(no => { if (bySeat[no]) seatNoOf[bySeat[no].uid] = Number(no); });
-            return (
+          {showRoster && (
               <View style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
-                {/* 숨긴 사람은 상태를 가린 채 자리 순으로만 놓는다 — 공부 중·온기로 줄이 움직이면 순서만 보고도 상태가 샌다 (아스트라 W-06) */}
-                {sortMembers(members.map(m => ({ ...m, seatNo: seatNoOf[m.uid], ...(m.hidden ? { studying: false, warm: 0 } : {}) }))).map((m, i) => {
+                {roomRoster(members, bySeat).map((m, i) => {
                   const rowWarm = !m.studying && (m.warm || 0) > 0;
                   return (
                     <View key={m.uid} style={[S.rosterRow, { borderTopWidth: i > 0 ? 1 : 0, borderTopColor: T.border }]}>
@@ -771,8 +757,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
                   공부 시간은 서로 대략으로만 보여요 · 내 정확한 기록은 통계에서
                 </Text>
               </View>
-            );
-          })()}
+          )}
         </View>
 
         {blockedUids.length > 0 && (

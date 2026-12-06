@@ -438,11 +438,34 @@ export function roomFloorPlan(code, members, uid, selectedFloor) {
 
 // 함께한 시간과 층 탭이 같은 기준으로 공부를 센다. 휴식이나 이미 끝난 공부 구간은 제외한다.
 export function loungeStudyUntil(status, view, now) {
-  if (!view.studying || !status || status.subjectLabel === '휴식 중' || status.startedAt > now) return 0;
+  if (!view.studying || !Number.isFinite(status?.startedAt) || status.startedAt > now || status.subjectLabel === '휴식 중') return 0;
   let until = status.plannedEndAt || (status.updatedAt || 0) + STALE_MS;
   const w = status.workWindow;
   if (w && !w.closed && w.timer === status.startedAt && Number.isFinite(w.until)) until = Math.min(until, w.until);
   return until > now ? until : 0;
+}
+
+// 층을 고르기 전에 방 전체에서 유령·동명이인·응원·공부 상태를 한 번 판정한다.
+export function roomMemberViews({ room, status, cheers }, blockedUids, today, now) {
+  return withNicknameTags(visibleMemberEntries(room?.members, status, now).map(([uid, member]) => {
+    const presence = status?.[uid];
+    const view = displayStatus(presence, { nowMs: now, today });
+    return {
+      ...member, uid, ...view,
+      hidden: blockedUids.includes(uid),
+      studyingNow: !!loungeStudyUntil(presence, view, now),
+      subjectLabel: presence?.subjectLabel || '',
+      cheer: cheerView(cheers?.[uid], now),
+    };
+  }));
+}
+
+export function roomRoster(members, bySeat) {
+  const numbers = new Map(Object.entries(bySeat).map(([no, m]) => [m.uid, Number(no)]));
+  // 숨긴 사람은 순서만 보고 상태를 알 수 없도록 자리 순으로만 놓는다.
+  return sortMembers(members.map(m => ({
+    ...m, seatNo: numbers.get(m.uid), ...(m.hidden && { studying: false, warm: 0 }),
+  })));
 }
 
 // 멤버 정렬('오늘 이 방'): 공부 중 → 방금 전까지(온기) → 나머지, 각 묶음 안에서는 자리 번호 순.

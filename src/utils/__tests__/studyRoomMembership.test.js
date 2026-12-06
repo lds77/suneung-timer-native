@@ -90,7 +90,7 @@ jest.mock('firebase/database', () => ({
   ref: (_db, path = '') => ({ path }),
   serverTimestamp: () => Date.now(),
   get: async ({ path }) => {
-    if (mockDb.offline) throw new Error('offline');
+    if (mockDb.offline || mockDb.failedRead === path) throw new Error('offline');
     if (path === 'rooms/STUDY2/members' && mockDb.beforeReadMembers) {
       mockDb.beforeReadMembers();
       mockDb.beforeReadMembers = null;
@@ -139,6 +139,8 @@ beforeEach(() => {
   jest.resetModules();
   mockDb.me = 'kid';
   mockDb.offline = false;
+  mockDb.failedRead = null;
+  mockDb.beforeClaim = null;
   mockDb.beforeReadMembers = null;
   mockDb.writes = [];
   mockDb.tree = {
@@ -289,6 +291,37 @@ test('위층에 자리가 있어도 1층의 가장 낮은 빈 번호부터 채�
   mockDb.tree.rooms.STUDY2 = room;
   await api.joinLounge(mockDb.tree.users.kid);
   expect(mockRead('rooms/STUDY2/members/kid/seat')).toBe(6);
+});
+
+test('120번째 회원은 4층 마지막 자리에 앉고 재입장해도 가입 시각과 자리가 유지된다', async () => {
+  delete mockDb.tree.users.kid.roomId;
+  mockDb.tree.rooms.STUDY2 = filledRoom('열공 라운지', 119);
+  await expect(api.joinLoungeFromTimer()).resolves.toMatchObject({ ok: true, roomId: 'STUDY2' });
+  const path = 'rooms/STUDY2/members/kid';
+  const first = { ...mockRead(path) };
+  expect(first.seat).toBe(120);
+  mockDb.writes = [];
+  await api.joinRoom('STUDY2', mockDb.tree.users.kid);
+  expect(mockRead(path)).toEqual(first);
+  expect(mockDb.writes).not.toContain(path);
+});
+
+test('첫 라운지 생성 뒤 내 방 기록에 실패하면 잠정 좌석을 비우고 재시도할 수 있다', async () => {
+  delete mockDb.tree.users.kid.roomId;
+  delete mockDb.tree.rooms.STUDY2;
+  mockDb.beforeClaim = () => { throw new Error('offline'); };
+  await expect(api.joinLoungeFromTimer()).resolves.toMatchObject({ ok: false });
+  expect(mockRead('rooms/STUDY2/members/kid')).toBeUndefined();
+  mockDb.beforeClaim = null;
+  await expect(api.joinLoungeFromTimer()).resolves.toMatchObject({ ok: true, roomId: 'STUDY2' });
+  expect(mockRead('rooms/STUDY2/members/kid/seat')).toBe(1);
+});
+
+test('복귀 중 기존 방 읽기만 실패하면 기존 소속을 보존하고 다음에 다시 확인한다', async () => {
+  mockDb.failedRead = 'rooms/STUDY2';
+  await expect(api.reconcileMembership()).resolves.toEqual({ roomId: 'STUDY2', known: false });
+  expect(mockDb.writes).toEqual([]);
+  expect(api.takeMembershipNotice()).toBeNull();
 });
 
 test('120번째 자리에 다른 기기가 먼저 들어오면 잠정 멤버를 지우고 STUDY3으로 간다', async () => {

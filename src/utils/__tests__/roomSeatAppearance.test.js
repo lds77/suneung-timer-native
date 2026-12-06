@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { roomSeatPair, seatAppearance, seatViewKey } from '../roomSeatAppearance';
+import { roomSeatPair, seatAppearance, seatViewKey, roomSeatViewKey } from '../roomSeatAppearance';
 import { seatBorderWidths, themeOf, WARM_MS } from '../studyRoomCore';
 
 const end = 1800000000000;
@@ -156,10 +156,18 @@ describe('seatViewKey — 점선과 실선 사이를 오가면 좌석 뷰를 새
   test('스터디룸 자리와 미니 좌석이 실제로 이 key를 쓴다', () => {
     const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
     const room = read('../../screens/StudyRoomScreen.js');
-    expect(room).toContain('<SeatCont key={`${no}:${seatViewKey(m)}`}');
-    expect(room).toContain('<TouchableOpacity key={`${no}:hidden`}');
+    expect(room).toContain('const seatKey = roomSeatViewKey(no, m)');
+    expect(room).toContain('<SeatCont key={seatKey}');
+    expect(room.match(/<TouchableOpacity key=\{seatKey\}/g)).toHaveLength(2);
     const mini = read('../../components/LoungeSeats.js');
     expect(mini).toContain('<MiniSeat key={`mine:${seatViewKey(pair.mine)}`}');
     expect(mini).toContain('<MiniSeat key={`neighbor:${seatViewKey(pair.neighbor)}`}');
+  });
+
+  test('숨긴 두 사람이 같은 자리를 이어 쓰면 뷰를 새로 만들고 숨긴 상태 변화는 가린다', () => {
+    const hidden = { uid: 'a', hidden: true, warm: 0.5 };
+    expect(roomSeatViewKey(31, hidden)).not.toBe(roomSeatViewKey(31, { ...hidden, uid: 'b' }));
+    expect(roomSeatViewKey(31, hidden)).toBe(roomSeatViewKey(31, { ...hidden, studying: true }));
+    expect(roomSeatViewKey(31, hidden)).not.toBe(roomSeatViewKey(31, { ...hidden, hidden: false }));
   });
 });

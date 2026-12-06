@@ -288,15 +288,19 @@ async function joinExistingRoom(code, room, uid, profile, keepRoom) {
     }
   }
   // 기존 멤버는 joinedAt과 선택 좌석을 그대로 보존한다.
+  return finishRoomJoin(code, room.name, uid, added, keepRoom);
+}
+
+async function finishRoomJoin(code, roomName, uid, added, keepRoom) {
   try {
     if (keepRoom) return await claimLoungePointer(uid, code, added);
     await set(ref(db, `users/${uid}/roomId`), code);
   } catch (error) {
-    if (added) await remove(ref(db, memberPath));
+    if (added) await remove(ref(db, `rooms/${code}/members/${uid}`));
     throw error;
   }
   persistRoomId(code);
-  return { ok: true, roomId: code, roomName: room.name };
+  return { ok: true, roomId: code, roomName };
 }
 
 export const joinLounge = async (profile, keepRoom = false) => {
@@ -318,7 +322,7 @@ export const joinLounge = async (profile, keepRoom = false) => {
           persistRoomId(prevId);
           return { ok: true, roomId: prevId };
         }
-      } catch {}
+      } catch { return { ok: false, unknown: true, reason: '기존 자리를 확인하지 못했어요. 다시 시도해 주세요.' }; }
     }
     if (keepRoom) return { ok: false, reason: '기존 자리를 확인하지 못했어요. 스터디룸에서 확인해 주세요.' };
     await leaveRoom();
@@ -327,21 +331,21 @@ export const joinLounge = async (profile, keepRoom = false) => {
     try {
       let snap = await get(ref(db, `rooms/${code}`));
       if (!snap.exists()) {
+        const roomName = loungeNameFor(code);
+        let created = false;
         try {
           await set(ref(db, `rooms/${code}`), {
-            name: loungeNameFor(code), ownerUid: uid, createdAt: serverTimestamp(),
+            name: roomName, ownerUid: uid, createdAt: serverTimestamp(),
             theme: 'cafe', // 라운지는 스터디카페 테마 고정
             members: { [uid]: { nickname: profile.nickname, character: profile.character || 'toru', joinedAt: serverTimestamp(), ...(code === MAIN_LOUNGE_CODE && { seat: 1 }) } },
           });
-          if (keepRoom) return claimLoungePointer(uid, code, true);
-          await set(ref(db, `users/${uid}/roomId`), code);
-          persistRoomId(code);
-          return { ok: true, roomId: code };
+          created = true;
         } catch {
           // 동시 첫 입장 레이스 — 다른 사람이 먼저 만들었으면 아래 일반 참여로 진행
           snap = await get(ref(db, `rooms/${code}`));
           if (!snap.exists()) return { ok: false, reason: '라운지를 열지 못했어요. 잠시 후 다시 시도해 주세요' };
         }
+        if (created) return await finishRoomJoin(code, roomName, uid, true, keepRoom);
       }
       const result = await joinExistingRoom(code, snap.val(), uid, profile, keepRoom);
       if (!result.full) return result;
@@ -439,6 +443,7 @@ const doReconcile = async () => {
   const lounge = isLoungeCode(roomId);
   const r = lounge ? await joinLounge(profile) : await joinRoom(roomId, profile);
   if (r.ok) return { roomId: r.roomId, known: true, rejoined: true };
+  if (r.unknown) return { roomId, known: false };
   // 방 코드의 네트워크 실패는 '내 방'을 지우지 않는다. 라운지는 joinLounge가 이미 나왔다
   if (!lounge && !r.gone && !r.full) return { roomId, known: false };
   if (!lounge) await leaveRoom();
