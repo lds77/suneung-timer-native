@@ -21,18 +21,30 @@ function realRoom(n) {
 }
 
 describe('미리보기 판별 — 정식 앱·OTA에서는 켜지지 않는다', () => {
-  test('정식 패키지·번들 ID, 빈 값이면 거짓', () => {
-    expect(isPreviewBuild(['com.yeolgong.timer', 'com.yeolgong.timer'])).toBe(false);
-    expect(isPreviewBuild([undefined, null])).toBe(false);
+  const prodId = 'com.yeolgong.timer';
+  const previewId = 'com.yeolgong.timer.preview';
+  test.each([
+    ['android', 'ios', 'package', 'bundleIdentifier'],
+    ['ios', 'android', 'bundleIdentifier', 'package'],
+  ])('%s에서는 내장 실행과 해당 플랫폼의 미리보기 ID가 모두 필요하다', (os, other, field, otherField) => {
+    const preview = { [os]: { [field]: previewId } };
+    const prod = { [os]: { [field]: prodId }, [other]: { [otherField]: previewId } };
+    expect(isPreviewBuild(true, os, preview)).toBe(true);
+    expect(isPreviewBuild(true, os, prod)).toBe(false);
+    expect(isPreviewBuild(true, os, null)).toBe(false);
+    expect(isPreviewBuild(true, os, { [os]: { [field]: 'other.preview' } })).toBe(false);
+    expect(isPreviewBuild(undefined, os, preview)).toBe(false);
+    for (const manifest of [prod, preview, null]) {
+      expect(isPreviewBuild(false, os, manifest)).toBe(false);
+    }
+  });
+  test('플랫폼이나 실행 정보가 없으면 꺼진다', () => {
+    expect(isPreviewBuild(true, undefined, { android: { package: previewId } })).toBe(false);
     expect(isPreviewBuild()).toBe(false);
   });
-  test('미리보기 변형(.preview)이면 참', () => {
-    expect(isPreviewBuild(['com.yeolgong.timer.preview', undefined])).toBe(true);
-    expect(isPreviewBuild([undefined, 'com.yeolgong.timer.preview'])).toBe(true);
-  });
-  test('화면은 패키지/번들 ID로만 켜고, 머리 줄 길게 누르기는 미리보기에서만 붙는다', () => {
+  test('화면은 네이티브 실행 정보로 판별하고 머리 줄 길게 누르기는 미리보기에서만 붙는다', () => {
     const src = fs.readFileSync(path.join(__dirname, '../../screens/StudyRoomScreen.js'), 'utf8');
-    expect(src).toMatch(/const PREVIEW = isPreviewBuild\(\[Constants\.expoConfig\?\.android\?\.package, Constants\.expoConfig\?\.ios\?\.bundleIdentifier\]\);/);
+    expect(src).toContain('const PREVIEW = isPreviewBuild(Updates.isEmbeddedLaunch, Platform.OS, Constants.expoConfig);');
     expect(src).toMatch(/onLongPress=\{PREVIEW && step === 'room' \? toggleFake : undefined\}/);
     // 방을 닫으면 끄고, 토글은 켬·끔만
     expect(src.replace(/\r\n/g, '\n')).toMatch(/setSelectedFloor\(null\);\n\s+setFakeSince\(null\);\n\s+return;/);

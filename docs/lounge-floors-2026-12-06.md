@@ -114,8 +114,6 @@ Spark RTDB 한도는 동시 연결 **100개**, 다운로드 **월 10GB**, 저장
 
 **12/6 미리보기 `yeolgong-preview-1.0.45-20261206-floors.apk`(vc80, 가짜 회원 약 95명) 안드로이드 다섯 가지 통과** (사용자): 처음 층·층별 공부 인원, 1↔4층 전환과 30초 상태 순환에서 다시 그리기, 숨긴 자리, 가짜 누르기 안내·자리 이동 막힘, 작은 화면·큰 글꼴·밝은/어두운. 두 폰 동시 공부·실제 31명 이상·iOS는 아직이다.
 
-★ OTA 주의: 가짜 회원 판별은 `Constants.expoConfig`의 패키지/번들 ID다. OTA를 `APP_VARIANT=preview`로 내면 정식 앱에서도 켜진다 — 정식 설정으로 낸다.
-
 아래 항목은 미실행이다. 테스트 헬퍼의 합성 회원이나 검증용 방으로 확인한다.
 
 - [ ] Android와 iOS에서 30명까지 기존 도면과 `N/30석`만 보이는지, 31·61·91번째 회원이 처음부터 자기 층을 보는지 확인한다. 120석일 때 한 번에 30칸만 보이는지도 본다.
@@ -124,6 +122,27 @@ Spark RTDB 한도는 동시 연결 **100개**, 다운로드 **월 10GB**, 저장
 - [ ] 31명에서 2층을 고른 뒤 빈 앞자리를 눌러 이동하고 재입장한다. 31→30→31명 및 91→90명에서 사라진 탭이나 지난 사람의 좌석이 남지 않아야 한다.
 - [ ] 1층과 4층 두 기기로 동시에 공부한 뒤 종료한다. 층별 숫자, 미니 옆자리, 오늘 명단·책·온기, 익명 응원 수신, 함께한 시간을 대조한다. 한 기기만 뽀모도로 휴식·화면 잠금·재연결한 경우도 확인한다.
 - [ ] 120명 명단을 펼친 상태에서 스크롤·층 전환 반응을 저사양 Android에서 확인한다. 공개 라운지의 「다같이 집중」 미노출, 그룹 방의 30석과 세션 배너, 구버전·신버전 혼용 시 입장할 호점까지 확인한다.
+
+## OTA
+
+**게시 대기 · 사용자 승인 후 실행.** 대상은 production 채널, Android와 iOS의 runtime `1.0.45`다. [12/5 첫 OTA 기록](./studyroom-seat-ota-2026-12-05.md)과 같이 두 플랫폼을 한 번에 export하고 확인한 결과물을 그대로 게시한다. 이번 층 변경에는 새 출력 폴더를 쓴다.
+
+PowerShell에서 로컬 `APP_VARIANT`를 해제한다. Expo가 읽는 환경 파일과 EAS의 `production` 환경에서도 이 변수를 미설정으로 둔다. `app.config.js`의 정식 설정이면 Android 패키지와 iOS 번들 ID가 모두 `com.yeolgong.timer`다.
+
+```powershell
+Remove-Item Env:APP_VARIANT -ErrorAction SilentlyContinue
+npx expo export --platform android --platform ios --output-dir dist/ota-lounge-floors-20261207 --source-maps
+```
+
+export 성공 후 두 플랫폼의 소스맵에 층 화면과 새 내장 실행 판별이 들어 있는지 확인하고, 승인된 결과물로 다음 명령을 실행한다.
+
+```powershell
+eas update --channel production --skip-bundler --input-dir dist/ota-lounge-floors-20261207 --environment production
+```
+
+가짜 회원 메뉴는 `Updates.isEmbeddedLaunch === true`이고 실행 중인 플랫폼의 내장 ID가 정확히 `com.yeolgong.timer.preview`일 때만 열린다. 다운로드한 OTA에서는 미리보기 ID가 매니페스트에 있어도 꺼진다. `eas.json`에서 production과 TestFlight는 `production` 채널을 쓰고 미리보기 APK에는 채널 지정이 없어 판별에 채널을 쓰지 않는다.
+
+12/7 준비 검증에서 `npx jest --silent`는 층·가짜 회원을 포함해 36개 묶음, 806개 테스트를 모두 통과했다. 변경 JS 3개는 Babel 구문 검사를 통과했다. `npx eslint .`는 로컬 실행 파일이 없고 npm 접근이 차단돼 오류 수를 확인하지 못했다. 새 판별의 기기 검증은 남아 있다.
 
 ## 남은 위험
 

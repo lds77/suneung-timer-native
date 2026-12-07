@@ -14,6 +14,7 @@ import StudySeatDesk, { DeskTop } from '../components/StudySeatDesk';
 import CharacterAvatar from '../components/CharacterAvatar';
 import Toast from '../components/Toast';
 import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
 import { isPreviewBuild, isFakeUid, withPreviewFakes, withFakeHidden } from '../utils/previewFakeRoom';
 import { getToday, formatShort } from '../utils/format';
 import {
@@ -46,7 +47,7 @@ const BOOK_PAGES = '#FBF3E2';
 const BOOK_WIDTH_RATIO = [1, 0.86, 0.94];
 const BOOK_SHIFT = [0, 0.1, -0.07]; // 너비 대비 좌우 어긋남
 // 미리보기 빌드에서만 「가짜 회원 채우기」(머리 줄 「스터디룸」 길게 누르기) — 정식 앱·OTA에서는 거짓이다 (previewFakeRoom.js)
-const PREVIEW = isPreviewBuild([Constants.expoConfig?.android?.package, Constants.expoConfig?.ios?.bundleIdentifier]);
+const PREVIEW = isPreviewBuild(Updates.isEmbeddedLaunch, Platform.OS, Constants.expoConfig);
 const STACK_LABEL = { 1: '오늘 1시간 미만 공부', 2: '오늘 1~3시간 공부', 3: '오늘 3시간 이상 공부' };
 const EMPTY_ROOM = {};
 const NO_BLOCKED_UIDS = [];

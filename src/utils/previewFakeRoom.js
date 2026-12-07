@@ -4,7 +4,7 @@
 // 그런데 확인할 것(층을 바꾸거나 상태가 바뀔 때 안드로이드 좌석 뷰가 제대로 다시 그려지는가)은 기기에서만 보인다.
 // ★ 서버에는 아무것도 쓰지 않는다. 스터디룸 화면의 members 계산 입력에만 덧붙이고, roomData 상태·presence·
 //   함께한 시간·미니 좌석·위젯에는 닿지 않는다. 가짜 회원을 누르면 서버로 가는 동작 대신 안내만 한다.
-// ★ 정식 앱과 OTA 번들에서는 켜지지 않는다 — 패키지/번들 ID가 `.preview`로 끝날 때만(APP_VARIANT=preview 빌드).
+// OTA에서는 expoConfig가 다운로드한 매니페스트에서 오므로, 내장 실행일 때만 현재 플랫폼의 ID를 확인한다.
 import { roomCapacity, MAIN_LOUNGE_CODE } from './studyRoomCore';
 
 export const FAKE_PREFIX = 'fake:';
@@ -13,7 +13,13 @@ const FAKE_CHARACTERS = ['toru', 'paengi', 'taco', 'totoru'];
 export const FAKE_TARGET = 95; // 91명을 넘겨 4층까지 열리게
 export const FAKE_PHASE_MS = 30 * 1000;
 
-export const isPreviewBuild = (ids = []) => ids.some(id => typeof id === 'string' && id.endsWith('.preview'));
+const PREVIEW_APP_ID = 'com.yeolgong.timer.preview';
+export function isPreviewBuild(isEmbeddedLaunch, platform, config) {
+  if (isEmbeddedLaunch !== true) return false;
+  if (platform === 'android') return config?.android?.package === PREVIEW_APP_ID;
+  if (platform === 'ios') return config?.ios?.bundleIdentifier === PREVIEW_APP_ID;
+  return false;
+}
 export const isFakeUid = uid => typeof uid === 'string' && uid.startsWith(FAKE_PREFIX);
 
 // 사람마다 어긋난 30초 단위 순환 — 공부(일반) → 공부(집중) → 휴식 → 온기(점선) → 끔 → …
