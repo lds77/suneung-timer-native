@@ -18,8 +18,10 @@
   시험: 아이폰 세션을 흉내 낸 가짜로 바꾸기 둘(고치기 전 실패)·사용자 멈춤·연결(빼면 실패). Jest 823.
 - [x] **OTA ① 아이폰 런타임 1.0.46** — 그룹 `2cad25d9-1c49-4b6c-adb7-45cdf58fff31`(iOS update `01a25a8a-31f5-7f59-b3e2-54e566e1800c`), 사용자 승인 「1.0.46부터 먼저」.
   export `F:	mpyg-ota-20261209b`(iOS만, APP_VARIANT 없음). 지금은 TestFlight 66에만 닿는다(App Store 1.0.46은 심사 중).
-- [ ] 사용자 TestFlight 66 확인(앱을 두 번 껐다 켜서 적용): 재생 중 다른 소리 바로 바뀜 · 여러 번 연달아 · 멈춤 · 앱 닫으면 소리 멈춤
-- [ ] **OTA ② 아이폰 런타임 1.0.45** — `version` 임시 1.0.45 → export(iOS) → `eas update --platform ios` → `version` 1.0.46 복원. 확인 통과 뒤 승인 받고
+- [x] 사용자 TestFlight 66 확인 통과(「잘동작해」): 재생 중 다른 소리 바로 바뀜 · 여러 번 연달아 · 멈춤 · 앱 닫으면 소리 멈춤
+- [x] **OTA ② 아이폰 런타임 1.0.45** — 그룹 `a4633c6a-761c-4dee-820e-5e5bd505d4e4`(iOS update `01a25a9c-66f4-7ea1-8e67-62230aa57a90`). `version` 임시 1.0.45 → export `F:	mpyg-ota-20261209c` → 발행 → `git checkout app.config.js`로 1.0.46 복원(작업 트리 깨끗).
+  번들 해시 ①과 같음(index-81b7eb5d…). 안드로이드는 동작이 그대로라 안 보냈다.
+- [ ] 며칠 뒤 `eas update:insights` 2cad25d9 · a4633c6a — 전달·실패 실행
 
 ## 0-AAAAY. 2026-12-09 — 1.0.46 (iOS 66 · 안드 vc81): 1.0.45 스토어 판의 집중 사운드 겹침 버그를 첫 실행부터 막는다
 
