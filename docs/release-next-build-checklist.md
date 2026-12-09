@@ -8,6 +8,19 @@
 2026-07-19 작성 — 메모리/커밋에 흩어진 대기 항목 통합. 어떤 모델/세션이든 이 문서만으로
 다음 릴리스를 진행할 수 있게 하는 것이 목적. 절차 기준: CLAUDE.md 빌드/배포 섹션.
 
+## 0-AAAAZ. 2026-12-09 밤 — 아이폰 집중 사운드: 다른 소리를 고르면 바로 넘어가게 (OTA, 아이폰만)
+
+- 신고(사용자, TestFlight 1.0.46 66): 재생 중에 사운드 창에서 다른 소리를 골라도 안 넘어가고, 완료 뒤 재생을 다시 눌러야 났다. 안드로이드는 바로 바뀜.
+- 원인: expo-audio 56 iOS의 `pause()`는 0.1초 뒤 「재생 중인 플레이어가 없으면 앱 오디오 세션을 끈다」를 예약한다(AudioModule `deactivateSession`,
+  isPlaying = timeControlStatus == .playing). `8b27123`(앞 소리를 pause + release)이 바꾸는 순간 이 예약을 걸고, 새 소리는 아직 불러오는 중이라 세션이 꺼졌다.
+  ★**오늘 아침 OTA 6c384c0a로 1.0.45 아이폰 사용자에게도 나가 있다.** 1.0.46 스토어 판(심사 중) 번들에도 들어 있다.
+- 고침 `17ce90f`(sdk56 푸시): iOS는 버릴 플레이어를 `pause()`하지 않고 `release()`만(teardownPlayer가 AVPlayer를 직접 멈추고 세션은 안 건드림) — `pauseOnRelease: Platform.OS !== 'ios'`.
+  시험: 아이폰 세션을 흉내 낸 가짜로 바꾸기 둘(고치기 전 실패)·사용자 멈춤·연결(빼면 실패). Jest 823.
+- [x] **OTA ① 아이폰 런타임 1.0.46** — 그룹 `2cad25d9-1c49-4b6c-adb7-45cdf58fff31`(iOS update `01a25a8a-31f5-7f59-b3e2-54e566e1800c`), 사용자 승인 「1.0.46부터 먼저」.
+  export `F:	mpyg-ota-20261209b`(iOS만, APP_VARIANT 없음). 지금은 TestFlight 66에만 닿는다(App Store 1.0.46은 심사 중).
+- [ ] 사용자 TestFlight 66 확인(앱을 두 번 껐다 켜서 적용): 재생 중 다른 소리 바로 바뀜 · 여러 번 연달아 · 멈춤 · 앱 닫으면 소리 멈춤
+- [ ] **OTA ② 아이폰 런타임 1.0.45** — `version` 임시 1.0.45 → export(iOS) → `eas update --platform ios` → `version` 1.0.46 복원. 확인 통과 뒤 승인 받고
+
 ## 0-AAAAY. 2026-12-09 — 1.0.46 (iOS 66 · 안드 vc81): 1.0.45 스토어 판의 집중 사운드 겹침 버그를 첫 실행부터 막는다
 
 - 왜: 1.0.45 스토어 판(iOS 65 · vc80) 자체에 `remove()`만 부르던 집중 사운드가 들어 있다. `fallbackToCacheTimeout: 0`이라
