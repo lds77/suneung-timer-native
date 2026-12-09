@@ -71,7 +71,7 @@ export function createLoungeLedger() {
   // Keys whose session is already recorded — kept for LATE_CREDIT_MS so their ranges can still be confirmed.
   // On iOS the timer usually completes on wake before the room snapshot arrives, so the record saw 0.
   const holds = new Map();
-  let pendingRoom;
+  let pendingRoom, joinedAt;
   function remember(key, from, until) {
     if (until <= from) return;
     const ranges = pending.get(key) || [];
@@ -79,6 +79,14 @@ export function createLoungeLedger() {
     if (last && last.until === from) last.until = until;
     else ranges.push({ from, until, credited: 0 });
     pending.set(key, ranges);
+    return ranges[ranges.length - 1];
+  }
+  function confirm(key, range, status, me) {
+    const ms = verifiedMs(status, me, range.from, range.until);
+    if (ms <= range.credited) return false;
+    totals[key] = (totals[key] || 0) + ms - range.credited;
+    range.credited = ms;
+    return true;
   }
   function intervalEnd(now, nextStatus) {
     if (!previous || now < previous.at || now - previous.at > MAX_GAP) return 0;
@@ -93,32 +101,36 @@ export function createLoungeLedger() {
     const until = previous?.work.get(key);
     return until ? Math.max(0, Math.min(until, intervalEnd(now, status)) - previous.at) : 0;
   }
+  function settle(key, now, status, sameRoom) {
+    if (sameRoom && (now - previous.at > MAX_GAP || !previous.online)) {
+      remember(key, previous.at, Math.min(now, previous.work.get(key)));
+    } else {
+      const elapsed = delta(key, now, sameRoom ? status : null);
+      if (elapsed) totals[key] = (totals[key] || 0) + elapsed;
+    }
+  }
   return {
+    // ★잠금 중 휴식이 끝나 시작된 공부도 다음 표본 전까지는 보류한다. 입장 전·계획 종료 뒤는 제외한다.
+    beginPhase(room, timer, now, status, me) {
+      const key = workKey(timer);
+      if (!key || !isLoungeCode(room) || room !== pendingRoom || pending.has(key) || holds.has(key) || previous?.work.has(key)) return;
+      const range = remember(key, Math.max(joinedAt, timer.resumedAt), Math.min(now, workUntil(timer)));
+      if (range && status && me) {
+        totals[key] ??= 0;
+        confirm(key, range, status, me);
+      }
+    },
     sample(room, peers, timers, now, status, me, fresh = true) {
-      if (room !== pendingRoom) { pending.clear(); pendingRoom = room; }
+      if (room !== pendingRoom) { pending.clear(); pendingRoom = room; joinedAt = now; }
       if (previous && now < previous.at) now = previous.at;
       if (previous) {
-        for (const key of previous.work.keys()) {
-          const same = room === previous.room;
-          const blind = same && (now - previous.at > MAX_GAP || !previous.online);
-          if (blind) {
-            remember(key, previous.at, Math.min(now, previous.work.get(key)));
-          } else {
-            const elapsed = delta(key, now, same ? status : null);
-            if (elapsed) totals[key] = (totals[key] || 0) + elapsed;
-          }
-        }
+        for (const key of previous.work.keys()) settle(key, now, status, room === previous.room);
       }
       const credited = new Set();
       if (fresh && status && me) {
         for (const [key, ranges] of pending) {
           for (const range of ranges) {
-            const confirmed = verifiedMs(status, me, range.from, range.until);
-            if (confirmed > range.credited) {
-              totals[key] = (totals[key] || 0) + confirmed - range.credited;
-              range.credited = confirmed;
-              credited.add(key);
-            }
+            if (confirm(key, range, status, me)) credited.add(key);
           }
         }
       }
@@ -126,7 +138,7 @@ export function createLoungeLedger() {
       if (isLoungeCode(room)) {
         for (const t of timers) {
           const key = workKey(t);
-          if (key && t.status === 'running' && workUntil(t) > now) {
+          if (key && !holds.has(key) && t.status === 'running' && workUntil(t) > now) {
             work.set(key, workUntil(t));
             if (status && !Object.prototype.hasOwnProperty.call(totals, key)) totals[key] = 0;
           }
@@ -141,7 +153,13 @@ export function createLoungeLedger() {
     },
     // A session for this key was recorded — keep its ranges and total until `until` for late confirmation.
     hold(key, until) {
-      if (key) holds.set(key, until);
+      if (!key) return;
+      holds.set(key, until);
+      // ★완료 표본이 늦어도 상대 공부를 붙일 수 있는 끝은 이 세션을 마친 시각이다.
+      if (previous?.work.has(key)) {
+        settle(key, Date.now(), null, true);
+        previous.work.delete(key);
+      }
     },
     prune(keys, now = Date.now()) {
       for (const [key, until] of holds) if (until <= now) holds.delete(key);
@@ -153,6 +171,7 @@ export function createLoungeLedger() {
     restore(data) {
       pending.clear();
       holds.clear();
+      pendingRoom = undefined;
       previous = null;
       totals = Object.fromEntries(Object.entries(data || {}).filter(([key, ms]) =>
         /^(complete|pomo|seq)\|/.test(key) && Number.isFinite(ms) && ms >= 0));

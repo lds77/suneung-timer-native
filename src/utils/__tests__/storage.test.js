@@ -112,3 +112,30 @@ describe('importBackupData', () => {
     expect(await loadSessions()).toEqual([]);
   });
 });
+
+test('늦은 확인 직후 시작한 백업은 대기 중인 마지막 세션 쓰기까지 담는다', async () => {
+  const storage = require('@react-native-async-storage/async-storage').default;
+  const session = { id: 's', durationSec: 1200, loungeTogetherSec: 0 };
+  await saveSessions([session]);
+  let finishWrite;
+  storage.setItem.mockImplementationOnce((key, value) => new Promise(resolve => {
+    finishWrite = () => { mockStore[key] = value; resolve(); };
+  }));
+  saveSessions([{ ...session, loungeTogetherSec: 120 }]);
+  const latest = [{ ...session, loungeTogetherSec: 600 }];
+  const saving = saveSessions(latest);
+  const backup = exportBackupData();
+  await new Promise(resolve => setImmediate(resolve));
+  finishWrite();
+  await saving;
+  expect((await backup).SESSIONS).toEqual(latest);
+});
+
+test('출시판에서 이미 줄인 세션은 다시 열 때와 백업할 때 같은 공부 시간 상한을 쓴다', async () => {
+  const old = { id: 's', edited: true, durationSec: 300, loungeTogetherSec: 600 };
+  const solo = { id: 'solo', durationSec: 1200 };
+  mockStore['@yeolgong/sessions'] = JSON.stringify([old, solo]);
+  const expected = [{ ...old, loungeTogetherSec: 300 }, solo];
+  expect(await loadSessions()).toEqual(expected);
+  expect((await exportBackupData()).SESSIONS).toEqual(expected);
+});

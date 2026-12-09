@@ -6,7 +6,15 @@ import { createLoungeLedger, loungePeers, workKey, LATE_CREDIT_MS } from '../uti
 
 const KEY = '@yeolgong/loungeOverlap';
 const EMPTY = { active: 0, warm: 0, arrival: 0, ready: false };
-export default function useLoungeSeats(timersRef) {
+// ★실시간 좌석과 닫힌 공부 구간에 같은 숨김 목록을 적용한다. 목록을 읽는 동안에는 확인을 미룬다.
+function visibleStatus(value, hidden) {
+  if (!value?.online || !hidden) return null;
+  if (!hidden.length) return value.status;
+  return Object.fromEntries(Object.entries(value.status).filter(([uid]) => !hidden.includes(uid)));
+}
+
+export default function useLoungeSeats(timersRef, blockedUids) {
+  const hiddenRef = useRef(blockedUids); hiddenRef.current = blockedUids;
   const membership = useSyncExternalStore(subscribeMembershipChanges, getCachedRoomId, getCachedRoomId);
   const ledger = useMemo(createLoungeLedger, []);
   const [seats, setSeats] = useState(EMPTY);
@@ -39,15 +47,16 @@ export default function useLoungeSeats(timersRef) {
       save();
       return;
     }
-    if (!value.online) {
+    const status = visibleStatus(value, hiddenRef.current);
+    if (!status) {
       ledger.sample(room, new Map(), timersRef.current, now);
       setSeats(EMPTY); previous.current = null; save(); return;
     }
-    const peers = loungePeers(value.status, getMyUid(), now);
-    const credited = ledger.sample(room, peers.active, timersRef.current, now, value.status, getMyUid(), fresh);
+    const peers = loungePeers(status, getMyUid(), now);
+    const credited = ledger.sample(room, peers.active, timersRef.current, now, status, getMyUid(), fresh);
     for (const key of credited || []) {
       const rec = recordedRef.current.get(key);
-      if (rec && rec.until > now) lateRef.current?.(rec.sessionId, ledger.seconds(key, rec.durationSec, now));
+      if (rec && rec.until > now) lateRef.current?.(rec.sessionId, ledger.seconds(key, Infinity, now));
     }
     const prev = previous.current;
     const arrived = prev?.room === room && timersRef.current.some(t => t.status === 'running' && workKey(t))
@@ -64,6 +73,13 @@ export default function useLoungeSeats(timersRef) {
     statusRef.current = room ? { room, status: status ?? {}, online } : null;
     sample(true);
   }, [sample]);
+  const beginPhase = useCallback(timer => {
+    const value = statusRef.current;
+    if (value && value.room === getCachedRoomId() && getMyUid()) {
+      ledger.beginPhase(value.room, timer, Date.now(), visibleStatus(value, hiddenRef.current), getMyUid());
+    }
+  }, [ledger]);
+  useEffect(() => { sample(true); }, [blockedUids, sample]);
   const timerSig = timersRef.current.map(t => [t.id, t.status, t.startedAt, t.resumedAt, t.pomoPhase, t.pomoSet, t.seqPhase, t.seqIndex].join(':')).join('|');
   useEffect(() => {
     sample();
@@ -71,14 +87,18 @@ export default function useLoungeSeats(timersRef) {
     save();
   }, [timerSig, sample, ledger, timersRef, save]);
   const reset = useCallback(() => { ledger.restore({}); recordedRef.current.clear(); save(); }, [ledger, save]);
+  // ★상태 갱신이 밀려도 종료 단추를 누른 시각에 닫는다. 뒤늦은 실행 표본은 이 키를 다시 열 수 없다.
+  const endWork = useCallback(timer => {
+    if (timer && timer.status !== 'completed') ledger.hold(workKey(timer), Date.now() + LATE_CREDIT_MS);
+  }, [ledger]);
   // 세션을 기록한 뒤 부른다 — 그 키의 보류 구간을 LATE_CREDIT_MS 동안 남겨 두고, 확인되면 lateRef로 알린다
-  const recorded = useCallback((key, sessionId, durationSec) => {
+  const recorded = useCallback((key, sessionId) => {
     if (!key || !sessionId) return;
     const until = Date.now() + LATE_CREDIT_MS;
     const map = recordedRef.current;
-    map.set(key, { sessionId, durationSec, until });
-    for (const [k, rec] of map) if (rec.until <= Date.now() || map.size > 50) map.delete(k); else break;
+    map.set(key, { sessionId, until });
+    for (const [k, rec] of map) if (rec.until <= Date.now()) map.delete(k); else break;
     ledger.hold(key, until);
   }, [ledger]);
-  return { membership, seats: seats.room === membership ? seats : EMPTY, receive, sample, hydrate, ledger, reset, recorded, lateRef };
+  return { membership, seats: seats.room === membership ? seats : EMPTY, receive, sample, beginPhase, endWork, hydrate, ledger, reset, recorded, lateRef };
 }

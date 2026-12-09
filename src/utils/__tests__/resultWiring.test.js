@@ -48,7 +48,7 @@ const completionBindings = timer => {
   return {
     records, enqueue, timersRef,
     bindings: {
-      timersRef, setTimers: update => { timersRef.current = update(timersRef.current); },
+      lounge: { endWork: jest.fn() }, timersRef, setTimers: update => { timersRef.current = update(timersRef.current); },
       recordSessionInternal: spec => {
         const record = buildSessionRecord(spec);
         records.push(record);
@@ -291,4 +291,129 @@ test('실제 resumeTimer: 리셋된 타이머를 시작하면 시작 시각을 �
   expect(paused.startedAt).toBe(200);
   expect(paused.elapsedSecAtResume).toBe(600);
   expect([reset.status, paused.status]).toEqual(['running', 'running']);
+});
+
+jest.mock('../studyRoom', () => ({ getCachedRoomId: () => 'STUDY2', getMyUid: () => 'me' }));
+jest.mock('@react-native-async-storage/async-storage', () => ({}));
+
+describe('12/9 라운지 세션', () => {
+  const useLoungeSeats = require('../../hooks/useLoungeSeats').default;
+  const { workKey } = require('../loungeOverlap');
+  const { pomoPhaseTargetSec } = require('../pomo');
+  const { isLoungeCode } = require('../studyRoomCore');
+  const start = 1800000000000, min = 60000;
+  const free = { id: 't', type: 'free', status: 'running', startedAt: start, resumedAt: start };
+  const windowOf = (from, until) => ({ workWindow: { from: start + from * min, until: start + until * min, closed: true } });
+  const at = minutes => jest.setSystemTime(start + minutes * min);
+  beforeEach(() => {
+    jest.useFakeTimers({ now: start });
+    const react = require('react');
+    jest.spyOn(react, 'useRef').mockImplementation(current => ({ current }));
+    jest.spyOn(react, 'useMemo').mockImplementation(make => make());
+    jest.spyOn(react, 'useCallback').mockImplementation(fn => fn);
+    jest.spyOn(react, 'useSyncExternalStore').mockImplementation((_, read) => read());
+    jest.spyOn(react, 'useState').mockImplementation(initial => [initial, jest.fn()]);
+    jest.spyOn(react, 'useEffect').mockImplementation(() => {});
+  });
+  afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
+
+  const setup = (timer = free, hidden = []) => {
+    const { bindings, timersRef } = completionBindings(timer);
+    const lounge = useLoungeSeats(timersRef, hidden);
+    const sessionsRef = { current: [] };
+    const setSessions = update => { sessionsRef.current = update(sessionsRef.current); };
+    const deps = { ...bindings, lounge, sessionsRef, setSessions, buildSessionRecord, workKey,
+      sessionDedupeRef: { current: new Map() }, settingsRef: { current: {} }, updateStreak: jest.fn(),
+      getCachedStudyRoomId: () => 'STUDY2', isStudyLoungeCode: isLoungeCode,
+      pomoFlipCore, seqFlipCore, sequenceResultData, pomoPhaseTargetSec,
+      phaseNotifMap: { current: new Map() }, seqRescheduleQueue: { current: [] } };
+    deps.recordSessionInternal = callback('recordSessionInternal', deps);
+    // ★결과 창·저장이 읽는 실제 세션까지 늦은 확인을 전달한다.
+    const late = provider.body.body.find(n => n.expression?.left &&
+      source.slice(n.expression.left.start, n.expression.left.end) === 'lounge.lateRef.current').expression.right;
+    lounge.lateRef.current = new Function('setSessions', `return (${source.slice(late.start, late.end)})`)(setSessions);
+    return { deps, timersRef, lounge, sessionsRef };
+  };
+
+  test.each(['pomodoro', 'sequence'])('%s 잠금 복귀 후 닫힌 구간을 공부 세션마다 나눈다', type => {
+    const timer = { ...free, type, pomoPhase: 'work', pomoWorkMin: 25, pomoBreakMin: 5, pomoSet: 0,
+      seqPhase: 'work', seqIndex: 0, seqTotal: 2, totalSec: 1500, seqBreakSec: 300,
+      seqItems: [{ label: '국어', totalSec: 1500 }, { label: '수학', totalSec: 900 }] };
+    const { deps, timersRef, lounge, sessionsRef } = setup(timer);
+    lounge.receive('STUDY2', {});
+    at(55);
+    const forward = callback('fastForwardPhases', { ...deps,
+      pomoFlip: callback('pomoFlip', deps), seqFlip: callback('seqFlip', deps) });
+    timersRef.current = [forward({ ...timer, elapsedSec: 55 * 60 })];
+    lounge.sample();
+    const seconds = () => sessionsRef.current.map(s => s.loungeTogetherSec || 0);
+    expect(seconds()).toEqual([0, 0]);
+    lounge.receive('STUDY2', { peer: windowOf(25, 30) });
+    expect(seconds()).toEqual([0, 0]);
+    lounge.receive('STUDY2', { peer: windowOf(30, 34) });
+    expect(seconds()).toEqual([0, 240]);
+    for (let i = 0; i < 2; i++) lounge.receive('STUDY2', { peer: windowOf(0, 55) });
+    expect(seconds()).toEqual([1500, type === 'pomodoro' ? 1500 : 900]);
+  });
+
+  test('중도 종료 뒤에만 공부한 상대는 완료 상태를 늦게 받아도 0초다', () => {
+    const { deps, lounge, sessionsRef } = setup({ ...free, elapsedSec: 600 });
+    lounge.receive('STUDY2', {});
+    at(10);
+    callback('stopTimer', deps)(free.id);
+    at(15);
+    lounge.receive('STUDY2', { peer: windowOf(10, 15) });
+    expect(sessionsRef.current[0].loungeTogetherSec).toBe(0);
+    lounge.receive('STUDY2', { peer: windowOf(8, 15) });
+    expect(sessionsRef.current[0].loungeTogetherSec).toBe(120);
+  });
+
+  test('종료를 누른 뒤 타이머 상태 갱신이 밀려도 이전 실행 표본이 구간을 다시 열지 않는다', () => {
+    const { deps, lounge, sessionsRef } = setup({ ...free, elapsedSec: 600 });
+    let finish;
+    lounge.receive('STUDY2', {});
+    at(10);
+    callback('stopTimer', { ...deps, setTimers: update => { finish = () => deps.setTimers(update); } })(free.id);
+    at(11);
+    lounge.receive('STUDY2', { peer: windowOf(10, 11) });
+    at(15);
+    finish();
+    lounge.receive('STUDY2', { peer: windowOf(10, 15) });
+    expect(sessionsRef.current[0].loungeTogetherSec).toBe(0);
+  });
+
+  test('시간을 줄인 같은 갱신에서 세션과 ref의 함께한 시간도 자른다', () => {
+    const sessionsRef = { current: [{ id: 's', durationSec: 1200, loungeTogetherSec: 600 }] };
+    let sessions = sessionsRef.current;
+    const edit = callback('updateSessionDuration', { sessionsRef, setSessions: fn => { sessions = fn(sessions); } });
+    expect(edit('s', 300)).toBe(true);
+    expect([sessions[0], sessionsRef.current[0]]).toEqual(Array(2).fill({
+      id: 's', edited: true, durationSec: 300, loungeTogetherSec: 300 }));
+  });
+
+  test('늦은 확인은 현재 공부 시간으로 자르고 그 안에서는 저장값을 보존한다', () => {
+    const { lounge, sessionsRef } = setup();
+    sessionsRef.current = [{ id: 's', durationSec: 300, loungeTogetherSec: 600 }];
+    for (const evidence of [120, 660, 60]) {
+      lounge.lateRef.current('s', evidence);
+      expect(sessionsRef.current[0].loungeTogetherSec).toBe(300);
+    }
+  });
+
+  test.each(['실시간', '닫힌 구간'])('숨긴 UID는 %s 집계에서 빼고 보이는 상대만 센다', kind => {
+    const { lounge } = setup(free, ['hidden']);
+    const studying = { state: 'studying', startedAt: start, updatedAt: start };
+    lounge.receive('STUDY2', { hidden: studying });
+    if (kind === '실시간') {
+      at(0.25);
+      lounge.receive('STUDY2', { hidden: studying, visible: studying });
+      at(0.5);
+      lounge.sample();
+      expect(lounge.ledger.seconds(workKey(free), 600, Date.now())).toBe(15);
+    } else {
+      at(10);
+      lounge.receive('STUDY2', { hidden: windowOf(0, 10), visible: windowOf(3, 5) });
+      expect(lounge.ledger.seconds(workKey(free), 600, Date.now())).toBe(120);
+    }
+  });
 });

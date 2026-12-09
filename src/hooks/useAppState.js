@@ -178,11 +178,15 @@ export function AppProvider({ children }) {
   // ═══ 타이머 ═══
   const [timers, setTimers] = useState([]);
   const timersRef = useRef([]); timersRef.current = timers;
-  const lounge = useLoungeSeats(timersRef);
-  // ★기록한 뒤에 확인된 함께한 시간은 그 세션을 올리기만 한다 (2026-12-02 아스트라 검증 P2-1).
-  //   아이폰은 잠금에서 깨면 타이머 완료가 방 상태보다 먼저 처리돼, 그 판이 늘 0초로 남았다. 줄이지는 않는다
-  lounge.lateRef.current = (sessionId, sec) => setSessions(prev => prev.map(s =>
-    s.id === sessionId && sec > (s.loungeTogetherSec || 0) ? { ...s, loungeTogetherSec: Math.min(s.durationSec || sec, sec) } : s));
+  const blockedRoomMembers = useBlockedRoomMembers();
+  const lounge = useLoungeSeats(timersRef, blockedRoomMembers.uids);
+  // ★늦은 확인은 이미 저장한 시간을 보존하되, 수정된 공부 시간 상한은 옛 기록에도 적용한다.
+  lounge.lateRef.current = (sessionId, sec) => setSessions(prev => prev.map(s => {
+    if (s.id !== sessionId) return s;
+    const cap = Number.isFinite(s.durationSec) ? s.durationSec : sec;
+    const together = Math.min(cap, Math.max(s.loungeTogetherSec || 0, sec));
+    return together === (s.loungeTogetherSec || 0) ? s : { ...s, loungeTogetherSec: together };
+  }));
 
   // 완료 결과 모달 데이터 (null이면 모달 숨김)
   // { timerId, label, totalSec, result, seqSummary? }
@@ -217,7 +221,6 @@ export function AppProvider({ children }) {
   const [pendingStudyRoomCode, setPendingStudyRoomCode] = useState(null);
   // '우리 방 N명 집중 중' — 나 말고 방에서 지금 공부 중인 인원 (집중 화면/잠금 오버레이 표시용)
   const [roomSeatsSnapshot, setRoomSeatsSnapshot] = useState(null);
-  const blockedRoomMembers = useBlockedRoomMembers();
   // 집중탭 pill 등에서 '스터디룸 바로 열기' 요청 (타임스탬프 — StatsScreen이 감지해 모달 오픈)
   const [openStudyRoomAt, setOpenStudyRoomAt] = useState(0);
   // 방에서 '다같이 집중' 세션이 진행 중인지 (방 화면 밖에서도 인지 — pill 문구 확장)
@@ -331,7 +334,9 @@ export function AppProvider({ children }) {
   // 밀도 보너스(최대 +3)를 놓쳤다 (계획 타이머 80% 게이트를 없앤 2026-08-01과 같은 문제)
   const cancelSequence = useCallback(() => {
     // 모달이 안 뜨는 종료(5분 미만·휴식 중)에 아무 피드백이 없던 문제 — stopTimer와 같은 처리
-    stopFeedbackToast(timersRef.current.find(t => t.type === 'sequence' && t.status !== 'completed'));
+    const timer = timersRef.current.find(t => t.type === 'sequence' && t.status !== 'completed');
+    lounge.endWork(timer);
+    stopFeedbackToast(timer);
     setTimers(prev => prev.map(t => {
       if (t.type !== 'sequence' || t.status === 'completed') return t;
       cancelTimerNotif(t.id);
@@ -1072,7 +1077,10 @@ export function AppProvider({ children }) {
     const prevCount = settingsRef.current.giveUpDate === today ? (settingsRef.current.giveUpCount || 0) : 0;
     updateSettings({ giveUpCount: prevCount + 1, giveUpDate: today });
     // 모든 실행/일시정지 타이머의 예약 알림 취소
-    timersRef.current.filter(t => t.status === 'running' || t.status === 'paused').forEach(t => cancelTimerNotif(t.id));
+    timersRef.current.filter(t => t.status === 'running' || t.status === 'paused').forEach(t => {
+      lounge.endWork(t);
+      cancelTimerNotif(t.id);
+    });
     setTimers(prev => prev.map(t => {
       if (t.status === 'running' || t.status === 'paused') {
         const sessId = fireComplete(t);
@@ -1130,6 +1138,7 @@ export function AppProvider({ children }) {
   // 뽀모도로 페이즈 전환 — 순수 계산은 timerCore.pomoFlipCore, 여기서는 부수효과(세션 기록/진동)만
   const pomoFlip = (t, skipNotif = false) => {
     const { endedPhase, workSession, next } = pomoFlipCore(t);
+    if (endedPhase !== 'work') lounge.beginPhase(next);
     if (workSession) {
       const sessionId = recordSessionInternal({
         ...workSession,
@@ -1203,6 +1212,7 @@ export function AppProvider({ children }) {
     }
 
     // toWork (쉬는시간 끝 → 다음 항목 시작)
+    lounge.beginPhase(core.next);
     // break→work 전환 시에는 재예약 하지 않음
     // (break 시작 시점에 이미 재예약됐고, 재예약하면 break-end 알림이 취소될 수 있음)
     if (!skipNotif && settingsRef.current.notifEnabled) {
@@ -2051,8 +2061,10 @@ export function AppProvider({ children }) {
   };
 
   const stopTimer = useCallback((id) => {
+    const timer = timersRef.current.find(t => t.id === id);
+    lounge.endWork(timer);
     cancelTimerNotif(id);
-    stopFeedbackToast(timersRef.current.find(t => t.id === id));
+    stopFeedbackToast(timer);
     setTimers(prev => prev.map(t => {
       if (t.id !== id) return t;
       // 휴식 페이즈 중 중지 → 휴식 시간을 공부 세션으로 기록하지 않음 (work 페이즈는 flip 시 이미 기록됨)
@@ -2104,6 +2116,7 @@ export function AppProvider({ children }) {
   }, []);
 
   const removeTimer = useCallback((id) => {
+    lounge.endWork(timersRef.current.find(t => t.id === id));
     cancelTimerNotif(id); // 예약 알림 취소
     setTimers(prev => {
       const t = prev.find(timer => timer.id === id);
@@ -2789,7 +2802,7 @@ export function AppProvider({ children }) {
       newSess.loungeTogetherSec = together;
     }
     // 보지 못한 구간(화면 잠금)은 방 상태가 뒤늦게 와서 확인될 수 있다 — 그때 이 세션을 올린다(lounge.lateRef)
-    lounge.recorded(key, newSess.id, durationSec);
+    lounge.recorded(key, newSess.id);
     setSessions(prev => [...prev, newSess]);
     if (subjectId) setSubjects(prev => prev.map(s => s.id === subjectId ? { ...s, totalElapsedSec: (s.totalElapsedSec || 0) + durationSec } : s));
     updateStreak();
@@ -2850,9 +2863,11 @@ export function AppProvider({ children }) {
     if (!target || target.edited || !Number.isFinite(newSec) || newSec < 60 || newSec > 18000) return false;
     const oldSec = target.durationSec || 0;
     const delta = newSec - oldSec;
-    const updated = sessionsRef.current.map(s => s.id === sessionId ? { ...s, durationSec: newSec, edited: true } : s);
-    sessionsRef.current = updated; // 같은 이벤트에서 중복 호출돼도 차액을 두 번 반영하지 않는다.
-    setSessions(prev => prev.map(s => s.id === sessionId ? { ...s, durationSec: newSec, edited: true } : s));
+    // ★결과 창과 백업이 같은 값을 읽도록 공부 시간과 함께한 시간을 한 번에 고친다.
+    const edit = s => s.id !== sessionId ? s : { ...s, durationSec: newSec, edited: true,
+      ...(s.loungeTogetherSec > newSec ? { loungeTogetherSec: newSec } : {}) };
+    sessionsRef.current = sessionsRef.current.map(edit); // 같은 이벤트에서 차액을 두 번 반영하지 않는다.
+    setSessions(prev => prev.map(edit));
     if (target.subjectId) {
       setSubjects(prev => prev.map(s => s.id === target.subjectId
         ? { ...s, totalElapsedSec: Math.max(0, (s.totalElapsedSec || 0) + delta) } : s));

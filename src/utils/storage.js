@@ -59,9 +59,13 @@ export const saveSessions = (sessions) => {
   sessionWrite = sessionWrite.then(() => saveJSON(KEYS.SESSIONS, sessions));
   return sessionWrite;
 };
-export const loadSessions = async () => {
+export const loadSessions = async (fallback = []) => {
   await sessionWrite;
-  return loadJSON(KEYS.SESSIONS, []);
+  const sessions = await loadJSON(KEYS.SESSIONS, fallback);
+  // ★출시판에서 이미 시간을 줄인 세션은 다시 편집할 수 없어, 로드·백업 때도 같은 상한을 적용한다.
+  if (!Array.isArray(sessions)) return sessions;
+  return sessions.map(s => Number.isFinite(s?.durationSec) && s.loungeTogetherSec > s.durationSec
+    ? { ...s, loungeTogetherSec: s.durationSec } : s);
 };
 
 // ── D-Day ──
@@ -157,6 +161,12 @@ const matchesShape = (value, shape) => shape === 'array'
 export const exportBackupData = async () => {
   const data = {};
   for (const k of BACKUP_KEYS) {
+    // ★늦은 확인이 저장 큐에 있으면 마지막 쓰기까지 기다린 뒤 그 세션을 백업한다.
+    if (k === 'SESSIONS') {
+      const sessions = await loadSessions(null);
+      if (sessions !== null) data[k] = sessions;
+      continue;
+    }
     try {
       const raw = await AsyncStorage.getItem(KEYS[k]);
       if (raw !== null) data[k] = JSON.parse(raw);
