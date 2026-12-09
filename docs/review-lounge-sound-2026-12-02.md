@@ -169,3 +169,13 @@
 - 시험: `focusMixPlayer.test.js`의 가짜 플레이어가 `remove()`에서 소리를 멈춰 줘서 이 버그가 통과했다 → 실제처럼 `remove()`는 목록에서만 빼게 고치고 새 시험 셋(상태가 늦은 채 바꾸기 · 닫기 · 실패). 고치기 전 코드에서 셋 다 실패.
 - 이미 나간 1.0.45에서 생긴 주인 없는 소리는 이 수정으로도 그 자리에서 못 멈춘다(앱을 완전히 내리거나 GC를 기다려야 한다). OTA 뒤부터 안 생긴다.
 - 볼 것(미리보기): 장면을 빠르게 여러 번 바꿔도 소리가 하나만 나는가 · 재생 중 앱을 스와이프로 닫으면 바로 멈추는가 · 잠금 화면·다른 앱으로 갔을 때는 계속 나는가(배경 재생은 그대로) · 오답노트 음성 메모 녹음·재생 뒤 집중 사운드가 다시 나는가.
+
+## 12/9 정식 OTA — 집중 사운드 해제 + 라운지 함께한 시간 4차
+
+- **게시 2026-12-09 KST**, 사용자 「바로 OTA하자」. production 채널, runtime 1.0.45, 안드로이드·iOS 한 번에.
+  그룹 `6c384c0a-0bcf-43eb-97ef-f438c70ff87d` (안드 `01a25896-9a5e-7abe-a5e5-2cc9a9157834` · iOS `01a25896-9a5e-70a7-a5bc-291e5cc3c12a`), 소스 sdk56 `8b27123`.
+- 절차: `APP_VARIANT` 해제 → `npx expo export --platform android --platform ios --output-dir F:\tmp\yg-ota-20261209 --source-maps`(C: 여유 1.4GB라 F에) →
+  두 소스맵에 `player.release?.()`·`endWork`·`beginPhase`·`isEmbeddedLaunch` 확인, 정식 ID `com.yeolgong.timer`·1.0.45 확인 →
+  `eas update --channel production --skip-bundler --input-dir F:\tmp\yg-ota-20261209 --environment production --non-interactive`. 새 에셋 없음(번들 2개만).
+- 미리보기 `yeolgong-preview-1.0.45-20261209-sound.apk`에서 사용자 확인: 장면 빠르게 바꾸기(소리 하나) · 재생 중 스와이프 닫기(바로 멈춤) · 잠금·다른 앱(계속 남) · 볼륨 — **통과**.
+  라운지 다섯 가지(중지·뽀모도로·시간 고치기·백업·미니 좌석)는 **못 봤다** — 시험(816→819)으로만 지킨다.
