@@ -21,6 +21,7 @@ import { getTier } from '../../constants/presets';
 import { getDensityBreakdown } from '../../utils/density';
 import { maybeAskReview } from '../../utils/reviewAsk';
 import { resultSessionId } from '../../utils/pendingResults';
+import { isLoungeCode } from '../../utils/studyRoomCore';
 import NumberField from '../../components/NumberField';
 import Toast from '../../components/Toast';
 import { createStyles } from './styles';
@@ -44,8 +45,13 @@ export default function ResultModal() {
   const reviewId = resultSessionId(app.completedResultData);
   const summary = app.completedResultData;
   const ids = new Set(summary?.isSeq ? summary.seqSessionIds : [reviewId]);
-  const together = summary ? app.sessions.reduce((sec, session) =>
-    sec + (ids.has(session.id) ? Math.min(session.durationSec, session.loungeTogetherSec || 0) : 0), 0) : 0;
+  // ★「N분을 라운지에서 함께했어요」는 걷었다(2026-12-09 사용자 결정). 화면을 끄고 공부하면 두 폰 모두 멈춰
+  //   함께한 시간을 셀 근거가 없다 — 갤럭시(화면 끔)와 아이폰이 10분 넘게 같이 공부했는데 1분으로 나왔다.
+  //   셈(loungeOverlap·세션의 loungeTogetherSec)은 그대로 둔다: 옛 판 사용자가 남의 공부 구간으로 확인받는다.
+  //   남는 것은 라운지에서 공부한 판이면 온기 한 줄 — loungeTogetherSec이 있으면(0 포함) 라운지 판이다.
+  //   ★지금도 라운지에 있을 때만: 라운지에서 같이 공부하다 다른 방으로 옮겨 끝내면 온기는 그 방에 남는다
+  const inLounge = !!summary && app.settings.studyRoomEnabled && isLoungeCode(app.myStudyRoom)
+    && app.sessions.some(s => ids.has(s.id) && Number.isFinite(s.loungeTogetherSec));
   useEffect(() => {
     setResultSelfRating(null);
     setResultMemo('');
@@ -101,11 +107,8 @@ export default function ResultModal() {
               size={32} color={T.accent} style={{ textAlign: 'center', alignSelf: 'center', marginBottom: 2 }} />
             <Text style={[S.selfRatingTitle, { color: T.text }]}>{app.completedResultData?.planAchieved ? '계획 달성!' : '공부 완료!'}</Text>
             {/* 결과 정보 */}
-            {summary && together === 0 && app.sessions.some(s => ids.has(s.id) && s.loungeTogetherSec === 0) &&
+            {inLounge &&
               <Text style={{ color: T.sub, textAlign: 'center', marginVertical: 6 }}>라운지에 공부한 자리의 온기를 남겼어요.</Text>}
-            {together > 0 && <Text style={{ color: T.sub, textAlign: 'center', marginVertical: 6 }}>
-              {together < 60 ? '이번 공부는 라운지 옆자리와 잠시 함께했어요.' : '이번 공부 중 ' + Math.floor(together / 60) + '분을 라운지에서 함께했어요.'}
-            </Text>}
             {app.completedResultData?.result && (() => {
               const selfBonus = (resultSelfRating === 'fire' || resultSelfRating === 'perfect') ? 3 : 0;
               const displayDensity = Math.max(56, Math.min(103, (app.completedResultData.result.density || 0) + selfBonus));
