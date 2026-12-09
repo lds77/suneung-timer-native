@@ -8,7 +8,10 @@ module.exports = {
   expo: {
     name: IS_PREVIEW ? '열공메이트(테스트)' : '열공메이트',
     slug: 'yeolgong-timer',
-    version: '1.0.45', // 1.0.45(iOS build64 · 안드 vc80) = 라운지 같이 앉기·함께한 시간 + 새 집중 사운드(2026-12-02). 1.0.44는 두 플랫폼 모두 출시(11/17·11/24)
+    version: '1.0.46', // 1.0.46(iOS build66 · 안드 vc81, 2026-12-09) = 1.0.45 + OTA 셋(77fccbf8·a972755f·6c384c0a)의 JS를 스토어 판에 싣는다 — 네이티브 변경 없음.
+    //   1.0.45 스토어 판에 집중 사운드 겹침 버그가 들어 있어, OTA를 받기 전 첫 실행(새 설치·스토어 업데이트)을 막으려는 판이다.
+    //   ★런타임이 1.0.45/1.0.46으로 갈린다 — 1.0.45 사용자가 남아 있는 동안 OTA는 두 번 쏠 것
+    // 1.0.45(iOS build65 · 안드 vc80) = 라운지 같이 앉기·함께한 시간 + 새 집중 사운드(2026-12-02). 1.0.44는 두 플랫폼 모두 출시(11/17·11/24)
     platforms: ['ios', 'android'], // web 제외 — SDK 56 eas update가 web 번들까지 export 시도하는 것 방지
     scheme: 'yeolgong',           // 위젯 딥링크용 (yeolgong://start?subjectId=...)
     // OTA(EAS Update): JS-only 수정을 스토어 심사 없이 배포.
@@ -55,7 +58,8 @@ module.exports = {
       // build62 = 1.0.44 진단 전용(0cc487f) — 심사에 안 냄
       // build64 = 1.0.45 (2026-12-02): 라운지 같이 앉기·옆자리·함께한 시간 + 새 집중 사운드 10가지. 할 일 변경 전이라 심사에 안 낸다
       // build65 = 1.0.45 (2026-12-03): 64 + 할 일의 하루(기본 새벽 4시)·못 한 일·월간 달력(c8b4d03·c831167, 12/1 Play 리뷰 반영). 심사 후보
-      buildNumber: '65',
+      // build66 = 1.0.46 (2026-12-09): 65 + 12/5·12/7·12/9 OTA의 JS(집중 사운드 해제·라운지 1~4층·함께한 시간 4차). 네이티브는 65와 같다
+      buildNumber: '66',
       // 위젯 익스텐션 타겟 서명을 위해 필요 (Apple Developer 팀 ID)
       appleTeamId: process.env.APPLE_TEAM_ID || undefined,
       entitlements: {
@@ -98,7 +102,8 @@ module.exports = {
       // vc78: approved lounge warmth UI bundled for Play; keep runtime 1.0.43 for the live OTA.
       // vc79 = 1.0.44: R8 켜기 + 16KB datastore
       // vc80 = 1.0.45 (예정): 라운지 같이 앉기·함께한 시간 + 새 집중 사운드 — screen.portrait not-required 확인(체크리스트 0-AAAAR)
-      versionCode: 80, // 1.0.40(vc72): 시간 입력 개편 + 스터디룸 2건 + 첨부 백업 제외(withAttachmentsNotBackedUp)
+      // vc81 = 1.0.46 (2026-12-09): vc80 + 12/5·12/7·12/9 OTA의 JS. 네이티브는 vc80과 같다
+      versionCode: 81, // 1.0.40(vc72): 시간 입력 개편 + 스터디룸 2건 + 첨부 백업 제외(withAttachmentsNotBackedUp)
       //           + 사진 포함 백업(zip) + 오답노트 음성 메모(RECORD_AUDIO·withMicrophoneNotRequired).
       //           ★권한 추가 — Play 검토의 '지원 기기 변경사항' 반드시 확인(규칙 12)★
       // vc70=1.0.39(2026-08-01 제출, 심사 중): 화면 끄기/잠금은 이탈 아님 + 🔥모드 화면 꺼짐을 시스템에 맡김.
