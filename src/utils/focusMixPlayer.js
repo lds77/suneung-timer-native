@@ -1,5 +1,10 @@
 // One native player at a time. A newer request invalidates pending fades and audio setup.
-export function createFocusMixPlayer({ open, prepare, onPlaying, onError }) {
+// pauseOnRelease: 버릴 플레이어를 release() 전에 pause()로도 멈출지. ★iOS는 false로 줄 것 (useAppState) —
+//   expo-audio 56 iOS의 pause()는 0.1초 뒤 「재생 중인 플레이어가 없으면 앱 오디오 세션을 끈다」를 예약하는데, 소리를 바꾸는 순간
+//   새 소리는 아직 불러오는 중이라 「재생 중」이 아니어서 세션이 꺼지고 새 소리가 안 났다(2026-12-09 TestFlight 1.0.46 신고:
+//   다른 소리를 골라도 안 넘어가고 재생을 다시 눌러야 났다). iOS의 release()는 sharedObjectWillRelease → teardownPlayer에서
+//   AVPlayer를 직접 멈추고 세션은 건드리지 않는다. 안드로이드는 pause()가 세션을 안 끄고 지금 잘 되므로 그대로 멈춘다
+export function createFocusMixPlayer({ open, prepare, onPlaying, onError, pauseOnRelease = true }) {
   let current = null;
   let wanted = null;
   let suspended = false;
@@ -23,7 +28,7 @@ export function createFocusMixPlayer({ open, prepare, onPlaying, onError }) {
     current = null;
     subscription?.remove();
     try { player.volume = 0; } catch {}
-    try { player.pause(); } catch {}
+    if (pauseOnRelease) { try { player.pause(); } catch {} }
     try { player.remove(); } catch {}
     try { player.release?.(); } catch {}
   }

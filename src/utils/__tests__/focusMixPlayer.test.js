@@ -90,3 +90,77 @@ test('a native failure releases the failing player without leaving it audible', 
   expect(onError).toHaveBeenCalled();
   expect(players[0].audible).toBe(false);
 });
+
+// ★2026-12-09 사용자 신고(TestFlight 1.0.46): 아이폰에서 재생 중에 다른 소리를 고르면 안 넘어가고, 완료 뒤 재생을 다시 눌러야 났다.
+//   expo-audio 56 iOS의 pause()는 0.1초 뒤 「재생 중인 플레이어가 없으면 앱 오디오 세션을 끈다」를 예약한다
+//   (AudioModule.swift deactivateSession — isPlaying은 timeControlStatus == .playing). 새 소리는 그때 아직 불러오는 중이라
+//   「재생 중」이 아니어서 세션이 꺼지고 소리가 안 난다. iOS의 release()는 teardownPlayer에서 AVPlayer를 직접 멈추고 세션은 안 건드린다.
+function setupIos({ pauseOnRelease }) {
+  const players = [];
+  const session = { active: false };
+  const live = () => players.filter(p => !p.removed && !p.released);
+  const deactivateSoon = () => setTimeout(() => {
+    if (live().some(p => p.playing)) return;
+    session.active = false;
+    for (const p of players) { if (p.waiting) { p.waiting = false; p.audible = false; } }
+  }, 100);
+  const engine = createFocusMixPlayer({
+    onPlaying: jest.fn(), onError: jest.fn(), prepare: jest.fn().mockResolvedValue(), pauseOnRelease,
+    open(source) {
+      const player = {
+        source, playing: false, audible: false, waiting: false, removed: false, released: false,
+        // 불러오는 동안(200ms)은 「재생 중」이 아니다. 그 사이 세션이 꺼지면 소리가 안 난다
+        play() {
+          session.active = true; this.waiting = true;
+          setTimeout(() => { if (this.waiting && session.active) { this.waiting = false; this.playing = true; this.audible = true; } }, 200);
+        },
+        pause() { this.playing = false; this.audible = false; this.waiting = false; deactivateSoon(); },
+        remove() { this.removed = true; },
+        release() { this.released = true; this.playing = false; this.audible = false; this.waiting = false; },
+        addListener(_, handle) { this.status = handle; return { remove: jest.fn() }; },
+      };
+      players.push(player);
+      return player;
+    },
+  });
+  return { engine, players, session };
+}
+test('iOS: switching while playing starts the new sound at once (no session shutdown from pausing the outgoing one)', async () => {
+  const { engine, players, session } = setupIos({ pauseOnRelease: false });
+  engine.play(rain); await settle();
+  expect(players[0].audible).toBe(true);
+  engine.play(tea); await settle();
+  expect(players[0]).toMatchObject({ audible: false, released: true });
+  expect(session.active).toBe(true);
+  expect(players[1].audible).toBe(true);
+});
+test('iOS: switching twice in a row still ends on the last sound', async () => {
+  const { engine, players } = setupIos({ pauseOnRelease: false });
+  engine.play(rain); await settle();
+  engine.play(tea); await settle();
+  engine.play(sea); await settle();
+  expect(players.map(p => p.audible)).toEqual([false, false, true]);
+});
+test('iOS: a user pause still pauses (and lets the session go)', async () => {
+  const { engine, players, session } = setupIos({ pauseOnRelease: false });
+  engine.play(rain); await settle();
+  engine.pause(); await settle();
+  expect(players[0].audible).toBe(false);
+  expect(session.active).toBe(false);
+});
+test('wiring: the app gives pauseOnRelease false on iOS and true on Android', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const parser = require('@babel/parser');
+  const source = fs.readFileSync(path.join(__dirname, '../../hooks/useAppState.js'), 'utf8');
+  const ast = parser.parse(source, { sourceType: 'module', plugins: ['jsx'] });
+  const provider = ast.program.body.find(n => n.declaration?.id?.name === 'AppProvider').declaration;
+  const decl = provider.body.body.flatMap(n => n.declarations || []).find(n => n.id.name === 'soundPlayer');
+  const call = decl.init.arguments[0].body;
+  expect(call.callee.name).toBe('createFocusMixPlayer');
+  const prop = call.arguments[0].properties.find(p => p.key?.name === 'pauseOnRelease');
+  expect(prop).toBeDefined();
+  const value = os => new Function('Platform', `return (${source.slice(prop.value.start, prop.value.end)});`)({ OS: os });
+  expect(value('ios')).toBe(false);
+  expect(value('android')).toBe(true);
+});

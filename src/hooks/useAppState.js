@@ -2174,6 +2174,8 @@ export function AppProvider({ children }) {
     open: source => createAudioPlayer(source),
     onPlaying: setFocusSoundPlaying,
     onError: () => showToastCustom('소리를 재생하지 못했어요. 다시 눌러 주세요.'),
+    // ★iOS는 버릴 플레이어를 pause()하지 않는다 — pause()가 오디오 세션 끄기를 예약해 바꾼 새 소리가 안 났다 (focusMixPlayer 주석, 2026-12-09)
+    pauseOnRelease: Platform.OS !== 'ios',
   }), [showToastCustom]);
   useLayoutEffect(() => { soundPlayer.setVolume(settings.soundVolume); }, [soundPlayer, settings.soundVolume]);
   useEffect(() => () => soundPlayer.dispose(), [soundPlayer]);
