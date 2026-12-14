@@ -196,6 +196,7 @@ test('실제 reloadAllData: 복원 전 dedupe id를 폐기하고 복원 세션�
     sessionDedupeRef, sessionsRef, DEFAULT_SETTINGS: {},
     lounge: { reset: jest.fn() }, soundPlayer: { pause: jest.fn() },
     migrateSoundSettings: jest.fn(() => ({ focusMixId: 'night-train', soundVolume: 40 })),
+    resetReadState: jest.fn(), warnUnreadable: jest.fn(),
   };
   for (const name of ['Settings', 'Subjects', 'Sessions', 'DDays', 'Todos', 'CountupFavs', 'Favs',
     'TodoLog', 'TodoMissed', 'WeeklySchedule', 'ReviewNotes']) {
@@ -213,6 +214,8 @@ test('실제 reloadAllData: 복원 전 dedupe id를 폐기하고 복원 세션�
   expect(bindings.setSessions).toHaveBeenCalledWith(restored);
   expect(bindings.setTimers).toHaveBeenCalledWith([]);
   expect(bindings.setFavs).toHaveBeenCalledWith([]); // 비어 있는 백업도 기존 즐겨찾기를 지운다.
+  expect(bindings.resetReadState).toHaveBeenCalledTimes(1); // 상태를 통째로 바꾸기 전에 읽기 보호를 푼다
+  expect(bindings.warnUnreadable).toHaveBeenCalledTimes(1);
 });
 
 test('실제 addTodo 편집 경로: 반복 실행 항목의 ID를 템플릿으로 바꾸지 않는다', () => {

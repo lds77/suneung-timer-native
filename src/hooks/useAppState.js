@@ -12,7 +12,7 @@ import { workKey } from '../utils/loungeOverlap';
 import { readRoomStatus, subscribeRoomConnection, subscribeRoomLayout } from '../utils/studyRoom';
 import { DEFAULT_MIX, migrateSoundSettings } from '../constants/focusMixes';
 import { createFocusMixPlayer } from '../utils/focusMixPlayer';
-import { saveSettings, loadSettings, saveSubjects, loadSubjects, saveSessions, loadSessions, saveDDays, loadDDays, saveTodos, loadTodos, saveTodoLog, loadTodoLog, saveTodoMissed, loadTodoMissed, saveCountupFavs, loadCountupFavs, saveFavs, loadFavs, saveWeeklySchedule, loadWeeklySchedule, saveTimerSnapshot, loadTimerSnapshot, clearTimerSnapshot, consumeWidgetTodoDirty, saveReviewNotes, loadReviewNotes } from '../utils/storage';
+import { saveSettings, loadSettings, saveSubjects, loadSubjects, saveSessions, loadSessions, saveDDays, loadDDays, saveTodos, loadTodos, saveTodoLog, loadTodoLog, saveTodoMissed, loadTodoMissed, saveCountupFavs, loadCountupFavs, saveFavs, loadFavs, saveWeeklySchedule, loadWeeklySchedule, saveTimerSnapshot, loadTimerSnapshot, clearTimerSnapshot, consumeWidgetTodoDirty, saveReviewNotes, loadReviewNotes, getUnreadableKeys, isUnreadable, resetReadState } from '../utils/storage';
 import { getToday, getYesterday, toDateStr, getWeekStartStr, generateId, formatDuration } from '../utils/format';
 import { isTodayVisible, applyReorder, applyDailyTodoReset, sweepOrphanExamTodos, editTodoInPlace, normalizeSubtasks, toggleTodoSubtask, currentTodoDay, todoDayStartHourOf, DEFAULT_TODO_DAY_START_HOUR, recordTodoLog, mergeTodoMissed } from '../utils/todoUtils';
 import { makeNoteFromTodo } from '../utils/reviewNotes';
@@ -36,6 +36,16 @@ import { enqueueResult, nextPendingResult, resultSessionId, updatePendingResult,
 // 안드 15초 / iOS 30초. ★숫자를 여기에 다시 박지 말 것★ — 예전에 그렇게 해서
 // 경로마다 기준이 갈렸고(2026-07-30), iOS는 알림과 판정의 순서가 뒤집혀 있었다(2026-08-01)
 const AWAY_MIN_MS = awayMinMs(Platform.OS);
+
+// 저장된 것을 읽지 못했을 때 — 덮어쓰지 않으려고 그 항목의 저장을 막았다는 것을 알린다.
+// 알리지 않으면 「기록이 사라졌다」고 여기고 다시 쌓다가, 그 내용이 저장되지 않는다
+const warnUnreadable = () => {
+  if (!getUnreadableKeys().length) return;
+  Alert.alert(
+    '저장된 내용을 불러오지 못했어요',
+    '저장돼 있던 내용은 지워지지 않았어요. 덮어쓰지 않으려고 지금은 저장하지 않으니, 앱을 완전히 닫았다가 다시 열어 주세요.',
+  );
+};
 
 Notifications.setNotificationHandler({
   handleNotification: async (notification) => {
@@ -897,7 +907,8 @@ export function AppProvider({ children }) {
           if (dirty) {
             // 헤드리스 핸들러가 storage에 직접 썼으므로 재로드
             // (안 하면 다음 자동저장이 메모리 todos로 덮어써 위젯 체크가 사라짐)
-            const [td, tl] = await Promise.all([loadTodos(), loadTodoLog()]);
+            // 못 읽으면 null — 빈 목록으로 바꾸면 다음 자동저장이 할 일을 지운다
+            const [td, tl] = await Promise.all([loadTodos(null), loadTodoLog(null)]);
             if (Array.isArray(td)) setTodos(td);
             if (Array.isArray(tl)) setTodoLog(tl);
           }
@@ -2263,16 +2274,21 @@ export function AppProvider({ children }) {
         }
         // 고아 시험 할일 청소 (자가 치유): 과거 removeDDay가 exam 할일을 안 지워
         // 삭제된 시험의 할일이 잔존 — 기한 지난 것은 오늘 목록에 유령으로 계속 표시됐음
-        const sweep = sweepOrphanExamTodos(migrated, dd);
+        // ★못 읽은 것을 근거로 지우지 않는다★ — D-Day를 못 읽으면 시험 할일이 전부 고아로 보인다
+        const sweep = isUnreadable('DDAYS') ? { todos: migrated, swept: false } : sweepOrphanExamTodos(migrated, dd);
         migrated = sweep.todos;
         const orphanSwept = sweep.swept;
         // 일일 리셋 파이프라인 (규칙/구현: todoUtils.applyDailyTodoReset, 테스트 有)
         // — 지난날 반복 인스턴스 정리 + (날 바뀌었으면) 완료 항목 리셋 + 오늘 반복 인스턴스 생성
-        const needsReset = mergedSettings.lastTodoResetDate !== today;
-        const { todos: finalTodos, changed, missed } = applyDailyTodoReset(migrated, {
-          today, needsReset, endedDay: mergedSettings.lastTodoResetDate || null,
-          startHour: todoDayStartHourOf(mergedSettings),
-        });
+        // 설정(하루가 바뀌는 시각·마지막 리셋 날짜)이나 할 일·못 한 일을 못 읽었으면 통째로 건너뛴다
+        const skipReset = ['SETTINGS', 'TODOS', 'TODO_MISSED'].some(isUnreadable);
+        const needsReset = !skipReset && mergedSettings.lastTodoResetDate !== today;
+        const { todos: finalTodos, changed, missed } = skipReset
+          ? { todos: migrated, changed: false, missed: [] }
+          : applyDailyTodoReset(migrated, {
+            today, needsReset, endedDay: mergedSettings.lastTodoResetDate || null,
+            startHour: todoDayStartHourOf(mergedSettings),
+          });
         setTodos(finalTodos);
         // 못 한 일 — 넘어간 날 체크하지 못한 일을 남긴다(통계 탭 날짜 상세)
         const nextMissed = mergeTodoMissed(prevMissed, missed);
@@ -2376,6 +2392,7 @@ export function AppProvider({ children }) {
       // 이전 세션의 Live Activity id 복원 (iOS) — 동기화 effect가 재사용/정리
       await initLiveActivity();
       setLoading(false);
+      warnUnreadable();
     })();
   }, []);
 
@@ -2395,7 +2412,7 @@ export function AppProvider({ children }) {
       // autosave가 돌면, 이 가드 없이는 위젯 체크가 stale 메모리에 덮여 조용히 풀린다.
       // 재로드된 setTodos가 다음 사이클의 autosave를 다시 트리거하므로 저장 누락은 없다.
       if (await consumeWidgetTodoDirty()) {
-        const [td, tl] = await Promise.all([loadTodos(), loadTodoLog()]);
+        const [td, tl] = await Promise.all([loadTodos(null), loadTodoLog(null)]);
         if (Array.isArray(td)) setTodos(td);
         if (Array.isArray(tl)) setTodoLog(tl);
       } else {
@@ -3206,6 +3223,7 @@ export function AppProvider({ children }) {
 
   // 백업 복원 후 전체 상태 다시 로드
   const reloadAllData = useCallback(async () => {
+    resetReadState(); // 화면 상태를 통째로 바꾼다 — 읽기 보호도 처음부터
     const [s, subj, sess, dd, td, cuf, fv] = await Promise.all([
       loadSettings(), loadSubjects(), loadSessions(), loadDDays(), loadTodos(), loadCountupFavs(), loadFavs(),
     ]);
@@ -3233,6 +3251,7 @@ export function AppProvider({ children }) {
     if (ws) setWeeklySchedule(ws);
     const rn = await loadReviewNotes();
     if (Array.isArray(rn)) setReviewNotes(rn);
+    warnUnreadable();
   }, [soundPlayer]);
 
   return (

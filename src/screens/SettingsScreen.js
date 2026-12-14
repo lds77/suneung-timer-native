@@ -21,7 +21,7 @@ import Constants from 'expo-constants';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
-import { exportBackupData, importBackupData } from '../utils/storage';
+import { exportBackupData, importBackupData, isUnreadable } from '../utils/storage';
 import { getToday } from '../utils/format';
 import { TODO_DAY_START_HOURS, DEFAULT_TODO_DAY_START_HOUR, todoDayStartHourOf, todoDayStartLabel } from '../utils/todoUtils';
 import { backupRowSub } from '../utils/backupNudge';
@@ -1080,6 +1080,11 @@ export default function SettingsScreen() {
             <Row T={T} label="데이터 복원" sub="백업 파일에서 불러오기" right={<Ionicons name="cloud-download-outline" size={18} color={T.accent} />} />
           </TouchableOpacity>
           <TouchableOpacity onPress={async () => {
+            // 노트를 못 읽었으면 모든 사진이 「안 쓰는 파일」로 보인다 — 지우지 않는다
+            if (isUnreadable('REVIEW_NOTES')) {
+              Alert.alert('저장공간 정리', '오답노트를 불러오지 못해 정리하지 않았어요. 앱을 완전히 닫았다가 다시 열어 주세요.');
+              return;
+            }
             try {
               const { removed, bytes } = await cleanupOrphans(app.reviewNotes || []);
               await refreshPhotoUsage();

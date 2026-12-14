@@ -46,7 +46,7 @@ export async function toggleTodoInStorage(id) {
       const logRaw = await AsyncStorage.getItem(TODO_LOG_KEY);
       log = logRaw ? JSON.parse(logRaw) : [];
       if (!Array.isArray(log)) log = [];
-    } catch { log = []; }
+    } catch { return; } // 이력을 못 읽었는데 쓰면 완료 이력이 방금 한 건만 남는다 — 체크를 반영하지 않는다
     let settings = null;
     try {
       const sRaw = await AsyncStorage.getItem(SETTINGS_KEY);

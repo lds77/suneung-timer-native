@@ -7,6 +7,7 @@ const KEYS = {
   SETTINGS: '@yeolgong/settings',
   SUBJECTS: '@yeolgong/subjects',
   SESSIONS: '@yeolgong/sessions',
+  SESSIONS_PARTS: '@yeolgong/sessions_parts',
   DDAYS: '@yeolgong/ddays',
   TODOS: '@yeolgong/todos',
   TODO_LOG: '@yeolgong/todoLog',
@@ -19,10 +20,30 @@ const KEYS = {
   REVIEW_NOTES: '@yeolgong/reviewNotes',
 };
 
+// ── 읽기 실패 ──
+// 읽지 못한 키에는 저장하지 않는다. 읽기 실패를 「비어 있음」으로 알고 시작한 화면 상태가
+// 디스크에 남아 있는 기록을 덮어써 지우기 때문이다. 한 번 제대로 읽어 화면이 값을 쥔 키는,
+// 나중의 읽기(백업 내보내기 등)가 실패해도 막지 않는다.
+const readOk = new Set();
+const unreadable = new Set();
+const markReadFailure = (key) => {
+  // 타이머 스냅샷은 지나가는 상태라 막지 않는다 — 막으면 강제종료 복원이 끊긴다
+  if (key !== KEYS.TIMER_SNAPSHOT && !readOk.has(key)) unreadable.add(key);
+};
+export const getUnreadableKeys = () => [...unreadable];
+export const isUnreadable = (name) => unreadable.has(KEYS[name]);
+// 전부 다시 읽어 화면 상태를 통째로 바꾸기 직전에만 부른다
+export const resetReadState = () => {
+  readOk.clear();
+  unreadable.clear();
+  knownParts = null;
+};
+
 /**
  * 안전하게 JSON 저장
  */
 const saveJSON = async (key, data) => {
+  if (unreadable.has(key)) return false;
   try {
     await AsyncStorage.setItem(key, JSON.stringify(data));
     return true;
@@ -37,9 +58,11 @@ const saveJSON = async (key, data) => {
 const loadJSON = async (key, fallback = null) => {
   try {
     const raw = await AsyncStorage.getItem(key);
-    if (raw === null) return fallback;
-    return JSON.parse(raw);
+    const value = raw === null ? fallback : JSON.parse(raw);
+    readOk.add(key);
+    return value;
   } catch {
+    markReadFailure(key);
     return fallback;
   }
 };
@@ -53,15 +76,111 @@ export const saveSubjects = (subjects) => saveJSON(KEYS.SUBJECTS, subjects);
 export const loadSubjects = () => loadJSON(KEYS.SUBJECTS, []);
 
 // ── 세션 ──
+// ★안드로이드는 값 하나를 약 2MB까지만 읽는다(쓰기는 된다). 넘기면 기록을 통째로 못 읽으므로,
+// 넘기 전에 오래된 기록을 조각 키로 옮긴다. 원래 키에는 늘 최근 기록이 남는다 — 위젯·라운지와,
+// 조각을 모르는 이전 번들(스토어 업데이트 직후의 첫 실행)이 그대로 읽는다.
+// 1.5MB를 넘기 전까지는 저장 형식이 예전과 같다(원래 키 하나).
+const SESSION_MAIN_MAX = 1500000; // 원래 키의 상한 (바이트)
+const SESSION_PART_MAX = 1000000; // 조각 하나의 상한 — 원래 키에는 최소 둘의 차이만큼 최근 기록이 남는다
+const partKey = (i) => `@yeolgong/sessions_part_${i}`;
+let knownParts = null; // 디스크의 조각 수. null = 아직 모름
+
+// UTF-8 바이트 어림 (짝 문자는 넉넉하게 잡힌다)
+const utf8Bytes = (text) => {
+  let n = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    n += c < 0x80 ? 1 : c < 0x800 ? 2 : 3;
+  }
+  return n;
+};
+
+// items: 세션 하나씩의 JSON. 앞(오래된 것)에서부터 조각을 떼어 앞 조각의 경계가 바뀌지 않게 한다
+const splitSessionItems = (items) => {
+  const sizes = items.map(x => utf8Bytes(x) + 1); // 쉼표 몫
+  let rest = sizes.reduce((a, b) => a + b, 1);
+  const parts = [];
+  let start = 0;
+  while (rest > SESSION_MAIN_MAX) {
+    let end = start;
+    let size = 0;
+    while (end < items.length - 1 && (end === start || size + sizes[end] <= SESSION_PART_MAX)) {
+      size += sizes[end];
+      end++;
+    }
+    if (end === start) break; // 남은 것이 한 건
+    parts.push(items.slice(start, end));
+    rest -= size;
+    start = end;
+  }
+  return { parts, main: items.slice(start) };
+};
+
+const readPartCount = async () => {
+  const n = Number(await AsyncStorage.getItem(KEYS.SESSIONS_PARTS));
+  return Number.isInteger(n) && n > 0 ? n : 0;
+};
+
+const readSessions = async () => {
+  const raw = await AsyncStorage.getItem(KEYS.SESSIONS);
+  const main = raw === null ? null : JSON.parse(raw);
+  const count = await readPartCount();
+  knownParts = count;
+  // 원래 키가 없거나 비었는데 조각이 있으면 옛것이다 — 조각을 모르는 이전 번들에서 전체 삭제한 흔적
+  if (!count || !Array.isArray(main) || main.length === 0) return main;
+  const older = [];
+  for (let i = 0; i < count; i++) {
+    const part = await AsyncStorage.getItem(partKey(i));
+    if (part === null) throw new Error('missing_session_part');
+    older.push(...JSON.parse(part));
+  }
+  // 이전 번들은 전체를 원래 키에 다시 쓸 수 있다(백업 복원) — 같은 id는 원래 키 것만 남긴다
+  const inMain = new Set(main.map(s => s?.id).filter(Boolean));
+  return [...older.filter(s => !inMain.has(s?.id)), ...main];
+};
+
+const writeSessions = async (sessions) => {
+  if (unreadable.has(KEYS.SESSIONS)) return false;
+  try {
+    const { parts, main } = splitSessionItems(sessions.map(s => JSON.stringify(s) ?? 'null'));
+    const mainValue = `[${main.join(',')}]`;
+    if (knownParts === null) knownParts = await readPartCount();
+    if (!parts.length && !knownParts) {
+      await AsyncStorage.setItem(KEYS.SESSIONS, mainValue);
+      return true;
+    }
+    // 한 번에 쓴다(안드로이드 multiSet은 한 트랜잭션) — 조각과 원래 키가 어긋난 채 남지 않게
+    await AsyncStorage.multiSet([
+      ...parts.map((p, i) => [partKey(i), `[${p.join(',')}]`]),
+      [KEYS.SESSIONS, mainValue],
+      [KEYS.SESSIONS_PARTS, String(parts.length)],
+    ]);
+    const stale = [];
+    for (let i = parts.length; i < knownParts; i++) stale.push(partKey(i));
+    knownParts = parts.length;
+    if (stale.length) await AsyncStorage.multiRemove(stale).catch(() => {});
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 let sessionWrite = Promise.resolve();
 export const saveSessions = (sessions) => {
   // 연속 완료/평가 직후 저장 순서가 뒤집혀 오래된 평가 대기가 되살아나지 않게 직렬화.
-  sessionWrite = sessionWrite.then(() => saveJSON(KEYS.SESSIONS, sessions));
+  sessionWrite = sessionWrite.then(() => writeSessions(sessions));
   return sessionWrite;
 };
 export const loadSessions = async (fallback = []) => {
   await sessionWrite;
-  const sessions = await loadJSON(KEYS.SESSIONS, fallback);
+  let sessions;
+  try {
+    sessions = (await readSessions()) ?? fallback;
+    readOk.add(KEYS.SESSIONS);
+  } catch {
+    markReadFailure(KEYS.SESSIONS);
+    return fallback;
+  }
   // ★출시판에서 이미 시간을 줄인 세션은 다시 편집할 수 없어, 로드·백업 때도 같은 상한을 적용한다.
   if (!Array.isArray(sessions)) return sessions;
   return sessions.map(s => Number.isFinite(s?.durationSec) && s.loungeTogetherSec > s.durationSec
@@ -74,11 +193,11 @@ export const loadDDays = () => loadJSON(KEYS.DDAYS, []);
 
 // ── 할 일 ──
 export const saveTodos = (todos) => saveJSON(KEYS.TODOS, todos);
-export const loadTodos = () => loadJSON(KEYS.TODOS, []);
+export const loadTodos = (fallback = []) => loadJSON(KEYS.TODOS, fallback);
 
 // ── 할 일 완료 로그 (통계용 — 리셋으로 삭제돼도 완료 이력 보존) ──
 export const saveTodoLog = (log) => saveJSON(KEYS.TODO_LOG, log);
-export const loadTodoLog = () => loadJSON(KEYS.TODO_LOG, []);
+export const loadTodoLog = (fallback = []) => loadJSON(KEYS.TODO_LOG, fallback);
 
 // ── 못 한 일 기록 (하루가 넘어갈 때 그날 체크하지 못한 할 일 — 통계 탭 날짜 상세용, 1.0.45~) ──
 // ★완료 로그와 키를 나눈다★ — 옛 앱·위젯은 todoLog의 모든 항목을 「완료」로 읽는다
@@ -132,8 +251,10 @@ export const loadWeeklySchedule = () => loadJSON(KEYS.WEEKLY_SCHEDULE, null);
 export const clearAllData = async () => {
   await sessionWrite;
   try {
-    const keys = Object.values(KEYS);
+    const count = await readPartCount().catch(() => 0);
+    const keys = [...Object.values(KEYS), ...Array.from({ length: count }, (_, i) => partKey(i))];
     await AsyncStorage.multiRemove(keys);
+    resetReadState();
     return true;
   } catch {
     return false;
@@ -183,7 +304,12 @@ export const importBackupData = async (data) => {
   await sessionWrite;
   for (const k of BACKUP_KEYS) {
     if (data[k] !== undefined && matchesShape(data[k], BACKUP_KEY_SHAPES[k])) {
-      await AsyncStorage.setItem(KEYS[k], JSON.stringify(data[k]));
+      unreadable.delete(KEYS[k]); // 복원은 덮어쓰겠다는 선택이다 — 못 읽던 키도 이 길로는 되살린다
+      if (k === 'SESSIONS') {
+        if (!(await saveSessions(data[k]))) throw new Error('restore_sessions_failed');
+      } else {
+        await AsyncStorage.setItem(KEYS[k], JSON.stringify(data[k]));
+      }
     }
   }
   return true;

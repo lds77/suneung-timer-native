@@ -1,0 +1,170 @@
+// 기록이 지워지지 않는가 — 읽기 실패 보호와 큰 기록 나눠 저장
+// 안드로이드는 값 하나를 약 2MB까지만 읽는다. 여기서는 그 한계를 가짜 저장소가 흉내 낸다.
+
+const WINDOW = 2 * 1024 * 1024;
+let mockStore = {};
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  __esModule: true,
+  default: {
+    getItem: jest.fn((k) => {
+      const v = mockStore[k] ?? null;
+      if (v !== null && Buffer.byteLength(v, 'utf8') > 2 * 1024 * 1024) {
+        return Promise.reject(new Error('Row too big to fit into CursorWindow'));
+      }
+      return Promise.resolve(v);
+    }),
+    setItem: jest.fn((k, v) => { mockStore[k] = v; return Promise.resolve(); }),
+    multiSet: jest.fn((pairs) => { pairs.forEach(([k, v]) => { mockStore[k] = v; }); return Promise.resolve(); }),
+    removeItem: jest.fn((k) => { delete mockStore[k]; return Promise.resolve(); }),
+    multiRemove: jest.fn((keys) => { keys.forEach(k => delete mockStore[k]); return Promise.resolve(); }),
+  },
+}));
+
+const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+const S = require('../storage');
+
+const KEY = '@yeolgong/sessions';
+const PARTS = '@yeolgong/sessions_parts';
+const bytes = (v) => Buffer.byteLength(v, 'utf8');
+// 한 건 약 10KB (한글 3바이트) — 400건이면 약 4MB
+const make = (n, from = 0) => Array.from({ length: n }, (_, i) => ({ id: `s${from + i}`, durationSec: 600, memo: '가'.repeat(3300) }));
+const ids = (list) => list.map(s => s.id);
+const partKeys = () => Object.keys(mockStore).filter(k => k.startsWith('@yeolgong/sessions_part_'));
+
+beforeEach(() => { mockStore = {}; S.resetReadState(); jest.clearAllMocks(); });
+
+describe('큰 기록 나눠 저장', () => {
+  test('1.5MB 아래에서는 저장 형식이 예전과 글자까지 같다', async () => {
+    const list = make(20);
+    expect(await S.saveSessions(list)).toBe(true);
+    expect(mockStore[KEY]).toBe(JSON.stringify(list));
+    expect(mockStore[PARTS]).toBeUndefined();
+    expect(AsyncStorage.multiSet).not.toHaveBeenCalled();
+  });
+
+  test('2MB를 넘겨도 다시 읽히고, 순서가 그대로이며, 어느 값도 한도를 넘지 않는다', async () => {
+    const list = make(400);
+    expect(await S.saveSessions(list)).toBe(true);
+    Object.values(mockStore).forEach(v => expect(bytes(v)).toBeLessThanOrEqual(1500000));
+    expect(Number(mockStore[PARTS])).toBeGreaterThan(1);
+    expect(ids(await S.loadSessions())).toEqual(ids(list));
+  });
+
+  test('원래 키에는 늘 최근 기록이 남는다 — 위젯과 이전 번들이 읽는 자리', async () => {
+    const list = make(400);
+    await S.saveSessions(list);
+    const main = JSON.parse(mockStore[KEY]);
+    expect(main.at(-1).id).toBe('s399');
+    expect(bytes(mockStore[KEY])).toBeGreaterThanOrEqual(400000);
+    expect(ids(main)).toEqual(ids(list).slice(-main.length));
+  });
+
+  test('기록이 줄면 남는 조각을 지운다', async () => {
+    await S.saveSessions(make(400));
+    await S.saveSessions(make(20));
+    expect(mockStore[PARTS]).toBe('0');
+    expect(partKeys()).toEqual([]);
+    expect(await S.loadSessions()).toHaveLength(20);
+  });
+
+  test('백업에는 조각까지 전부 담기고, 빈 저장소에 복원하면 다시 나눠진다', async () => {
+    const list = make(400);
+    await S.saveSessions(list);
+    const backup = JSON.parse(JSON.stringify(await S.exportBackupData()));
+    expect(ids(backup.SESSIONS)).toEqual(ids(list));
+    mockStore = {}; S.resetReadState();
+    await S.importBackupData(backup);
+    expect(Number(mockStore[PARTS])).toBeGreaterThan(1);
+    expect(ids(await S.loadSessions())).toEqual(ids(list));
+  });
+
+  test('이전 번들이 전체를 원래 키에 다시 써도 겹치지 않는다', async () => {
+    const list = make(400);
+    await S.saveSessions(list);
+    S.resetReadState();
+    const main = JSON.parse(mockStore[KEY]);
+    mockStore[KEY] = JSON.stringify([...main, ...make(1, 900)]); // 이전 번들이 한 건 더함
+    expect(ids(await S.loadSessions())).toEqual([...ids(list), 's900']);
+  });
+
+  test('이전 번들에서 전체 삭제한 뒤에는 옛 조각이 되살아나지 않는다', async () => {
+    await S.saveSessions(make(400));
+    S.resetReadState();
+    delete mockStore[KEY]; // 조각 키를 모르는 삭제
+    expect(await S.loadSessions()).toEqual([]);
+    await S.saveSessions(make(1, 900));
+    expect(partKeys()).toEqual([]);
+    expect(ids(await S.loadSessions())).toEqual(['s900']);
+  });
+
+  test('전체 초기화는 조각까지 지운다', async () => {
+    await S.saveSessions(make(400));
+    expect(await S.clearAllData()).toBe(true);
+    expect(mockStore).toEqual({});
+  });
+});
+
+describe('읽지 못한 것은 덮어쓰지 않는다', () => {
+  const broken = '{broken';
+
+  test('기록을 못 읽으면 빈 목록을 저장하지 않고, 타이머 스냅샷도 남긴다', async () => {
+    mockStore[KEY] = broken;
+    mockStore['@yeolgong/timerSnapshot'] = '{}';
+    expect(await S.loadSessions()).toEqual([]);
+    expect(S.isUnreadable('SESSIONS')).toBe(true);
+    expect(await S.saveSessions([])).toBe(false);
+    await S.clearTimerSnapshot();
+    expect(mockStore[KEY]).toBe(broken);
+    expect(mockStore['@yeolgong/timerSnapshot']).toBe('{}');
+  });
+
+  test('이미 2MB를 넘긴 값(읽기 거절)도 그대로 둔다', async () => {
+    const big = JSON.stringify(make(400));
+    expect(bytes(big)).toBeGreaterThan(WINDOW);
+    mockStore[KEY] = big;
+    expect(await S.loadSessions()).toEqual([]);
+    expect(await S.saveSessions(make(1))).toBe(false);
+    expect(mockStore[KEY]).toBe(big);
+  });
+
+  test('할 일·과목 같은 다른 항목도 같다', async () => {
+    mockStore['@yeolgong/todos'] = broken;
+    mockStore['@yeolgong/subjects'] = broken;
+    await S.loadTodos();
+    await S.loadSubjects();
+    expect(await S.saveTodos([])).toBe(false);
+    expect(await S.saveSubjects([])).toBe(false);
+    expect(mockStore['@yeolgong/todos']).toBe(broken);
+    expect(S.getUnreadableKeys().sort()).toEqual(['@yeolgong/subjects', '@yeolgong/todos']);
+    expect(await S.saveDDays([{ id: 'd' }])).toBe(true); // 읽기에 문제 없는 것은 저장한다
+  });
+
+  test('다시 읽는 경로가 빈 목록 대신 null을 받을 수 있다', async () => {
+    mockStore['@yeolgong/todos'] = broken;
+    expect(await S.loadTodos(null)).toBeNull();
+    expect(await S.loadTodoLog(null)).toEqual(null);
+  });
+
+  test('한 번 제대로 읽은 항목은 나중 읽기가 실패해도 저장을 막지 않는다', async () => {
+    mockStore[KEY] = JSON.stringify(make(2));
+    await S.loadSessions();
+    AsyncStorage.getItem.mockRejectedValueOnce(new Error('busy'));
+    await S.loadSessions(null); // 백업 내보내기 도중의 일시적 실패
+    expect(S.isUnreadable('SESSIONS')).toBe(false);
+    expect(await S.saveSessions(make(3))).toBe(true);
+  });
+
+  test('백업 복원은 못 읽던 항목도 덮어쓴다', async () => {
+    mockStore[KEY] = broken;
+    await S.loadSessions();
+    await S.importBackupData({ _meta: { app: 'yeolgong' }, SESSIONS: make(2) });
+    expect(S.isUnreadable('SESSIONS')).toBe(false);
+    expect(await S.loadSessions()).toHaveLength(2);
+  });
+
+  test('복원 때 기록 쓰기가 실패하면 성공으로 넘기지 않는다', async () => {
+    AsyncStorage.setItem.mockRejectedValueOnce(new Error('full'));
+    await expect(S.importBackupData({ _meta: { app: 'yeolgong' }, SESSIONS: make(1) }))
+      .rejects.toThrow('restore_sessions_failed');
+  });
+});
