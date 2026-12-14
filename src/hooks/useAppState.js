@@ -12,7 +12,7 @@ import { workKey } from '../utils/loungeOverlap';
 import { readRoomStatus, subscribeRoomConnection, subscribeRoomLayout } from '../utils/studyRoom';
 import { DEFAULT_MIX, migrateSoundSettings } from '../constants/focusMixes';
 import { createFocusMixPlayer } from '../utils/focusMixPlayer';
-import { saveSettings, loadSettings, saveSubjects, loadSubjects, saveSessions, loadSessions, saveDDays, loadDDays, saveTodos, loadTodos, saveTodoLog, loadTodoLog, saveTodoMissed, loadTodoMissed, saveCountupFavs, loadCountupFavs, saveFavs, loadFavs, saveWeeklySchedule, loadWeeklySchedule, saveTimerSnapshot, loadTimerSnapshot, clearTimerSnapshot, consumeWidgetTodoDirty, saveReviewNotes, loadReviewNotes, getUnreadableKeys, isUnreadable, resetReadState, reloadWidgetTodos } from '../utils/storage';
+import { saveSettings, loadSettings, saveSubjects, loadSubjects, saveSessions, loadSessions, saveDDays, loadDDays, saveTodos, loadTodos, saveTodoLog, loadTodoLog, saveTodoMissed, loadTodoMissed, saveCountupFavs, loadCountupFavs, saveFavs, loadFavs, saveWeeklySchedule, loadWeeklySchedule, saveTimerSnapshot, loadTimerSnapshot, clearTimerSnapshot, consumeWidgetTodoDirty, saveReviewNotes, loadReviewNotes, getUnreadableKeys, isUnreadable, resetReadState, reloadWidgetTodos, holdTimerSnapshot } from '../utils/storage';
 import { getToday, getYesterday, toDateStr, getWeekStartStr, generateId, formatDuration } from '../utils/format';
 import { isTodayVisible, applyReorder, applyDailyTodoReset, sweepOrphanExamTodos, editTodoInPlace, normalizeSubtasks, toggleTodoSubtask, currentTodoDay, todoDayStartHourOf, DEFAULT_TODO_DAY_START_HOUR, recordTodoLog, mergeTodoMissed } from '../utils/todoUtils';
 import { makeNoteFromTodo } from '../utils/reviewNotes';
@@ -36,6 +36,8 @@ import { enqueueResult, nextPendingResult, resultSessionId, updatePendingResult,
 // 안드 15초 / iOS 30초. ★숫자를 여기에 다시 박지 말 것★ — 예전에 그렇게 해서
 // 경로마다 기준이 갈렸고(2026-07-30), iOS는 알림과 판정의 순서가 뒤집혀 있었다(2026-08-01)
 const AWAY_MIN_MS = awayMinMs(Platform.OS);
+
+const UNREAD_START_MSG = '공부 기록을 읽지 못했어요. 앱을 다시 실행한 뒤 시작해 주세요';
 
 // 저장된 것을 읽지 못했을 때 — 덮어쓰지 않으려고 그 항목의 저장을 막았다는 것을 알린다.
 // 알리지 않으면 「기록이 사라졌다」고 여기고 다시 쌓다가, 그 내용이 저장되지 않는다
@@ -313,6 +315,8 @@ export function AppProvider({ children }) {
   // 연속모드 시작 (단일 sequence 타이머 생성)
   const startSequence = useCallback(({ items, breakSec = 600, seqName = '', seqIcon = 'clipboard-outline', seqColor = '#6C5CE7' }) => {
     if (!items.length) return;
+    // 기록을 못 읽은 실행에서는 시작하지 않는다 — 공부한 것을 저장할 수 없다
+    if (isUnreadable('SESSIONS')) { showToastCustom(UNREAD_START_MSG, 'paengi'); return false; }
     // 단일 타이머 제약
     const hasActive = timersRef.current.some(t => t.type !== 'lap' && (t.status === 'running' || t.status === 'paused'));
     if (hasActive) { showToastCustom('실행 중인 타이머가 있어요!', 'paengi'); return false; }
@@ -910,9 +914,9 @@ export function AppProvider({ children }) {
             // 헤드리스 핸들러가 storage에 직접 썼으므로 재로드
             // (안 하면 다음 자동저장이 메모리 todos로 덮어써 위젯 체크가 사라짐)
             const fresh = await reloadWidgetTodos();
-            if (!fresh) return; // 못 읽었으면 하루 넘김도 미룬다 — 다음 저장·복귀 때 다시 읽는다
+            if (fresh.log) setTodoLog(fresh.log);
+            if (!fresh.todos) return; // 못 읽었으면 하루 넘김도 미룬다 — 옛 목록으로 넘기면 체크한 일이 못 한 일이 된다
             setTodos(fresh.todos);
-            setTodoLog(fresh.log);
           }
           // 하루 넘김: 할 일의 하루가 바뀌었으면 일일 리셋 (재로드 뒤 — 위 순서 주석)
           rolloverTodoDay();
@@ -1978,6 +1982,8 @@ export function AppProvider({ children }) {
       setTimers(prev => [...prev, t]);
       return t;
     }
+    // 기록을 못 읽은 실행에서는 시작하지 않는다 — 공부한 것을 저장할 수 없다
+    if (isUnreadable('SESSIONS')) { showToastCustom(UNREAD_START_MSG, 'paengi'); return null; }
     // 단일 타이머 제약
     const hasActive = timersRef.current.some(t => t.type !== 'lap' && (t.status === 'running' || t.status === 'paused'));
     if (hasActive) { showToastCustom('실행 중인 타이머가 있어요!', 'paengi'); return null; }
@@ -2335,7 +2341,9 @@ export function AppProvider({ children }) {
       }
       // 이전 세션 타이머 복원 (앱 강제종료 대비)
       // 기록을 못 읽은 실행에서는 복원하지 않고 스냅샷을 그대로 둔다 — 복원한 공부를 저장할 곳이 없다
-      const snapshot = isUnreadable('SESSIONS') ? null : await loadTimerSnapshot();
+      const sessionsUnread = isUnreadable('SESSIONS');
+      if (sessionsUnread) holdTimerSnapshot();
+      const snapshot = sessionsUnread ? null : await loadTimerSnapshot();
       if (snapshot && snapshot.timers && snapshot.timers.length > 0) {
         const gap = Math.floor((Date.now() - (snapshot.savedAt || Date.now())) / 1000);
         const activeTimers = snapshot.timers.filter(t => t.status === 'running' || t.status === 'paused' || t.pendingResult);
@@ -2416,7 +2424,8 @@ export function AppProvider({ children }) {
       // 재로드된 setTodos가 다음 사이클의 autosave를 다시 트리거하므로 저장 누락은 없다.
       if (await consumeWidgetTodoDirty()) {
         const fresh = await reloadWidgetTodos();
-        if (fresh) { setTodos(fresh.todos); setTodoLog(fresh.log); }
+        if (fresh.todos) setTodos(fresh.todos);
+        if (fresh.log) setTodoLog(fresh.log);
       } else {
         saveTodos(todos); saveTodoLog(todoLog);
       }

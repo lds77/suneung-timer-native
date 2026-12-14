@@ -324,9 +324,13 @@ export const seqFlipCore = (t, nowMs = Date.now()) => {
 //   'pause'       paused 유지 — resumedAt null로 정리한 timer 반환
 export const restoreTimerCore = (timer, gapSec, nowMs = Date.now()) => {
   // 업데이트 전에 시작한 연속모드는 앱이 만든 휴식 항목에 표시가 없다 — 그대로 전진시키면 휴식이 공부로 남는다
-  const t = timer.type === 'sequence' && timer.seqItems?.some(it => !it.isBreak && isRestItem(it))
+  let t = timer.type === 'sequence' && timer.seqItems?.some(it => !it.isBreak && isRestItem(it))
     ? { ...timer, seqItems: timer.seqItems.map(it => isRestItem(it) ? { ...it, isBreak: true } : it) }
     : timer;
+  // 업데이트 전에 시작한 뽀모도로의 세트 시작은 지금 한 번 적어 둔다 — 다시 일시정지해도 밀리지 않게
+  if (t.type === 'pomodoro' && t.pomoSet > 0 && !t.setStartedAt && t.resumedAt) {
+    t = { ...t, setStartedAt: recordStartedAt(t) };
+  }
   const addedSec = t.status === 'running' ? gapSec : 0;
   const newElapsed = t.elapsedSec + addedSec;
   if (t.type === 'countdown') {

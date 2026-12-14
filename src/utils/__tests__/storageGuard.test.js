@@ -247,11 +247,33 @@ describe('검토에서 나온 구멍', () => {
     expect(mockStore['@yeolgong/timerSnapshot']).toBeUndefined();
   });
 
-  test('위젯이 고친 할 일을 못 읽으면 표시를 되돌려 다음에 다시 읽는다', async () => {
+  test('위젯이 고친 할 일은 잠깐 실패해도 다시 읽는다', async () => {
     mockStore['@yeolgong/todos'] = '[{"id":"a","done":true}]';
     AsyncStorage.getItem.mockRejectedValueOnce(new Error('busy'));
-    expect(await S.reloadWidgetTodos()).toBeNull();
-    expect(await S.consumeWidgetTodoDirty()).toBe(true);
     expect(await S.reloadWidgetTodos()).toEqual({ todos: [{ id: 'a', done: true }], log: [] });
+  });
+
+  test('끝내 못 읽은 쪽만 null이고, 나중에 다시 읽으라는 표시는 남기지 않는다', async () => {
+    mockStore['@yeolgong/todos'] = '[{"id":"a"}]';
+    mockStore['@yeolgong/todoLog'] = '{broken';
+    expect(await S.reloadWidgetTodos()).toEqual({ todos: [{ id: 'a' }], log: null });
+    expect(await S.consumeWidgetTodoDirty()).toBe(false);
+  });
+
+  test('목록이 아닌 값은 읽지 못한 것으로 친다', async () => {
+    mockStore['@yeolgong/todos'] = 'null';
+    mockStore['@yeolgong/todoLog'] = '{}';
+    expect(await S.reloadWidgetTodos()).toEqual({ todos: null, log: null });
+  });
+
+  test('복원을 미룬 타이머는 백업 복원 뒤의 빈 타이머 목록이 지우지 않는다', async () => {
+    mockStore['@yeolgong/timerSnapshot'] = '{"savedAt":1}';
+    S.holdTimerSnapshot();
+    S.resetReadState(); // reloadAllData
+    await S.clearTimerSnapshot();
+    expect(mockStore['@yeolgong/timerSnapshot']).toBe('{"savedAt":1}');
+    await S.saveTimerSnapshot({ savedAt: 2 }); // 새 타이머가 덮는다
+    await S.clearTimerSnapshot();
+    expect(mockStore['@yeolgong/timerSnapshot']).toBeUndefined();
   });
 });

@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const parser = require('@babel/parser');
 const {
-  pomoFlipCore, calcTimerResult, inStudyBreak, isStudying, recordStartedAt,
+  pomoFlipCore, calcTimerResult, inStudyBreak, isStudying, recordStartedAt, restoreTimerCore,
 } = require('../timerCore');
 
 const parse = (file) => {
@@ -53,6 +53,13 @@ describe('뽀모도로 2세트의 시작 시각', () => {
   test('업데이트 전에 시작해 세트 시작이 없으면 지금 페이즈에서 역산한다', () => {
     const old = { ...second, setStartedAt: undefined, resumedAt: T0 + 40 * MIN, elapsedSecAtResume: 600 };
     expect(recordStartedAt(old)).toBe(T0 + 30 * MIN);
+  });
+
+  test('그 값은 복원할 때 한 번 적어 두어, 다시 일시정지해도 밀리지 않는다', () => {
+    const old = { ...second, setStartedAt: undefined, resumedAt: T0 + 40 * MIN, elapsedSecAtResume: 600, elapsedSec: 600 };
+    const restored = restoreTimerCore(old, 0, T0 + 41 * MIN).timer;
+    expect(restored.setStartedAt).toBe(T0 + 30 * MIN);
+    expect(recordStartedAt({ ...restored, resumedAt: T0 + 70 * MIN, elapsedSecAtResume: 660 })).toBe(T0 + 30 * MIN);
   });
 
   test('1세트와 리셋 뒤에는 startedAt을 쓴다', () => {
@@ -121,4 +128,24 @@ test('플래너의 주간 날짜는 오늘이 바뀌면 다시 계산된다', ()
   const deps = init.arguments[1];
   expect(source.slice(deps.start, deps.end)).toBe('[weekOffset, today]');
   expect(source).toMatch(/setInterval\(\(\) => \{ setNowY\(getNowY\(\)\); setToday\(getToday\(\)\); \}/);
+});
+
+describe('기록을 못 읽은 실행에서의 타이머 시작', () => {
+  const run = (name, arg) => {
+    const app = { setTimers: jest.fn(), showToastCustom: jest.fn() };
+    const start = pick('hooks/useAppState.js', name, {
+      ...app, isUnreadable: () => true, UNREAD_START_MSG: '읽지 못함', timersRef: { current: [] },
+    });
+    return { out: start(arg), ...app };
+  };
+
+  test.each([
+    ['addTimer', { type: 'free' }, null],
+    ['startSequence', { items: [{ label: '수학', totalSec: 600 }] }, false],
+  ])('%s — 시작하지 않고 알린다', (name, arg, out) => {
+    const r = run(name, arg);
+    expect(r.out).toBe(out);
+    expect(r.setTimers).not.toHaveBeenCalled();
+    expect(r.showToastCustom).toHaveBeenCalledWith('읽지 못함', 'paengi');
+  });
 });

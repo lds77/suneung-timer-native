@@ -38,7 +38,6 @@ export const resetReadState = () => {
   readOk.clear();
   unreadable.clear();
   knownParts = null;
-  snapshotUnread = false;
 };
 
 /**
@@ -239,19 +238,21 @@ export const consumeWidgetTodoDirty = async () => {
   }
 };
 
-// 위젯이 직접 고친 할 일을 다시 읽는다. 둘 다 읽혔을 때만 돌려주고, 못 읽으면 표시를 되돌려
-// 다음 저장이 메모리의 옛 목록으로 위젯의 체크를 덮지 않게 한다
+// 위젯이 직접 고친 할 일을 다시 읽는다. 잠깐의 실패는 다시 읽고, 끝내 못 읽은 쪽은 null.
+// ★표시를 되돌려 나중에 또 읽지 않는다 — 그 사이 앱에서 고친 것이 옛 목록으로 덮인다
 export const reloadWidgetTodos = async () => {
-  try {
-    const [todos, log] = await Promise.all([KEYS.TODOS, KEYS.TODO_LOG].map(async (key) => {
-      const raw = await AsyncStorage.getItem(key);
-      return raw === null ? [] : JSON.parse(raw);
-    }));
-    return { todos, log };
-  } catch {
-    try { await AsyncStorage.setItem(WIDGET_TODO_DIRTY, '1'); } catch {}
+  const read = async (key) => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const raw = await AsyncStorage.getItem(key);
+        const list = raw === null ? [] : JSON.parse(raw);
+        return Array.isArray(list) ? list : null;
+      } catch {}
+    }
     return null;
-  }
+  };
+  const [todos, log] = await Promise.all([read(KEYS.TODOS), read(KEYS.TODO_LOG)]);
+  return { todos, log };
 };
 
 // ── 공부량 즐겨찾기 ──
@@ -267,12 +268,15 @@ export const saveDailyRecords = (records) => saveJSON(KEYS.DAILY_RECORDS, record
 export const loadDailyRecords = () => loadJSON(KEYS.DAILY_RECORDS, {});
 
 // ── 타이머 스냅샷 (자동 저장용) ──
-let snapshotUnread = false; // 스냅샷을 못 읽었다 — 새 타이머가 덮기 전에는 지우지 않는다
+// 디스크의 스냅샷을 아직 쓰지 못했다(못 읽었거나 복원을 미뤘다) — 새 타이머가 덮기 전에는 지우지 않는다.
+// resetReadState에도 남는다 — 백업 복원 직후의 빈 타이머 목록이 지우면 안 된다
+let snapshotHeld = false;
+export const holdTimerSnapshot = () => { snapshotHeld = true; };
 export const saveTimerSnapshot = async (snapshot) => {
   // 기록을 못 읽은 실행에서는 스냅샷도 건드리지 않는다 — 저장 못 한 채 다음 단계로 넘어가면 그 공부가 사라진다
   if (unreadable.has(KEYS.SESSIONS)) return false;
   const ok = await saveJSON(KEYS.TIMER_SNAPSHOT, snapshot);
-  if (ok) snapshotUnread = false;
+  if (ok) snapshotHeld = false;
   return ok;
 };
 export const loadTimerSnapshot = async () => {
@@ -280,17 +284,17 @@ export const loadTimerSnapshot = async () => {
     try {
       const raw = await AsyncStorage.getItem(KEYS.TIMER_SNAPSHOT);
       const value = raw === null ? null : JSON.parse(raw);
-      snapshotUnread = false;
+      snapshotHeld = false;
       return value;
     } catch {
-      snapshotUnread = true;
+      snapshotHeld = true;
     }
   }
   return null;
 };
 export const clearTimerSnapshot = async () => {
   if (await sessionWrite === false) return; // 기록 저장 실패 시 복구에 필요한 스냅샷 보존
-  if (snapshotUnread || unreadable.has(KEYS.SESSIONS)) return;
+  if (snapshotHeld || unreadable.has(KEYS.SESSIONS)) return;
   try { await AsyncStorage.removeItem(KEYS.TIMER_SNAPSHOT); } catch {}
 };
 
