@@ -96,7 +96,7 @@ export const pomoFlipCore = (t, nowMs = Date.now()) => {
     workSession: null,
     next: {
       ...t, elapsedSec: 0, pomoPhase: 'work', pauseCount: 0,
-      resumedAt: breakPhaseEndAt, elapsedSecAtResume: 0,
+      resumedAt: breakPhaseEndAt, elapsedSecAtResume: 0, setStartedAt: breakPhaseEndAt,
     },
   };
 };
@@ -117,7 +117,7 @@ export const calcTimerResult = (t, dur, { focusMode = 'screen_off', exitCount = 
       // 세션 기록(cancelSequence/stopTimer)의 completionRatio와 같은 식이어야 한다 (2026-08-04)
       completionRatio = Math.min(1, dur / Math.max(1, t.totalSec));
     } else {
-      totalSec = (t.seqItems || []).reduce((s, it) => s + (it.totalSec || 0), 0);
+      totalSec = (t.seqItems || []).reduce((s, it) => s + (it.isBreak ? 0 : it.totalSec || 0), 0); // 휴식 항목은 공부가 아니다
       completionRatio = Math.min(1, ((t.seqIndex || 0) + 1) / Math.max(1, t.seqTotal || 1));
     }
   }
@@ -241,6 +241,11 @@ export const inStudyBreak = (t) => !!t && (
   (t.type === 'pomodoro' && t.pomoPhase !== 'work') ||
   (t.type === 'sequence' && (t.seqPhase !== 'work' || !!t.seqItems?.[t.seqIndex]?.isBreak))
 );
+// 화면의 「오늘 공부」에 더할 수 있는 타이머 — 휴식 중이거나 타임어택(랩)이면 공부가 아니다
+export const isStudying = (t) => !!t && t.type !== 'lap' && !inStudyBreak(t);
+// 중간에 끝낸 판의 기록에 남길 시작 시각. 뽀모도로의 startedAt은 첫 세트의 것이고 중복 저장을 막는 열쇠라
+// 바꾸지 않는다 — 2세트부터는 휴식이 끝난 시각(setStartedAt)이 그 세트의 시작이다
+export const recordStartedAt = (t) => (t.type === 'pomodoro' && t.pomoSet > 0 && t.setStartedAt) || t.startedAt;
 // 세션은 5분(300초) 이상 + 쉬는시간 항목(isBreak)이 아닐 때만 (불변식 5·7).
 // 연속모드 세션은 timerType 'countdown'으로 기록 (불변식 6).
 export const seqFlipCore = (t, nowMs = Date.now()) => {

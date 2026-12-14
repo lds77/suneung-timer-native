@@ -25,7 +25,7 @@ import { syncOngoingNotif } from '../utils/ongoingNotif';
 import { pinScreen, unpinScreen, isScreenPinned, scheduleLockAlarm, cancelLockAlarm, scheduleWidgetRefresh, cancelWidgetRefresh, isScreenOff, awayMsSinceScreenOn, screenWentOffAround, screenStateSupported, armAwayWatch, disarmAwayWatch, isInCall, msSinceCall } from '../utils/screenPin';
 import { isRealAwayAfterScreenOn, awayMinMs, IOS_AWAY_NOTIF_DELAY_SEC, ANDROID_AWAY_NOTIF_DELAY_SEC, AWAY_NOW_ID, AWAY_NOTIF_IDS, wasIdleBeforeBackground, awayMsAfterCall, awayMsAfterBreak, iosAwayBeforeLockMs } from '../utils/focusAway';
 import { setShield, shieldSupported, setLockWatch, consumeScreenLock, lockDetectSupported, callDetectSupported, isInCallIOS, msSinceCallIOS, consumeCallHeldIOS } from '../utils/focusShield';
-import { inStudyBreak, realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, breakEndsAtMs } from '../utils/timerCore';
+import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, breakEndsAtMs } from '../utils/timerCore';
 import { syncPresence as syncStudyRoomPresence, forcePresenceResync, heartbeatPresence, subscribeRoomStatus as subscribeStudyRoomStatus, subscribeFocusSession as subscribeStudyFocusSession, subscribeMyCheers as subscribeStudyMyCheers, reconcileMembership as reconcileStudyRoomMembership, getMyUid as getMyStudyRoomUid, getCachedRoomId as getCachedStudyRoomId, saveMyEnded as saveStudyEnded, loadMyEnded as loadStudyEnded } from '../utils/studyRoom';
 import { buildPresence as buildStudyPresence, todayStudySec as studyRoomTodaySec, trackPresence as trackStudyPresence, EMPTY_PRESENCE_TRACK as EMPTY_STUDY_PRESENCE_TRACK, focusSessionView as studyFocusSessionView, cheerView as studyCheerView, isLoungeCode as isStudyLoungeCode } from '../utils/studyRoomCore';
 import { getRandomMessage } from '../constants/characters';
@@ -1307,7 +1307,7 @@ export function AppProvider({ children }) {
       const recType = t.type === 'sequence' ? 'countdown' : t.type;
       const realDurationSec = recType === 'countdown' ? Math.min(t.elapsedSec, t.totalSec) : t.elapsedSec;
       const sessId = recordSessionInternal({
-        subjectId: t.subjectId, label: t.label, startedAt: t.startedAt,
+        subjectId: t.subjectId, label: t.label, startedAt: recordStartedAt(t),
         durationSec: realDurationSec,
         mode: recType, pauseCount: t.pauseCount, exitCount: exitCnt,
         focusMode: mode, timerType: recType,
@@ -2085,7 +2085,7 @@ export function AppProvider({ children }) {
         const ufState = ultraRef.current;
         // 연속모드는 항목 기준 카운트다운으로 기록 (seqFlip/cancelSequence와 동일 규칙 — 밀도 공식·통계 라벨 일관)
         const recType = t.type === 'sequence' ? 'countdown' : t.type;
-        const sessId = recordSessionInternal({ subjectId: t.subjectId, label: t.label, startedAt: t.startedAt, durationSec: t.elapsedSec, mode: recType, pauseCount: t.pauseCount, focusMode: mode, exitCount: mode === 'screen_on' ? (ufState.exitCount || 0) : 0, timerType: recType, completionRatio: recType === 'countdown' ? Math.min(1, t.elapsedSec / Math.max(1, t.totalSec)) : 1, pomoSets: t.pomoSet || 0, planId: t.planId || null, todoId: t.todoId || null, dedupeKey: `complete|${t.id}|${t.startedAt}` });
+        const sessId = recordSessionInternal({ subjectId: t.subjectId, label: t.label, startedAt: recordStartedAt(t), durationSec: t.elapsedSec, mode: recType, pauseCount: t.pauseCount, focusMode: mode, exitCount: mode === 'screen_on' ? (ufState.exitCount || 0) : 0, timerType: recType, completionRatio: recType === 'countdown' ? Math.min(1, t.elapsedSec / Math.max(1, t.totalSec)) : 1, pomoSets: t.pomoSet || 0, planId: t.planId || null, todoId: t.todoId || null, dedupeKey: `complete|${t.id}|${t.startedAt}` });
         const result = calcResult(t, t.elapsedSec, { seqPartial: true });
         // 완료 결과 모달 트리거 (랩 제외)
         // 할일 타이머(todoId)는 planId가 주입돼 있어도 계획 게이트를 건너뛰고 할일 결과 모달을 띄운다 (위 stop 경로와 동일 규칙)
@@ -2138,7 +2138,7 @@ export function AppProvider({ children }) {
         // 연속모드는 항목 기준 카운트다운으로 기록 (stopTimer/seqFlip과 동일 규칙)
         const recType = t.type === 'sequence' ? 'countdown' : t.type;
         const sessionId = recordSessionInternal({
-          subjectId: t.subjectId, label: t.label, startedAt: t.startedAt,
+          subjectId: t.subjectId, label: t.label, startedAt: recordStartedAt(t),
           durationSec: t.elapsedSec, mode: recType, pauseCount: t.pauseCount,
           focusMode: mode, exitCount: mode === 'screen_on' ? (ufState.exitCount || 0) : 0,
           timerType: recType, completionRatio: recType === 'countdown' ? Math.min(1, t.elapsedSec / Math.max(1, t.totalSec)) : 1,
@@ -2724,7 +2724,7 @@ export function AppProvider({ children }) {
   // 통계
   const todaySessions = sessions.filter(s => s.date === getToday());
   const todayTotalSec = todaySessions.reduce((sum, s) => sum + (s.durationSec || 0), 0);
-  const runningTimers = timers.filter(t => t.status === 'running');
+  const runningTimers = timers.filter(t => t.status === 'running' && isStudying(t));
   const runningTodaySec = runningTimers.length > 0 ? Math.max(...runningTimers.map(t => t.elapsedSec)) : 0;
   const mood = (() => { const t = todayTotalSec + runningTodaySec; const g = settings.dailyGoalMin * 60; if (t >= g * 0.8) return 'happy'; if (t < 600) return 'sad'; return 'normal'; })();
 

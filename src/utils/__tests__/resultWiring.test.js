@@ -11,7 +11,7 @@ const callback = (name, bindings) => {
   const fn = declaration.init.type === 'CallExpression' ? declaration.init.arguments[0] : declaration.init;
   return new Function(...Object.keys(bindings), `return (${source.slice(fn.start, fn.end)});`)(...Object.values(bindings));
 };
-const { seqFlipCore, pomoFlipCore, restoreTimerCore, calcTimerResult, buildSessionRecord, inStudyBreak } = require('../timerCore');
+const { seqFlipCore, pomoFlipCore, restoreTimerCore, calcTimerResult, buildSessionRecord, inStudyBreak, recordStartedAt } = require('../timerCore');
 const { sequenceResultData, nextPendingResult, resultSessionId, updatePendingResult } = require('../pendingResults');
 
 test.each([true, false])('실제 seqFlip: 짧은 항목 완료 결과 보존 (skipNotif=%s)', skipNotif => {
@@ -54,7 +54,7 @@ const completionBindings = timer => {
         records.push(record);
         return record.id;
       },
-      setCompletedResultData: enqueue, calcResult: calcTimerResult, inStudyBreak,
+      setCompletedResultData: enqueue, calcResult: calcTimerResult, inStudyBreak, recordStartedAt,
       focusModeRef: { current: 'screen_off' }, ultraRef: { current: {} },
       RESULT_MODAL_MIN_SEC: 300, cancelTimerNotif: jest.fn(), stopFeedbackToast: jest.fn(),
       planResultExtras: () => ({}),

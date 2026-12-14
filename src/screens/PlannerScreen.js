@@ -759,6 +759,7 @@ export default function PlannerScreen({ navigation, route }) {
   const [viewMode, setViewMode]     = useState(route?.params?.tab || 'today'); // 'today' | 'weekly' | 'monthly'
 
   useFocusEffect(useCallback(() => {
+    setToday(getToday());
     if (route?.params?.tab) {
       setViewMode(route.params.tab);
       // 사용 후 params 초기화 — 이후 탭 클릭 시 마지막 뷰 유지
@@ -769,6 +770,7 @@ export default function PlannerScreen({ navigation, route }) {
   const [weekOffset, setWeekOffset] = useState(0);
   const [monthOffset, setMonthOffset] = useState(0);
   const [nowY, setNowY]             = useState(getNowY());
+  const [today, setToday]           = useState(getToday);
   const [modal, setModal]             = useState(null);
   const [planSheet, setPlanSheet]     = useState(null);
   const [postponeSheet, setPostponeSheet] = useState(null);
@@ -815,9 +817,10 @@ export default function PlannerScreen({ navigation, route }) {
     return timeMin < now.getHours() * 60 + now.getMinutes();
   }, [isPastDay, todayKey, weekOffset]);
 
-  // 현재 시간 선 업데이트 (1분마다)
+  // 현재 시간 선 업데이트 (1분마다) — 날짜도 같이 본다. 앱을 켜 둔 채 토요일에서 일요일로 넘어가면
+  // 주간 보기가 지난 주에 머물러, 지난 주의 한 번짜리 계획이 시작됐다
   useEffect(() => {
-    const id = setInterval(() => setNowY(getNowY()), 60000);
+    const id = setInterval(() => { setNowY(getNowY()); setToday(getToday()); }, 60000);
     return () => clearInterval(id);
   }, []);
 
@@ -886,7 +889,7 @@ export default function PlannerScreen({ navigation, route }) {
     }
   }, [viewMode]);
 
-  const weekDates = useMemo(() => getWeekDates(weekOffset), [weekOffset]);
+  const weekDates = useMemo(() => getWeekDates(weekOffset), [weekOffset, today]);
   const DAY_W = Math.floor((tabletMaxW - TIME_COL_W) / 7);
   const isThisWeek = weekOffset === 0;
 

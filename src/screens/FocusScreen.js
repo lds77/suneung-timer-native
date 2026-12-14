@@ -22,7 +22,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { createStyles } from './focus/styles';
 import { hexLuminance, getSchoolDefaultFavs, resolveIcon, CalendarIcon } from './focus/helpers';
 import { seqFavFields, seqStartFromFav } from '../utils/seqFav';
-import { inStudyBreak } from '../utils/timerCore';
+import { inStudyBreak, isStudying } from '../utils/timerCore';
 
 import LoungeSeats from '../components/LoungeSeats';
 import LoungeEntry from './focus/LoungeEntry';
@@ -140,7 +140,7 @@ export default function FocusScreen() {
     return [...pinned, ...urgent].slice(0, 6);
   }, [app.ddays]);
   const active = app.timers.filter(t => t.status === 'running' || t.status === 'paused');
-  const maxRunning = active.length > 0 ? Math.max(...active.map(t => t.elapsedSec)) : 0;
+  const maxRunning = Math.max(0, ...active.filter(isStudying).map(t => t.elapsedSec));
   const realToday = app.todayTotalSec + maxRunning;
   const goalPct = Math.min(100, Math.round((realToday / (app.settings.dailyGoalMin * 60)) * 100));
   const hasRunning = app.timers.some(t => t.status === 'running');
