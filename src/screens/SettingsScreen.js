@@ -526,7 +526,9 @@ export default function SettingsScreen() {
   const runBackup = useCallback(async (withPhotos) => {
     try {
       const data = await exportBackupData();
-      const name = backupFileName(getToday(), withPhotos); // 로컬 날짜 (UTC는 KST 새벽에 하루 밀림)
+      const partial = !!data._meta.unread; // 못 읽은 항목이 빠진 백업 — 온전한 백업을 같은 이름으로 덮지 않는다
+      let name = backupFileName(getToday(), withPhotos); // 로컬 날짜 (UTC는 KST 새벽에 하루 밀림)
+      if (partial) name = name.replace(/(\.\w+)$/, '_partial$1');
       if (withPhotos) {
         const { uri } = await buildArchive(data, app.reviewNotes || [], name);
         await Sharing.shareAsync(uri, { mimeType: 'application/zip', UTI: 'public.zip-archive' });
@@ -535,7 +537,11 @@ export default function SettingsScreen() {
         await FileSystem.writeAsStringAsync(path, JSON.stringify(data, null, 2), { encoding: FileSystem.EncodingType.UTF8 });
         await Sharing.shareAsync(path, { mimeType: 'application/json', UTI: 'public.json' });
       }
-      app.updateSettings({ lastBackupAt: Date.now() }); // 공유 시트가 닫힌 시점 = 백업으로 간주
+      if (partial) {
+        Alert.alert('일부가 빠진 백업', '읽지 못한 항목이 있어 이 파일에는 빠져 있어요. 이전 백업 파일은 지우지 마세요.');
+      } else {
+        app.updateSettings({ lastBackupAt: Date.now() }); // 공유 시트가 닫힌 시점 = 백업으로 간주
+      }
     } catch {
       Alert.alert('백업 실패', '데이터를 내보내는 중 오류가 발생했습니다.');
     }

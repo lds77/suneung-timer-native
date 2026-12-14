@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const parser = require('@babel/parser');
-const { seqFlipCore, inStudyBreak, buildPhaseNotifSpecs } = require('../timerCore');
+const { seqFlipCore, inStudyBreak, buildPhaseNotifSpecs, breakEndsAtMs, restoreTimerCore } = require('../timerCore');
 const { seqFavFields, seqStartFromFav, isRestItem } = require('../seqFav');
 
 const parse = (file) => {
@@ -174,5 +174,25 @@ describe('휴식 항목 중에는 화면이 공부로 세지 않는다', () => {
     jest.doMock('../../constants/colors', () => ({ getTheme: () => ({}) }));
     const { buildSubtitle } = require('../liveActivity');
     expect(buildSubtitle(rest)).toBe('쉬는 시간');
+  });
+});
+
+describe('휴식 항목의 이탈 판정과 옛 타이머 복원', () => {
+  const rest = (opts, extra = {}) => runningSeq(opts, { seqIndex: 1, totalSec: opts.items[1].totalSec, label: opts.items[1].label, ...extra });
+
+  test('휴식 항목에 있는 동안 나간 것은 휴식이 끝난 뒤부터 센다', () => {
+    const t = rest(startedBy('startMethod', 'sm2'));
+    expect(breakEndsAtMs(t, 1000)).toBe(1000 + t.totalSec * 1000);
+    expect(breakEndsAtMs(runningSeq(startedBy('startMethod', 'sm2')), 1000)).toBeNull();
+  });
+
+  test('업데이트 전에 시작한 연속모드를 복원해도 휴식 항목이 공부로 남지 않는다', () => {
+    const opts = startedBy('startMethod', 'sm2');
+    const old = { ...opts, items: opts.items.map(({ isBreak, ...it }) => it) };
+    const t = rest(old, { elapsedSec: 0 });
+    const r = restoreTimerCore(t, t.totalSec + 5, 1000000);
+    expect(r.kind).toBe('fastforward');
+    expect(inStudyBreak(r.timer)).toBe(true);
+    expect(seqFlipCore({ ...r.timer, elapsedSec: t.totalSec }, 1000000).session).toBeNull();
   });
 });

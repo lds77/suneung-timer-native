@@ -10,6 +10,7 @@ import { pomoBreakMinOf, pomoPhaseTargetSec } from './pomo';
 import { calculateDensity } from './density';
 import { getTier } from '../constants/presets';
 import { toDateStr, generateId } from './format';
+import { isRestItem } from './seqFav';
 
 // 벽시계 기준 실제 경과 초 (정수, 틱과 동일 규칙).
 // elapsedSec 필드는 표시용 캐시일 뿐 — 경과는 항상 이 함수로 계산해야 백그라운드에서 안 어긋난다.
@@ -55,6 +56,10 @@ export const breakEndsAtMs = (t, nowMs = Date.now()) => {
   }
   if (t.type === 'sequence' && t.seqPhase && t.seqPhase !== 'work') {
     return phaseEndAtMs(t, t.seqBreakSec || 0, nowMs);
+  }
+  // 휴식 항목(isBreak)은 페이즈가 work다 — 여기서 빠지면 쉬는 동안 나간 것이 이탈로 잡힌다
+  if (t.type === 'sequence' && t.seqItems?.[t.seqIndex]?.isBreak) {
+    return phaseEndAtMs(t, t.totalSec, nowMs);
   }
   return null;
 };
@@ -245,7 +250,12 @@ export const inStudyBreak = (t) => !!t && (
 export const isStudying = (t) => !!t && t.type !== 'lap' && !inStudyBreak(t);
 // 중간에 끝낸 판의 기록에 남길 시작 시각. 뽀모도로의 startedAt은 첫 세트의 것이고 중복 저장을 막는 열쇠라
 // 바꾸지 않는다 — 2세트부터는 휴식이 끝난 시각(setStartedAt)이 그 세트의 시작이다
-export const recordStartedAt = (t) => (t.type === 'pomodoro' && t.pomoSet > 0 && t.setStartedAt) || t.startedAt;
+// setStartedAt이 없는 것은 업데이트 전에 시작해 복원한 타이머다 — 지금 페이즈의 재개 시각에서 역산한다
+export const recordStartedAt = (t) => {
+  if (t.type !== 'pomodoro' || !(t.pomoSet > 0)) return t.startedAt;
+  if (t.setStartedAt) return t.setStartedAt;
+  return t.resumedAt ? t.resumedAt - (t.elapsedSecAtResume || 0) * 1000 : t.startedAt;
+};
 // 세션은 5분(300초) 이상 + 쉬는시간 항목(isBreak)이 아닐 때만 (불변식 5·7).
 // 연속모드 세션은 timerType 'countdown'으로 기록 (불변식 6).
 export const seqFlipCore = (t, nowMs = Date.now()) => {
@@ -312,7 +322,11 @@ export const seqFlipCore = (t, nowMs = Date.now()) => {
 //                 호출부가 fastForwardPhases(중간 세션 기록 포함)로 페이즈를 전진시킬 것
 //   'resume'      running 유지 — resumedAt을 지금으로 재앵커한 timer 반환
 //   'pause'       paused 유지 — resumedAt null로 정리한 timer 반환
-export const restoreTimerCore = (t, gapSec, nowMs = Date.now()) => {
+export const restoreTimerCore = (timer, gapSec, nowMs = Date.now()) => {
+  // 업데이트 전에 시작한 연속모드는 앱이 만든 휴식 항목에 표시가 없다 — 그대로 전진시키면 휴식이 공부로 남는다
+  const t = timer.type === 'sequence' && timer.seqItems?.some(it => !it.isBreak && isRestItem(it))
+    ? { ...timer, seqItems: timer.seqItems.map(it => isRestItem(it) ? { ...it, isBreak: true } : it) }
+    : timer;
   const addedSec = t.status === 'running' ? gapSec : 0;
   const newElapsed = t.elapsedSec + addedSec;
   if (t.type === 'countdown') {

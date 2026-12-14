@@ -2,6 +2,8 @@
 // 안드로이드는 값 하나를 약 2MB까지만 읽는다. 여기서는 그 한계를 가짜 저장소가 흉내 낸다.
 
 const WINDOW = 2 * 1024 * 1024;
+const mockPlatform = { OS: 'android' };
+jest.mock('react-native', () => ({ Platform: mockPlatform }));
 let mockStore = {};
 jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true,
@@ -31,7 +33,7 @@ const make = (n, from = 0) => Array.from({ length: n }, (_, i) => ({ id: `s${fro
 const ids = (list) => list.map(s => s.id);
 const partKeys = () => Object.keys(mockStore).filter(k => k.startsWith('@yeolgong/sessions_part_'));
 
-beforeEach(() => { mockStore = {}; S.resetReadState(); jest.clearAllMocks(); });
+beforeEach(() => { mockPlatform.OS = 'android'; mockStore = {}; S.resetReadState(); jest.clearAllMocks(); });
 
 describe('큰 기록 나눠 저장', () => {
   test('1.5MB 아래에서는 저장 형식이 예전과 글자까지 같다', async () => {
@@ -158,13 +160,98 @@ describe('읽지 못한 것은 덮어쓰지 않는다', () => {
     mockStore[KEY] = broken;
     await S.loadSessions();
     await S.importBackupData({ _meta: { app: 'yeolgong' }, SESSIONS: make(2) });
-    expect(S.isUnreadable('SESSIONS')).toBe(false);
+    // 화면이 다시 읽기 전까지는 메모리의 빈 목록이 덮지 못한다
+    expect(await S.saveSessions([])).toBe(false);
+    S.resetReadState(); // reloadAllData가 하는 일
     expect(await S.loadSessions()).toHaveLength(2);
+    expect(await S.saveSessions(make(3))).toBe(true);
+  });
+
+  test('복원이 중간에 실패하면 읽기 보호가 남는다', async () => {
+    mockStore[KEY] = broken;
+    await S.loadSessions();
+    AsyncStorage.setItem.mockRejectedValueOnce(new Error('full'));
+    await expect(S.importBackupData({ _meta: { app: 'yeolgong' }, SESSIONS: make(1) }))
+      .rejects.toThrow('restore_sessions_failed');
+    expect(S.isUnreadable('SESSIONS')).toBe(true);
+    expect(await S.saveSessions([])).toBe(false);
+    expect(mockStore[KEY]).toBe(broken);
   });
 
   test('복원 때 기록 쓰기가 실패하면 성공으로 넘기지 않는다', async () => {
     AsyncStorage.setItem.mockRejectedValueOnce(new Error('full'));
     await expect(S.importBackupData({ _meta: { app: 'yeolgong' }, SESSIONS: make(1) }))
       .rejects.toThrow('restore_sessions_failed');
+  });
+});
+
+describe('검토에서 나온 구멍', () => {
+  test('이전 번들이 읽기에 실패해 빈 목록을 써도 조각의 기록은 남는다', async () => {
+    const list = make(400);
+    await S.saveSessions(list);
+    const kept = JSON.parse(mockStore[KEY]).length;
+    mockStore[KEY] = '[]';
+    S.resetReadState();
+    const after = await S.loadSessions();
+    expect(ids(after)).toEqual(ids(list).slice(0, list.length - kept));
+    expect(await S.saveSessions(after)).toBe(true);
+    expect(await S.loadSessions()).toHaveLength(after.length);
+  });
+
+  test('조각 수 값이 깨졌으면 일부만 읽지 않고 실패로 친다', async () => {
+    await S.saveSessions(make(400));
+    const disk = { ...mockStore, [PARTS]: 'x' };
+    mockStore = { ...disk };
+    S.resetReadState();
+    expect(await S.loadSessions()).toEqual([]);
+    expect(S.isUnreadable('SESSIONS')).toBe(true);
+    expect(await S.saveSessions(make(1))).toBe(false);
+    expect(mockStore).toEqual(disk);
+  });
+
+  test('아이폰은 나눠 저장하지 않는다', async () => {
+    mockPlatform.OS = 'ios';
+    const list = make(400);
+    expect(await S.saveSessions(list)).toBe(true);
+    expect(mockStore[PARTS]).toBeUndefined();
+    expect(mockStore[KEY]).toBe(JSON.stringify(list));
+    expect(AsyncStorage.multiSet).not.toHaveBeenCalled();
+  });
+
+  test('기록을 못 읽은 백업은 빠졌다고 표시한다', async () => {
+    mockStore[KEY] = '{broken';
+    mockStore['@yeolgong/subjects'] = '[{"id":"sub1"}]';
+    const data = await S.exportBackupData();
+    expect(data.SESSIONS).toBeUndefined();
+    expect(data.SUBJECTS).toEqual([{ id: 'sub1' }]);
+    expect(data._meta.unread).toEqual(['SESSIONS']);
+    mockStore[KEY] = '[]';
+    expect((await S.exportBackupData())._meta.unread).toBeUndefined();
+  });
+
+  test('기록을 못 읽은 실행에서는 타이머 스냅샷을 덮지 않는다', async () => {
+    mockStore[KEY] = '{broken';
+    mockStore['@yeolgong/timerSnapshot'] = '{"savedAt":1}';
+    await S.loadSessions();
+    expect(await S.saveTimerSnapshot({ savedAt: 2 })).toBe(false);
+    expect(mockStore['@yeolgong/timerSnapshot']).toBe('{"savedAt":1}');
+  });
+
+  test('스냅샷을 못 읽었으면 새 타이머가 덮기 전에는 지우지 않는다', async () => {
+    mockStore['@yeolgong/timerSnapshot'] = '{broken';
+    expect(await S.loadTimerSnapshot()).toBeNull();
+    await S.clearTimerSnapshot();
+    expect(mockStore['@yeolgong/timerSnapshot']).toBe('{broken');
+    await S.saveTimerSnapshot({ savedAt: 3 });
+    await S.clearTimerSnapshot();
+    expect(mockStore['@yeolgong/timerSnapshot']).toBeUndefined();
+  });
+
+  test('위젯이 고친 할 일을 못 읽으면 표시를 되돌려 다음에 다시 읽는다', async () => {
+    mockStore['@yeolgong/todos'] = '[{"id":"a","done":true}]';
+    AsyncStorage.getItem.mockRejectedValueOnce(new Error('busy'));
+    expect(await S.reloadWidgetTodos()).toBeNull();
+    expect(await S.consumeWidgetTodoDirty()).toBe(true);
+    expect(await S.reloadWidgetTodos()).toEqual({ todos: [{ id: 'a', done: true }], log: [] });
   });
 });

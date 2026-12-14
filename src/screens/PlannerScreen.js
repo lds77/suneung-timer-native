@@ -2439,7 +2439,7 @@ export default function PlannerScreen({ navigation, route }) {
       <PlanActionSheet
         visible={!!planSheet}
         plan={planSheet?.plan}
-        isToday={planSheet?.dayKey === todayKey && weekOffset === 0}
+        isToday={planSheet?.dateStr === getToday()}
         onClose={() => setPlanSheet(null)}
         onUnassign={() => {
           if (planSheet?.plan?.id) {
@@ -2460,6 +2460,12 @@ export default function PlannerScreen({ navigation, route }) {
           setModal({ dayKey: dk, tempOnly: isTmp, weekStart: getWeekStartStr(weekOffset), initial: { ...p, blockType: 'plan' } });
         }}
         onStart={() => {
+          // 시트를 열어 둔 채 날짜가 넘어갔으면 시작하지 않는다
+          if (planSheet?.dateStr !== getToday()) {
+            app.showToastCustom?.('날짜가 바뀌었어요. 다시 골라 주세요', 'toru');
+            setPlanSheet(null);
+            return;
+          }
           const hasRunning = (app.timers || []).some(t => t.status === 'running' || t.status === 'paused');
           if (hasRunning) {
             app.showToastCustom?.('타이머가 이미 실행 중이에요!', 'toru');

@@ -50,6 +50,11 @@ describe('뽀모도로 2세트의 시작 시각', () => {
     expect(recordStartedAt(second)).toBe(T0 + 30 * MIN);
   });
 
+  test('업데이트 전에 시작해 세트 시작이 없으면 지금 페이즈에서 역산한다', () => {
+    const old = { ...second, setStartedAt: undefined, resumedAt: T0 + 40 * MIN, elapsedSecAtResume: 600 };
+    expect(recordStartedAt(old)).toBe(T0 + 30 * MIN);
+  });
+
   test('1세트와 리셋 뒤에는 startedAt을 쓴다', () => {
     expect(recordStartedAt(pomo)).toBe(T0);
     expect(recordStartedAt({ ...second, pomoSet: 0, startedAt: T0 + 90 * MIN })).toBe(T0 + 90 * MIN);

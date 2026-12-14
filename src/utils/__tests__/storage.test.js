@@ -2,6 +2,8 @@
 // 핵심: 손상된 백업(비배열 SESSIONS 등)을 복원해도 로드 경로가 크래시하지 않도록
 // 형태가 안 맞는 키는 복원에서 제외한다.
 
+const mockPlatform = { OS: 'android' };
+jest.mock('react-native', () => ({ Platform: mockPlatform }));
 let mockStore = {};
 jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true,

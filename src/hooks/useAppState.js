@@ -12,7 +12,7 @@ import { workKey } from '../utils/loungeOverlap';
 import { readRoomStatus, subscribeRoomConnection, subscribeRoomLayout } from '../utils/studyRoom';
 import { DEFAULT_MIX, migrateSoundSettings } from '../constants/focusMixes';
 import { createFocusMixPlayer } from '../utils/focusMixPlayer';
-import { saveSettings, loadSettings, saveSubjects, loadSubjects, saveSessions, loadSessions, saveDDays, loadDDays, saveTodos, loadTodos, saveTodoLog, loadTodoLog, saveTodoMissed, loadTodoMissed, saveCountupFavs, loadCountupFavs, saveFavs, loadFavs, saveWeeklySchedule, loadWeeklySchedule, saveTimerSnapshot, loadTimerSnapshot, clearTimerSnapshot, consumeWidgetTodoDirty, saveReviewNotes, loadReviewNotes, getUnreadableKeys, isUnreadable, resetReadState } from '../utils/storage';
+import { saveSettings, loadSettings, saveSubjects, loadSubjects, saveSessions, loadSessions, saveDDays, loadDDays, saveTodos, loadTodos, saveTodoLog, loadTodoLog, saveTodoMissed, loadTodoMissed, saveCountupFavs, loadCountupFavs, saveFavs, loadFavs, saveWeeklySchedule, loadWeeklySchedule, saveTimerSnapshot, loadTimerSnapshot, clearTimerSnapshot, consumeWidgetTodoDirty, saveReviewNotes, loadReviewNotes, getUnreadableKeys, isUnreadable, resetReadState, reloadWidgetTodos } from '../utils/storage';
 import { getToday, getYesterday, toDateStr, getWeekStartStr, generateId, formatDuration } from '../utils/format';
 import { isTodayVisible, applyReorder, applyDailyTodoReset, sweepOrphanExamTodos, editTodoInPlace, normalizeSubtasks, toggleTodoSubtask, currentTodoDay, todoDayStartHourOf, DEFAULT_TODO_DAY_START_HOUR, recordTodoLog, mergeTodoMissed } from '../utils/todoUtils';
 import { makeNoteFromTodo } from '../utils/reviewNotes';
@@ -630,6 +630,8 @@ export function AppProvider({ children }) {
     const s = settingsRef.current;
     const todayNow = currentTodoDay(s);
     if (!s.lastTodoResetDate || s.lastTodoResetDate === todayNow) return;
+    // 못 읽은 것이 있으면 로드 때와 같이 넘기지 않는다 — 못 한 일은 저장되지 않는데 할 일만 지워진다
+    if (isUnreadable('SETTINGS') || isUnreadable('TODOS') || isUnreadable('TODO_MISSED')) return;
     const resetOpts = { today: todayNow, needsReset: true, endedDay: s.lastTodoResetDate, startHour: todoDayStartHourOf(s) };
     // 리셋은 위젯 체크 재로드까지 반영된 최신 todos(prev)로 계산해야 해서 updater 안에서 돈다.
     // 그 계산이 낸 못 한 일을 아래 setTodoMissed가 받는다 — todos 훅이 todoMissed 훅보다 먼저
@@ -907,10 +909,10 @@ export function AppProvider({ children }) {
           if (dirty) {
             // 헤드리스 핸들러가 storage에 직접 썼으므로 재로드
             // (안 하면 다음 자동저장이 메모리 todos로 덮어써 위젯 체크가 사라짐)
-            // 못 읽으면 null — 빈 목록으로 바꾸면 다음 자동저장이 할 일을 지운다
-            const [td, tl] = await Promise.all([loadTodos(null), loadTodoLog(null)]);
-            if (Array.isArray(td)) setTodos(td);
-            if (Array.isArray(tl)) setTodoLog(tl);
+            const fresh = await reloadWidgetTodos();
+            if (!fresh) return; // 못 읽었으면 하루 넘김도 미룬다 — 다음 저장·복귀 때 다시 읽는다
+            setTodos(fresh.todos);
+            setTodoLog(fresh.log);
           }
           // 하루 넘김: 할 일의 하루가 바뀌었으면 일일 리셋 (재로드 뒤 — 위 순서 주석)
           rolloverTodoDay();
@@ -2332,7 +2334,8 @@ export function AppProvider({ children }) {
         await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
       }
       // 이전 세션 타이머 복원 (앱 강제종료 대비)
-      const snapshot = await loadTimerSnapshot();
+      // 기록을 못 읽은 실행에서는 복원하지 않고 스냅샷을 그대로 둔다 — 복원한 공부를 저장할 곳이 없다
+      const snapshot = isUnreadable('SESSIONS') ? null : await loadTimerSnapshot();
       if (snapshot && snapshot.timers && snapshot.timers.length > 0) {
         const gap = Math.floor((Date.now() - (snapshot.savedAt || Date.now())) / 1000);
         const activeTimers = snapshot.timers.filter(t => t.status === 'running' || t.status === 'paused' || t.pendingResult);
@@ -2412,9 +2415,8 @@ export function AppProvider({ children }) {
       // autosave가 돌면, 이 가드 없이는 위젯 체크가 stale 메모리에 덮여 조용히 풀린다.
       // 재로드된 setTodos가 다음 사이클의 autosave를 다시 트리거하므로 저장 누락은 없다.
       if (await consumeWidgetTodoDirty()) {
-        const [td, tl] = await Promise.all([loadTodos(null), loadTodoLog(null)]);
-        if (Array.isArray(td)) setTodos(td);
-        if (Array.isArray(tl)) setTodoLog(tl);
+        const fresh = await reloadWidgetTodos();
+        if (fresh) { setTodos(fresh.todos); setTodoLog(fresh.log); }
       } else {
         saveTodos(todos); saveTodoLog(todoLog);
       }

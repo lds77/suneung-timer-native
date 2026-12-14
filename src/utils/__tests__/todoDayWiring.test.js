@@ -56,7 +56,7 @@ describe('실제 rolloverTodoDay (앱 복귀 때 하루 넘김)', () => {
   const tmpl = { id: 'tm', isTemplate: true, repeatDays: [3], text: '영단어 50개' }; // 수요일
   const inst = { id: 'i', text: '영단어 50개', scope: 'today', done: false, templateId: 'tm', createdDate: '2026-12-02' };
   const normal = { id: 'n', text: '수학 30쪽', scope: 'today', done: false };
-  const run = (settings, missedInit = []) => {
+  const run = (settings, missedInit = [], unread = []) => {
     const todos = stateOf([tmpl, inst, normal]);
     const missed = stateOf(missedInit);
     const set = stateOf(settings);
@@ -64,9 +64,18 @@ describe('실제 rolloverTodoDay (앱 복귀 때 하루 넘김)', () => {
       settingsRef: { current: settings }, setTodos: todos.set, setTodoMissed: missed.set, setSettings: set.set,
       currentTodoDay: todoUtils.currentTodoDay, todoDayStartHourOf: todoUtils.todoDayStartHourOf,
       applyDailyTodoReset: todoUtils.applyDailyTodoReset, mergeTodoMissed: todoUtils.mergeTodoMissed,
+      isUnreadable: (name) => unread.includes(name),
     });
     return { roll, todos, missed, set };
   };
+
+  test('못 한 일 기록을 못 읽었으면 넘기지 않는다 — 지운 할 일이 어디에도 안 남는다', () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 3, 9, 0) });
+    const r = run({ todoDayStartHour: 4, lastTodoResetDate: '2026-12-02' }, [], ['TODO_MISSED']);
+    r.roll();
+    expect(r.todos.value.map(t => t.id)).toEqual(['tm', 'i', 'n']);
+    expect(r.set.value.lastTodoResetDate).toBe('2026-12-02');
+  });
 
   test('새벽 4시 전 복귀는 아무것도 바꾸지 않는다 — 어제 반복 할 일이 그대로 남는다', () => {
     jest.useFakeTimers({ now: new Date(2026, 11, 3, 1, 30) });
