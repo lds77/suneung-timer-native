@@ -66,11 +66,13 @@ test('배경에서 뜬 안내는 돌아올 때까지 남고, 돌아오면 지워
   let toast = { visible: false };
   const setToast = next => { toast = typeof next === 'function' ? next(toast) : next; };
   const bindings = { toastRef, setToast, setTimeout, clearTimeout, iosInBackground: gate('ios', appState) };
-  const hide = providerValue('hideToastLater', { ...bindings, hideToastLater: () => hide() });
+  const hide = providerValue('hideToastLater', { ...bindings, hideToastLater: wasHidden => hide(wasHidden) });
   providerValue('showToastCustom', { ...bindings, hideToastLater: hide })('응원이 왔어요');
   jest.advanceTimersByTime(60 * 1000);
   expect(toast.visible).toBe(true);
   appState.currentState = 'active';
+  jest.advanceTimersByTime(3000);
+  expect(toast.visible).toBe(true); // 돌아온 뒤 3초는 온전히 보인다
   jest.advanceTimersByTime(3000);
   expect(toast.visible).toBe(false);
 });

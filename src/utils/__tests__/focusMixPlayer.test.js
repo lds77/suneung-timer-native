@@ -164,3 +164,26 @@ test('wiring: the app gives pauseOnRelease false on iOS and true on Android', ()
   expect(value('ios')).toBe(false);
   expect(value('android')).toBe(true);
 });
+
+// 전화 같은 끼어들기: 네이티브가 멈췄다가 통화가 끝나면 스스로 다시 튼다 — 버튼만 꺼진 채 남지 않아야 한다
+test('a player the system resumes after an interruption is shown as playing again', async () => {
+  const { engine, players, onPlaying } = setup();
+  engine.play(rain); await settle();
+  const player = players[0];
+  player.status({ playing: true });
+  player.playing = false; player.status({ playing: false, timeControlStatus: 'paused' });
+  expect(onPlaying).toHaveBeenLastCalledWith(false);
+  player.play(); player.status({ playing: true, timeControlStatus: 'playing' });
+  expect(onPlaying).toHaveBeenLastCalledWith(true);
+  engine.pause();
+  expect(player.playing).toBe(false);
+  expect(onPlaying).toHaveBeenLastCalledWith(false);
+});
+test('a user pause is not undone by a late playing status', async () => {
+  const { engine, players, onPlaying } = setup();
+  engine.play(rain); await settle();
+  players[0].status({ playing: true });
+  engine.pause();
+  players[0].status({ playing: true, timeControlStatus: 'playing' });
+  expect(onPlaying).toHaveBeenLastCalledWith(false);
+});

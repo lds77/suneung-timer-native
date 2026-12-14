@@ -314,8 +314,10 @@ export function AppProvider({ children }) {
   // seqFlip 페이즈 전환 후 실제 resumedAt 기준으로 남은 알림 재예약
   useEffect(() => {
     if (seqRescheduleQueue.current.length === 0) return;
-    const queue = seqRescheduleQueue.current.splice(0);
-    queue.forEach(t => scheduleAllPhaseNotifs(t));
+    // 큐에 담긴 것은 전환 순간의 모습이다. 배경에서 돌아와 여러 구간을 한꺼번에 넘기면 그 휴식은 이미 끝나 있어
+    // 예약이 하나도 안 만들어진 채 기존 예약만 지워졌다 — 어느 타이머인지만 보고 지금 모습으로 예약한다
+    const ids = new Set(seqRescheduleQueue.current.splice(0).map(t => t.id));
+    timers.filter(t => ids.has(t.id) && t.status === 'running').forEach(t => scheduleAllPhaseNotifs(t));
   }, [timers]);
 
   // 연속모드 시작 (단일 sequence 타이머 생성)
@@ -932,6 +934,7 @@ export function AppProvider({ children }) {
         updateAllWidgets(timersRef.current.find(t => t.type !== 'lap' && t.status === 'running') || null);
 
         // 🔥모드 복귀 처리
+        let pausedOnReturn = false; // 이번 복귀에서 이탈로 타이머를 멈췄는가 (아래 알림 재예약이 본다)
         if (mode === 'screen_on' && wasAway && !ultraRef.current.gaveUp) {
           // 기준 시간 이내 복귀 → 시스템 알림/전화, 또는 이탈 알림 보고 바로 온 것 → 이탈 아님
           // ※예전엔 여기에 10000이 하드코딩돼 있어 화면 끄기 경로와 따로 놀았다.
@@ -953,6 +956,7 @@ export function AppProvider({ children }) {
             if (!challenge) setTimeout(() => setUltraFocus(prev => ({ ...prev, showWarning: false })), 4000);
 
             if (isStrict) {
+              pausedOnReturn = true;
               // 예약 알림 취소 (타이머가 멈추니까)
               timersRef.current.filter(t => t.status === 'running').forEach(t => cancelTimerNotif(t.id));
               setTimers(prev => prev.map(t =>
@@ -977,7 +981,8 @@ export function AppProvider({ children }) {
         }
 
         // 백그라운드 복귀 시 countdown/자유(상한) 알림 재예약 (elapsedSec 보정 후 기존 알림이 부정확할 수 있음)
-        if (gap > 1) {
+        // ★방금 멈춘 타이머는 빼야 한다 — timersRef는 아직 'running'이라, 걸면 멈춘 채로 「완료!」가 울린다
+        if (gap > 1 && !pausedOnReturn) {
           timersRef.current.filter(t => t.status === 'running' && t.type === 'countdown').forEach(t => {
             const remain = getRealRemainingSec(t);
             if (remain > 0) scheduleTimerNotif(t.id, t.label, remain);
@@ -1076,8 +1081,11 @@ export function AppProvider({ children }) {
   const dismissChallenge = useCallback(() => {
     setUltraFocus(prev => ({ ...prev, showChallenge: false, challengeAwayMs: 0 }));
     if (settingsRef.current.ultraFocusLevel === 'exam') {
-      // 재개될 타이머들의 남은 시간으로 알림 재예약
-      timersRef.current.filter(t => t.pausedByUltra && t.status === 'paused').forEach(t => {
+      // 재개 시각을 먼저 정하고 그 모양으로 알림을 예약한다 — 멈춰 있던 객체로 예약하면 시작 시각이 옛것이라
+      // 나가 있던 시간만큼 알림이 일찍 울렸다
+      const resumedAt = Date.now();
+      const resume = t => ({ ...t, status: 'running', pausedByUltra: false, resumedAt, elapsedSecAtResume: t.elapsedSec });
+      timersRef.current.filter(t => t.pausedByUltra && t.status === 'paused').map(resume).forEach(t => {
         if (t.type === 'countdown') {
           scheduleTimerNotif(t.id, t.label, getRealRemainingSec(t));
         } else if (t.type === 'pomodoro' || t.type === 'sequence') {
@@ -1086,7 +1094,7 @@ export function AppProvider({ children }) {
           scheduleCapNotif(t);
         }
       });
-      setTimers(prev => prev.map(t => t.pausedByUltra && t.status === 'paused' ? { ...t, status: 'running', pausedByUltra: false, resumedAt: Date.now(), elapsedSecAtResume: t.elapsedSec } : t));
+      setTimers(prev => prev.map(t => t.pausedByUltra && t.status === 'paused' ? resume(t) : t));
     }
     // 챌린지 해제 → 다시 최소밝기 + 다크모드
     applyFocusBrightness();
@@ -2195,9 +2203,10 @@ export function AppProvider({ children }) {
   const [toast, setToast] = useState({ visible: false, message: '', char: 'toru' });
   const toastRef = useRef(null);
   // 안 보이는 동안(아이폰 배경)에는 지우지 않는다 — 받은 응원 같은 안내가 못 본 채 사라진다
-  const hideToastLater = () => {
+  const hideToastLater = (wasHidden = false) => {
     toastRef.current = setTimeout(() => {
-      if (iosInBackground()) hideToastLater();
+      if (iosInBackground()) hideToastLater(true);
+      else if (wasHidden) hideToastLater(); // 돌아온 직후 — 처음부터 3초를 다시 센다
       else setToast(p => ({ ...p, visible: false }));
     }, 3000);
   };

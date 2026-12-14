@@ -37,6 +37,7 @@ export function createFocusMixPlayer({ open, prepare, onPlaying, onError, pauseO
     revision++;
     wanted = null;
     if (current) {
+      current.interrupted = false;
       current.heard = false;
       current.player.pause();
     }
@@ -70,16 +71,31 @@ export function createFocusMixPlayer({ open, prepare, onPlaying, onError, pauseO
       }
       await prepare();
       if (ticket !== revision) return;
+      if (current) current.interrupted = false;
       if (!current) {
         const player = open(mix.source);
-        const entry = { id: mix.id, player, heard: false };
+        const entry = { id: mix.id, mix, player, heard: false, interrupted: false };
         current = entry;
         player.loop = true;
         entry.subscription = player.addListener('playbackStatusUpdate', status => {
-          if (current !== entry || wanted?.id !== entry.id || suspended) return;
+          if (current !== entry || suspended) return;
+          // 전화 등으로 네이티브가 멈췄다가 통화가 끝나면 스스로 다시 튼다(expo-audio의 끼어들기 처리).
+          // 그대로 두면 소리는 나는데 버튼은 꺼져 있다 — 표시를 소리에 맞춘다
+          if (!wanted && entry.interrupted && status.playing) {
+            entry.interrupted = false;
+            entry.heard = true;
+            wanted = entry.mix;
+            setLevel(1);
+            onPlaying(true);
+            return;
+          }
+          if (wanted?.id !== entry.id) return;
           if (status.error || status.playbackState === 'failed') return fail();
           if (status.playing) entry.heard = true;
-          else if (entry.heard && status.timeControlStatus === 'paused' && !status.isBuffering && !status.didJustFinish) pause();
+          else if (entry.heard && status.timeControlStatus === 'paused' && !status.isBuffering && !status.didJustFinish) {
+            pause();
+            entry.interrupted = true; // 사용자가 누른 정지와 구분한다
+          }
         });
       }
       const alreadyPlaying = current.player.playing;
@@ -109,6 +125,7 @@ export function createFocusMixPlayer({ open, prepare, onPlaying, onError, pauseO
       suspended = true;
       revision++;
       if (current) {
+        current.interrupted = false;
         current.heard = false;
         current.player.pause();
       }
