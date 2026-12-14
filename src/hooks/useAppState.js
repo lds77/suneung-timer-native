@@ -37,6 +37,11 @@ import { enqueueResult, nextPendingResult, resultSessionId, updatePendingResult,
 // 경로마다 기준이 갈렸고(2026-07-30), iOS는 알림과 판정의 순서가 뒤집혀 있었다(2026-08-01)
 const AWAY_MIN_MS = awayMinMs(Platform.OS);
 
+// 아이폰은 집중 사운드가 나는 동안에는 화면을 꺼도 앱이 멈추지 않는다(백그라운드 오디오, 1.0.47~).
+// 타이머·이탈 판정은 「배경에서는 JS가 돌지 않는다」는 전제로 짜여 있다(돌아올 때 벽시계로 따라잡는다).
+// 그래서 주기 작업은 전처럼 쉰다 — 안 쉬면 울트라집중에서 나가 있던 시간이 공부로 남고, 끝 알림·진동이 겹친다
+const iosInBackground = () => Platform.OS === 'ios' && AppState.currentState === 'background';
+
 const UNREAD_START_MSG = '공부 기록을 읽지 못했어요. 앱을 다시 실행한 뒤 시작해 주세요';
 
 // 저장된 것을 읽지 못했을 때 — 덮어쓰지 않으려고 그 항목의 저장을 막았다는 것을 알린다.
@@ -251,6 +256,7 @@ export function AppProvider({ children }) {
   useEffect(() => {
     if (!hasRunningTimer) return undefined;
     const id = setInterval(() => {
+      if (iosInBackground()) return;
       // 일반 타이머 틱
       setTimers(prev => {
         if (!prev.some(t => t.status === 'running')) return prev;
@@ -2188,15 +2194,22 @@ export function AppProvider({ children }) {
   // 토스트
   const [toast, setToast] = useState({ visible: false, message: '', char: 'toru' });
   const toastRef = useRef(null);
+  // 안 보이는 동안(아이폰 배경)에는 지우지 않는다 — 받은 응원 같은 안내가 못 본 채 사라진다
+  const hideToastLater = () => {
+    toastRef.current = setTimeout(() => {
+      if (iosInBackground()) hideToastLater();
+      else setToast(p => ({ ...p, visible: false }));
+    }, 3000);
+  };
   const showToast = useCallback((type) => {
     const msg = getRandomMessage(type); clearTimeout(toastRef.current);
     setToast({ visible: true, message: msg.text, char: msg.char });
-    toastRef.current = setTimeout(() => setToast(p => ({ ...p, visible: false })), 3000);
+    hideToastLater();
   }, []);
   const showToastCustom = useCallback((message, char = 'toru') => {
     clearTimeout(toastRef.current);
     setToast({ visible: true, message, char });
-    toastRef.current = setTimeout(() => setToast(p => ({ ...p, visible: false })), 3000);
+    hideToastLater();
   }, []);
 
   const [focusSoundPlaying, setFocusSoundPlaying] = useState(false);
@@ -2553,6 +2566,7 @@ export function AppProvider({ children }) {
   useEffect(() => {
     if (loading || !settings.studyRoomEnabled) return;
     const iv = setInterval(() => {
+      if (iosInBackground()) return;
       const running = timersRef.current.some(t => t.type !== 'lap' && t.status === 'running');
       if (running) heartbeatPresence();
     }, 10 * 60 * 1000);
@@ -2686,6 +2700,7 @@ export function AppProvider({ children }) {
     };
     trySubscribe();
     const iv = setInterval(() => {
+      if (iosInBackground()) return;
       // 방 이동/나가기 감지 — leave/join은 studyRoomEnabled를 안 바꿔 effect가 재실행되지 않으므로
       // 캐시와 대조해 옛 방 구독을 접고 재구독 (안 하면 옛 방 인원이 최대 60분 pill에 잔존)
       const cur = getCachedStudyRoomId();

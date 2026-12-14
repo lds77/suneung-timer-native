@@ -8,7 +8,9 @@ module.exports = {
   expo: {
     name: IS_PREVIEW ? '열공메이트(테스트)' : '열공메이트',
     slug: 'yeolgong-timer',
-    version: '1.0.46', // 1.0.46(iOS build66 · 안드 vc81, 2026-12-09) = 1.0.45 + OTA 셋(77fccbf8·a972755f·6c384c0a)의 JS를 스토어 판에 싣는다 — 네이티브 변경 없음.
+    version: '1.0.47', // 1.0.47(iOS build67, 2026-12-14) = 아이폰에서 화면을 끄면 집중 사운드가 멈추던 것. 안드로이드 빌드는 없다.
+    //   ★런타임이 갈린다 — iOS 1.0.47 · 그 밖은 1.0.46·1.0.45. OTA는 version을 바꿔 가며 따로 쏠 것
+    // 1.0.46(iOS build66 · 안드 vc81, 2026-12-09) = 1.0.45 + OTA 셋(77fccbf8·a972755f·6c384c0a)의 JS를 스토어 판에 싣는다 — 네이티브 변경 없음.
     //   1.0.45 스토어 판에 집중 사운드 겹침 버그가 들어 있어, OTA를 받기 전 첫 실행(새 설치·스토어 업데이트)을 막으려는 판이다.
     //   ★런타임이 1.0.45/1.0.46으로 갈린다 — 1.0.45 사용자가 남아 있는 동안 OTA는 두 번 쏠 것
     // 1.0.45(iOS build65 · 안드 vc80) = 라운지 같이 앉기·함께한 시간 + 새 집중 사운드(2026-12-02). 1.0.44는 두 플랫폼 모두 출시(11/17·11/24)
@@ -59,7 +61,8 @@ module.exports = {
       // build64 = 1.0.45 (2026-12-02): 라운지 같이 앉기·옆자리·함께한 시간 + 새 집중 사운드 10가지. 할 일 변경 전이라 심사에 안 낸다
       // build65 = 1.0.45 (2026-12-03): 64 + 할 일의 하루(기본 새벽 4시)·못 한 일·월간 달력(c8b4d03·c831167, 12/1 Play 리뷰 반영). 심사 후보
       // build66 = 1.0.46 (2026-12-09): 65 + 12/5·12/7·12/9 OTA의 JS(집중 사운드 해제·라운지 1~4층·함께한 시간 4차). 네이티브는 65와 같다
-      buildNumber: '66',
+      // build67 = 1.0.47 (2026-12-14): 백그라운드 오디오 선언 + 배경에서 주기 작업 쉬기(useAppState iosInBackground)
+      buildNumber: '67',
       // 위젯 익스텐션 타겟 서명을 위해 필요 (Apple Developer 팀 ID)
       appleTeamId: process.env.APPLE_TEAM_ID || undefined,
       entitlements: {
@@ -78,6 +81,9 @@ module.exports = {
         // 네이티브 설정이라 OTA 불가, 빌드 53+부터 반영됨
         CFBundleDevelopmentRegion: 'ko',
         CFBundleLocalizations: ['ko'],
+        // 집중 사운드는 화면을 꺼도 나와야 한다 — 이 선언이 없으면 아이폰은 화면이 꺼지는 순간 소리를 끊는다(1.0.46까지).
+        // ★선언하면 소리가 나는 동안 앱이 배경에서 계속 돈다 — 주기 작업을 더할 때는 iosInBackground()를 볼 것
+        UIBackgroundModes: ['audio'],
         // 집중 타이머 Live Activity (자체 ActivityKit — modules/live-activity + targets/widgets)
         NSSupportsLiveActivities: true,
         // 오답노트 사진 첨부 (expo-image-picker) — 촬영/앨범. 사진은 기기 내 앱 폴더에만 저장, 외부 전송 없음.

@@ -256,6 +256,9 @@ docs/                     설계·릴리스 문서. release-next-build-checklist
 - 집중탭 계획 카드는 `getTodaySchedule` 사용 (onlyWeek 필터 반영)
 
 ### 알림 / 백그라운드
+- **아이폰 백그라운드 오디오**(1.0.47~, `UIBackgroundModes: ['audio']`): 집중 사운드가 나는 동안에는 화면을 꺼도 앱(JS)이 멈추지 않는다.
+  타이머·이탈 판정은 「배경에서는 JS가 돌지 않는다」는 전제라, **주기 작업을 더할 때는 `iosInBackground()`(useAppState)로 쉬게 할 것** —
+  돌아올 때 벽시계로 따라잡는 길이 정본이다. 안 쉬면 🔥모드에서 나가 있던 시간이 공부로 남고 끝 알림·진동이 겹친다
 - `timer-complete` 채널: AndroidImportance.MAX, DATE 트리거 (setExactAndAllowWhileIdle)
 - `focus-status` 채널: AndroidImportance.LOW 무음 — 🔥모드 이탈 중 sticky 상태 알림 (복귀 시 코드로 제거)
 - 🔥모드 이탈 시: 이탈 알림 + 30초/1분/3분/5분 에스컬레이팅 넛지(복귀 시 취소, countdown 잔여시간 초과분 미예약),
