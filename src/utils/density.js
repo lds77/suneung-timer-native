@@ -236,6 +236,10 @@ export const calcAverageDensity = (sessions) => {
   return Math.round(total / valid.length);
 };
 
+// 순공 시간 = 공부 시간 × 평균 밀도. 자기평가 보너스로 밀도는 103점까지 가지만
+// 순공은 실제 공부 시간을 넘지 않는다 (100분 공부에 순공 103분이 나왔다)
+export const pureStudySec = (totalSec, avgDensity) => Math.round(totalSec * Math.min(100, avgDensity) / 100);
+
 /** 밀도 점수 상세 내역 (투명성 리포트용) — calculateDensity와 반드시 같은 점수가 나와야 함 */
 export const getDensityBreakdown = (params) => {
   const {

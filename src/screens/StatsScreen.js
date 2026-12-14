@@ -12,7 +12,7 @@ import { CHARACTERS } from '../constants/characters';
 import { getTier, TIERS } from '../constants/presets';
 import { formatDuration, formatShort, formatDDay, getToday, getWeekStartStr } from '../utils/format';
 import RunningTimersBar from '../components/RunningTimersBar';
-import { calcAverageDensity, getDensityBreakdown } from '../utils/density';
+import { calcAverageDensity, getDensityBreakdown, pureStudySec } from '../utils/density';
 import CharacterAvatar from '../components/CharacterAvatar';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -463,7 +463,7 @@ export default function StatsScreen() {
         />
         <Text style={[S.sVal, { color: T.accent, fontSize: 16, marginTop: 5 }]}>{formatDuration(todayTotalSec)}</Text>
         {todayAvgDensity > 0 && todayTotalSec > 0 && (
-          <Text style={{ fontSize: 12, color: T.sub, marginTop: 2 }}>순공 {formatDuration(Math.round(todayTotalSec * todayAvgDensity / 100))}</Text>
+          <Text style={{ fontSize: 12, color: T.sub, marginTop: 2 }}>순공 {formatDuration(pureStudySec(todayTotalSec, todayAvgDensity))}</Text>
         )}
         <Text style={[S.sLabel, { color: T.sub, marginTop: 2 }]}>목표 {formatDuration(app.settings.dailyGoalMin * 60)}</Text>
         {todayTotalSec >= app.settings.dailyGoalMin * 60 && (
@@ -1167,7 +1167,7 @@ export default function StatsScreen() {
       const totalSess = subjectAllStats.reduce((s, x) => s + x.sessions, 0);
       const avgD = totalSess > 0 ? Math.round(subjectAllStats.reduce((s, x) => s + x.densitySum, 0) / totalSess) : 0;
       const avgTier = getTier(avgD);
-      const pureSec = avgD > 0 && allSec > 0 ? Math.round(allSec * avgD / 100) : 0;
+      const pureSec = avgD > 0 && allSec > 0 ? pureStudySec(allSec, avgD) : 0;
       const mkCard = (key, label, val, valColor, sub, activeVal, activeValColor, activeSub) => {
         const isActive = activeCard === key;
         return (
@@ -1428,7 +1428,7 @@ export default function StatsScreen() {
       const d3 = fmtDiff(todayPct - yPct, n => `${n}%`);
       return (<>
         <SCard cardKey="d_time" label="오늘" val={formatDuration(todayTotalSec)} valColor={T.accent}
-          sub={todayAvgDensity > 0 && todayTotalSec > 0 ? `순공 ${formatShort(Math.round(todayTotalSec * todayAvgDensity / 100))}` : null}
+          sub={todayAvgDensity > 0 && todayTotalSec > 0 ? `순공 ${formatShort(pureStudySec(todayTotalSec, todayAvgDensity))}` : null}
           activeVal={d1.text} activeValColor={diffColor(d1)} activeSub={`어제 ${formatShort(yesterdayData.sec)}`} />
         <SCard cardKey="d_density" label="집중밀도"
           val={todaySessions.length > 0 ? `${todayTier.label} ${todayAvgDensity}점` : '-'}
@@ -1446,7 +1446,7 @@ export default function StatsScreen() {
       const wLabel = weekOffset === 0 ? '이번주' : weekOffset === -1 ? '지난주' : `${Math.abs(weekOffset)}주 전`;
       return (<>
         <SCard cardKey="w_time" label={wLabel} val={formatDuration(weekTotal)} valColor={T.accent}
-          sub={weekAvgDensity > 0 && weekTotal > 0 ? `순공 ${formatShort(Math.round(weekTotal * weekAvgDensity / 100))}` : null}
+          sub={weekAvgDensity > 0 && weekTotal > 0 ? `순공 ${formatShort(pureStudySec(weekTotal, weekAvgDensity))}` : null}
           activeVal={d1.text} activeValColor={diffColor(d1)} activeSub={`전주 ${formatShort(weekPrevTotal)}`} />
         <SCard cardKey="w_days" label="공부일" val={`${weekStudyDays}/7일`} valColor={T.text}
           activeVal={d2.text} activeValColor={diffColor(d2)} activeSub={`전주 ${weekPrevData.studyDays}일`} />
@@ -1462,7 +1462,7 @@ export default function StatsScreen() {
       const d3 = fmtDiff(monthAvgDensity - prevMonthData.avgDensity, n => `${n}점`);
       return (<>
         <SCard cardKey="m_time" label={viewMonthStr} val={formatDuration(monthTotalSec)} valColor={T.accent}
-          sub={monthAvgDensity > 0 && monthTotalSec > 0 ? `순공 ${formatShort(Math.round(monthTotalSec * monthAvgDensity / 100))}` : null}
+          sub={monthAvgDensity > 0 && monthTotalSec > 0 ? `순공 ${formatShort(pureStudySec(monthTotalSec, monthAvgDensity))}` : null}
           activeVal={d1.text} activeValColor={diffColor(d1)} activeSub={`전달 ${formatShort(prevMonthData.sec)}`} />
         <SCard cardKey="m_days" label="공부일" val={`${monthStudyDays}/${monthTotalDays}일`} valColor={T.text}
           activeVal={d2.text} activeValColor={diffColor(d2)} activeSub={`전달 ${prevMonthData.studyDays}일`} />
@@ -1476,8 +1476,8 @@ export default function StatsScreen() {
       const streak = app.settings.streak;
       return (<>
         <SCard cardKey="h_year" label="올해 총" val={formatShort(yearTotalSec)} valColor={T.accent}
-          sub={yearAvgDensity > 0 && yearTotalSec > 0 ? `순공 ${formatShort(Math.round(yearTotalSec * yearAvgDensity / 100))}` : null}
-          activeVal={yearAvgDensity > 0 ? `순공 ${formatShort(Math.round(yearTotalSec * yearAvgDensity / 100))}` : '-'}
+          sub={yearAvgDensity > 0 && yearTotalSec > 0 ? `순공 ${formatShort(pureStudySec(yearTotalSec, yearAvgDensity))}` : null}
+          activeVal={yearAvgDensity > 0 ? `순공 ${formatShort(pureStudySec(yearTotalSec, yearAvgDensity))}` : '-'}
           activeValColor={T.accent} activeSub={yearAvgDensity > 0 ? `밀도 ${yearAvgDensity}점` : ' '} />
         <SCard cardKey="h_streak" label="현재연속" val={`${streak}일`} valColor="#E17055"
           sub={getStreakTitle(streak) || ' '} subColor={T.text}

@@ -481,3 +481,19 @@ test('inStudyBreak: 뽀모·연속 휴식 페이즈와 「쉬는시간」 항목
   expect(inStudyBreak({ type: 'countdown' })).toBe(false);
   expect(inStudyBreak(null)).toBe(false);
 });
+
+describe('shouldHoldPomoSet — 오래 지난 뽀모도로 세트', () => {
+  const { shouldHoldPomoSet, POMO_ASK_AFTER_MS } = require('../timerCore');
+  const endedAt = agoMs => ({ startedAt: NOW - agoMs - 1500 * 1000, durationSec: 1500 });
+
+  test('끝난 지 3시간까지는 바로 기록하고 넘으면 모은다', () => {
+    expect(POMO_ASK_AFTER_MS).toBe(3 * 3600 * 1000);
+    expect(shouldHoldPomoSet({}, endedAt(0), NOW)).toBe(false);
+    expect(shouldHoldPomoSet({}, endedAt(POMO_ASK_AFTER_MS), NOW)).toBe(false);
+    expect(shouldHoldPomoSet({}, endedAt(POMO_ASK_AFTER_MS + 1000), NOW)).toBe(true);
+  });
+
+  test('모으기 시작한 뒤의 세트는 방금 끝난 것도 모은다', () => {
+    expect(shouldHoldPomoSet({ heldSets: [{}] }, endedAt(0), NOW)).toBe(true);
+  });
+});

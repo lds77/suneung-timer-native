@@ -1,5 +1,5 @@
 // density.js 단위 테스트 — 집중밀도 공식 v7의 점수표 회귀 방지
-import { calculateDensity, getDensityBreakdown, calcAverageDensity } from '../density';
+import { calculateDensity, getDensityBreakdown, calcAverageDensity, pureStudySec } from '../density';
 
 // 공통 기본 파라미터: 고등, 편하게(screen_off), 자유모드 90분, 일시정지 0회
 const base = {
@@ -152,5 +152,26 @@ describe('calcAverageDensity', () => {
     expect(calcAverageDensity([])).toBe(0);
     expect(calcAverageDensity(null)).toBe(0);
     expect(calcAverageDensity([{ durationSec: 60, focusDensity: 100 }])).toBe(0);
+  });
+});
+
+describe('pureStudySec — 순공 시간', () => {
+  test('밀도만큼 줄인다', () => {
+    expect(pureStudySec(6000, 80)).toBe(4800);
+    expect(pureStudySec(0, 90)).toBe(0);
+  });
+
+  test('밀도가 100점을 넘어도 공부한 시간을 넘지 않는다', () => {
+    expect(pureStudySec(6000, 103)).toBe(6000);
+  });
+
+  test('화면은 순공을 직접 곱해 만들지 않는다', () => {
+    const fs = require('fs');
+    const path = require('path');
+    for (const file of ['../../screens/StatsScreen.js', '../../screens/stats/components/DayDetail.js']) {
+      const src = fs.readFileSync(path.join(__dirname, file), 'utf8');
+      expect(src).toMatch(/pureStudySec\(/);
+      expect(src).not.toMatch(/\*\s*\w*(Density|avgD)\s*\/\s*100/);
+    }
   });
 });

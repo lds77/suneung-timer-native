@@ -8,6 +8,7 @@ import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { formatDuration, formatShort } from '../../../utils/format';
 import { getTier } from '../../../constants/presets';
+import { pureStudySec } from '../../../utils/density';
 import { stripLeadingEmoji, formatHM } from '../helpers';
 import SubjectDonut from './SubjectDonut';
 
@@ -102,7 +103,7 @@ export function DayDetailContent({ dayDetail, subjects, todoLog, todoMissed, T, 
           {dayDetail.avgDensity > 0 && dayDetail.totalSec > 0 && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 }}>
               <Ionicons name="flame" size={11} color="#E17055" />
-              <Text style={{ fontSize: 11, color: T.sub }}>순공 {formatShort(Math.round(dayDetail.totalSec * dayDetail.avgDensity / 100))}</Text>
+              <Text style={{ fontSize: 11, color: T.sub }}>순공 {formatShort(pureStudySec(dayDetail.totalSec, dayDetail.avgDensity))}</Text>
             </View>
           )}
         </View>

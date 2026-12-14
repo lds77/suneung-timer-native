@@ -106,6 +106,17 @@ export const pomoFlipCore = (t, nowMs = Date.now()) => {
   };
 };
 
+// 앱을 보지 않은 동안 끝난 지 이만큼 지난 뽀모도로 세트는 바로 기록하지 않고 물어본다(2026-12-14).
+// 뽀모도로는 끝이 없어서, 켜 둔 채 앱이 꺼졌다가 13시간 뒤에 열면 10시간까지 공부로 남았다.
+// 화면을 끄고 책으로 공부하는 것이 보통이라 기준은 넉넉히 둔다
+export const POMO_ASK_AFTER_MS = 3 * 60 * 60 * 1000;
+// 한 번 모으기 시작하면 답하기 전까지의 세트는 모두 모은다
+export const shouldHoldPomoSet = (t, workSession, nowMs = Date.now()) =>
+  !!t.heldSets?.length || nowMs - (workSession.startedAt + workSession.durationSec * 1000) > POMO_ASK_AFTER_MS;
+// 모은 세트를 지금 물어도 되는가 — 지난 페이즈를 다 따라잡기 전에 물으면 세트 수가 모자라게 나온다
+export const heldSetsReady = (t, nowMs = Date.now()) =>
+  !!t?.heldSets?.length && (t.status !== 'running' || wallElapsedSec(t, nowMs) < pomoPhaseTargetSec(t));
+
 // 타이머 완료/종료 시 결과(밀도·티어·인증) 계산 — 순수 계산부.
 // focusMode/exitCount/ultraFocusLevel 게이팅(screen_on일 때만 반영)은 호출부 책임.
 // 연속모드는 전체 항목 합산 + countdown 기준으로 계산 (불변식 6).

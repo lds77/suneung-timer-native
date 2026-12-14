@@ -11,7 +11,7 @@ const callback = (name, bindings) => {
   const fn = declaration.init.type === 'CallExpression' ? declaration.init.arguments[0] : declaration.init;
   return new Function(...Object.keys(bindings), `return (${source.slice(fn.start, fn.end)});`)(...Object.values(bindings));
 };
-const { seqFlipCore, pomoFlipCore, restoreTimerCore, calcTimerResult, buildSessionRecord, inStudyBreak, recordStartedAt } = require('../timerCore');
+const { seqFlipCore, pomoFlipCore, restoreTimerCore, calcTimerResult, buildSessionRecord, inStudyBreak, recordStartedAt, shouldHoldPomoSet, heldSetsReady } = require('../timerCore');
 const { sequenceResultData, nextPendingResult, resultSessionId, updatePendingResult } = require('../pendingResults');
 
 test.each([true, false])('실제 seqFlip: 짧은 항목 완료 결과 보존 (skipNotif=%s)', skipNotif => {
@@ -71,11 +71,13 @@ const expectLinkedResult = harness => {
 };
 
 test('실제 pomoFlip: 공부 구간의 기록 ID와 종료까지 보류 조건이 연결된다', () => {
-  const timer = { id: 'pomo', type: 'pomodoro', startedAt: 100, resumedAt: 100,
+  const startedAt = Date.now() - 25 * 60 * 1000; // 방금 끝난 세트 (오래 지난 세트는 물어본다)
+  const timer = { id: 'pomo', type: 'pomodoro', startedAt, resumedAt: startedAt,
     pomoPhase: 'work', pomoWorkMin: 25, pomoBreakMin: 5, pomoSet: 0, pauseCount: 0 };
   const harness = completionBindings(timer);
   const vibrate = jest.fn();
-  const next = callback('pomoFlip', { ...harness.bindings, pomoFlipCore,
+  const next = callback('pomoFlip', { ...harness.bindings, pomoFlipCore, shouldHoldPomoSet,
+    recordPomoSet: callback('recordPomoSet', harness.bindings),
     settingsRef: { current: { notifEnabled: true } }, Vibration: { vibrate } })(timer, false);
   const payload = expectLinkedResult(harness);
   expect(payload.deferUntilTimerStops).toBe(true);
@@ -328,9 +330,10 @@ describe('12/9 라운지 세션', () => {
     const deps = { ...bindings, lounge, sessionsRef, setSessions, buildSessionRecord, workKey,
       sessionDedupeRef: { current: new Map() }, settingsRef: { current: {} }, updateStreak: jest.fn(),
       getCachedStudyRoomId: () => 'STUDY2', isStudyLoungeCode: isLoungeCode,
-      pomoFlipCore, seqFlipCore, sequenceResultData, pomoPhaseTargetSec,
+      pomoFlipCore, seqFlipCore, sequenceResultData, pomoPhaseTargetSec, shouldHoldPomoSet,
       phaseNotifMap: { current: new Map() }, seqRescheduleQueue: { current: [] } };
     deps.recordSessionInternal = callback('recordSessionInternal', deps);
+    deps.recordPomoSet = callback('recordPomoSet', deps);
     // ★결과 창·저장이 읽는 실제 세션까지 늦은 확인을 전달한다.
     const late = provider.body.body.find(n => n.expression?.left &&
       source.slice(n.expression.left.start, n.expression.left.end) === 'lounge.lateRef.current').expression.right;
@@ -418,5 +421,164 @@ describe('12/9 라운지 세션', () => {
       lounge.receive('STUDY2', { hidden: windowOf(0, 10), visible: windowOf(3, 5) });
       expect(lounge.ledger.seconds(workKey(free), 600, Date.now())).toBe(120);
     }
+  });
+});
+
+// 2026-12-14 사용자 결정 — ① 삭제도 ■ 종료와 같은 기준으로 기록 ② 오래 안 본 뽀모도로 세트는 묻고 기록
+const effectWith = (marker, bindings) => {
+  const node = provider.body.body.find(n => n.expression?.callee?.name === 'useEffect'
+    && source.slice(n.start, n.end).includes(marker));
+  const fn = node.expression.arguments[0];
+  return new Function(...Object.keys(bindings), `return (${source.slice(fn.start, fn.end)});`)(...Object.values(bindings));
+};
+
+describe('삭제도 종료와 같은 기준으로 기록한다', () => {
+  const run = (name, extra) => {
+    const timer = { id: 'timer', type: 'countdown', status: 'running', startedAt: 100,
+      totalSec: 600, pauseCount: 0, ...extra };
+    const harness = completionBindings(timer);
+    callback(name, harness.bindings)(timer.id);
+    return harness;
+  };
+
+  test.each([['할 일', { todoId: 'todo' }], ['계획', { planId: 'plan' }]])(
+    '%s 타이머는 30초부터 남고, 5분 미만이면 결과 창 대신 안내만 한다', (_, link) => {
+      for (const name of ['stopTimer', 'removeTimer']) {
+        const harness = run(name, { ...link, elapsedSec: 120 });
+        expect(harness.records.map(r => r.durationSec)).toEqual([120]);
+        expect(harness.enqueue).not.toHaveBeenCalled();
+        expect(harness.bindings.stopFeedbackToast).toHaveBeenCalledTimes(1);
+      }
+      const gone = run('removeTimer', { ...link, elapsedSec: 120 });
+      expect(gone.timersRef.current).toEqual([]);
+      expect(run('removeTimer', { ...link, elapsedSec: 29 }).records).toEqual([]);
+    });
+
+  test('연결이 없는 타이머는 5분 미만이면 남기지 않고 안내도 하지 않는다', () => {
+    const harness = run('removeTimer', { elapsedSec: 299 });
+    expect(harness.records).toEqual([]);
+    expect(harness.bindings.stopFeedbackToast).not.toHaveBeenCalled();
+    expect(harness.timersRef.current).toEqual([]);
+    expect(run('removeTimer', { elapsedSec: 300 }).records).toHaveLength(1);
+  });
+
+  test('휴식 중이거나 이미 끝난 타이머는 지워도 남기지 않는다', () => {
+    const rest = run('removeTimer', { type: 'pomodoro', pomoPhase: 'break', todoId: 'todo', elapsedSec: 120 });
+    expect(rest.records).toEqual([]);
+    const done = run('removeTimer', { status: 'completed', todoId: 'todo', elapsedSec: 600 });
+    expect(done.records).toEqual([]);
+  });
+});
+
+describe('오래 안 본 뽀모도로 세트는 묻고 기록한다', () => {
+  const { pomoPhaseTargetSec } = require('../pomo');
+  const { formatDuration } = require('../format');
+  const now = 1800000000000;
+  beforeEach(() => jest.useFakeTimers({ now }));
+  afterEach(() => jest.useRealTimers());
+
+  // 앱이 hours시간 꺼져 있다가 다시 열린 상태 — 실제 fastForwardPhases·pomoFlip으로 따라잡는다
+  const reopen = hours => {
+    const from = now - hours * 3600 * 1000;
+    const timer = { id: 'p', type: 'pomodoro', status: 'running', label: '국어', startedAt: from, resumedAt: from,
+      elapsedSecAtResume: 0, elapsedSec: hours * 3600, pomoPhase: 'work', pomoWorkMin: 25, pomoBreakMin: 5,
+      pomoSet: 0, pauseCount: 0 };
+    const harness = completionBindings(timer);
+    const lounge = { beginPhase: jest.fn(), endWork: jest.fn() };
+    const deps = { ...harness.bindings, lounge, pomoFlipCore, shouldHoldPomoSet, pomoPhaseTargetSec,
+      settingsRef: { current: {} }, Vibration: { vibrate: jest.fn() }, seqFlip: jest.fn(),
+      askingHeldRef: { current: true }, showToastCustom: jest.fn() };
+    deps.recordPomoSet = callback('recordPomoSet', deps);
+    deps.pomoFlip = callback('pomoFlip', deps);
+    harness.timersRef.current = [callback('fastForwardPhases', deps)(timer)];
+    return { ...harness, deps, lounge, timer: () => harness.timersRef.current[0] };
+  };
+
+  test('13시간 뒤에 열면 바로 기록하지 않고 24세트를 모아 둔다', () => {
+    const h = reopen(13);
+    expect(h.records).toEqual([]);
+    expect(h.enqueue).not.toHaveBeenCalled();
+    expect(h.timer().heldSets).toHaveLength(24);
+    expect(heldSetsReady(h.timer())).toBe(true);
+  });
+
+  test('2시간이면 전처럼 바로 기록한다', () => {
+    const h = reopen(2);
+    expect(h.records).toHaveLength(4);
+    expect(h.timer().heldSets).toBeUndefined();
+  });
+
+  test('기록하기 — 모은 세트를 그때의 시각으로 남기고 타이머는 이어진다', () => {
+    const h = reopen(13);
+    const held = h.timer().heldSets;
+    callback('resolveHeldSets', h.deps)('p', true);
+    expect(h.records.map(r => r.durationSec)).toEqual(Array(24).fill(1500));
+    expect(h.records.map(r => r.startedAt)).toEqual(held.map(w => w.startedAt));
+    expect(new Set(h.records.map(r => r.dedupeKey)).size).toBe(24);
+    expect(h.enqueue).toHaveBeenCalledTimes(24);
+    expect(h.enqueue.mock.calls.every(c => c[0].deferUntilTimerStops)).toBe(true);
+    expect(h.timer().heldSets).toBeUndefined();
+    expect(h.timer().status).toBe('running');
+    expect(h.deps.askingHeldRef.current).toBe(false);
+  });
+
+  test('기록 안 함 — 아무것도 남기지 않고 타이머를 끝낸다', () => {
+    const h = reopen(13);
+    callback('resolveHeldSets', h.deps)('p', false);
+    expect(h.records).toEqual([]);
+    expect(h.timersRef.current).toEqual([]);
+    expect(h.deps.cancelTimerNotif).toHaveBeenCalledWith('p');
+    expect(h.lounge.endWork).toHaveBeenCalledTimes(1);
+  });
+
+  const ask = (over = {}) => {
+    const h = reopen(13);
+    const bindings = { loading: false, askingHeldRef: { current: false }, isUnreadable: () => false,
+      timers: h.timersRef.current, heldSetsReady, formatDuration, Alert: { alert: jest.fn() },
+      resolveHeldSets: jest.fn(), ...over };
+    effectWith('heldSetsReady', bindings)();
+    return bindings;
+  };
+
+  test('알림은 세트 수와 시간을 말하고 두 버튼이 답을 넘긴다', () => {
+    const b = ask();
+    expect(b.Alert.alert).toHaveBeenCalledTimes(1);
+    const [, message, buttons, options] = b.Alert.alert.mock.calls[0];
+    expect(message).toContain('24세트(10시간)');
+    expect(options).toEqual({ cancelable: false });
+    buttons.forEach(button => button.onPress());
+    expect(b.resolveHeldSets.mock.calls).toEqual([['p', false], ['p', true]]);
+    effectWith('heldSetsReady', b)();
+    expect(b.Alert.alert).toHaveBeenCalledTimes(1); // 답하기 전에는 다시 묻지 않는다
+  });
+
+  test.each([['불러오는 중', { loading: true }], ['기록을 못 읽은 실행', { isUnreadable: () => true }]])(
+    '%s에는 묻지 않는다', (_, over) => {
+      expect(ask(over).Alert.alert).not.toHaveBeenCalled();
+    });
+
+  test('지난 페이즈를 따라잡는 중에는 묻지 않는다', () => {
+    const behind = { id: 'p', status: 'running', pomoPhase: 'work', pomoWorkMin: 25, pomoBreakMin: 5, pomoSet: 1,
+      resumedAt: now - 3600 * 1000, elapsedSecAtResume: 0, heldSets: [{ durationSec: 1500 }] };
+    expect(heldSetsReady(behind, now)).toBe(false);
+    expect(heldSetsReady({ ...behind, status: 'paused' }, now)).toBe(true);
+    expect(heldSetsReady({ ...behind, heldSets: undefined }, now)).toBe(false);
+  });
+
+  test('모아 둔 세트가 생기면 5초를 기다리지 않고 스냅샷에 남긴다', () => {
+    const save = jest.fn();
+    const bindings = { loading: false, timers: reopen(13).timersRef.current,
+      lastPendingSnapshotRef: { current: '[]' }, lastSnapshotSaveRef: { current: now },
+      saveTimerSnapshot: save, clearTimerSnapshot: jest.fn(), focusModeRef: { current: null } };
+    effectWith('lastPendingSnapshotRef', bindings)();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][0].timers[0].heldSets).toHaveLength(24);
+  });
+
+  test.each(['resetTimer', 'restartTimer'])('%s는 모아 둔 세트를 버린다', name => {
+    const h = reopen(13);
+    callback(name, { ...h.deps, seqResetFields: () => ({}), scheduleAllPhaseNotifs: jest.fn(),
+      scheduleTimerNotif: jest.fn(), scheduleCapNotif: jest.fn(), showToast: jest.fn() })('p');
+    expect(h.timer().heldSets).toBeUndefined();
   });
 });
