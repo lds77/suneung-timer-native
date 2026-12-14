@@ -5,6 +5,7 @@
 
 import { Platform } from 'react-native';
 import { pomoPhaseTargetSec } from '../utils/pomo';
+import { inStudyBreak } from '../utils/timerCore';
 
 // iOS 위젯 데이터 공유용 App Group (app.config.js APP_GROUP과 반드시 일치)
 const IOS_APP_GROUP = 'group.com.yeolgong.timer';
@@ -16,8 +17,7 @@ const IOS_APP_GROUP = 'group.com.yeolgong.timer';
 // 쉬는시간(뽀모/연속 break)·일시정지·랩은 앵커 없음 → 정적 표시.
 export function runningAnchorMs(t, totalSec) {
   if (!t || t.status !== 'running' || t.type === 'lap') return null;
-  if (t.type === 'pomodoro' && t.pomoPhase !== 'work') return null;
-  if (t.type === 'sequence' && t.seqPhase !== 'work') return null;
+  if (inStudyBreak(t)) return null;
   const resumedAt = t.resumedAt || t.startedAt;
   if (!resumedAt) return null;
   return resumedAt - (t.elapsedSecAtResume || 0) * 1000 - (totalSec || 0) * 1000;
@@ -28,7 +28,7 @@ export function runningAnchorMs(t, totalSec) {
 // 카운팅을 스스로 멈추게 한다 (타이머 종료 후에도 계속 올라가던 문제 방지).
 // 자유 타이머는 끝이 없어 null (계속 올라가는 게 맞음).
 export function runningEndMs(t) {
-  if (!t || t.status !== 'running') return null;
+  if (!t || t.status !== 'running' || inStudyBreak(t)) return null;
   const resumedAt = t.resumedAt || t.startedAt;
   if (!resumedAt) return null;
   let targetSec = 0;

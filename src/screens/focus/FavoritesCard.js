@@ -8,6 +8,7 @@ import { View, Text, TouchableOpacity, Modal, ScrollView, Alert, useWindowDimens
 import { Ionicons } from '@expo/vector-icons';
 import { createStyles } from './styles';
 import { getSchoolDefaultFavs, resolveIcon } from './helpers';
+import { seqStartFromFav } from '../../utils/seqFav';
 
 export default function FavoritesCard({ app, T, onStarted }) {
   const { width: winW } = useWindowDimensions();
@@ -32,14 +33,13 @@ export default function FavoritesCard({ app, T, onStarted }) {
   };
   const runCountupFav = (fav) => {
     if (!checkCanStart()) return;
-    app.addTimer({ type: 'free', label: fav.label, color: fav.color, totalSec: 0 });
+    app.addTimer({ type: 'free', label: fav.label, color: fav.color, subjectId: fav.subjectId || null, totalSec: 0 });
     onStarted?.();
   };
   const runFav = (fav) => {
     if (!checkCanStart()) return;
     if (fav.type === 'sequence' && fav.seqItems) {
-      const items = fav.seqItems.map(it => ({ label: it.label, color: it.color, totalSec: it.min * 60, type: 'countdown', isBreak: !!it.isBreak }));
-      app.startSequence({ items, breakSec: (fav.seqBreak ?? 5) * 60, seqName: fav.label, seqIcon: fav.icon, seqColor: fav.color });
+      app.startSequence({ ...seqStartFromFav(fav), seqName: fav.label, seqIcon: fav.icon, seqColor: fav.color });
     } else {
       app.addTimer({ type: fav.type, label: fav.label, color: fav.color, subjectId: fav.subjectId || null, totalSec: fav.totalSec || 0, pomoWorkMin: fav.pomoWorkMin || 25, pomoBreakMin: fav.pomoBreakMin || 5 });
     }
@@ -199,7 +199,7 @@ export default function FavoritesCard({ app, T, onStarted }) {
                 <Text style={[S.favSecLabel, { color: T.text, marginBottom: 0 }]}>내 과목</Text>
               </View>
               <View style={S.favMgrGrid}>{app.subjects.map(subj => { const ex = countupFavs.some(f => f.label === subj.name); return (
-                <TouchableOpacity key={subj.id} style={[S.favAddChip, { borderColor: ex ? T.border : subj.color + '60', backgroundColor: ex ? T.surface2 : subj.color + '08' }]} onPress={() => !ex && app.addCountupFav({ label: subj.name, icon: 'book-outline', color: subj.color })} disabled={ex}>
+                <TouchableOpacity key={subj.id} style={[S.favAddChip, { borderColor: ex ? T.border : subj.color + '60', backgroundColor: ex ? T.surface2 : subj.color + '08' }]} onPress={() => !ex && app.addCountupFav({ label: subj.name, icon: 'book-outline', color: subj.color, subjectId: subj.id })} disabled={ex}>
                   <Ionicons name="book-outline" size={13} color={ex ? T.sub : subj.color} />
                   <Text style={[S.favAddChipT, { color: ex ? T.sub : subj.color }]}>{subj.name}</Text>
                   {ex ? <Text style={{ fontSize: 12, color: T.sub }}>✓</Text> : <Text style={{ fontSize: 14, fontWeight: '800', color: subj.color }}>+</Text>}

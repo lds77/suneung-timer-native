@@ -254,6 +254,7 @@ describe('실행 중 타이머 (집중 중 표시)', () => {
     expect(activeRunningInfo({ status: 'paused', type: 'free', resumedAt: NOW }, NOW)).toBeNull();
     expect(activeRunningInfo({ status: 'running', type: 'lap', resumedAt: NOW }, NOW)).toBeNull();
     expect(activeRunningInfo({ status: 'running', type: 'pomodoro', pomoPhase: 'break', resumedAt: NOW }, NOW)).toBeNull();
+    expect(activeRunningInfo({ status: 'running', type: 'sequence', seqPhase: 'work', seqIndex: 0, seqItems: [{ isBreak: true }], totalSec: 600, resumedAt: NOW }, NOW)).toBeNull();
     // 24시간 초과 좀비 스냅샷 방어
     expect(activeRunningInfo({ status: 'running', type: 'free', resumedAt: NOW - 25 * 3600 * 1000 }, NOW)).toBeNull();
   });

@@ -21,6 +21,8 @@ import { getPlannerMessage } from '../constants/characters';
 import { Ionicons } from '@expo/vector-icons';
 import { createStyles } from './focus/styles';
 import { hexLuminance, getSchoolDefaultFavs, resolveIcon, CalendarIcon } from './focus/helpers';
+import { seqFavFields, seqStartFromFav } from '../utils/seqFav';
+import { inStudyBreak } from '../utils/timerCore';
 
 import LoungeSeats from '../components/LoungeSeats';
 import LoungeEntry from './focus/LoungeEntry';
@@ -104,8 +106,7 @@ export default function FocusScreen() {
   const runFav = (fav) => {
     if (!checkCanStart()) return;
     if (fav.type === 'sequence' && fav.seqItems) {
-      const items = fav.seqItems.map(it => ({ label: it.label, color: it.color, totalSec: it.min * 60, type: 'countdown', isBreak: !!it.isBreak }));
-      app.startSequence({ items, breakSec: (fav.seqBreak ?? 5) * 60, seqName: fav.label, seqIcon: fav.icon, seqColor: fav.color });
+      app.startSequence({ ...seqStartFromFav(fav), seqName: fav.label, seqIcon: fav.icon, seqColor: fav.color });
     } else {
       app.addTimer({ type: fav.type, label: fav.label, color: fav.color, subjectId: fav.subjectId || null, totalSec: fav.totalSec || 0, pomoWorkMin: fav.pomoWorkMin || 25, pomoBreakMin: fav.pomoBreakMin || 5 });
     }
@@ -283,7 +284,7 @@ export default function FocusScreen() {
       const completedSec = (t.seqItems || []).slice(0, completedCount)
         .filter(item => !item.isBreak)
         .reduce((sum, item) => sum + (item.totalSec || (item.min || 0) * 60), 0);
-      const currentWork = t.seqPhase === 'break' ? 0 : live;
+      const currentWork = inStudyBreak(t) ? 0 : live;
       return completedSec + currentWork;
     }
     return live;
@@ -305,14 +306,14 @@ export default function FocusScreen() {
       const seqName = t.seqName || '연속모드';
       if (favs.some(f => f.label === seqName)) { app.showToastCustom('이미 즐겨찾기에 있어요!', 'paengi'); return; }
       if (t.seqItems?.length) {
-        addToFav({ label: seqName, icon: t.seqIcon || 'clipboard-outline', type: 'sequence', color: t.seqColor || '#6C5CE7', totalSec: 0, seqItems: t.seqItems.map(it => ({ label: it.label, color: it.color, min: Math.round(it.totalSec / 60) })), seqBreak: t.seqBreakSec ? Math.round(t.seqBreakSec / 60) : 5 });
+        addToFav({ label: seqName, icon: t.seqIcon || 'clipboard-outline', type: 'sequence', color: t.seqColor || '#6C5CE7', totalSec: 0, ...seqFavFields(t) });
       } else { app.showToastCustom('저장할 수 없어요', 'paengi'); }
       return;
     }
     if (t.type === 'free' || t.type === 'lap') {
       const isFav = countupFavs.some(f => f.label === t.label);
       if (isFav) { app.showToastCustom('이미 즐겨찾기에 있어요!', 'paengi'); return; }
-      app.addCountupFav?.({ label: t.label, color: t.color });
+      app.addCountupFav?.({ label: t.label, color: t.color, subjectId: t.subjectId || null });
     } else {
       const isFav = favs.some(f => f.label === t.label && f.type === t.type);
       if (isFav) { app.showToastCustom('이미 즐겨찾기에 있어요!', 'paengi'); return; }
@@ -324,7 +325,7 @@ export default function FocusScreen() {
   // 몇 시간짜리 공부가 되돌릴 수 없이 사라진다. 기록 기준(불변식 7)을 넘긴 타이머만 한 번 확인.
   // 휴식 페이즈는 어차피 기록 대상이 아니므로(불변식 5) 묻지 않는다 (2026-08-04 자체 감사)
   const confirmReset = (t) => {
-    const inBreak = (t.type === 'pomodoro' && t.pomoPhase !== 'work') || (t.type === 'sequence' && t.seqPhase !== 'work');
+    const inBreak = inStudyBreak(t);
     const minRec = (t.planId || t.todoId) ? 30 : 300;
     if (t.status === 'completed' || inBreak || t.elapsedSec < minRec) { app.resetTimer(t.id); return; }
     Alert.alert('타이머 리셋',
@@ -345,7 +346,7 @@ export default function FocusScreen() {
         opts.push({ text: `"${seqLabel}" 세트 저장`, onPress: () => {
           if (favs.length >= 6) { app.showToastCustom('즐겨찾기가 가득 찼어요! 기존 항목을 삭제해주세요', 'paengi'); return; }
           if (t.seqItems?.length) {
-            addToFav({ label: seqLabel, icon: t.seqIcon || 'clipboard-outline', type: 'sequence', color: t.seqColor || '#6C5CE7', totalSec: 0, seqItems: t.seqItems.map(it => ({ label: it.label, color: it.color, min: Math.round(it.totalSec / 60) })), seqBreak: t.seqBreakSec ? Math.round(t.seqBreakSec / 60) : 5 });
+            addToFav({ label: seqLabel, icon: t.seqIcon || 'clipboard-outline', type: 'sequence', color: t.seqColor || '#6C5CE7', totalSec: 0, ...seqFavFields(t) });
           } else { app.showToastCustom('저장할 수 없어요', 'paengi'); }
         }});
       }
@@ -368,7 +369,7 @@ export default function FocusScreen() {
         } else {
           opts.push({ text: '즐겨찾기 추가', onPress: () => {
             if (favs.length >= 6) { app.showToastCustom('즐겨찾기가 가득 찼어요! 기존 항목을 삭제해주세요', 'paengi'); return; }
-            addToFav({ label: t.label, icon: t.type === 'pomodoro' ? 'nutrition-outline' : 'alarm-outline', type: t.type, color: t.color, totalSec: t.totalSec, pomoWorkMin: t.pomoWorkMin, pomoBreakMin: t.pomoBreakMin });
+            addToFav({ label: t.label, icon: t.type === 'pomodoro' ? 'nutrition-outline' : 'alarm-outline', type: t.type, color: t.color, totalSec: t.totalSec, pomoWorkMin: t.pomoWorkMin, pomoBreakMin: t.pomoBreakMin, subjectId: t.subjectId || null });
           }});
         }
       }

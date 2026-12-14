@@ -6,7 +6,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isTodayVisible, currentTodoDay, todoDayStartHourOf } from '../utils/todoUtils'; // 순수 함수 — 헤드리스 안전
 import { todoDayOf } from '../utils/format'; // 순수 함수
-import { COUNTUP_MAX_SEC } from '../utils/timerCore'; // 상수만 사용 (순수 모듈)
+import { COUNTUP_MAX_SEC, inStudyBreak } from '../utils/timerCore'; // 순수 모듈
 
 const K = {
   SETTINGS: '@yeolgong/settings',
@@ -22,8 +22,7 @@ const K = {
 // 쉬는시간(뽀모/연속 break)·일시정지·랩은 제외 (iOS runningAnchorMs와 동일 규칙).
 export const activeRunningInfo = (t, nowMs = Date.now()) => {
   if (!t || t.status !== 'running' || t.type === 'lap') return null;
-  if (t.type === 'pomodoro' && t.pomoPhase !== 'work') return null;
-  if (t.type === 'sequence' && t.seqPhase !== 'work') return null;
+  if (inStudyBreak(t)) return null;
   const resumedAt = t.resumedAt || t.startedAt;
   if (!resumedAt) return null;
   const sec = Math.round((nowMs - resumedAt) / 1000) + (t.elapsedSecAtResume || 0);

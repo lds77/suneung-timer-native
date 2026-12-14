@@ -9,6 +9,7 @@
 // 인터페이스는 expo-live-activity 시절과 동일: init/sync/end/setAway — useAppState 무수정
 
 import { Platform, AppState } from 'react-native';
+import { inStudyBreak } from './timerCore';
 import { getTheme } from '../constants/colors';
 import { formatDuration } from './format';
 import { pomoPhaseTargetSec } from './pomo';
@@ -55,7 +56,7 @@ export const buildSubtitle = (t) => {
     return t.pomoPhase === 'longbreak' ? '긴 휴식 시간' : '휴식 시간';
   }
   if (t.type === 'sequence') {
-    if (t.seqPhase === 'work') return `연속 집중 ${(t.seqIndex || 0) + 1}/${t.seqTotal}`;
+    if (!inStudyBreak(t)) return `연속 집중 ${(t.seqIndex || 0) + 1}/${t.seqTotal}`;
     return '쉬는 시간';
   }
   if (t.type === 'countdown') return `목표 ${formatDuration(t.totalSec)}`;

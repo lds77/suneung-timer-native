@@ -99,7 +99,7 @@ const STUDY_METHODS = {
     { id: 'sm2', icon: 'flask-outline', name: '40-10 법칙', color: '#00B894',
       desc: '집중 40분 + 완전 휴식 10분 리듬',
       source: 'DeskTime 생산성 연구를 학생용으로 조정',
-      items: [{ label: '집중', color: '#00B894', min: 40 }, { label: '완전 휴식', color: '#B2BEC3', min: 10 }], breakMin: 0 },
+      items: [{ label: '집중', color: '#00B894', min: 40 }, { label: '완전 휴식', color: '#B2BEC3', min: 10, isBreak: true }], breakMin: 0 },
     { id: 'sm3', icon: 'repeat-outline', name: '시험 루프', color: '#E17055',
       desc: '문제를 풀어보는 것 자체가 강력한 복습',
       source: '테스트 효과 · Roediger & Karpicke, 2006',
@@ -109,11 +109,11 @@ const STUDY_METHODS = {
     { id: 'sh1', icon: 'flash-outline', name: '52-17 법칙', color: '#E17055',
       desc: '생산성 상위 10%의 비밀',
       source: 'DeskTime · 550만 건 작업 데이터 분석',
-      items: [{ label: '집중', color: '#E17055', min: 52 }, { label: '완전 휴식', color: '#B2BEC3', min: 17 }], breakMin: 0 },
+      items: [{ label: '집중', color: '#E17055', min: 52 }, { label: '완전 휴식', color: '#B2BEC3', min: 17, isBreak: true }], breakMin: 0 },
     { id: 'sh2', icon: 'water-outline', name: '울트라디안 90', color: '#4A90D9',
       desc: '인간의 자연적 90분 각성-휴식 주기',
       source: '수면과학자 Nathaniel Kleitman',
-      items: [{ label: '깊은 집중', color: '#4A90D9', min: 90 }, { label: '완전 휴식', color: '#B2BEC3', min: 20 }], breakMin: 0 },
+      items: [{ label: '깊은 집중', color: '#4A90D9', min: 90 }, { label: '완전 휴식', color: '#B2BEC3', min: 20, isBreak: true }], breakMin: 0 },
     { id: 'sh3', icon: 'snow-outline', name: '하드 스타트', color: '#6C5CE7',
       desc: '어려운 것 먼저! 뇌가 백그라운드에서 풀어줌',
       source: 'Barbara Oakley · "A Mind for Numbers"',
@@ -295,7 +295,7 @@ export default function SubjectsScreen({ navigation }) {
   };
 
   const startMethod = (method) => {
-    const items = method.items.map(it => ({ label: it.label, color: it.color, totalSec: it.min * 60, type: 'countdown' }));
+    const items = method.items.map(it => ({ label: it.label, color: it.color, totalSec: it.min * 60, type: 'countdown', isBreak: !!it.isBreak }));
     const ok = app.startSequence({ items, breakSec: method.breakMin * 60, seqName: method.name, seqIcon: method.icon, seqColor: method.color });
     if (ok) navigation.navigate('Focus');
   };

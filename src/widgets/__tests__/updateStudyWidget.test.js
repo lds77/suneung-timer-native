@@ -59,4 +59,10 @@ describe('runningEndMs', () => {
     const t = { status: 'running', type: 'sequence', seqPhase: 'work', totalSec: 2400, resumedAt: NOW, elapsedSecAtResume: 600 };
     expect(runningEndMs(t)).toBe(NOW - 600_000 + 2_400_000);
   });
+
+  test('연속모드의 휴식 항목은 페이즈가 work여도 앵커도 종료 시각도 없다', () => {
+    const t = { status: 'running', type: 'sequence', seqPhase: 'work', seqIndex: 0, seqItems: [{ isBreak: true }], totalSec: 600, resumedAt: NOW, elapsedSecAtResume: 0 };
+    expect(runningAnchorMs(t, 3600)).toBeNull();
+    expect(runningEndMs(t)).toBeNull();
+  });
 });

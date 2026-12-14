@@ -218,7 +218,7 @@ export const buildPhaseNotifSpecs = (timer, nowMs = Date.now()) => {
         if (idx >= timer.seqTotal) break;
         const ni = timer.seqItems[idx];
         const niSec = ni.totalSec || ((ni.min || 0) * 60);
-        specs.push({ absMs, title: `▶ ${ni.label} 시작!`, body: '다음 과목 시작! 집중!' });
+        specs.push({ absMs, title: `▶ ${ni.label} 시작!`, body: ni.isBreak ? '잠깐 쉬어요' : '다음 과목 시작! 집중!' });
         phase = 'work';
         absMs += niSec * 1000;
       }
