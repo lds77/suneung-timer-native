@@ -18,6 +18,7 @@ import { isTodayVisible, applyReorder, applyDailyTodoReset, sweepOrphanExamTodos
 import { makeNoteFromTodo } from '../utils/reviewNotes';
 import { deleteFiles as deleteAttachmentFiles } from '../utils/attachments';
 import { shouldNudgeBackup } from '../utils/backupNudge';
+import { validateManualEntry, buildManualSession, isManualSession, MANUAL_LABEL } from '../utils/manualSession';
 import { updateAllWidgets } from '../widgets/updateStudyWidget';
 import { pomoPhaseTargetSec } from '../utils/pomo';
 import { initLiveActivity, syncLiveActivity, setLiveActivityAway } from '../utils/liveActivity';
@@ -468,6 +469,9 @@ export function AppProvider({ children }) {
   const sessionsRef = useRef([]);
   weeklyScheduleRef.current = weeklySchedule;
   sessionsRef.current = sessions;
+  // 직접 입력이 과목 이름을 레코드에 남길 때 최신 목록을 보려고 (addManualSession)
+  const subjectsRef = useRef([]);
+  subjectsRef.current = subjects;
 
   const applyFocusBrightness = useCallback(async () => {
     if (settingsRef.current.focusDimBrightness === false) return;
@@ -2983,6 +2987,33 @@ export function AppProvider({ children }) {
     }
   }, []);
 
+  // 공부 시간 직접 입력 (타이머 없이 공부한 시간, 통계 탭 날짜 상세에서 넣는다 — utils/manualSession.js)
+  // 검사는 여기서 다시 한다(화면이 넘긴 값을 믿지 않음). 성공하면 { ok:true, id }.
+  // 합계·과목 시간·목표·잔디에는 들어가고, 밀도 평균·라운지 시간·울트라 스트릭에는 안 들어간다.
+  // 연속 공부(streak)는 오늘 날짜로 넣을 때만 갱신한다 — updateStreak가 '오늘 공부함'으로 처리하기 때문.
+  const addManualSession = useCallback(({ date, start, end, subjectId = null }) => {
+    const v = validateManualEntry({ date, start, end, sessions: sessionsRef.current, now: Date.now() });
+    if (!v.ok) return v;
+    const subj = subjectId ? subjectsRef.current?.find(x => x.id === subjectId) : null;
+    const rec = buildManualSession({
+      ...v, subjectId: subj ? subj.id : null, label: subj ? subj.name : MANUAL_LABEL,
+      schoolLevel: settingsRef.current?.schoolLevel || 'high',
+    });
+    sessionsRef.current = [...sessionsRef.current, rec]; // 같은 이벤트에서 연달아 넣어도 겹침 검사가 보게
+    setSessions(prev => [...prev, rec]);
+    if (rec.subjectId) setSubjects(prev => prev.map(x => x.id === rec.subjectId ? { ...x, totalElapsedSec: (x.totalElapsedSec || 0) + rec.durationSec } : x));
+    if (rec.date === getToday()) updateStreak();
+    return { ok: true, id: rec.id };
+  }, []);
+
+  // 직접 입력 기록만 지울 수 있다 (타이머 기록은 결과 창의 기존 경로 그대로)
+  const deleteManualSession = useCallback((sessionId) => {
+    const target = sessionsRef.current.find(x => x.id === sessionId);
+    if (!isManualSession(target)) return false;
+    deleteSessions([sessionId]);
+    return true;
+  }, [deleteSessions]);
+
   // 세션 공부시간 수정 (결과 모달의 '시간 수정'). 잊은 타이머 등 잘못 기록된 세션을 실제 시간으로 정정.
   // subject 누적시간을 차액만큼 조정. 나머지 통계는 sessions 파생이라 자동 반영.
   // ※밀도(focusDensity)/tier는 유지 — 시간만 정정하는 것이지 집중 행동을 바꾸는 게 아니므로.
@@ -3368,7 +3399,7 @@ export function AppProvider({ children }) {
     <AppContext.Provider value={{
       loading, settings, updateSettings,
       subjects, addSubject, removeSubject, updateSubject, editSubject, reorderSubjects,
-      sessions, todaySessions, todayTotalSec, runningTodaySec, recordSession, updateSessionMemo, updateSessionSelfRating, deleteSessions, updateSessionDuration,
+      sessions, todaySessions, todayTotalSec, runningTodaySec, recordSession, updateSessionMemo, updateSessionSelfRating, deleteSessions, updateSessionDuration, addManualSession, deleteManualSession,
       ddays, addDDay, removeDDay, updateDDay, setPrimaryDDay,
       todos, addTodo, toggleTodo, toggleSubtask, removeTodo, removeTodosByScope, toggleTodoRepeat, updateTodo, reorderTodos, todoLog, todoMissed,
       getTodayTodos, getTodosBySubject, getTodoCompletionRate, getExamTodos, mood,

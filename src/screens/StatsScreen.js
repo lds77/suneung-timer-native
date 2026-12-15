@@ -12,6 +12,7 @@ import { CHARACTERS } from '../constants/characters';
 import { getTier, TIERS } from '../constants/presets';
 import { formatDuration, formatShort, formatDDay, getToday, getWeekStartStr } from '../utils/format';
 import RunningTimersBar from '../components/RunningTimersBar';
+import TimeField from '../components/TimeField';
 import { calcAverageDensity, getDensityBreakdown, pureStudySec } from '../utils/density';
 import CharacterAvatar from '../components/CharacterAvatar';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,7 +26,8 @@ import {
   analyzeTimeZones, buildMonthCalendarCells, buildHourlyDetail, aggregateSubjectTotals,
   calcWeekPlanRate, formatHM, formatDetailDate, todoRecordDates,
 } from './stats/helpers';
-import { DayDetailContent, SubjectRatioCard } from './stats/components/DayDetail';
+import { DayDetailContent, SubjectRatioCard, ManualBadge } from './stats/components/DayDetail';
+import { isManualSession, manualSecOf } from '../utils/manualSession';
 import GoalRing from './stats/components/GoalRing';
 import SubjectDonut from './stats/components/SubjectDonut';
 import {
@@ -92,6 +94,8 @@ export default function StatsScreen() {
 
   // 메모 수정 모달
   const [editMemo, setEditMemo] = useState(null); // { sessionId, memo }
+  // 공부 시간 직접 입력 폼 { date, subjectId, start, end, error } — 열려 있는 동안 날짜 상세 모달은 잠깐 숨긴다(메모 편집과 같은 방식)
+  const [manualForm, setManualForm] = useState(null);
   const [editMemoText, setEditMemoText] = useState('');
   const [isEditingMemo, setIsEditingMemo] = useState(false);
   useEffect(() => {
@@ -307,6 +311,34 @@ export default function StatsScreen() {
     return { date: dayDetailDate, sessions: sess, totalSec, avgDensity, tier, subjects };
   }, [dayDetailDate, app.sessions, app.subjects]);
 
+  // ─── 공부 시간 직접 입력 (utils/manualSession.js) ───
+  // 기본 시각: 오늘이면 지금으로부터 1시간 전~지금(분 단위), 지난 날이면 저녁 7~8시.
+  const openManualForm = useCallback((date) => {
+    const two = n => String(n).padStart(2, '0');
+    let start = '19:00', end = '20:00';
+    if (date === getToday()) {
+      const now = new Date();
+      const endMin = now.getHours() * 60 + now.getMinutes();
+      const startMin = Math.max(0, endMin - 60);
+      start = `${two(Math.floor(startMin / 60))}:${two(startMin % 60)}`;
+      end = `${two(Math.floor(endMin / 60))}:${two(endMin % 60)}`;
+    }
+    setManualForm({ date, subjectId: null, start, end, error: null });
+  }, []);
+  const saveManualForm = () => {
+    if (!manualForm) return;
+    const r = app.addManualSession({ date: manualForm.date, start: manualForm.start, end: manualForm.end, subjectId: manualForm.subjectId });
+    if (!r || !r.ok) { setManualForm(f => f && { ...f, error: r?.reason || '넣지 못했어요' }); return; }
+    setManualForm(null);
+    app.showToastCustom?.('공부 시간을 넣었어요 · 「직접 입력」으로 표시돼요', 'toru');
+  };
+  const confirmDeleteManual = useCallback((sess) => {
+    Alert.alert('직접 입력한 기록을 지울까요?', `${formatShort(sess.durationSec || 0)} 기록이 합계에서 빠져요.`, [
+      { text: '취소', style: 'cancel' },
+      { text: '지우기', style: 'destructive', onPress: () => app.deleteManualSession(sess.id) },
+    ]);
+  }, [app.deleteManualSession]);
+
   // ─── 잔디 요약: 최장 연속 (stats/helpers.calcLongestStreak) ───
   const longestStreak = useMemo(() => calcLongestStreak(heatmap365), [heatmap365]);
 
@@ -354,17 +386,18 @@ export default function StatsScreen() {
     filtered.forEach(s => {
       const { id, name, color } = getSessionSubject(s, app.subjects);
       if (id.startsWith('lbl_') || id === '_none') return; // 기타 제외
-      if (!map[id]) map[id] = { id, name, color, sec: 0, sessions: 0, densitySum: 0, lastDate: '' };
+      if (!map[id]) map[id] = { id, name, color, sec: 0, sessions: 0, densitySum: 0, densityN: 0, lastDate: '' };
       map[id].sec += (s.durationSec || 0);
       map[id].sessions += 1;
-      map[id].densitySum += (s.focusDensity || 0);
+      // 직접 입력은 점수가 없어 밀도 평균에서 뺀다
+      if (!isManualSession(s)) { map[id].densitySum += (s.focusDensity || 0); map[id].densityN += 1; }
       if (!map[id].lastDate || s.date > map[id].lastDate) map[id].lastDate = s.date;
     });
     const total = Object.values(map).reduce((a, b) => a + b.sec, 0);
     return Object.values(map).map(m => ({
       ...m,
       pct: total > 0 ? Math.round((m.sec / total) * 100) : 0,
-      avgDensity: m.sessions > 0 ? Math.round(m.densitySum / m.sessions) : 0,
+      avgDensity: m.densityN > 0 ? Math.round(m.densitySum / m.densityN) : 0,
     })).sort((a, b) => b.sec - a.sec);
   }, [app.sessions, app.subjects, subjPeriod, today]);
 
@@ -429,7 +462,7 @@ export default function StatsScreen() {
             <Text style={{ fontSize: 16, color: T.sub }}>✕</Text>
           </TouchableOpacity>
         </View>
-        <DayDetailContent dayDetail={dayDetail} subjects={app.subjects} todoLog={app.todoLog} todoMissed={app.todoMissed} T={T} S={S} />
+        <DayDetailContent dayDetail={dayDetail} subjects={app.subjects} todoLog={app.todoLog} todoMissed={app.todoMissed} T={T} S={S} onAddManual={openManualForm} onDeleteManual={confirmDeleteManual} />
       </>
     );
   };
@@ -589,10 +622,10 @@ export default function StatsScreen() {
     );
   };
 
-  const renderTodaySessionList = () => todaySessions.filter(s => (s.durationSec || 0) >= 300).length > 0 && (
+  const renderTodaySessionList = () => todaySessions.filter(s => (s.durationSec || 0) >= 300 || isManualSession(s)).length > 0 && (
     <View style={[S.card, { backgroundColor: T.card, borderColor: T.border }]}>
-      <Text style={[S.secLabel, { color: T.sub }]}>세션 기록 ({todaySessions.filter(s => (s.durationSec || 0) >= 300).length}회)</Text>
-      {todaySessions.filter(s => (s.durationSec || 0) >= 300).slice().sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0)).map(sess => {
+      <Text style={[S.secLabel, { color: T.sub }]}>세션 기록 ({todaySessions.filter(s => (s.durationSec || 0) >= 300 || isManualSession(s)).length}회)</Text>
+      {todaySessions.filter(s => (s.durationSec || 0) >= 300 || isManualSession(s)).slice().sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0)).map(sess => {
         const subj = app.subjects.find(s => s.id === sess.subjectId);
         const startH = sess.startedAt ? formatHM(sess.startedAt) : '';
         const endH = sess.startedAt ? formatHM(sess.startedAt + (sess.durationSec || 0) * 1000) : '';
@@ -611,9 +644,10 @@ export default function StatsScreen() {
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={{ fontSize: 14, color: T.accent, fontWeight: '600' }}>{formatShort(sess.durationSec)}</Text>
+              {isManualSession(sess) ? <ManualBadge T={T} /> : (
               <View style={[S.tierSmallBadge, { backgroundColor: tier.color + '25' }]}>
                 <Text style={{ fontSize: 13, color: tier.color, fontWeight: '700' }}>{tier.label} {sess.focusDensity || 0}점</Text>
-              </View>
+              </View>)}
               {sess.verified && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
                   <Ionicons name="trophy" size={11} color="#F5A623" />
@@ -1350,7 +1384,10 @@ export default function StatsScreen() {
       avgDensity: todayAvgDensity, sessions: todaySessions.length,
       topSubject: daySubjects[0]?.name || '', streak: app.settings.streak,
     });
-    try { await Share.share({ message: text }); } catch (e) {}
+    // 직접 입력이 있으면 글로 공유할 때도 밝힌다 (어디서 보이든 「직접 입력」 표시)
+    const manualSec = manualSecOf(todaySessions);
+    const shareText = manualSec > 0 ? `${text}\n(타이머 없이 직접 입력한 ${formatShort(manualSec)} 포함)` : text;
+    try { await Share.share({ message: shareText }); } catch (e) {}
   };
 
   const handleShareMonthReport = async () => {
@@ -2001,7 +2038,8 @@ export default function StatsScreen() {
                           const startPct = (d.getHours() * 3600 + d.getMinutes() * 60) / 86400 * 100;
                           const durPct = Math.min(100 - startPct, (s.durationSec || 0) / 86400 * 100);
                           const sesSubj = getSessionSubject(s, app.subjects);
-                          return <View key={s.id} style={{ position: 'absolute', left: `${startPct}%`, width: `${Math.max(0.8, durPct)}%`, height: '100%', backgroundColor: sesSubj.color, borderRadius: 3 }} />;
+                          // 직접 입력은 흐리게 — 아래 「직접 입력 N 포함」 문구와 짝
+                          return <View key={s.id} style={{ position: 'absolute', left: `${startPct}%`, width: `${Math.max(0.8, durPct)}%`, height: '100%', backgroundColor: sesSubj.color, borderRadius: 3, opacity: isManualSession(s) ? 0.35 : 1 }} />;
                         })}
                       </View>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -2009,6 +2047,9 @@ export default function StatsScreen() {
                           <Text key={l} style={{ fontSize: 9, color: T.sub }}>{l}</Text>
                         ))}
                       </View>
+                      {manualSecOf(todaySessions) > 0 && (
+                        <Text style={{ fontSize: 10, color: T.sub, marginTop: 4 }}>흐린 칸은 직접 입력 · 직접 입력 {formatShort(manualSecOf(todaySessions))} 포함</Text>
+                      )}
                     </View>
                   );
                 })()}
@@ -2337,8 +2378,67 @@ export default function StatsScreen() {
         </View>
       </Modal>
 
+      {/* ── 공부 시간 직접 입력 폼 ── */}
+      <Modal visible={!!manualForm} transparent animationType="slide" onRequestClose={() => setManualForm(null)}>
+        <KeyboardAvoidingView style={S.moBottom} behavior="padding">
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setManualForm(null)} />
+          {manualForm && (
+            <View style={[S.dayDetailSheet, { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <Text style={[S.modalTitle, { color: T.text, fontSize: 17, textAlign: 'left', marginBottom: 0 }]}>공부 시간 직접 넣기</Text>
+                <TouchableOpacity onPress={() => setManualForm(null)} style={{ padding: 10 }} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                  <Text style={{ fontSize: 18, color: T.sub }}>✕</Text>
+                </TouchableOpacity>
+              </View>
+              <ScrollView style={{ maxHeight: winH * 0.8 - 110 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 20 }}>
+                <Text style={{ fontSize: 13, color: T.sub, marginBottom: 12 }}>
+                  {formatDetailDate(manualForm.date)} · 타이머 없이 공부한 시간을 넣어요. 「직접 입력」으로 표시돼요.
+                </Text>
+                <Text style={[S.secLabel, { color: T.sub }]}>과목</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
+                  {[{ id: null, name: '과목 없음', color: T.sub }, ...app.subjects].map(sub => {
+                    const on = manualForm.subjectId === sub.id;
+                    return (
+                      <TouchableOpacity key={sub.id || '_none'} onPress={() => setManualForm(f => ({ ...f, subjectId: sub.id, error: null }))}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1.5, borderColor: on ? sub.color : T.border, backgroundColor: on ? sub.color + '20' : T.card, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6 }}>
+                        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: sub.color }} />
+                        <Text style={{ fontSize: 13, color: T.text, fontWeight: on ? '800' : '500' }}>{sub.name}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+                <View style={{ flexDirection: 'row', gap: 12, marginBottom: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <TimeField label="시작" value={manualForm.start} T={T} onChange={v => setManualForm(f => ({ ...f, start: v, error: null }))} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <TimeField label="끝" value={manualForm.end} T={T} allowEndOfDay onChange={v => setManualForm(f => ({ ...f, end: v, error: null }))} />
+                  </View>
+                </View>
+                {manualForm.error && (
+                  <Text style={{ fontSize: 13, color: '#E74C3C', fontWeight: '700', marginBottom: 8 }}>{manualForm.error}</Text>
+                )}
+                <Text style={{ fontSize: 11, color: T.sub, marginBottom: 14 }}>
+                  한 번에 1분부터 5시간까지 넣을 수 있어요. 이미 있는 기록과 겹치는 시간이나 아직 오지 않은 시각은 넣을 수 없어요.
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TouchableOpacity onPress={() => setManualForm(null)}
+                    style={{ flex: 1, alignItems: 'center', paddingVertical: 13, borderRadius: 12, borderWidth: 1, borderColor: T.border }}>
+                    <Text style={{ fontSize: 15, color: T.sub, fontWeight: '700' }}>취소</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={saveManualForm}
+                    style={{ flex: 2, alignItems: 'center', paddingVertical: 13, borderRadius: 12, backgroundColor: T.accent }}>
+                    <Text style={{ fontSize: 15, color: '#FFFFFF', fontWeight: '800' }}>넣기</Text>
+                  </TouchableOpacity>
+                </View>
+              </ScrollView>
+            </View>
+          )}
+        </KeyboardAvoidingView>
+      </Modal>
+
       {/* ── 날짜 상세 모달 (폰/세로모드만) ── */}
-      <Modal visible={!!dayDetailDate && !editMemo && !isLandscape} transparent animationType="slide" onRequestClose={() => setDayDetailDate(null)}>
+      <Modal visible={!!dayDetailDate && !editMemo && !manualForm && !isLandscape} transparent animationType="slide" onRequestClose={() => setDayDetailDate(null)}>
         <View style={S.moBottom}>
           <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setDayDetailDate(null)} />
           <View style={[S.dayDetailSheet, { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
@@ -2351,7 +2451,7 @@ export default function StatsScreen() {
             </View>
             <ScrollView style={{ maxHeight: winH * 0.88 - 110 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 20 }}>
               {/* 본문은 가로모드 인라인과 공용 (stats/components/DayDetail.js) */}
-              <DayDetailContent dayDetail={dayDetail} subjects={app.subjects} todoLog={app.todoLog} todoMissed={app.todoMissed} T={T} S={S} />
+              <DayDetailContent dayDetail={dayDetail} subjects={app.subjects} todoLog={app.todoLog} todoMissed={app.todoMissed} T={T} S={S} onAddManual={openManualForm} onDeleteManual={confirmDeleteManual} />
             </ScrollView>
           </View>
         </View>
@@ -2466,9 +2566,10 @@ export default function StatsScreen() {
                             </View>
                             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                               <Text style={{ fontSize: 14, color: T.accent, fontWeight: '600' }}>{formatShort(sess.durationSec)}</Text>
+                              {isManualSession(sess) ? <ManualBadge T={T} /> : (
                               <View style={[S.tierSmallBadge, { backgroundColor: tier.color + '25' }]}>
                                 <Text style={{ fontSize: 13, color: tier.color, fontWeight: '700' }}>{tier.label} {sess.focusDensity || 0}점</Text>
-                              </View>
+                              </View>)}
                               {sess.verified && (
                               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
                                 <Ionicons name="trophy" size={11} color="#F5A623" />
@@ -2557,9 +2658,10 @@ export default function StatsScreen() {
                           style={[S.sessCard, { borderLeftColor: subjDetailData.color }]}>
                           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 3 }}>
                             <Text style={{ fontSize: 14, fontWeight: '700', color: T.text }}>{sess.date}</Text>
+                            {isManualSession(sess) ? <ManualBadge T={T} /> : (
                             <View style={[S.tierSmallBadge, { backgroundColor: tier.color + '20' }]}>
                               <Text style={{ fontSize: 13, color: tier.color, fontWeight: '700' }}>{tier.label} {sess.focusDensity || 0}점</Text>
-                            </View>
+                            </View>)}
                           </View>
                           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                             <Text style={{ fontSize: 14, color: T.sub }}>{startH ? `${startH} 시작` : ''}</Text>
@@ -2717,6 +2819,7 @@ export default function StatsScreen() {
                 { label: '선언 보너스', max: 15, val: bd.declarationBonus, color: '#9B59B6' },
                 { label: '자가평가 보너스', max: 3, val: bd.selfBonus, color: '#E84393' },
               ];
+              const manual = isManualSession(sess); // 타이머 없이 넣은 기록 — 점수·모드 대신 「직접 입력」만 보여 준다
               const timerTypeLabel = { countdown: '카운트다운', free: '자유 모드', pomodoro: '뽀모도로' }[sess.timerType] || '자유 모드';
               const focusModeIcon = sess.focusMode === 'screen_on' ? 'flame-outline' : 'book-outline';
               const focusModeLabel = sess.focusMode === 'screen_on' ? '집중모드' : '일반모드';
@@ -2744,6 +2847,12 @@ export default function StatsScreen() {
                         </Text>
                       )}
                     </View>
+                    {manual ? (
+                      <View style={{ alignItems: 'center', gap: 4 }}>
+                        <ManualBadge T={T} />
+                        <Text style={{ fontSize: 12, color: T.sub }}>타이머 없이 넣은 기록</Text>
+                      </View>
+                    ) : (
                     <View style={{ alignItems: 'center', gap: 4 }}>
                       <View style={{ backgroundColor: tier.color + '20', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 6 }}>
                         <Text style={{ fontSize: 20, fontWeight: '900', color: tier.color }}>{tier.label}</Text>
@@ -2762,9 +2871,17 @@ export default function StatsScreen() {
                         </View>
                       )}
                     </View>
+                    )}
                   </View>
 
                   {/* 세션 정보 태그들 */}
+                  {manual ? (
+                    <View style={{ backgroundColor: T.surface2, borderRadius: 10, padding: 10, marginBottom: 14 }}>
+                      <Text style={{ fontSize: 12, color: T.sub, lineHeight: 18 }}>
+                        직접 입력한 공부 시간이에요. 하루·과목 합계와 목표에는 들어가고, 집중밀도와 열공라운지 시간에는 들어가지 않아요. 지우려면 통계에서 그 날짜를 눌러 날짜 상세에서 지울 수 있어요.
+                      </Text>
+                    </View>
+                  ) : (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
                     <View style={{ backgroundColor: T.surface2, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                       <Ionicons name="timer-outline" size={12} color={T.sub} />
@@ -2793,8 +2910,10 @@ export default function StatsScreen() {
                       </View>
                     )}
                   </View>
+                  )}
 
-                  {/* 밀도 점수 내역 */}
+                  {/* 밀도 점수 내역 (직접 입력은 점수가 없어 그리지 않는다) */}
+                  {!manual && (
                   <View style={{ backgroundColor: T.card, borderRadius: 14, borderWidth: 1, borderColor: T.border, padding: 14, marginBottom: 12 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 10 }}>
                       <Ionicons name="analytics-outline" size={13} color={T.text} />
@@ -2818,6 +2937,7 @@ export default function StatsScreen() {
                       <Text style={{ fontSize: 13, fontWeight: '900', color: tier.color }}>{bd.total}점</Text>
                     </View>
                   </View>
+                  )}
 
                   {/* 메모 */}
                   <View style={{ backgroundColor: T.card, borderRadius: 14, borderWidth: 1, borderColor: T.border, padding: 14 }}>
@@ -2938,9 +3058,10 @@ export default function StatsScreen() {
                         <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: sesSubj.color }} />
                         <Text style={{ fontSize: 13, color: T.text, flex: 1 }} numberOfLines={1}>{sesSubj.name}</Text>
                         <Text style={{ fontSize: 12, color: T.sub }}>{formatShort(s.durationSec || 0)}</Text>
+                        {isManualSession(s) ? <ManualBadge T={T} small /> : (
                         <View style={{ backgroundColor: sesTier.color + '20', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 }}>
                           <Text style={{ fontSize: 12, fontWeight: '800', color: sesTier.color }}>{sesTier.label} {s.focusDensity || 0}</Text>
-                        </View>
+                        </View>)}
                       </View>
                     );
                   })

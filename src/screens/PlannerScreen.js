@@ -15,6 +15,7 @@ import { getTheme } from '../constants/colors';
 import { FIXED_TYPES } from '../constants/presets';
 import { generateId, formatDDay, calcDDay, getToday, toDateStr, formatShort, getWeekStartStr } from '../utils/format';
 import { nextSuneung } from '../utils/suneungDate';
+import { isManualSession, MANUAL_LABEL } from '../utils/manualSession';
 import { useApp } from '../hooks/useAppState';
 import RunningTimersBar from '../components/RunningTimersBar';
 import TimeField from '../components/TimeField';
@@ -1662,6 +1663,13 @@ export default function PlannerScreen({ navigation, route }) {
                       <Text style={{ fontSize: 12, fontWeight: '600', color: T.text }} numberOfLines={1}>
                         {subj?.name || sessLabel || '과목 없음'}
                       </Text>
+                      {/* 타이머 없이 넣은 기록 표시 (utils/manualSession.js) */}
+                      {isManualSession(sess) && (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, borderWidth: 1, borderColor: T.sub + '60', borderRadius: 5, paddingHorizontal: 4 }}>
+                          <Ionicons name="create-outline" size={10} color={T.sub} />
+                          <Text style={{ fontSize: 10, color: T.sub, fontWeight: '700' }}>{MANUAL_LABEL}</Text>
+                        </View>
+                      )}
                       <Text style={{ fontSize: 11, color: T.sub, marginLeft: 'auto' }}>
                         {Math.round((sess.durationSec || 0) / 60)}분
                       </Text>

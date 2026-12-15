@@ -189,6 +189,8 @@ export function calcPersonalBests(sessions) {
 
   let longestSess = null;
   list.forEach(s => {
+    // 최장 세션은 타이머로 잰 기록만 — 직접 입력은 합계에는 들어가지만 '세션 기록'으로 겨루지 않는다
+    if (s && s.manual === true) return;
     if ((s.durationSec || 0) > (longestSess?.durationSec || 0)) longestSess = s;
   });
 

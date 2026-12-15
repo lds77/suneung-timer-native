@@ -482,8 +482,9 @@ export const sortMembers = (rows) => [...rows].sort((a, b) => {
 });
 
 // 오늘 공부 합계(초) — 세션 date 기준 (불변식 4: date는 시작일 귀속)
+// 직접 입력(manual) 기록은 라운지 시간에 넣지 않는다 — 남들과 보는 숫자는 타이머로 잰 시간만 (2026-12-15)
 export const todayStudySec = (sessions, today) =>
-  (sessions || []).reduce((sum, s) => sum + (s.date === today ? (s.durationSec || 0) : 0), 0);
+  (sessions || []).reduce((sum, s) => sum + (s && s.date === today && s.manual !== true ? (s.durationSec || 0) : 0), 0);
 
 // ── 다같이 집중 세션 (B) ──
 // 방에서 한 명이 시작하면 모두가 같은 카운트다운을 본다 (벽시계 startedAt 기준 — 서버 틱 없음).
