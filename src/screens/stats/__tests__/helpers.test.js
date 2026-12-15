@@ -317,3 +317,22 @@ describe('todoRecordDates — 공부 안 한 날도 할 일 기록이 있으면 
     expect(todoRecordDates([null, {}, { date: '' }], 'x').size).toBe(0);
   });
 });
+
+describe('analyzeTimeZones — 직접 입력 기록', () => {
+  const at = (h) => new Date(2026, 11, 14, h, 0).getTime();
+  it('직접 입력만 있는 시간대는 시간은 세되 등급을 붙이지 않는다', () => {
+    const zones = analyzeTimeZones([{ startedAt: at(9), durationSec: 3600, manual: true, focusDensity: null }]);
+    const z = zones.find(x => x.count > 0);
+    expect(z.totalSec).toBe(3600);
+    expect(z.tier).toBeNull();
+  });
+  it('타이머 기록이 섞이면 그 점수로 등급을 낸다', () => {
+    const zones = analyzeTimeZones([
+      { startedAt: at(9), durationSec: 3600, manual: true, focusDensity: null },
+      { startedAt: at(9), durationSec: 1800, focusDensity: 90 },
+    ]);
+    const z = zones.find(x => x.count > 0);
+    expect(z.avgDensity).toBe(90);
+    expect(z.tier).not.toBeNull();
+  });
+});

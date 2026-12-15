@@ -92,7 +92,9 @@ export function analyzeTimeZones(sessions) {
     const zoneSess = withStart.filter(s => zone.hours.includes(new Date(s.startedAt).getHours()));
     const totalSec = zoneSess.reduce((s, x) => s + (x.durationSec || 0), 0);
     const avgDensity = calcAverageDensity(zoneSess);
-    const tier = zoneSess.length > 0 ? getTier(avgDensity) : null;
+    // 직접 입력(manual)은 점수가 없다 — 그것만 있는 시간대에 C 등급을 붙이지 않는다 (2026-12-15 자체 감사)
+    const scored = zoneSess.some(s => s.manual !== true);
+    const tier = scored ? getTier(avgDensity) : null;
     return { ...zone, totalSec, avgDensity, tier, count: zoneSess.length, sessions: zoneSess };
   });
 }

@@ -237,14 +237,14 @@ export default function StatsScreen() {
     const weekDates = new Set(weekData.map(d => d.date));
     return analyzeTimeZones(app.sessions.filter(s => weekDates.has(s.date)));
   }, [weekData, app.sessions]);
-  const bestZone = [...timeZoneAnalysis].filter(z => z.count > 0).sort((a, b) => b.avgDensity - a.avgDensity)[0];
+  const bestZone = [...timeZoneAnalysis].filter(z => z.count > 0 && z.tier).sort((a, b) => b.avgDensity - a.avgDensity)[0];
 
   // ─── 시간대별 집중력 분석 (월간 탭 — 선택된 월) ─────────────────
   const monthTimeZoneAnalysis = useMemo(() => {
     const monthPrefix = viewMonthStr.replace('.', '-');
     return analyzeTimeZones(app.sessions.filter(s => s.date?.startsWith(monthPrefix)));
   }, [app.sessions, viewMonthStr]);
-  const monthBestZone = [...monthTimeZoneAnalysis].filter(z => z.count > 0).sort((a, b) => b.avgDensity - a.avgDensity)[0];
+  const monthBestZone = [...monthTimeZoneAnalysis].filter(z => z.count > 0 && z.tier).sort((a, b) => b.avgDensity - a.avgDensity)[0];
 
   // ─── 취약 과목 분석 ────────────────────────────────────────────
 
