@@ -760,11 +760,15 @@ export default function FocusScreen() {
 
         {/* 사전·검색 잠깐(기능 이름 잠깐 쉬기) 활성화 중 */}
         {app.ultraFocus?.pauseAllowed && (
-          <View style={[S.ultraStatus, { backgroundColor: '#FFB74D12', borderColor: '#FFB74D40' }]}>
+          <View style={[S.ultraStatus, { backgroundColor: '#FFB74D12', borderColor: '#FFB74D40', flexDirection: 'column', alignItems: 'flex-start' }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
               <Ionicons name="pause" size={12} color="#FFB74D" />
               <Text style={{ fontSize: 12, fontWeight: '700', color: '#FFB74D' }}>사전·검색 잠깐 중 · 60초 안에 빠르게 다녀와~</Text>
             </View>
+            {/* 아이폰 앱 차단은 이 60초에도 풀리지 않는다 — 사전 앱을 차단해 뒀으면 못 연다는 걸 미리 알린다 */}
+            {Platform.OS === 'ios' && app.settings.appBlockEnabled && (
+              <Text style={{ fontSize: 11, color: T.sub, marginTop: 3 }}>차단해 둔 앱은 이 60초에도 열리지 않아요</Text>
+            )}
           </View>
         )}
 
