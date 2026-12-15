@@ -86,38 +86,30 @@ React.createElement = function (type, props, ...children) {
 };
 
 
-// ── 온보딩 (5단계) ──
+// ── 온보딩 (4단계) ──
 function OnboardingScreen() {
   const app = useApp();
-  // 5단계다 — 0=캐릭터, 1=테마, 2=학교급, 3=D-Day, 4=과목. 과목 단계의 '시작하기!'가
-  // 곧바로 handleFinish()를 부른다(진행 점도 5개). 예전 주석엔 '5=15초체험'이 남아 있었는데
+  // 4단계다 — 0=캐릭터, 1=학교급, 2=D-Day, 3=과목. 과목 단계의 '시작하기!'가
+  // 곧바로 handleFinish()를 부른다(진행 점도 4개). 테마 색 단계는 2026-12-15에 뺐다(설정 > 테마에 그대로 있음). 예전 주석엔 '5=15초체험'이 남아 있었는데
   // 그런 단계는 없다 — 홍보 영상 대본을 그 주석대로 썼다가 잡았다(2026-08-09)
   const [step, setStep] = useState(0);
   // 마지막 장 알림 안내는 실제 권한 상태를 읽어 보여준다 (2026-12-15 — 전에는 거절해도 「알림 설정 완료!」)
   // 'undetermined'(아직 안 물음) | 'granted' | 'denied' | null(읽는 중·실패)
   const [notifStatus, setNotifStatus] = useState(null);
   useEffect(() => {
-    if (step !== 4) return;
+    if (step !== 3) return;
     Notifications.getPermissionsAsync()
       .then(p => setNotifStatus(p?.granted ? 'granted' : (p?.status === 'undetermined' ? 'undetermined' : 'denied')))
       .catch(() => setNotifStatus(null));
   }, [step]);
   const [selected, setSelected] = useState('toru');
-  const [selectedAccent, setSelectedAccent] = useState('pink');
+  // 테마 색 단계는 뺐다(2026-12-15, 5장→4장) — 새 사용자는 기본 로즈핑크로 시작하고 설정 > 테마에서 바꾼다
+  const selectedAccent = 'pink';
   const [selectedSchool, setSelectedSchool] = useState('high');
   const [selectedElemGrade, setSelectedElemGrade] = useState('upper');
   const [selectedGoalMin, setSelectedGoalMin] = useState(360);
-  const T = getTheme(false, selectedAccent, 'medium'); // 선택한 테마 실시간 반영
+  const T = getTheme(false, selectedAccent, 'medium'); // 온보딩은 기본 테마 색으로 보인다
 
-  // ── 테마 옵션
-  const ACCENT_OPTIONS = [
-    { id: 'pink',   label: '로즈핑크', color: '#FF6B9D' },
-    { id: 'purple', label: '퍼플',     color: '#6C5CE7' },
-    { id: 'blue',   label: '블루',     color: '#4A90D9' },
-    { id: 'mint',   label: '민트',     color: '#00B894' },
-    { id: 'navy',   label: '네이비',   color: '#2C5F9E' },
-    { id: 'coral',  label: '코랄',     color: '#E07050' },
-  ];
 
   // ── 학교급 옵션
   const SCHOOL_OPTIONS = [
@@ -239,9 +231,9 @@ function OnboardingScreen() {
   return (
     <SafeAreaView style={[styles.onboarding, { backgroundColor: T.bg }]}>
       <StatusBar barStyle="dark-content" />
-      {/* 진행 표시 (5단계) */}
+      {/* 진행 표시 (4단계) */}
       <View style={styles.obProgress}>
-        {[0,1,2,3,4].map(i => (
+        {[0,1,2,3].map(i => (
           <View key={i} style={[styles.obDot, { backgroundColor: i <= step ? T.accent : T.border }]} />
         ))}
       </View>
@@ -275,39 +267,8 @@ function OnboardingScreen() {
         </View>
       )}
 
-      {/* ═══ Step 1: 테마 색상 ═══ */}
+      {/* ═══ Step 1: 학교급 ═══ */}
       {step === 1 && (
-        <View style={styles.obStep}>
-          <Ionicons name="color-palette-outline" size={36} color={T.accent} />
-          <Text style={[styles.obTitle, { color: T.text }]}>테마 색상을 골라줘!</Text>
-          <Text style={[styles.obSub, { color: T.sub }]}>앱 전체 색상이 바뀌어요</Text>
-          <View style={styles.accentGrid}>
-            {ACCENT_OPTIONS.map(opt => {
-              const active = selectedAccent === opt.id;
-              return (
-                <TouchableOpacity key={opt.id}
-                  style={[styles.accentCard, { backgroundColor: active ? opt.color + '20' : T.card, borderColor: active ? opt.color : T.border, borderWidth: active ? 2.5 : 1 }]}
-                  onPress={() => setSelectedAccent(opt.id)}>
-                  <View style={[styles.accentDot, { backgroundColor: opt.color }]} />
-                  <Text style={[styles.accentLabel, { color: active ? opt.color : T.text }]}>{opt.label}</Text>
-                  {active && <Text style={{ fontSize: 11, color: opt.color }}>✓</Text>}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-          <View style={styles.obBtnRow}>
-            <TouchableOpacity style={[styles.obBtnSec, { borderColor: T.border }]} onPress={() => setStep(0)}>
-              <Text style={{ color: T.sub, fontWeight: '700', fontSize: 14 }}>← 이전</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.obBtn, { backgroundColor: T.accent, flex: 1 }]} onPress={() => setStep(2)}>
-              <Text style={styles.obBtnT}>다음 →</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
-
-      {/* ═══ Step 2: 학교급 ═══ */}
-      {step === 2 && (
         <View style={styles.obStep}>
           <Ionicons name="school-outline" size={36} color={T.accent} />
           <Text style={[styles.obTitle, { color: T.text }]}>나는 어떤 학생이야?</Text>
@@ -326,10 +287,10 @@ function OnboardingScreen() {
             })}
           </View>
           <View style={styles.obBtnRow}>
-            <TouchableOpacity style={[styles.obBtnSec, { borderColor: T.border }]} onPress={() => setStep(1)}>
+            <TouchableOpacity style={[styles.obBtnSec, { borderColor: T.border }]} onPress={() => setStep(0)}>
               <Text style={{ color: T.sub, fontWeight: '700', fontSize: 14 }}>← 이전</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.obBtn, { backgroundColor: T.accent, flex: 1 }]} onPress={() => setStep(3)}>
+            <TouchableOpacity style={[styles.obBtn, { backgroundColor: T.accent, flex: 1 }]} onPress={() => setStep(2)}>
               <Text style={styles.obBtnT}>다음 →</Text>
             </TouchableOpacity>
           </View>
@@ -342,8 +303,8 @@ function OnboardingScreen() {
         </View>
       )}
 
-      {/* ═══ Step 3: D-Day ═══ */}
-      {step === 3 && (
+      {/* ═══ Step 2: D-Day ═══ */}
+      {step === 2 && (
         <View style={styles.obStep}>
           <Ionicons name="calendar-outline" size={36} color={T.accent} />
           <Text style={[styles.obTitle, { color: T.text }]}>시험 D-Day를 설정해!</Text>
@@ -418,12 +379,12 @@ function OnboardingScreen() {
             </View>
           )}
           <View style={styles.obBtnRow}>
-            <TouchableOpacity style={[styles.obBtnSec, { borderColor: T.border }]} onPress={() => setStep(2)}>
+            <TouchableOpacity style={[styles.obBtnSec, { borderColor: T.border }]} onPress={() => setStep(1)}>
               <Text style={{ color: T.sub, fontWeight: '700', fontSize: 14 }}>← 이전</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.obBtn, { backgroundColor: T.accent, flex: 1 }]} onPress={() => {
               if (ddSelectedDates.size > 0 && ddLabel.trim()) addDDay();
-              setStep(4);
+              setStep(3);
             }}>
               <Text style={styles.obBtnT}>{app.ddays.length > 0 || (ddSelectedDates.size > 0 && ddLabel.trim()) ? '다음 →' : '건너뛰기 →'}</Text>
             </TouchableOpacity>
@@ -431,8 +392,8 @@ function OnboardingScreen() {
         </View>
       )}
 
-      {/* ═══ Step 4: 과목 ═══ */}
-      {step === 4 && (
+      {/* ═══ Step 3: 과목 ═══ */}
+      {step === 3 && (
         <View style={styles.obStep}>
           <Ionicons name="library-outline" size={36} color={T.accent} />
           <Text style={[styles.obTitle, { color: T.text }]}>이 과목으로 시작할게!</Text>
@@ -482,7 +443,7 @@ function OnboardingScreen() {
             )}
           </View>
           <View style={styles.obBtnRow}>
-            <TouchableOpacity style={[styles.obBtnSec, { borderColor: T.border }]} onPress={() => setStep(3)}>
+            <TouchableOpacity style={[styles.obBtnSec, { borderColor: T.border }]} onPress={() => setStep(2)}>
               <Text style={{ color: T.sub, fontWeight: '700', fontSize: 14 }}>← 이전</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.obBtn, { backgroundColor: T.accent, flex: 1 }]} onPress={handleFinish}>
