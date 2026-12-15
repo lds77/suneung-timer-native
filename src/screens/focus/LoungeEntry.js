@@ -34,7 +34,10 @@ export default function LoungeEntry({ app, T }) {
       <Text style={{ color: T.accent }}>{busy ? '확인 중…' : '같이 앉기'}</Text>
       {/* 숨기기 — 되돌리기는 설정 > 공부 모드 '집중 탭에 열공라운지 카드 보이기' */}
       {!busy && !setup && <Pressable accessibilityRole="button" accessibilityLabel="열공라운지 카드 숨기기" hitSlop={10}
-        onPress={() => { app.updateSettings({ loungeEntryHidden: true }); app.showToastCustom('라운지 카드를 숨겼어요. 설정 > 공부 모드에서 다시 켤 수 있어요'); }}
+        onPress={() => Alert.alert('라운지 카드를 숨길까요?', '집중 탭에서 「열공라운지 · 같이 앉기」 카드가 사라져요.', [
+          { text: '취소', style: 'cancel' },
+          { text: '숨기기', onPress: () => { app.updateSettings({ loungeEntryHidden: true }); app.showToastCustom('라운지 카드를 숨겼어요. 설정 > 공부 모드에서 다시 켤 수 있어요'); } },
+        ])}
         style={{ paddingLeft: 6, paddingVertical: 8 }}>
         <Ionicons name="close" size={16} color={T.sub} />
       </Pressable>}
