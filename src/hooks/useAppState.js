@@ -19,6 +19,7 @@ import { makeNoteFromTodo } from '../utils/reviewNotes';
 import { deleteFiles as deleteAttachmentFiles } from '../utils/attachments';
 import { shouldNudgeBackup } from '../utils/backupNudge';
 import { validateManualEntry, buildManualSession, isManualSession, MANUAL_LABEL } from '../utils/manualSession';
+import { shouldAskNotifPermission, turnsOnNotifSetting } from '../utils/notifAsk';
 import { updateAllWidgets } from '../widgets/updateStudyWidget';
 import { pomoPhaseTargetSec } from '../utils/pomo';
 import { initLiveActivity, syncLiveActivity, setLiveActivityAway } from '../utils/liveActivity';
@@ -583,13 +584,14 @@ export function AppProvider({ children }) {
   // 아직 한 번도 묻지 않은 상태('undetermined')일 때만 한 줄 설명 → OS 허용 창 → 그다음 시작.
   // 이미 허용·거부한 사람(예전 버전에서 앱을 켤 때 이미 답한 기존 사용자 포함)은 묻지 않고 바로 시작한다.
   // 시작(알림 예약)을 답이 나온 뒤로 미루는 이유: 허용 전에 예약하면 그 타이머의 끝 알림이 안 올 수 있다.
+  // 설정의 알림 토글을 켤 때도 같은 규칙으로 묻는다(updateNotifSettings). 판단은 utils/notifAsk.js
   const notifAskedRef = useRef(false);
-  const askNotifThen = useCallback((action) => {
+  const askNotifThen = useCallback((action, body = '타이머가 끝나거나 딴짓할 때 알려줄게') => {
     if (notifAskedRef.current) { action(); return; }
     Notifications.getPermissionsAsync().then((perm) => {
-      if (notifAskedRef.current || perm?.status !== 'undetermined') { notifAskedRef.current = true; action(); return; }
+      if (!shouldAskNotifPermission(perm?.status, notifAskedRef.current)) { notifAskedRef.current = true; action(); return; }
       notifAskedRef.current = true;
-      Alert.alert('알림을 켜 둘까?', '타이머가 끝나거나 딴짓할 때 알려줄게', [{
+      Alert.alert('알림을 켜 둘까?', body, [{
         text: '알겠어',
         onPress: () => {
           Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: false, allowSound: true } })
@@ -3222,6 +3224,13 @@ export function AppProvider({ children }) {
   [todos]);
   const updateSettings = useCallback((u) => setSettings(prev => ({ ...prev, ...u })), []);
 
+  // 설정 화면 알림 토글 전용 — 켤 때만 권한을 먼저 묻고(아직 안 물은 사람만), 답이 나온 뒤 저장한다.
+  // 저장을 답 뒤로 미루는 이유는 타이머와 같다: 허용 전에 예약하면 그 알림이 안 올 수 있다.
+  const updateNotifSettings = useCallback((patch) => {
+    if (!turnsOnNotifSetting(patch)) { updateSettings(patch); return; }
+    askNotifThen(() => updateSettings(patch), '리마인더와 리포트를 알림으로 보내 줄게');
+  }, [askNotifThen, updateSettings]);
+
   // 알림 설정 변경 감지
   useEffect(() => {
     if (loading) return;
@@ -3408,6 +3417,7 @@ export function AppProvider({ children }) {
       startSequence, cancelSequence,
       completedResultData, setCompletedResultData,
       pendingModeAction, requestModeSelect, resolveModeSelect, cancelModeSelect,
+      updateNotifSettings,
       showExactAlarmModal, dismissExactAlarmModal: () => setShowExactAlarmModal(false),
       pendingReportTab, clearPendingReportTab: () => setPendingReportTab(null),
       pendingStudyRoomCode, setPendingStudyRoomCode,

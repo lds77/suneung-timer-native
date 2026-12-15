@@ -760,7 +760,7 @@ export default function SettingsScreen() {
             right={
               <Switch
                 value={app.settings.notifEnabled}
-                onValueChange={(v) => app.updateSettings({ notifEnabled: v })}
+                onValueChange={(v) => app.updateNotifSettings({ notifEnabled: v })}
                 trackColor={{ true: T.accent }}
                 thumbColor="white"
               />
@@ -798,7 +798,7 @@ export default function SettingsScreen() {
                 right={
                   <Switch
                     value={app.settings.dailyReminderEnabled}
-                    onValueChange={(v) => app.updateSettings({ dailyReminderEnabled: v })}
+                    onValueChange={(v) => app.updateNotifSettings({ dailyReminderEnabled: v })}
                     trackColor={{ true: T.accent }}
                     thumbColor="white"
                   />
@@ -851,7 +851,7 @@ export default function SettingsScreen() {
                 right={
                   <Switch
                     value={app.settings.weeklyReportEnabled}
-                    onValueChange={(v) => app.updateSettings({ weeklyReportEnabled: v })}
+                    onValueChange={(v) => app.updateNotifSettings({ weeklyReportEnabled: v })}
                     trackColor={{ true: T.accent }}
                     thumbColor="white"
                   />
@@ -864,7 +864,7 @@ export default function SettingsScreen() {
                 right={
                   <Switch
                     value={app.settings.monthlyReportEnabled}
-                    onValueChange={(v) => app.updateSettings({ monthlyReportEnabled: v })}
+                    onValueChange={(v) => app.updateNotifSettings({ monthlyReportEnabled: v })}
                     trackColor={{ true: T.accent }}
                     thumbColor="white"
                   />
