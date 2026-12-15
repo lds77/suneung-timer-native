@@ -32,6 +32,12 @@ export default function LoungeEntry({ app, T }) {
       <Ionicons name="book-outline" size={18} color={T.accent} />
       <Text style={{ flex: 1, color: T.text, fontWeight: '600' }}>열공라운지</Text>
       <Text style={{ color: T.accent }}>{busy ? '확인 중…' : '같이 앉기'}</Text>
+      {/* 숨기기 — 되돌리기는 설정 > 공부 모드 '집중 탭에 열공라운지 카드 보이기' */}
+      {!busy && !setup && <Pressable accessibilityRole="button" accessibilityLabel="열공라운지 카드 숨기기" hitSlop={10}
+        onPress={() => { app.updateSettings({ loungeEntryHidden: true }); app.showToastCustom('라운지 카드를 숨겼어요. 설정 > 공부 모드에서 다시 켤 수 있어요'); }}
+        style={{ paddingLeft: 6, paddingVertical: 8 }}>
+        <Ionicons name="close" size={16} color={T.sub} />
+      </Pressable>}
     </Pressable>
     {setup && <View style={{ gap: 8, paddingBottom: 8 }}>
       <Text style={{ color: T.sub }}>옆자리에는 닉네임과 캐릭터, 공부 상태·시간이 보여요.</Text>

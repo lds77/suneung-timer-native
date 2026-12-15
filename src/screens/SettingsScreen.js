@@ -25,6 +25,7 @@ import { exportBackupData, importBackupData, isUnreadable } from '../utils/stora
 import { getToday } from '../utils/format';
 import { TODO_DAY_START_HOURS, DEFAULT_TODO_DAY_START_HOUR, todoDayStartHourOf, todoDayStartLabel } from '../utils/todoUtils';
 import { backupRowSub } from '../utils/backupNudge';
+import { isStudyRoomAvailable } from '../utils/studyRoom';
 import { buildDefaultSchedule, hasScheduleTemplate, hasScheduleContent, describeScheduleLoss } from '../utils/scheduleTemplate';
 import { usageStats, cleanupOrphans, formatBytes } from '../utils/attachments';
 import { backupFileName, buildArchive, openArchive, restoreFiles, finishRestore, filesToRestore, isZipFile } from '../utils/backupArchive';
@@ -708,6 +709,22 @@ export default function SettingsScreen() {
               />
             )}
           />
+          {/* 집중탭 라운지 카드의 X로 숨긴 것을 되돌리는 곳 (loungeEntryHidden) */}
+          {isStudyRoomAvailable() && (
+            <Row
+              T={T}
+              label="집중 탭에 열공라운지 카드 보이기"
+              sub="끄면 「열공라운지 · 같이 앉기」 카드가 사라져요. 통계 탭 스터디룸 배너로는 계속 들어갈 수 있어요"
+              right={(
+                <Switch
+                  value={!app.settings.loungeEntryHidden}
+                  onValueChange={(v) => app.updateSettings({ loungeEntryHidden: !v })}
+                  trackColor={{ true: T.accent }}
+                  thumbColor="white"
+                />
+              )}
+            />
+          )}
           {(app.settings.ultraStreak > 0 || app.settings.ultraStreakBest > 0) && (
             <View style={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FF6B6B10', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#FF6B6B30' }}>

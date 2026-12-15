@@ -409,7 +409,8 @@ export default function FocusScreen() {
         publicRoom={publicRoom} arrival={publicRoom ? app.loungeSeats.arrival : 0} groupFocus={!publicRoom && app.roomFocusActive}
         color={T.accent} muted={T.text} fontScale={fs} onPress={onRoomPress} />;
     }
-    if (isStudyRoomAvailable() && !app.myStudyRoom && (!app.settings.studyRoomEnabled || app.myStudyRoom === null)) {
+    if (isStudyRoomAvailable() && !app.myStudyRoom && (!app.settings.studyRoomEnabled || app.myStudyRoom === null)
+      && !app.settings.loungeEntryHidden) { // 숨긴 사람은 통계탭 스터디룸 배너로만 들어간다
       return <LoungeEntry app={app} T={T} />;
     }
     return null;

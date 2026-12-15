@@ -140,6 +140,9 @@ const DEFAULT_SETTINGS = {
   // ★설정에 두는 이유★: 계획 카드 접기(planCardCollapsed)처럼 로컬 state로 두면 앱을 껐다 켤
   // 때마다 다시 펼쳐진다. 접어둔 사람은 계속 접혀 있길 원하므로 기기에 남긴다. 기본은 펼침(기존 동작)
   todoTemplatesCollapsed: false,
+  // 집중탭 '열공라운지 · 같이 앉기' 카드 숨기기 (2026-12-12 App Store 리뷰: 「열공라운지 숨기는 기능… 가끔 떠서 불편해요」).
+  // 카드의 X로 켜고, 설정탭 '공부 모드'의 토글로 되돌린다. 방에 앉아 있을 때의 좌석 표시(LoungeSeats)는 상관없다
+  loungeEntryHidden: false,
   // 공부 리마인더
   dailyReminderEnabled: false, // 매일 공부 리마인더 (기본 OFF — 공부 안 했을 때 잔소리성, 필요시 켜기)
   dailyReminderHour: 20,       // 리마인더 시각 (시)
