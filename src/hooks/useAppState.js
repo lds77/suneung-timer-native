@@ -349,8 +349,11 @@ export function AppProvider({ children }) {
       showToast('start');
     };
     // 모드 미선택이면 3지 선택 팝업 (requestModeSelect와 같은 규칙 — 세션당 1회)
-    if (!focusModeRef.current) setPendingModeAction(() => startAction);
-    else startAction();
+    // 알림 권한을 아직 안 물었으면 그보다 먼저 묻는다 (askNotifThen, 2026-12-15)
+    askNotifThen(() => {
+      if (!focusModeRef.current) setPendingModeAction(() => startAction);
+      else startAction();
+    });
     return true;
   }, []);
 
@@ -572,6 +575,27 @@ export function AppProvider({ children }) {
   // 이유: 온보딩에 강도 선택 단계가 없어 기본값 normal에 머무른 사용자는 팝업을 볼 일이 없었고,
   // 결과적으로 3가지 모드(와 밀도 보너스 +5/+10/+15)의 존재 자체를 모른 채 쓰고 있었다.
   // 세션이 이미 시작된 뒤(focusMode 있음)에는 묻지 않으므로 '타이머마다'가 아니라 '세션마다'다.
+  // 알림 권한은 첫 타이머를 시작할 때 묻는다 (2026-12-15).
+  // 아직 한 번도 묻지 않은 상태('undetermined')일 때만 한 줄 설명 → OS 허용 창 → 그다음 시작.
+  // 이미 허용·거부한 사람(예전 버전에서 앱을 켤 때 이미 답한 기존 사용자 포함)은 묻지 않고 바로 시작한다.
+  // 시작(알림 예약)을 답이 나온 뒤로 미루는 이유: 허용 전에 예약하면 그 타이머의 끝 알림이 안 올 수 있다.
+  const notifAskedRef = useRef(false);
+  const askNotifThen = useCallback((action) => {
+    if (notifAskedRef.current) { action(); return; }
+    Notifications.getPermissionsAsync().then((perm) => {
+      if (notifAskedRef.current || perm?.status !== 'undetermined') { notifAskedRef.current = true; action(); return; }
+      notifAskedRef.current = true;
+      Alert.alert('알림을 켜 둘까?', '타이머가 끝나거나 딴짓할 때 알려줄게', [{
+        text: '알겠어',
+        onPress: () => {
+          Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: false, allowSound: true } })
+            .catch(() => {})
+            .then(() => action());
+        },
+      }], { cancelable: false });
+    }).catch(() => { notifAskedRef.current = true; action(); });
+  }, []);
+
   const requestModeSelect = useCallback((action) => {
     if (focusModeRef.current) { action(); return; }
     setPendingModeAction(() => action);
@@ -2029,8 +2053,11 @@ export function AppProvider({ children }) {
     };
 
     // 모드 미선택이면 3지 선택 팝업 (requestModeSelect와 같은 규칙 — 세션당 1회)
-    if (!focusModeRef.current) setPendingModeAction(() => doStart);
-    else doStart();
+    // 알림 권한을 아직 안 물었으면 그보다 먼저 묻는다 (askNotifThen, 2026-12-15)
+    askNotifThen(() => {
+      if (!focusModeRef.current) setPendingModeAction(() => doStart);
+      else doStart();
+    });
     return null;
   }, []);
 
@@ -2246,9 +2273,8 @@ export function AppProvider({ children }) {
       // (2026-11-24) 「알림 미허용 = 재설치」로 보고 정확 알람 안내를 다시 띄우던 분기를 걷어냈다.
       // 알림을 거부한 사람은 켤 때마다 미허용이라, 「나중에 하기」를 눌러도 안내가 계속 되살아났다.
       // Android 13+는 USE_EXACT_ALARM(app.config.js)이 자동 허용이라 재설치 뒤 다시 안내할 필요가 작다.
-      await Notifications.requestPermissionsAsync({
-        ios: { allowAlert: true, allowBadge: false, allowSound: true },
-      });
+      // (2026-12-15) 알림 권한은 여기서 묻지 않는다 — 첫 타이머를 시작할 때 askNotifThen이 한 줄 설명과 함께 묻는다.
+      // 켜자마자 설명 없이 OS 창이 떠서 거절하는 학생이 많았고, 거절해도 온보딩은 「알림 설정 완료」라고 했다(사용자 관점 점검).
       await lounge.hydrate();
       let [s, subj, sess, dd, td, cuf, fv, tl, rn] = await Promise.all([loadSettings(), loadSubjects(), loadSessions(), loadDDays(), loadTodos(), loadCountupFavs(), loadFavs(), loadTodoLog(), loadReviewNotes()]);
       // 형태 방어: 손상된 저장값(비배열 등)이 있으면 그 키만 무시 — .filter/.map 크래시로 앱이 먹통되는 것 방지

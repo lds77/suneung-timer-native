@@ -22,7 +22,8 @@ import { CHARACTERS, CHARACTER_LIST } from './src/constants/characters';
 import { SCHOOL_DEFAULT_SUBJECTS } from './src/constants/presets';
 import { buildDefaultSchedule, hasScheduleTemplate } from './src/utils/scheduleTemplate';
 import { normalizeRoomCode, isValidRoomCode } from './src/utils/studyRoomCore';
-import { openExactAlarmSettings } from './src/utils/permissions';
+import { openExactAlarmSettings, openAppNotifSettings } from './src/utils/permissions';
+import * as Notifications from 'expo-notifications';
 import { getToday } from './src/utils/format';
 import { FONT_MAP, FONT_FAMILY_MAP } from './src/constants/fonts';
 import CharacterAvatar from './src/components/CharacterAvatar';
@@ -92,6 +93,15 @@ function OnboardingScreen() {
   // 곧바로 handleFinish()를 부른다(진행 점도 5개). 예전 주석엔 '5=15초체험'이 남아 있었는데
   // 그런 단계는 없다 — 홍보 영상 대본을 그 주석대로 썼다가 잡았다(2026-08-09)
   const [step, setStep] = useState(0);
+  // 마지막 장 알림 안내는 실제 권한 상태를 읽어 보여준다 (2026-12-15 — 전에는 거절해도 「알림 설정 완료!」)
+  // 'undetermined'(아직 안 물음) | 'granted' | 'denied' | null(읽는 중·실패)
+  const [notifStatus, setNotifStatus] = useState(null);
+  useEffect(() => {
+    if (step !== 4) return;
+    Notifications.getPermissionsAsync()
+      .then(p => setNotifStatus(p?.granted ? 'granted' : (p?.status === 'undetermined' ? 'undetermined' : 'denied')))
+      .catch(() => setNotifStatus(null));
+  }, [step]);
   const [selected, setSelected] = useState('toru');
   const [selectedAccent, setSelectedAccent] = useState('pink');
   const [selectedSchool, setSelectedSchool] = useState('high');
@@ -450,11 +460,26 @@ function OnboardingScreen() {
           <View style={{ marginHorizontal: 4, marginBottom: 14, padding: 14, borderRadius: 14, backgroundColor: T.accent + '12', borderWidth: 1, borderColor: T.accent + '30' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 }}>
               <Ionicons name="notifications-outline" size={14} color={T.accent} />
-              <Text style={{ fontSize: 13, fontWeight: '800', color: T.accent }}>알림 설정 완료!</Text>
+              <Text style={{ fontSize: 13, fontWeight: '800', color: T.accent }}>
+                {notifStatus === 'granted' ? '알림이 켜져 있어요' : notifStatus === 'denied' ? '알림이 꺼져 있어요' : '알림 안내'}
+              </Text>
             </View>
             <Text style={{ fontSize: 12, color: T.sub, lineHeight: 18 }}>
-              타이머 완료 알림이 자동으로 켜져 있어요.{'\n'}알림이 오지 않으면 설정 탭 {'>'} 사용 가이드를 확인해주세요.
+              {notifStatus === 'granted'
+                ? '타이머가 끝나거나 딴짓할 때 알려줄게요.'
+                : notifStatus === 'denied'
+                  ? (Platform.OS === 'android'
+                    ? '타이머가 끝나도 알림이 오지 않아요. 아래 버튼이나 휴대폰 설정 > 애플리케이션 > 열공메이트 > 알림에서 켤 수 있어요.'
+                    : '타이머가 끝나도 알림이 오지 않아요. 아래 버튼이나 아이폰 설정 > 열공메이트 > 알림에서 켤 수 있어요.')
+                  : '타이머를 처음 시작할 때 알림을 켤지 물어볼게요. 타이머가 끝나거나 딴짓할 때 알려줘요.'}
             </Text>
+            {notifStatus === 'denied' && (
+              <TouchableOpacity
+                onPress={() => (Platform.OS === 'android' ? openAppNotifSettings() : Linking.openSettings())}
+                style={{ alignSelf: 'flex-start', marginTop: 8, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: T.accent }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: T.accent }}>알림 설정 열기</Text>
+              </TouchableOpacity>
+            )}
           </View>
           <View style={styles.obBtnRow}>
             <TouchableOpacity style={[styles.obBtnSec, { borderColor: T.border }]} onPress={() => setStep(3)}>
