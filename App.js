@@ -690,13 +690,13 @@ function LockOverlay() {
             color="#F9C46C" muted="#D6D8DA" fontScale={fs} />
         )}
 
-        {/* 잠깐 쉬기 */}
+        {/* 잠깐 쉬기 — 버튼 문구는 "사전·검색 잠깐" (기능 이름은 그대로 잠깐 쉬기) */}
         {!app.ultraFocus?.pauseAllowed && app.settings.ultraFocusLevel !== 'exam' && (
           <TouchableOpacity onPress={() => { allowPauseRef.current?.(); setScreenLockedRef.current?.(false); }}
             style={{ paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20, borderWidth: 1, borderColor: '#FFB74D60', marginBottom: 20 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Ionicons name="pause" size={isTabletLock ? 18 : 14} color="#FFB74D" />
-              <Text style={{ fontSize: subFontSize, fontWeight: '700', color: '#FFB74D' }}>잠깐 쉬기 (60초)</Text>
+              <Text style={{ fontSize: subFontSize, fontWeight: '700', color: '#FFB74D' }}>사전·검색 잠깐 (60초)</Text>
             </View>
           </TouchableOpacity>
         )}
