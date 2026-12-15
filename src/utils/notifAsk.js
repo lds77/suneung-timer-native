@@ -16,3 +16,32 @@ export function turnsOnNotifSetting(patch) {
 export function shouldAskNotifPermission(status, alreadyAsked) {
   return !alreadyAsked && status === 'undetermined';
 }
+
+// 「묻고 나서 하기」 진행 상태를 한 곳에서 관리한다 (2026-12-15, 두 번 누름 틈 수정)
+// 예전 구현은 「이미 물었다」 표시를 권한 상태를 읽은 뒤에야 세웠다. 그래서 시작을 빠르게 두 번 누르면
+// 둘째 호출이 첫째의 질문 창이 뜨기 전에 들어와, 창이 떠 있는 동안 둘째 시작이 먼저 실행됐다
+// (허용 전에 끝 알림을 예약하게 되고, 첫째 시작도 답 뒤에 다시 실행된다).
+// 이제는 묻는 중(상태 확인 포함)에 들어온 호출은 버린다 — 같은 버튼을 두 번 누른 것으로 본다.
+// getStatus: () => Promise<'undetermined'|'granted'|'denied'|...>
+// ask: (body) => Promise — 설명 창 → OS 허용 창까지 끝나면 풀린다
+export function createNotifAsker({ getStatus, ask }) {
+  let state = 'idle'; // 'idle' | 'asking' | 'done'
+  const finish = (action) => { state = 'done'; action(); };
+  return {
+    // 반환값: 이번 호출을 받아들였으면 true, 묻는 중이라 버렸으면 false
+    askThen(action, body) {
+      if (state === 'done') { action(); return true; }
+      if (state === 'asking') return false;
+      state = 'asking';
+      Promise.resolve()
+        .then(() => getStatus())
+        .then((status) => {
+          if (!shouldAskNotifPermission(status, false)) { finish(action); return; }
+          return Promise.resolve(ask(body)).catch(() => {}).then(() => finish(action));
+        })
+        .catch(() => finish(action));
+      return true;
+    },
+    getState() { return state; },
+  };
+}

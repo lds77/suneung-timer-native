@@ -19,7 +19,7 @@ import { makeNoteFromTodo } from '../utils/reviewNotes';
 import { deleteFiles as deleteAttachmentFiles } from '../utils/attachments';
 import { shouldNudgeBackup } from '../utils/backupNudge';
 import { validateManualEntry, buildManualSession, isManualSession, MANUAL_LABEL } from '../utils/manualSession';
-import { shouldAskNotifPermission, turnsOnNotifSetting } from '../utils/notifAsk';
+import { createNotifAsker, turnsOnNotifSetting } from '../utils/notifAsk';
 import { updateAllWidgets } from '../widgets/updateStudyWidget';
 import { pomoPhaseTargetSec } from '../utils/pomo';
 import { initLiveActivity, syncLiveActivity, setLiveActivityAway } from '../utils/liveActivity';
@@ -585,21 +585,25 @@ export function AppProvider({ children }) {
   // 이미 허용·거부한 사람(예전 버전에서 앱을 켤 때 이미 답한 기존 사용자 포함)은 묻지 않고 바로 시작한다.
   // 시작(알림 예약)을 답이 나온 뒤로 미루는 이유: 허용 전에 예약하면 그 타이머의 끝 알림이 안 올 수 있다.
   // 설정의 알림 토글을 켤 때도 같은 규칙으로 묻는다(updateNotifSettings). 판단은 utils/notifAsk.js
-  const notifAskedRef = useRef(false);
+  // 진행 상태(묻는 중에 들어온 두 번째 호출은 버림)는 utils/notifAsk.js createNotifAsker가 관리한다
+  const notifAskerRef = useRef(null);
+  if (!notifAskerRef.current) {
+    notifAskerRef.current = createNotifAsker({
+      getStatus: () => Notifications.getPermissionsAsync().then((perm) => perm?.status),
+      ask: (body) => new Promise((resolve) => {
+        Alert.alert('알림을 켜 둘까?', body, [{
+          text: '알겠어',
+          onPress: () => {
+            Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: false, allowSound: true } })
+              .catch(() => {})
+              .then(() => resolve());
+          },
+        }], { cancelable: false });
+      }),
+    });
+  }
   const askNotifThen = useCallback((action, body = '타이머가 끝나거나 딴짓할 때 알려줄게') => {
-    if (notifAskedRef.current) { action(); return; }
-    Notifications.getPermissionsAsync().then((perm) => {
-      if (!shouldAskNotifPermission(perm?.status, notifAskedRef.current)) { notifAskedRef.current = true; action(); return; }
-      notifAskedRef.current = true;
-      Alert.alert('알림을 켜 둘까?', body, [{
-        text: '알겠어',
-        onPress: () => {
-          Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: false, allowSound: true } })
-            .catch(() => {})
-            .then(() => action());
-        },
-      }], { cancelable: false });
-    }).catch(() => { notifAskedRef.current = true; action(); });
+    notifAskerRef.current.askThen(action, body);
   }, []);
 
   const requestModeSelect = useCallback((action) => {
