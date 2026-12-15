@@ -2416,7 +2416,7 @@ export default function StatsScreen() {
                   </View>
                 </View>
                 {manualForm.error && (
-                  <Text style={{ fontSize: 13, color: '#E74C3C', fontWeight: '700', marginBottom: 8 }}>{manualForm.error}</Text>
+                  <Text style={{ fontSize: 13, color: T.red, fontWeight: '700', marginBottom: 8 }}>{manualForm.error}</Text>
                 )}
                 <Text style={{ fontSize: 11, color: T.sub, marginBottom: 14 }}>
                   한 번에 1분부터 5시간까지 넣을 수 있어요. 이미 있는 기록과 겹치는 시간이나 아직 오지 않은 시각은 넣을 수 없어요.
