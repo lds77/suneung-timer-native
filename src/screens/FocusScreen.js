@@ -23,6 +23,7 @@ import { createStyles } from './focus/styles';
 import { hexLuminance, getSchoolDefaultFavs, resolveIcon, CalendarIcon } from './focus/helpers';
 import { seqFavFields, seqStartFromFav } from '../utils/seqFav';
 import { inStudyBreak, isStudying } from '../utils/timerCore';
+import { goalPaceLine } from '../utils/goalPace';
 
 import LoungeSeats from '../components/LoungeSeats';
 import LoungeEntry from './focus/LoungeEntry';
@@ -143,6 +144,8 @@ export default function FocusScreen() {
   const maxRunning = Math.max(0, ...active.filter(isStudying).map(t => t.elapsedSec));
   const realToday = app.todayTotalSec + maxRunning;
   const goalPct = Math.min(100, Math.round((realToday / (app.settings.dailyGoalMin * 60)) * 100));
+  // 목표까지 남은 시간 · 끝나는 시각 (목표를 채우면 null). 자정 기준 — utils/goalPace.js 주석
+  const goalPace = goalPaceLine(realToday, app.settings.dailyGoalMin, Date.now(), active.some(t => t.status === 'running' && isStudying(t)));
   const hasRunning = app.timers.some(t => t.status === 'running');
   const hasPausedByUltra = app.timers.some(t => t.pausedByUltra && t.status === 'paused');
 
@@ -920,6 +923,7 @@ export default function FocusScreen() {
         <View style={[S.progCard, { backgroundColor: T.card, borderColor: T.border }]}>
           <View style={S.progRow}><Text style={[S.progLabel, { color: T.sub }]}>오늘</Text><Text style={[S.progVal, { color: T.accent }]}>{formatDuration(realToday)}</Text></View>
           <View style={[S.progTrack, { backgroundColor: T.surface2 }]}><View style={[S.progFill, { width: `${goalPct}%`, backgroundColor: goalPct >= 100 ? T.gold : T.accent }]} /></View>
+          {goalPace && <Text style={[S.progLabel, { color: T.sub, marginTop: 6 }]} numberOfLines={1}>{goalPace}</Text>}
         </View>
 
         {/* ═══ 오늘의 계획 카드 ═══ */}
