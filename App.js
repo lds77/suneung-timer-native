@@ -25,6 +25,7 @@ import { normalizeRoomCode, isValidRoomCode } from './src/utils/studyRoomCore';
 import { openExactAlarmSettings, openAppNotifSettings } from './src/utils/permissions';
 import * as Notifications from 'expo-notifications';
 import { getToday } from './src/utils/format';
+import { nextSuneung } from './src/utils/suneungDate';
 import { FONT_MAP, FONT_FAMILY_MAP } from './src/constants/fonts';
 import CharacterAvatar from './src/components/CharacterAvatar';
 import Toast from './src/components/Toast';
@@ -141,15 +142,17 @@ function OnboardingScreen() {
   const ddComputedDays = ddStartDate && ddEndDate ? Math.round((new Date(ddEndDate + 'T00:00:00') - new Date(ddStartDate + 'T00:00:00')) / 86400000) + 1 : 0;
   const fmtMD = (dateStr) => { if (!dateStr) return ''; const [, m, d] = dateStr.split('-'); return `${parseInt(m)}/${parseInt(d)}`; };
   const ddDateLabel = ddSelectedDates.size === 0 ? '' : ddSelectedDates.size === 1 ? fmtMD(ddStartDate) : `${fmtMD(ddStartDate)} ~ ${fmtMD(ddEndDate)} (${ddComputedDays}일)`;
+  // 수능은 오늘 기준 다음 수능 (utils/suneungDate — 해마다 손으로 바꾸던 것, 2026-12-15)
+  const suneung = nextSuneung(today);
   const DDAY_PRESETS = (() => {
     if (selectedSchool === 'high') return [
-      { label: '수능 2027', date: '2027-11-18' } /* 2028학년도 수능 — 교육부 발표 2027-11-18(목). 해마다 다음 수능으로 바꿀 것(지난 날짜면 새 사용자에게 D+N이 뜬다, 2026-11-24) */,
+      { label: suneung.label, date: suneung.date },
       { label: '중간고사', date: null },
       { label: '기말고사', date: null },
       { label: '모의고사', date: null },
     ];
     if (selectedSchool === 'nsuneung') return [
-      { label: '수능 2027', date: '2027-11-18' } /* 2028학년도 수능 — 교육부 발표 2027-11-18(목). 해마다 다음 수능으로 바꿀 것(지난 날짜면 새 사용자에게 D+N이 뜬다, 2026-11-24) */,
+      { label: suneung.label, date: suneung.date },
       { label: '모의고사', date: null },
       { label: '원서접수', date: null },
     ];

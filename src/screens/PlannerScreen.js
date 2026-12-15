@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { getTheme } from '../constants/colors';
 import { FIXED_TYPES } from '../constants/presets';
 import { generateId, formatDDay, calcDDay, getToday, toDateStr, formatShort, getWeekStartStr } from '../utils/format';
+import { nextSuneung } from '../utils/suneungDate';
 import { useApp } from '../hooks/useAppState';
 import RunningTimersBar from '../components/RunningTimersBar';
 import TimeField from '../components/TimeField';
@@ -1374,7 +1375,8 @@ export default function PlannerScreen({ navigation, route }) {
 
   // ── D-Day CRUD 헬퍼 ──
   const DDAY_PRESETS = [
-    { label: '수능 2027', date: '2027-11-18' } /* 2028학년도 수능 — 교육부 발표 2027-11-18(목). 해마다 다음 수능으로 바꿀 것(지난 날짜면 새 사용자에게 D+N이 뜬다, 2026-11-24) */,
+    // 수능은 오늘 기준 다음 수능 (utils/suneungDate — 해마다 손으로 바꾸던 것, 2026-12-15)
+    (() => { const s = nextSuneung(getToday()); return { label: s.label, date: s.date }; })(),
     { label: '중간고사', date: null }, { label: '기말고사', date: null }, { label: '모의고사', date: null },
   ];
 
