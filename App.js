@@ -690,7 +690,7 @@ function LockOverlay() {
             color="#F9C46C" muted="#D6D8DA" fontScale={fs} />
         )}
 
-        {/* 잠깐 쉬기 — 버튼 문구는 "사전·검색 잠깐" (기능 이름은 그대로 잠깐 쉬기) */}
+        {/* 사전·검색 잠깐 (내부 이름 allowPause, 옛 문구 '잠깐 쉬기') */}
         {!app.ultraFocus?.pauseAllowed && app.settings.ultraFocusLevel !== 'exam' && (
           <TouchableOpacity onPress={() => { allowPauseRef.current?.(); setScreenLockedRef.current?.(false); }}
             style={{ paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20, borderWidth: 1, borderColor: '#FFB74D60', marginBottom: 20 }}>
@@ -805,7 +805,7 @@ function MainApp() {
     if (id === 'exam' && !a.settings.guideUltraPick) {
       Alert.alert(
         '울트라모드로 시작할까요?',
-        '가장 강한 모드예요.\n· 일시정지와 잠깐 쉬기가 막혀요\n· 잠깐만 다른 앱을 써도 타이머가 멈춰요'
+        '가장 강한 모드예요.\n· 일시정지와 사전·검색 잠깐이 막혀요\n· 잠깐만 다른 앱을 써도 타이머가 멈춰요'
           + (Platform.OS === 'android' ? '\n· 화면이 고정돼 홈 버튼이 막혀요' : ''),
         // 안내를 소비하는 건 '실제로 시작한' 경우만 — 물러섰는데 다음에 안 뜨면 안내가 아니다
         [{ text: '다시 고르기', style: 'cancel' },

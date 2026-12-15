@@ -631,7 +631,7 @@ export function AppProvider({ children }) {
       setUltraFocus(prev => ({ ...prev, pauseAllowed: false }));
       showToastCustom('쉬는 시간 끝! 다시 집중!', 'toru');
     }, 60000);
-    showToastCustom('60초간 자유시간! 빠르게 다녀와~', 'taco');
+    showToastCustom('사전·검색 잠깐! 60초 안에 빠르게 다녀와~', 'taco');
   }, []);
 
   // 할 일의 하루가 바뀌었으면 일일 리셋 — 앱을 재시작하지 않고 하루를 넘긴 경우(앱 복귀 때 호출).

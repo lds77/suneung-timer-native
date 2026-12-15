@@ -754,12 +754,12 @@ export default function FocusScreen() {
           </View>
         )}
 
-        {/* 잠깐 쉬기 활성화 중 */}
+        {/* 사전·검색 잠깐(기능 이름 잠깐 쉬기) 활성화 중 */}
         {app.ultraFocus?.pauseAllowed && (
           <View style={[S.ultraStatus, { backgroundColor: '#FFB74D12', borderColor: '#FFB74D40' }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
               <Ionicons name="pause" size={12} color="#FFB74D" />
-              <Text style={{ fontSize: 12, fontWeight: '700', color: '#FFB74D' }}>잠깐 쉬기 중 · 60초간 자유! 빠르게 다녀와~</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#FFB74D' }}>사전·검색 잠깐 중 · 60초 안에 빠르게 다녀와~</Text>
             </View>
           </View>
         )}
