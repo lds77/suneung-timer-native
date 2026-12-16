@@ -408,6 +408,9 @@ export default function FocusScreen() {
   const renderRoomStatus = () => {
     if (app.settings.studyRoomEnabled && app.myStudyRoom) {
       const publicRoom = isLoungeCode(app.myStudyRoom);
+      // 「집중 탭에 열공라운지 카드 보이기」를 끄면 라운지에 앉아 있어도 이 배너를 숨긴다 — 전에는 「같이 앉기」 카드만
+      // 숨겨, 이미 앉은 사람에게는 토글이 아무 일도 안 했다(2026-12-16 사용자 실기기). 자리는 그대로, 친구 방 배너는 그대로
+      if (publicRoom && app.settings.loungeEntryHidden) return null;
       return <LoungeSeats snapshot={app.roomSeatsSnapshot} hidden={app.blockedRoomMembers.uids} T={T}
         publicRoom={publicRoom} arrival={publicRoom ? app.loungeSeats.arrival : 0} groupFocus={!publicRoom && app.roomFocusActive}
         color={T.accent} muted={T.text} fontScale={fs} onPress={onRoomPress} />;

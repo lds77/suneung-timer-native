@@ -716,7 +716,7 @@ export default function SettingsScreen() {
             <Row
               T={T}
               label="집중 탭에 열공라운지 카드 보이기"
-              sub="끄면 「열공라운지 · 같이 앉기」 카드가 사라져요. 통계 탭 스터디룸 배너로는 계속 들어갈 수 있어요"
+              sub="끄면 집중 탭의 열공라운지 카드가 사라져요. 라운지에 앉아 있었다면 자리는 그대로고, 통계 탭 스터디룸 배너로 들어갈 수 있어요"
               right={(
                 <Switch
                   value={!app.settings.loungeEntryHidden}
