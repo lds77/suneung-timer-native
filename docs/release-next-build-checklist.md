@@ -17,8 +17,10 @@
 - [x] **OTA 안드로이드 런타임 1.0.46** — 그룹 `260e771d-e663-4c8a-85ff-1b5aa16cd08f`(안드 `01a27f14-61a7-74a0-804c-b3716d5ac8b8`), export `F:/tmp/yg-ota-20261216a`
 - [x] **OTA 안드로이드 런타임 1.0.45** — 그룹 `605865d3-1f31-47bf-9d6e-fd45bc94bcee`(안드 `01a27f15-6556-7036-a95a-a65c180fcae1`), export `F:/tmp/yg-ota-20261216b`. `version` 임시 1.0.46·1.0.45 → 발행 → `git checkout app.config.js`로 복원
   두 번들 소스맵에 notifDismissedUnanswered·queueNotifOp·restartsFresh 있음, `com.yeolgong.timer` 확인(APP_VARIANT 없음)
-- [ ] **아이폰은 아직 안 보냈다** — 순서: ① 런타임 1.0.47(지금은 TestFlight 67에만 닿는다, 사용자 아이폰) → TestFlight 앱을 지우고 다시 설치해 첫 타이머의 「알림을 켜 둘까?」 → 시스템 창·직접 입력 창 전환(350ms)·완료 알림 확인 ② 확인 뒤 런타임 1.0.46(App Store 공개판) ★1.0.47이 그사이 승인되면 ①이 공개 사용자에게도 닿는다
-- [ ] 며칠 뒤 `eas update:insights` 260e771d · 605865d3
+- [x] **OTA 아이폰 런타임 1.0.47** (사용자 「응」 12/16) — 그룹 `a9de7126-b836-4c00-8ee0-0e51e73d91c2`(iOS `01a27f1b-77ae-7b63-9fac-35cdadd4b8b9`), export `F:/tmp/yg-ota-20261216c`. 지금은 TestFlight 67(사용자 아이폰)에만 닿는다 ★1.0.47이 승인되면 공개 사용자에게도
+- [ ] TestFlight 확인: 앱을 지우고 다시 설치 → 첫 타이머에서 「알림을 켜 둘까?」 → 시스템 창 · 통계 날짜 상세 → 직접 입력 창 전환(350ms) · 완료 알림
+- [ ] 확인 뒤 **OTA 아이폰 런타임 1.0.46**(App Store 공개판) — `version` 임시 1.0.46 → export → 발행 → 복원
+- [ ] 며칠 뒤 `eas update:insights` 260e771d · 605865d3 · a9de7126
 - [ ] 규칙 14·15: 사이트(main의 guide.html·help.html은 sdk56에 고쳐 둠 — 「사전·검색 잠깐」·온보딩 네 단계)·스토어 문구·블로그 지침서 사본 → `docs/claude-duet-text-check.md`. 아이폰까지 나간 뒤 main 합치기(승인)
 - ★EAS 빌드 안 함(이번 달 무료 빌드가 거의 없다 — 사용자 12/16)
 
