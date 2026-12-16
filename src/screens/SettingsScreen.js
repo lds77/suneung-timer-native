@@ -22,6 +22,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { exportBackupData, importBackupData, isUnreadable } from '../utils/storage';
+import { notifPermView } from '../utils/notifAsk';
 import { getToday } from '../utils/format';
 import { TODO_DAY_START_HOURS, DEFAULT_TODO_DAY_START_HOUR, todoDayStartHourOf, todoDayStartLabel } from '../utils/todoUtils';
 import { backupRowSub } from '../utils/backupNudge';
@@ -455,7 +456,8 @@ export default function SettingsScreen() {
       // 채널은 타이머를 한 번 돌려야 만들어진다 → 없으면(null) 판단 보류(꺼짐으로 단정 금지)
       const ch = await Notifications.getNotificationChannelAsync(ONGOING_CHANNEL_ID);
       const channelOff = !!ch && ch.importance === Notifications.AndroidImportance.NONE;
-      setNotifDiag({ granted: !!perm.granted, channelOff });
+      // 권한은 있는데 앱 알림을 꺼 둔 경우(granted:true·status:'denied')도 꺼짐으로 본다 — 온보딩·시작과 같은 판단(notifPermView)
+      setNotifDiag({ granted: notifPermView(perm, { platform: Platform.OS, apiLevel: Platform.Version }) === 'granted', channelOff });
     } catch { setNotifDiag(null); }
   }, []);
   useEffect(() => {
@@ -780,7 +782,7 @@ export default function SettingsScreen() {
                     right={
                       <Switch
                         value={app.settings.timerOngoingNotif !== false}
-                        onValueChange={(v) => app.updateSettings({ timerOngoingNotif: v })}
+                        onValueChange={(v) => app.updateNotifSettings({ timerOngoingNotif: v })}
                         trackColor={{ true: T.accent }}
                         thumbColor="white"
                       />

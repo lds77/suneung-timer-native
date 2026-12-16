@@ -92,9 +92,9 @@ export function analyzeTimeZones(sessions) {
     const zoneSess = withStart.filter(s => zone.hours.includes(new Date(s.startedAt).getHours()));
     const totalSec = zoneSess.reduce((s, x) => s + (x.durationSec || 0), 0);
     const avgDensity = calcAverageDensity(zoneSess);
-    // 직접 입력(manual)은 점수가 없다 — 그것만 있는 시간대에 C 등급을 붙이지 않는다 (2026-12-15 자체 감사)
-    const scored = zoneSess.some(s => s.manual !== true);
-    const tier = scored ? getTier(avgDensity) : null;
+    // 점수 있는 기록이 없으면(직접 입력·5분 미만뿐) 등급을 붙이지 않는다 — 평균과 같은 판정(countsForDensity)
+    // (2026-12-15 자체 감사, 2026-12-16 아스트라 재검토: 90초 타이머만 있는 시간대가 「C 0점」·최고 시간대로 뽑혔다)
+    const tier = avgDensity > 0 ? getTier(avgDensity) : null;
     return { ...zone, totalSec, avgDensity, tier, count: zoneSess.length, sessions: zoneSess };
   });
 }
@@ -359,6 +359,14 @@ export function getSessionSubject(sess, subjects) {
 }
 
 // ─── 기간 대비 변화 포맷 ───
+// 집중밀도 견주기 — 어느 쪽이든 점수가 없으면(0: 직접 입력·5분 미만뿐) 견주지 않는다 (2026-12-16 아스트라 재검토 P2)
+export function densityDiff(cur, prev) {
+  return cur > 0 && prev > 0 ? fmtDiff(cur - prev, n => `${n}점`) : { text: '-', up: null };
+}
+export function densityPrevLabel(prefix, prev) {
+  return prev > 0 ? `${prefix} ${prev}점` : `${prefix} 점수 없음`;
+}
+
 export function fmtDiff(diff, fmt) {
   if (diff === 0) return { text: '= 동일', up: null };
   return diff > 0

@@ -360,6 +360,40 @@ describe('점수 없음(밀도 0) 표시', () => {
     expect(buildMonthReportText({ ...month, avgDensity: 0 })).not.toContain('집중밀도');
     expect(buildMonthReportText({ ...month, avgDensity: 80 })).toContain('평균 집중밀도: ');
   });
+  test('집중밀도 견주기는 어느 쪽이든 점수가 없으면 하지 않는다 (재검토 P2)', () => {
+    const { densityDiff, densityPrevLabel } = require('../helpers');
+    expect(densityDiff(0, 90)).toEqual({ text: '-', up: null });
+    expect(densityDiff(90, 0)).toEqual({ text: '-', up: null });
+    expect(densityDiff(0, 0)).toEqual({ text: '-', up: null });
+    expect(densityDiff(80, 70)).toEqual({ text: '↑ +10점', up: true });
+    expect(densityPrevLabel('전주', 0)).toBe('전주 점수 없음');
+    expect(densityPrevLabel('전주', 70)).toBe('전주 70점');
+    const fs = require('fs');
+    const path = require('path');
+    const src = fs.readFileSync(path.join(__dirname, '../../StatsScreen.js'), 'utf8');
+    expect(src).toContain('densityDiff(weekAvgDensity, weekPrevData.avgDensity)');
+    expect(src).toContain('densityDiff(monthAvgDensity, prevMonthData.avgDensity)');
+    expect(src).toContain('densityDiff(todayAvgDensity, yesterdayData.avgDensity)');
+    expect(src).not.toMatch(/fmtDiff\((today|week|month)AvgDensity/);
+  });
+  test('5분 미만 타이머만 있는 시간대에 등급을 붙이지 않는다 (재검토 P2)', () => {
+    const at = new Date('2026-12-15T10:00:00').getTime();
+    const short = { startedAt: at, durationSec: 90, focusDensity: 75 };
+    const zones = analyzeTimeZones([short]);
+    const z = zones.find(x => x.count > 0);
+    expect(z.avgDensity).toBe(0);
+    expect(z.tier).toBeNull();
+  });
+  test('과목 평균도 전체 평균과 같은 판정을 쓴다', () => {
+    const { countsForDensity } = require('../../../utils/density');
+    expect(countsForDensity({ durationSec: 90, focusDensity: 75 })).toBe(false);
+    expect(countsForDensity({ durationSec: 600, manual: true })).toBe(false);
+    expect(countsForDensity({ durationSec: 600, focusDensity: 80 })).toBe(true);
+    const fs = require('fs');
+    const path = require('path');
+    const src = fs.readFileSync(path.join(__dirname, '../../StatsScreen.js'), 'utf8');
+    expect(src).toContain('if (countsForDensity(s)) { map[id].densitySum');
+  });
   test('통계 화면이 점수 없음을 등급으로 바꾸지 않는다', () => {
     const fs = require('fs');
     const path = require('path');

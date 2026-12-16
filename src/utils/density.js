@@ -227,11 +227,14 @@ export const calculateDensity = ({
 
 export const getDensityTier = (density) => getTier(density);
 
+// 이 기록이 집중밀도 평균에 들어가는가 — 평균을 내는 모든 곳(전체·시간대·과목)이 같은 판정을 쓴다 (2026-12-16)
+// 5분 미만 짧은 세션은 뺀다 (계획 진행률용 짧은 기록 보호)
+// 직접 입력(manual) 기록은 점수가 없으므로 뺀다 (utils/manualSession.js)
+export const countsForDensity = (s) => !!s && (s.durationSec || 0) >= 300 && s.manual !== true;
+
 export const calcAverageDensity = (sessions) => {
   if (!sessions || sessions.length === 0) return 0;
-  // 5분 미만 짧은 세션은 밀도 평균에서 제외 (계획 진행률용 짧은 기록 보호)
-  // 직접 입력(manual) 기록은 점수가 없으므로 평균에서 뺀다 (utils/manualSession.js)
-  const valid = sessions.filter(s => (s.durationSec || 0) >= 300 && !(s && s.manual === true));
+  const valid = sessions.filter(countsForDensity);
   if (valid.length === 0) return 0;
   const total = valid.reduce((sum, s) => sum + (s.focusDensity || 0), 0);
   return Math.round(total / valid.length);

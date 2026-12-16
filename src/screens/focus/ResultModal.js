@@ -306,6 +306,8 @@ export default function ResultModal() {
                 const newSec = editHour * 3600 + editMin * 60;
                 if (newSec < 60) { app.showToastCustom('1분 이상 입력해 주세요', 'paengi'); return; }
                 if (newSec > 5 * 3600) { app.showToastCustom('최대 5시간까지 입력할 수 있어요', 'paengi'); return; }
+                const blocked = app.sessionDurationBlock?.(data.sessionId, newSec);
+                if (blocked) { app.showToastCustom(blocked, 'paengi'); return; }
                 Alert.alert('시간 수정', `${editHour > 0 ? editHour + '시간 ' : ''}${editMin}분으로 수정할까요?\n\n입력한 시간이 통계에 그대로 반영되며, 수정 후에는 되돌릴 수 없어요.`, [
                   { text: '취소', style: 'cancel' },
                   { text: '수정', onPress: () => {

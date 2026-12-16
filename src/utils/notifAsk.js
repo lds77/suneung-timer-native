@@ -13,9 +13,10 @@
 
 // 켜면 알림 권한이 필요한 설정 키 — SettingsScreen의 알림 토글과 이름이 같아야 한다
 // (플래너 알림·연속 끊김 알림도 알림을 보낸다 — 2026-12-16 아스트라 검토 P2)
+// 안드로이드 잠금화면 타이머 표시(timerOngoingNotif)도 알림이라 켤 때 묻는다(2026-12-16 재검토 P3)
 export const NOTIF_SETTING_KEYS = [
   'notifEnabled', 'dailyReminderEnabled', 'weeklyReportEnabled', 'monthlyReportEnabled',
-  'plannerNotifEnabled', 'streakReminderEnabled',
+  'plannerNotifEnabled', 'streakReminderEnabled', 'timerOngoingNotif',
 ];
 
 // 이 설정 변경이 알림 토글을 「켜는」 것인가 (끄거나 다른 값을 바꾸면 묻지 않는다)
@@ -39,7 +40,11 @@ export function notifPermView(perm, { platform, apiLevel } = {}) {
     if (perm.granted === true) return 'denied';
     return perm.canAskAgain === false ? 'denied' : 'askable';
   }
-  // iOS: 한 번 답하면 OS가 다시 묻지 않는다 — 아직 안 물은 상태일 때만
+  // iOS: 한 번 답하면 OS가 다시 묻지 않는다 — 아직 안 물은 상태일 때만.
+  // 조용한 알림(PROVISIONAL=3)·App Clip 임시 허용(EPHEMERAL=4)도 expo가 status를 'undetermined'로 내지만
+  // 알림은 오는 상태라 「허용」으로 본다(이 앱은 둘 다 요청하지 않는다 — 혹시 생겨도 처음 묻는 것으로 오인하지 않게)
+  const iosStatus = perm.ios && perm.ios.status;
+  if (iosStatus === 3 || iosStatus === 4) return 'granted';
   return perm.status === 'undetermined' ? 'askable' : 'denied';
 }
 
@@ -49,53 +54,77 @@ export function shouldAskNotifPermission(perm, opts) {
 }
 
 // 묻는 중인 요청이 이만큼 지나도 끝나지 않으면 갇힌 것으로 본다 —
-// 설명 창(Alert)의 콜백이 오지 않으면(다른 창이 덮거나 화면이 사라짐) 이후 모든 시작이 막혔다(2026-12-16 아스트라 검토 P2)
+// 설명 창(Alert)의 콜백이 오지 않으면(다른 창이 덮거나 화면이 사라짐) 이후 모든 시작이 막혔다(2026-12-16 아스트라 검토 P2).
+// 자동으로 풀리지는 않는다 — 다음 시작·설정 변경이 들어올 때 이 시간이 지났으면 갇힌 요청을 버린다
 export const NOTIF_ASK_STALE_MS = 20000;
 
-// 「묻고 나서 하기」 진행 상태를 한 곳에서 관리한다 (2026-12-15, 두 번 누름 틈 수정 / 2026-12-16 보강)
-//  - 묻는 중에 들어온 시작 요청(askThen)은 버린다 — 같은 버튼을 두 번 누른 것으로 본다(반환 false)
-//  - 묻는 중에 들어온 설정 변경(whenSettled)은 버리지 않고 모아 뒀다가 답이 나온 뒤 순서대로 한다
-//  - 늦게 도착한 옛 요청의 응답은 요청 번호로 걸러 같은 동작을 두 번 하지 않는다
+// 「묻고 나서 하기」 진행 상태를 한 곳에서 관리한다 (2026-12-15 두 번 누름 / 2026-12-16 아스트라 검토·재검토 반영)
+//  - 시작(askThen): 묻는 중에 들어온 시작은 버린다 — 같은 버튼을 두 번 누른 것으로 본다(반환 false)
+//  - 설정 변경(setting): 버리지 않는다. 첫 변경까지 모두 하나의 큐에 넣어 답이 나온 뒤 들어온 순서대로 한다.
+//    갇힌 요청을 새 요청으로 바꿔도 큐는 남는다(전에는 첫 변경이 옛 요청의 동작에 묶여 함께 사라졌다)
+//  - 늦게 온 옛 요청의 조회·응답은 요청 번호로 걸러 옛 설명 창을 띄우지 않고 같은 동작을 두 번 하지 않는다
+//  - 권한 조회 자체가 실패하면 시작은 하되 「물었음」으로 치지 않는다(다음 시작·켜기에서 다시 시도)
 // getPerm: () => Promise<권한 응답>
 // shouldAsk: (권한 응답) => boolean
-// ask: (body) => Promise — 설명 창 → OS 허용 창까지 끝나면 풀린다
-export function createNotifAsker({ getPerm, shouldAsk, ask, now = () => Date.now(), staleMs = NOTIF_ASK_STALE_MS }) {
+// ask: (body, isCurrent) => Promise — 설명 창 → OS 허용 창까지 끝나면 풀린다. isCurrent()가 false면 OS 요청을 하지 말 것
+// onError: 동작·큐 작업이 던진 오류를 받는다(하나가 던져도 나머지 큐는 계속한다)
+export function createNotifAsker({ getPerm, shouldAsk, ask, now = () => Date.now(), staleMs = NOTIF_ASK_STALE_MS, onError }) {
   let state = 'idle'; // 'idle' | 'asking' | 'done'
   let reqId = 0;
   let startedAt = 0;
-  let queued = [];
+  const queue = [];
+  let draining = false;
   const busy = () => state === 'asking' && now() - startedAt < staleMs;
-  const settle = (id, action) => {
+  const runSafe = (fn) => { try { fn(); } catch (e) { if (onError) onError(e); } };
+  const drain = () => {
+    if (draining) return;
+    draining = true;
+    try { while (queue.length) runSafe(queue.shift()); } finally { draining = false; }
+  };
+  const settle = (id, action, next) => {
     if (id !== reqId || state !== 'asking') return; // 늦게 온 옛 응답·두 번째 응답
-    state = 'done';
-    const q = queued;
-    queued = [];
-    try { action(); } finally { for (const fn of q) fn(); }
+    state = next;
+    runSafe(action);
+    drain();
+  };
+  const start = (action, body) => {
+    state = 'asking';
+    const id = ++reqId;
+    startedAt = now();
+    const isCurrent = () => id === reqId && state === 'asking';
+    Promise.resolve()
+      .then(() => getPerm())
+      .then((perm) => {
+        if (!isCurrent()) return; // 늦게 온 옛 조회 — 옛 설명 창을 띄우지 않는다
+        if (!shouldAsk(perm)) { settle(id, action, 'done'); return; }
+        return Promise.resolve(ask(body, isCurrent)).catch(() => {}).then(() => settle(id, action, 'done'));
+      }, () => settle(id, action, 'idle'));
   };
   return {
     // 반환값: 이번 호출을 받아들였으면 true, 묻는 중이라 버렸으면 false
     askThen(action, body) {
       if (state === 'done') { action(); return true; }
       if (busy()) return false;
-      // 처음이거나, 묻는 중인 요청이 너무 오래 끝나지 않았으면 새로 묻는다
-      state = 'asking';
-      const id = ++reqId;
-      startedAt = now();
-      const finish = () => settle(id, action);
-      Promise.resolve()
-        .then(() => getPerm())
-        .then((perm) => {
-          if (!shouldAsk(perm)) { finish(); return; }
-          return Promise.resolve(ask(body)).catch(() => {}).then(finish);
-        })
-        .catch(finish);
+      start(action, body); // 처음이거나 갇힌 요청 — 새로 묻는다(모아 둔 설정 변경은 그대로 남는다)
       return true;
     },
-    // 묻는 중이면 답이 나온 뒤에, 아니면 바로 한다 (설정 끄기처럼 묻지 않아도 되는 변경의 순서를 지키려고)
-    whenSettled(action) {
-      if (busy()) { queued.push(action); return; }
-      action();
+    // 설정 변경 — needsAsk(알림을 켜는 변경)면 필요할 때 먼저 묻는다. 순서는 늘 들어온 순서
+    setting(fn, needsAsk, body) {
+      if (draining) { queue.push(fn); return; }
+      if (state === 'done') { fn(); return; }
+      if (busy()) { queue.push(fn); return; }
+      if (needsAsk) { queue.push(fn); start(() => {}, body); return; }
+      if (state === 'asking') {
+        // 갇힌 요청 — 묻지 못한 채 풀어 준다. 모아 둔 변경을 먼저 하고 이번 변경을 한다(다음 켜기·시작에서 다시 묻는다)
+        reqId += 1;
+        state = 'idle';
+        queue.push(fn);
+        drain();
+        return;
+      }
+      fn();
     },
+    isBusy: busy,
     getState() { return state; },
   };
 }

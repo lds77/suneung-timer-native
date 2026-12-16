@@ -18,7 +18,7 @@ import { isTodayVisible, applyReorder, applyDailyTodoReset, sweepOrphanExamTodos
 import { makeNoteFromTodo } from '../utils/reviewNotes';
 import { deleteFiles as deleteAttachmentFiles } from '../utils/attachments';
 import { shouldNudgeBackup } from '../utils/backupNudge';
-import { validateManualEntry, buildManualSession, isManualSession, liveStudySpans, MANUAL_LABEL } from '../utils/manualSession';
+import { validateManualEntry, buildManualSession, isManualSession, liveStudySpans, durationEditClash, MANUAL_LABEL } from '../utils/manualSession';
 import { createNotifAsker, turnsOnNotifSetting, shouldAskNotifPermission } from '../utils/notifAsk';
 import { updateAllWidgets } from '../widgets/updateStudyWidget';
 import { pomoPhaseTargetSec } from '../utils/pomo';
@@ -592,10 +592,12 @@ export function AppProvider({ children }) {
     notifAskerRef.current = createNotifAsker({
       getPerm: () => Notifications.getPermissionsAsync(),
       shouldAsk: (perm) => shouldAskNotifPermission(perm, { platform: Platform.OS, apiLevel: Platform.Version }),
-      ask: (body) => new Promise((resolve) => {
+      ask: (body, isCurrent) => new Promise((resolve) => {
         Alert.alert('알림을 켜 둘까?', body, [{
           text: '알겠어',
           onPress: () => {
+            // 갇힌 요청을 새 요청으로 바꾼 뒤 옛 창의 버튼이 눌리면 OS에 묻지 않는다(새 창이 묻는다)
+            if (isCurrent && !isCurrent()) { resolve(); return; }
             Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: false, allowSound: true } })
               .catch(() => {})
               .then(() => resolve());
@@ -607,12 +609,21 @@ export function AppProvider({ children }) {
           onDismiss: () => resolve(),
         });
       }),
+      onError: (e) => console.warn('[notifAsk]', e),
     });
   }
   // 반환값: 받아들였으면 true, 묻는 중이라 버렸으면 false(같은 버튼을 두 번 누른 것)
-  const askNotifThen = useCallback((action, body = '타이머가 끝나거나 딴짓할 때 알려줄게') => (
-    notifAskerRef.current.askThen(action, body)
-  ), []);
+  // 앱의 전체 알림을 꺼 둔 사람에게는 OS 권한을 묻지 않는다 — 허용해도 앱이 예약하지 않는다.
+  // 그때는 「물었음」으로 치지 않아, 나중에 전체 알림을 켜면(updateNotifSettings) 그때 묻는다 (2026-12-16 재검토 P2)
+  const askNotifThen = useCallback((action, body = '타이머가 끝나거나 딴짓할 때 알려줄게') => {
+    const asker = notifAskerRef.current;
+    if (settingsRef.current && settingsRef.current.notifEnabled === false) {
+      if (asker.isBusy()) return false;
+      action();
+      return true;
+    }
+    return asker.askThen(action, body);
+  }, []);
 
   const requestModeSelect = useCallback((action) => {
     if (focusModeRef.current) { action(); return; }
@@ -2072,11 +2083,12 @@ export function AppProvider({ children }) {
 
     // 모드 미선택이면 3지 선택 팝업 (requestModeSelect와 같은 규칙 — 세션당 1회)
     // 알림 권한을 아직 안 물었으면 그보다 먼저 묻는다 (askNotifThen, 2026-12-15)
-    askNotifThen(() => {
+    // 받아들였으면 true, 묻는 중이라 버려졌으면 false — 부르는 쪽이 시작되지 않은 타이머 화면으로 넘어가지 않게
+    // (2026-12-16 재검토 P3. 막혀서 시작 못 한 경우는 위처럼 null, 랩 타이머는 타이머 객체 그대로)
+    return askNotifThen(() => {
       if (!focusModeRef.current) setPendingModeAction(() => doStart);
       else doStart();
     });
-    return null;
   }, []);
 
   const startFromPlan = useCallback((plan) => {
@@ -3039,13 +3051,21 @@ export function AppProvider({ children }) {
   // subject 누적시간을 차액만큼 조정. 나머지 통계는 sessions 파생이라 자동 반영.
   // ※밀도(focusDensity)/tier는 유지 — 시간만 정정하는 것이지 집중 행동을 바꾸는 게 아니므로.
   // edited를 영속 가드로 사용해 재실행 후에도 재수정/삭제를 막는다.
+  // 늘리는 구간이 직접 입력 기록과 겹치면 막는다(같은 시간을 두 번 센다). 결과 창이 확인 전에 이유를 보여 준다
+  const sessionDurationBlock = useCallback((sessionId, newSec) => {
+    const target = sessionsRef.current.find(s => s.id === sessionId);
+    return durationEditClash(target, newSec, sessionsRef.current)
+      ? '직접 입력한 기록과 시간이 겹쳐요. 그 기록을 먼저 지우면 늘릴 수 있어요' : null;
+  }, []);
   const updateSessionDuration = useCallback((sessionId, newSec) => {
     const target = sessionsRef.current.find(s => s.id === sessionId);
     if (!target || target.edited || !Number.isFinite(newSec) || newSec < 60 || newSec > 18000) return false;
+    if (durationEditClash(target, newSec, sessionsRef.current)) return false;
     const oldSec = target.durationSec || 0;
     const delta = newSec - oldSec;
-    // ★결과 창과 백업이 같은 값을 읽도록 공부 시간과 함께한 시간을 한 번에 고친다.
+    // ★결과 창과 백업이 같은 값을 읽도록 공부 시간과 함께한 시간을 한 번에 고친다. 끝 시각도 맞춘다
     const edit = s => s.id !== sessionId ? s : { ...s, durationSec: newSec, edited: true,
+      ...(Number.isFinite(s.startedAt) ? { endedAt: s.startedAt + newSec * 1000 } : {}),
       ...(s.loungeTogetherSec > newSec ? { loungeTogetherSec: newSec } : {}) };
     sessionsRef.current = sessionsRef.current.map(edit); // 같은 이벤트에서 차액을 두 번 반영하지 않는다.
     setSessions(prev => prev.map(edit));
@@ -3247,21 +3267,36 @@ export function AppProvider({ children }) {
   // 저장을 답 뒤로 미루는 이유는 타이머와 같다: 허용 전에 예약하면 그 알림이 안 올 수 있다.
   // 묻는 중에 들어온 변경은 버리지 않는다 — 켜기는 모아 뒀다가 답 뒤에, 끄기도 그 뒤에 해서 순서를 지킨다
   // (전에는 리포트 토글 둘을 빠르게 켜면 둘째가 사라졌다, 2026-12-16 아스트라 검토 P2)
+  // 첫 변경까지 모두 하나의 큐로 — 갇힌 요청을 바꿔도 사라지지 않는다(2026-12-16 재검토 P2)
   const updateNotifSettings = useCallback((patch) => {
-    const asker = notifAskerRef.current;
-    if (!turnsOnNotifSetting(patch)) { asker.whenSettled(() => updateSettings(patch)); return; }
-    if (!askNotifThen(() => updateSettings(patch), '리마인더와 리포트를 알림으로 보내 줄게')) {
-      asker.whenSettled(() => updateSettings(patch));
-    }
-  }, [askNotifThen, updateSettings]);
+    notifAskerRef.current.setting(() => updateSettings(patch), turnsOnNotifSetting(patch), '리마인더와 리포트를 알림으로 보내 줄게');
+  }, [updateSettings]);
 
   // 알림 설정 변경 감지
+  // 전체 알림을 끄면 예약을 모두 지운다. 껐다가 다시 켜면 진행 중 타이머의 끝·페이즈 알림을 남은 시간으로 다시 건다 —
+  // 전에는 리마인더·리포트만 다시 걸려, 끄고 켠 사이의 카운트다운은 끝 알림 없이 끝났다(2026-12-16 아스트라 재검토 P2).
+  // 다시 걸기는 앞의 지우기(비동기)가 끝난 뒤에 한다 — 늦게 끝난 지우기가 새 예약을 지우지 않게
+  const notifCancelRef = useRef(Promise.resolve());
+  const prevNotifEnabledRef = useRef(null);
   useEffect(() => {
     if (loading) return;
+    const prev = prevNotifEnabledRef.current;
+    prevNotifEnabledRef.current = settings.notifEnabled;
     if (!settings.notifEnabled) {
-      Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
+      notifCancelRef.current = Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
       notifIdMap.current.clear();
+      return;
     }
+    if (prev !== false) return; // 처음 켜질 때(앱 시작)는 복원 경로가 이미 건다
+    notifCancelRef.current.then(() => {
+      if (!settingsRef.current?.notifEnabled) return;
+      timersRef.current.forEach((t) => {
+        if (t.status !== 'running') return;
+        if (t.type === 'countdown') scheduleTimerNotif(t.id, t.label, getRealRemainingSec(t));
+        else if (t.type === 'pomodoro' || t.type === 'sequence') scheduleAllPhaseNotifs(t);
+        else if (t.type === 'free') scheduleCapNotif(t);
+      });
+    });
   }, [settings.notifEnabled, loading]);
 
   // 플래너 리마인더: 앱 시작 + weeklySchedule 변경 시 재예약 (1.5초 디바운스 — 편집 중 Android 알림 API 과호출 방지)
@@ -3432,7 +3467,7 @@ export function AppProvider({ children }) {
     <AppContext.Provider value={{
       loading, settings, updateSettings,
       subjects, addSubject, removeSubject, updateSubject, editSubject, reorderSubjects,
-      sessions, todaySessions, todayTotalSec, runningTodaySec, recordSession, updateSessionMemo, updateSessionSelfRating, deleteSessions, updateSessionDuration, addManualSession, deleteManualSession,
+      sessions, todaySessions, todayTotalSec, runningTodaySec, recordSession, updateSessionMemo, updateSessionSelfRating, deleteSessions, updateSessionDuration, sessionDurationBlock, addManualSession, deleteManualSession,
       ddays, addDDay, removeDDay, updateDDay, setPrimaryDDay,
       todos, addTodo, toggleTodo, toggleSubtask, removeTodo, removeTodosByScope, toggleTodoRepeat, updateTodo, reorderTodos, todoLog, todoMissed,
       getTodayTodos, getTodosBySubject, getTodoCompletionRate, getExamTodos, mood,

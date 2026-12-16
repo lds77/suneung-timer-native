@@ -1,5 +1,5 @@
 // 공부 시간 직접 입력 — 검사·레코드·반영 범위 (utils/manualSession.js, 2026-12-15)
-import { validateManualEntry, buildManualSession, isManualSession, manualSecOf, liveStudySpans, MANUAL_MAX_SEC } from '../manualSession';
+import { validateManualEntry, buildManualSession, isManualSession, manualSecOf, liveStudySpans, durationEditClash, MANUAL_MAX_SEC } from '../manualSession';
 import { calcAverageDensity } from '../density';
 import { todayStudySec } from '../studyRoomCore';
 
@@ -82,6 +82,12 @@ describe('liveStudySpans', () => {
     const resting = { ...pomo, pomoPhase: 'break', heldSets: [held] };
     expect(liveStudySpans([resting], NOW_LIVE)).toEqual([{ startedAt: T0, endedAt: T0 + 1500 * 1000 }]);
   });
+  it('리셋해서 0초로 멈춘 타이머는 막지 않는다 (재검토 P3 — 다시 시작하면 시작 시각을 새로 찍는다)', () => {
+    const reset = { type: 'free', status: 'paused', startedAt: T0, resumedAt: null, elapsedSec: 0 };
+    expect(liveStudySpans([reset], NOW_LIVE)).toEqual([]);
+    const held = { startedAt: T0, durationSec: 600 };
+    expect(liveStudySpans([{ ...reset, type: 'pomodoro', pomoPhase: 'work', heldSets: [held] }], NOW_LIVE)).toEqual([{ startedAt: T0, endedAt: T0 + 600000 }]);
+  });
   it('빈 값에도 깨지지 않는다', () => {
     expect(liveStudySpans(undefined, NOW_LIVE)).toEqual([]);
     expect(liveStudySpans([null], NOW_LIVE)).toEqual([]);
@@ -93,6 +99,32 @@ describe('liveStudySpans', () => {
     const body = hook.slice(hook.indexOf('const addManualSession = useCallback'), hook.indexOf('const deleteManualSession'));
     expect(body).toContain("isUnreadable('SESSIONS')");
     expect(body).toContain('liveSpans: liveStudySpans(timersRef.current');
+  });
+});
+
+describe('durationEditClash — 결과 창 시간 수정 (재검토 P1)', () => {
+  // 아스트라 재현: 10:00:10부터 25분 세트 → 휴식 중 10:26~10:29 직접 입력 → 그 세트를 29분으로 늘림
+  const set1 = { id: 's1', startedAt: new Date('2026-12-15T10:00:10').getTime(), durationSec: 1500 };
+  const manual = buildManualSession({ ...validateManualEntry({ date: '2026-12-15', start: '10:26', end: '10:29', now: NOW }), subjectId: null });
+  it('늘어나는 구간이 직접 입력과 겹치면 막는다', () => {
+    expect(durationEditClash(set1, 29 * 60, [set1, manual])).toBe(manual);
+  });
+  it('겹치기 전까지 늘리거나 줄이는 것은 된다', () => {
+    expect(durationEditClash(set1, 25 * 60 + 50, [set1, manual])).toBe(null); // 10:25:10 + 50초 = 10:26:00 끝, 맞닿기만
+    expect(durationEditClash(set1, 20 * 60, [set1, manual])).toBe(null);
+  });
+  it('타이머 기록끼리의 겹침은 보지 않는다(원래 있던 경로)', () => {
+    const set2 = { id: 's2', startedAt: new Date('2026-12-15T10:30:00').getTime(), durationSec: 1500 };
+    expect(durationEditClash(set1, 60 * 60, [set1, set2])).toBe(null);
+  });
+  it('훅과 결과 창이 같은 검사를 쓴다', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const hook = fs.readFileSync(path.join(__dirname, '../../hooks/useAppState.js'), 'utf8');
+    const body = hook.slice(hook.indexOf('const updateSessionDuration = useCallback'), hook.indexOf('const updateStreak = useCallback'));
+    expect(body).toContain('if (durationEditClash(target, newSec, sessionsRef.current)) return false;');
+    const modal = fs.readFileSync(path.join(__dirname, '../../screens/focus/ResultModal.js'), 'utf8');
+    expect(modal).toContain('app.sessionDurationBlock?.(data.sessionId, newSec)');
   });
 });
 

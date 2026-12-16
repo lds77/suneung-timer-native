@@ -64,6 +64,17 @@ describe('notifPermView / shouldAskNotifPermission', () => {
     expect(notifPermView({ status: 'denied', canAskAgain: false, granted: false }, IOS)).toBe('denied');
     expect(notifPermView({ status: 'granted', canAskAgain: true, granted: true }, IOS)).toBe('granted');
   });
+  it('iOS 조용한 알림·App Clip 임시 허용은 처음 묻는 상태로 보지 않는다', () => {
+    expect(notifPermView({ status: 'undetermined', canAskAgain: true, granted: false, ios: { status: 3 } }, IOS)).toBe('granted');
+    expect(notifPermView({ status: 'undetermined', canAskAgain: true, granted: false, ios: { status: 4 } }, IOS)).toBe('granted');
+    expect(notifPermView({ status: 'undetermined', canAskAgain: true, granted: false, ios: { status: 0 } }, IOS)).toBe('askable');
+  });
+  it('잠금화면 타이머 표시도 알림 토글이다', () => {
+    expect(turnsOnNotifSetting({ timerOngoingNotif: true })).toBe(true);
+  });
+  it('설정 진단 배너도 같은 판단을 쓴다', () => {
+    expect(read('../../screens/SettingsScreen.js')).toMatch(/notifPermView\(perm, \{ platform: Platform\.OS, apiLevel: Platform\.Version \}\) === 'granted'/);
+  });
   it('권한을 못 읽었으면 묻지 않는다', () => {
     expect(notifPermView(undefined, ANDROID13)).toBe('denied');
     expect(notifPermView(null, IOS)).toBe('denied');
@@ -77,10 +88,9 @@ describe('notifPermView / shouldAskNotifPermission', () => {
 });
 
 describe('createNotifAsker', () => {
-  const flush = () => new Promise((r) => setTimeout(r, 0));
-  const deferred = () => { let resolve; const p = new Promise((r) => { resolve = r; }); return { p, resolve }; };
-  const askable = () => true;
-  const make = (over = {}) => createNotifAsker({ getPerm: () => Promise.resolve({}), shouldAsk: askable, ask: () => Promise.resolve(), ...over });
+  const flush = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)); };
+  const deferred = () => { let resolve; let reject; const p = new Promise((r, j) => { resolve = r; reject = j; }); return { p, resolve, reject }; };
+  const make = (over = {}) => createNotifAsker({ getPerm: () => Promise.resolve({}), shouldAsk: () => true, ask: () => Promise.resolve(), ...over });
 
   it('묻는 동안 들어온 둘째 시작은 실행하지 않고, 첫째만 답 뒤에 한 번 실행한다', async () => {
     const answer = deferred();
@@ -93,7 +103,6 @@ describe('createNotifAsker', () => {
     await flush();
     expect(ask).toHaveBeenCalledTimes(1);
     expect(asker.askThen(second, 'b')).toBe(false); // 창이 떠 있는 동안
-    expect(first).not.toHaveBeenCalled();
     answer.resolve();
     await flush();
     expect(first).toHaveBeenCalledTimes(1);
@@ -122,21 +131,36 @@ describe('createNotifAsker', () => {
     expect(asker.getState()).toBe('done');
   });
 
-  it('권한을 못 읽거나 묻다가 오류가 나도 시작은 한다', async () => {
-    const a1 = jest.fn();
-    make({ getPerm: () => Promise.reject(new Error('x')) }).askThen(a1, 'b');
-    const a2 = jest.fn();
-    make({ ask: () => Promise.reject(new Error('y')) }).askThen(a2, 'b');
+  it('묻다가 오류가 나도 시작은 하고 물은 것으로 친다', async () => {
+    const a = jest.fn();
+    const asker = make({ ask: () => Promise.reject(new Error('y')) });
+    asker.askThen(a, 'b');
     await flush();
-    expect(a1).toHaveBeenCalledTimes(1);
-    expect(a2).toHaveBeenCalledTimes(1);
+    expect(a).toHaveBeenCalledTimes(1);
+    expect(asker.getState()).toBe('done');
+  });
+
+  it('권한 조회가 실패하면 시작은 하되, 다음 켜기에서 다시 묻는다', async () => {
+    let fail = true;
+    const ask = jest.fn(() => Promise.resolve());
+    const asker = make({ ask, getPerm: () => (fail ? Promise.reject(new Error('x')) : Promise.resolve({})) });
+    const a = jest.fn();
+    asker.askThen(a, 'b');
+    await flush();
+    expect(a).toHaveBeenCalledTimes(1);
+    expect(asker.getState()).toBe('idle');
+    fail = false;
+    const on = jest.fn();
+    asker.setting(on, true, 'b');
+    await flush();
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(on).toHaveBeenCalledTimes(1);
   });
 
   it('설명 창 콜백이 안 와서 갇혀도, 오래 지나면 다음 시작을 받는다', async () => {
     let t = 1000;
-    const never = new Promise(() => {});
     const asks = [];
-    const asker = make({ now: () => t, ask: () => { const d = deferred(); asks.push(d); return asks.length === 1 ? never : d.p; } });
+    const asker = make({ now: () => t, ask: () => { const d = deferred(); asks.push(d); return d.p; } });
     const first = jest.fn();
     asker.askThen(first, 'b');
     await flush();
@@ -150,62 +174,159 @@ describe('createNotifAsker', () => {
     asks[1].resolve();
     await flush();
     expect(second).toHaveBeenCalledTimes(1);
+    asks[0].resolve(); // 옛 창의 답이 늦게 옴 — 무시
+    await flush();
     expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
   });
 
-  it('늦게 온 옛 응답은 무시해 같은 동작을 두 번 하지 않는다', async () => {
+  it('늦게 온 옛 권한 조회는 옛 설명 창을 띄우지 않는다 (재검토 P2)', async () => {
     let t = 0;
-    const asks = [];
-    const asker = make({ now: () => t, ask: () => { const d = deferred(); asks.push(d); return d.p; } });
-    const first = jest.fn();
-    asker.askThen(first, 'b');
+    const perms = [];
+    const ask = jest.fn(() => Promise.resolve());
+    const asker = make({ now: () => t, ask, getPerm: () => { const d = deferred(); perms.push(d); return d.p; } });
+    asker.askThen(jest.fn(), 'old');
     await flush();
     t += 30000;
     const second = jest.fn();
-    asker.askThen(second, 'b');
+    asker.askThen(second, 'new');
     await flush();
-    asks[0].resolve(); // 옛 창의 답이 늦게 옴
+    perms[0].resolve({}); // 옛 조회가 늦게 옴
     await flush();
-    expect(first).not.toHaveBeenCalled();
-    expect(second).not.toHaveBeenCalled();
-    asks[1].resolve();
+    expect(ask).not.toHaveBeenCalled();
+    perms[1].resolve({});
     await flush();
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(ask.mock.calls[0][0]).toBe('new');
     expect(second).toHaveBeenCalledTimes(1);
-    expect(first).not.toHaveBeenCalled();
   });
 
-  it('묻는 중에 들어온 설정 변경은 모았다가 답 뒤에 순서대로 한다', async () => {
+  it('설명 창에 넘긴 isCurrent는 새 요청이 생기면 false가 된다 — 옛 창 버튼은 OS에 묻지 않는다', async () => {
+    let t = 0;
+    const seen = [];
+    const asker = make({ now: () => t, ask: (body, isCurrent) => { seen.push(isCurrent); return new Promise(() => {}); } });
+    asker.askThen(jest.fn(), 'b');
+    await flush();
+    expect(seen[0]()).toBe(true);
+    t += 30000;
+    asker.askThen(jest.fn(), 'b');
+    await flush();
+    expect(seen[0]()).toBe(false);
+    expect(seen[1]()).toBe(true);
+  });
+
+  it('묻는 중에 들어온 설정 변경은 모았다가 답 뒤에 들어온 순서대로 한다', async () => {
     const answer = deferred();
     const asker = make({ ask: () => answer.p });
     const order = [];
-    asker.askThen(() => order.push('A 켜기'), 'b');
-    asker.whenSettled(() => order.push('B 켜기'));
-    asker.whenSettled(() => order.push('A 끄기'));
+    asker.setting(() => order.push('A 켜기'), true, 'b');
+    asker.setting(() => order.push('B 켜기'), true, 'b');
+    asker.setting(() => order.push('A 끄기'), false, 'b');
     await flush();
     expect(order).toEqual([]);
     answer.resolve();
     await flush();
     expect(order).toEqual(['A 켜기', 'B 켜기', 'A 끄기']);
-    asker.whenSettled(() => order.push('바로'));
+    asker.setting(() => order.push('바로'), true, 'b');
     expect(order[3]).toBe('바로');
   });
 
-  it('묻는 중이 아니면 whenSettled는 바로 한다', () => {
-    const asker = make();
-    const fn = jest.fn();
-    asker.whenSettled(fn);
-    expect(fn).toHaveBeenCalledTimes(1);
+  it('갇힌 요청을 시작이 바꿔도 첫 설정 변경이 사라지지 않는다 (재검토 P2 재현 A)', async () => {
+    let t = 0;
+    const asks = [];
+    const asker = make({ now: () => t, ask: () => { const d = deferred(); asks.push(d); return d.p; } });
+    const saved = [];
+    asker.setting(() => saved.push('dailyReminder'), true, 'b'); // 첫 질문
+    asker.setting(() => saved.push('planner'), true, 'b');       // 큐
+    await flush();
+    t += 21000;
+    const start = jest.fn();
+    asker.askThen(start, 'b'); // 갇힌 요청을 바꾼다
+    await flush();
+    asks[1].resolve();
+    await flush();
+    asks[0].resolve();
+    await flush();
+    expect(saved).toEqual(['dailyReminder', 'planner']);
+    expect(start).toHaveBeenCalledTimes(1);
   });
 
-  it('동작이 오류를 내도 두 번 실행하지 않고, 모아 둔 변경은 한다', async () => {
-    const asker = make();
-    const boom = jest.fn(() => { throw new Error('boom'); });
-    const queued = jest.fn();
-    asker.askThen(boom, 'b');
-    asker.whenSettled(queued);
+  it('갇힌 뒤 끄기만 들어와도 순서가 뒤집히지 않는다 (재검토 P2 재현 B)', async () => {
+    let t = 0;
+    const asker = make({ now: () => t, ask: () => new Promise(() => {}) });
+    const order = [];
+    asker.setting(() => order.push('A 켜기'), true, 'b');
+    asker.setting(() => order.push('B 켜기'), true, 'b');
     await flush();
+    t += 21000;
+    asker.setting(() => order.push('B 끄기'), false, 'b');
+    expect(order).toEqual(['A 켜기', 'B 켜기', 'B 끄기']);
+    expect(asker.getState()).toBe('idle'); // 묻지 못했으니 다음에 다시 묻는다
+  });
+
+  it('묻는 중이 아니면 설정 변경은 바로 한다', () => {
+    const asker = make();
+    const fn = jest.fn();
+    asker.setting(fn, false, 'b');
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(asker.getState()).toBe('idle');
+  });
+
+  it('동작이나 큐 작업이 오류를 내도 두 번 실행하지 않고, 나머지 큐는 한다', async () => {
+    const onError = jest.fn();
+    const answer = deferred();
+    const asker = make({ ask: () => answer.p, onError });
+    const boom = jest.fn(() => { throw new Error('boom'); });
+    const q1 = jest.fn(() => { throw new Error('q1'); });
+    const q2 = jest.fn();
+    asker.askThen(boom, 'b');
+    asker.setting(q1, false, 'b');
+    asker.setting(q2, false, 'b');
+    answer.resolve();
     await flush();
     expect(boom).toHaveBeenCalledTimes(1);
-    expect(queued).toHaveBeenCalledTimes(1);
+    expect(q1).toHaveBeenCalledTimes(1);
+    expect(q2).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledTimes(2);
+  });
+
+  it('큐를 비우는 중에 들어온 변경은 남은 큐 뒤에 한다', async () => {
+    const answer = deferred();
+    const asker = make({ ask: () => answer.p });
+    const order = [];
+    asker.askThen(() => order.push('start'), 'b');
+    asker.setting(() => { order.push('q1'); asker.setting(() => order.push('nested'), false, 'b'); }, false, 'b');
+    asker.setting(() => order.push('q2'), false, 'b');
+    answer.resolve();
+    await flush();
+    expect(order).toEqual(['start', 'q1', 'q2', 'nested']);
+  });
+});
+
+describe('훅 연결', () => {
+  const hook = read('../../hooks/useAppState.js');
+  it('전체 알림을 꺼 둔 사람에게는 시작 때 묻지 않는다', () => {
+    const body = hook.slice(hook.indexOf('const askNotifThen = useCallback'), hook.indexOf('const requestModeSelect'));
+    expect(body).toContain('settingsRef.current.notifEnabled === false');
+    expect(body.indexOf('notifEnabled === false')).toBeLessThan(body.indexOf('asker.askThen'));
+  });
+  it('설정 토글은 하나의 큐(setting)로 간다', () => {
+    const body = hook.slice(hook.indexOf('const updateNotifSettings = useCallback'), hook.indexOf('const updateNotifSettings = useCallback') + 400);
+    expect(body).toContain('notifAskerRef.current.setting(() => updateSettings(patch), turnsOnNotifSetting(patch)');
+  });
+  it('옛 설명 창의 버튼은 OS에 묻지 않는다', () => {
+    expect(hook).toMatch(/if \(isCurrent && !isCurrent\(\)\) \{ resolve\(\); return; \}/);
+  });
+  it('전체 알림을 다시 켜면 진행 중 타이머의 알림을 다시 건다', () => {
+    const body = hook.slice(hook.indexOf('const prevNotifEnabledRef'), hook.indexOf('const prevNotifEnabledRef') + 1500);
+    expect(body).toContain('if (prev !== false) return;');
+    expect(body).toContain('notifCancelRef.current.then(');
+    expect(body).toContain("scheduleTimerNotif(t.id, t.label, getRealRemainingSec(t))");
+  });
+  it('시작 함수가 받아들였는지를 돌려주고, 즐겨찾기는 시작됐을 때만 화면을 넘긴다', () => {
+    expect(hook).toMatch(/return askNotifThen\(\(\) => \{\s+if \(!focusModeRef\.current\) setPendingModeAction\(\(\) => doStart\);/);
+    const fav = read('../../screens/focus/FavoritesCard.js');
+    expect(fav).toContain('if (started) onStarted?.();');
+    expect(fav).not.toMatch(/\}\s+onStarted\?\.\(\);/);
   });
 });

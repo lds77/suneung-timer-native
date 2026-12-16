@@ -33,17 +33,15 @@ export default function FavoritesCard({ app, T, onStarted }) {
   };
   const runCountupFav = (fav) => {
     if (!checkCanStart()) return;
-    app.addTimer({ type: 'free', label: fav.label, color: fav.color, subjectId: fav.subjectId || null, totalSec: 0 });
-    onStarted?.();
+    // 시작되지 않았으면(묻는 중 두 번째 누름·막힘) 화면을 넘기지 않는다
+    if (app.addTimer({ type: 'free', label: fav.label, color: fav.color, subjectId: fav.subjectId || null, totalSec: 0 })) onStarted?.();
   };
   const runFav = (fav) => {
     if (!checkCanStart()) return;
-    if (fav.type === 'sequence' && fav.seqItems) {
-      app.startSequence({ ...seqStartFromFav(fav), seqName: fav.label, seqIcon: fav.icon, seqColor: fav.color });
-    } else {
-      app.addTimer({ type: fav.type, label: fav.label, color: fav.color, subjectId: fav.subjectId || null, totalSec: fav.totalSec || 0, pomoWorkMin: fav.pomoWorkMin || 25, pomoBreakMin: fav.pomoBreakMin || 5 });
-    }
-    onStarted?.();
+    const started = (fav.type === 'sequence' && fav.seqItems)
+      ? app.startSequence({ ...seqStartFromFav(fav), seqName: fav.label, seqIcon: fav.icon, seqColor: fav.color })
+      : app.addTimer({ type: fav.type, label: fav.label, color: fav.color, subjectId: fav.subjectId || null, totalSec: fav.totalSec || 0, pomoWorkMin: fav.pomoWorkMin || 25, pomoBreakMin: fav.pomoBreakMin || 5 });
+    if (started) onStarted?.(); // 시작되지 않았으면 화면을 넘기지 않는다
   };
 
   return (

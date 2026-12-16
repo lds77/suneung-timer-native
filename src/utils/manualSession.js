@@ -10,7 +10,7 @@
 // 레코드 표식은 manual:true 하나뿐이다 — focusDensity/tier는 null(점수 없음)로 둔다.
 
 import { toDateStr, generateId } from './format';
-import { isStudying, recordStartedAt } from './timerCore';
+import { isStudying, recordStartedAt, wallElapsedSec } from './timerCore';
 
 export const MANUAL_MIN_SEC = 60;          // 1분
 export const MANUAL_MAX_SEC = 5 * 3600;    // 한 번에 5시간까지 (결과 창 '시간 수정' 상한과 같은 값)
@@ -75,6 +75,7 @@ export const validateManualEntry = ({ date, start, end, sessions = [], liveSpans
  * 나중에 기록이 그 구간의 어디에 걸릴지 미리 알 수 없다. 넉넉히 막는 편이 두 번 세는 것보다 낫다.
  * 휴식 중인 뽀모도로·연속모드의 지금 페이즈와 랩 타이머는 공부가 아니라 뺀다(isStudying).
  * 뽀모도로가 모아 둔 세트(heldSets — 답하면 기록된다)는 휴식 중이어도 구간에 넣는다.
+ * 리셋해서 0초로 멈춘 타이머는 뺀다(다시 시작하면 시작 시각을 새로 찍는다).
  * @returns {{startedAt:number, endedAt:number}[]}
  */
 export const liveStudySpans = (timers, nowMs = Date.now()) => {
@@ -85,10 +86,29 @@ export const liveStudySpans = (timers, nowMs = Date.now()) => {
       if (h && Number.isFinite(h.startedAt)) spans.push({ startedAt: h.startedAt, endedAt: h.startedAt + (h.durationSec || 0) * 1000 });
     }
     if (!isStudying(t)) continue;
+    // 리셋해서 0초로 멈춘 타이머는 다시 시작할 때 시작 시각을 새로 찍는다 — 지난 시간이 기록될 일이 없으니 막지 않는다
+    // (2026-12-16 아스트라 재검토 P3: 리셋한 타이머가 그 전 시간 전체를 직접 입력 불가로 만들었다)
+    if (t.status === 'paused' && !(wallElapsedSec(t, nowMs) > 0)) continue;
     const st = recordStartedAt(t);
     if (Number.isFinite(st) && st < nowMs) spans.push({ startedAt: st, endedAt: nowMs });
   }
   return spans;
+};
+
+/**
+ * 결과 창 「시간 수정」으로 기록을 늘릴 때, 늘어나는 구간이 직접 입력 기록과 겹치는가 (2026-12-16 아스트라 재검토 P1).
+ * 뽀모도로는 끝낼 때까지 자기평가를 미뤄, 휴식 중에 직접 입력을 먼저 넣고 나중에 앞 세트를 늘리는 순서가 된다 —
+ * 그러면 같은 시간을 두 번 셌다. 줄이는 수정과 타이머 기록끼리의 겹침은 보지 않는다(줄이기는 「잊은 타이머」 정정이 본래 용도).
+ * @returns 겹치는 직접 입력 기록 | null
+ */
+export const durationEditClash = (target, newSec, sessions = []) => {
+  if (!target || !Number.isFinite(target.startedAt) || !Number.isFinite(newSec)) return null;
+  const oldSec = target.durationSec || 0;
+  if (newSec <= oldSec) return null;
+  const from = target.startedAt + oldSec * 1000;
+  const to = target.startedAt + newSec * 1000;
+  return (sessions || []).find(s => s && s.id !== target.id && isManualSession(s) && Number.isFinite(s.startedAt)
+    && s.startedAt < to && from < s.startedAt + (s.durationSec || 0) * 1000) || null;
 };
 
 /** 직접 입력 세션 레코드 — 타이머 세션과 같은 모양에 manual:true, 점수 없음 */

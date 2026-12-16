@@ -13,6 +13,7 @@ const callback = (name, bindings) => {
 };
 const { seqFlipCore, pomoFlipCore, restoreTimerCore, calcTimerResult, buildSessionRecord, inStudyBreak, recordStartedAt, shouldHoldPomoSet, heldSetsReady } = require('../timerCore');
 const { sequenceResultData, nextPendingResult, resultSessionId, updatePendingResult } = require('../pendingResults');
+const { durationEditClash } = require('../manualSession');
 
 test.each([true, false])('실제 seqFlip: 짧은 항목 완료 결과 보존 (skipNotif=%s)', skipNotif => {
   const record = jest.fn();
@@ -145,7 +146,7 @@ test('실제 시간 수정 콜백: 중복 호출/복원 후 재수정과 삭제�
   let sessions = [{ id: 's', subjectId: 'sub', durationSec: 600 }];
   let subjects = [{ id: 'sub', totalElapsedSec: 600 }];
   const ref = { current: sessions };
-  const bindings = { sessionsRef: ref,
+  const bindings = { sessionsRef: ref, durationEditClash,
     setSessions: update => { sessions = update(sessions); ref.current = sessions; },
     setSubjects: update => { subjects = update(subjects); } };
   const edit = callback('updateSessionDuration', bindings);
@@ -391,7 +392,7 @@ describe('12/9 라운지 세션', () => {
   test('시간을 줄인 같은 갱신에서 세션과 ref의 함께한 시간도 자른다', () => {
     const sessionsRef = { current: [{ id: 's', durationSec: 1200, loungeTogetherSec: 600 }] };
     let sessions = sessionsRef.current;
-    const edit = callback('updateSessionDuration', { sessionsRef, setSessions: fn => { sessions = fn(sessions); } });
+    const edit = callback('updateSessionDuration', { sessionsRef, durationEditClash, setSessions: fn => { sessions = fn(sessions); } });
     expect(edit('s', 300)).toBe(true);
     expect([sessions[0], sessionsRef.current[0]]).toEqual(Array(2).fill({
       id: 's', edited: true, durationSec: 300, loungeTogetherSec: 300 }));

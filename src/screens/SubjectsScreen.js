@@ -305,13 +305,11 @@ export default function SubjectsScreen({ navigation }) {
   const hasActiveTimer = () => app.timers.some(t => t.type !== 'lap' && (t.status === 'running' || t.status === 'paused'));
   const startSingle = (subj) => {
     if (hasActiveTimer()) { app.showToastCustom('실행 중인 타이머가 있어요!', 'paengi'); return; }
-    app.addTimer({ type: 'countdown', label: subj.name, color: subj.color, totalSec: defMin * 60, subjectId: subj.id });
-    navigation.navigate('Focus');
+    if (app.addTimer({ type: 'countdown', label: subj.name, color: subj.color, totalSec: defMin * 60, subjectId: subj.id })) navigation.navigate('Focus');
   };
   const startCountup = (subj) => {
     if (hasActiveTimer()) { app.showToastCustom('실행 중인 타이머가 있어요!', 'paengi'); return; }
-    app.addTimer({ type: 'free', label: subj.name, color: subj.color, subjectId: subj.id });
-    navigation.navigate('Focus');
+    if (app.addTimer({ type: 'free', label: subj.name, color: subj.color, subjectId: subj.id })) navigation.navigate('Focus');
   };
   const deleteSubject = (subj) => {
     Alert.alert('과목 삭제', `'${subj.name}'을(를) 삭제할까요?`, [
@@ -322,8 +320,7 @@ export default function SubjectsScreen({ navigation }) {
 
   const startSuneungSingle = (subj) => {
     if (hasActiveTimer()) { app.showToastCustom('실행 중인 타이머가 있어요!', 'paengi'); return; }
-    app.addTimer({ type: 'countdown', label: `수능 ${subj.name}`, color: subj.color, totalSec: subj.min * 60 });
-    navigation.navigate('Focus');
+    if (app.addTimer({ type: 'countdown', label: `수능 ${subj.name}`, color: subj.color, totalSec: subj.min * 60 })) navigation.navigate('Focus');
   };
 
   const startSuneungSequence = () => {

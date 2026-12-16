@@ -13,7 +13,7 @@ import { getTier, TIERS } from '../constants/presets';
 import { formatDuration, formatShort, formatDDay, getToday, getWeekStartStr } from '../utils/format';
 import RunningTimersBar from '../components/RunningTimersBar';
 import TimeField from '../components/TimeField';
-import { calcAverageDensity, getDensityBreakdown, pureStudySec } from '../utils/density';
+import { calcAverageDensity, countsForDensity, getDensityBreakdown, pureStudySec } from '../utils/density';
 import CharacterAvatar from '../components/CharacterAvatar';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -21,7 +21,7 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   DAYS_KR, dateStr, addDays, CHEER_MSGS, getInsight, TIME_ZONES,
   buildReportText, buildDayReportText, buildMonthReportText, buildHeatReportText,
-  getSessionSubject, fmtDiff, getStreakTitle, stripLeadingEmoji,
+  getSessionSubject, fmtDiff, densityDiff, densityPrevLabel, getStreakTitle, stripLeadingEmoji,
   buildHeatmapWeeks, calcLongestStreak, calcPersonalBests,
   analyzeTimeZones, buildMonthCalendarCells, buildHourlyDetail, aggregateSubjectTotals,
   calcWeekPlanRate, formatHM, formatDetailDate, todoRecordDates,
@@ -101,11 +101,20 @@ export default function StatsScreen() {
   // 2026-12-16 아스트라 검토 P2). 닫을 때도 입력 창이 다 내려간 뒤에 날짜 상세가 돌아온다
   const [manualShown, setManualShown] = useState(false);
   const MODAL_GAP_MS = Platform.OS === 'ios' ? 350 : 0;
+  // 예약은 하나만 둔다 — 새로 열거나 닫으면 앞의 예약을 지운다. 전에는 닫기 예약이 그 뒤에 연 새 입력 창을 지웠다
+  // (2026-12-16 아스트라 재검토 P2). 화면이 사라지면 예약도 지운다
+  const manualGapTimerRef = useRef(null);
+  const afterModalGap = useCallback((fn) => {
+    clearTimeout(manualGapTimerRef.current);
+    manualGapTimerRef.current = null;
+    if (MODAL_GAP_MS > 0) manualGapTimerRef.current = setTimeout(fn, MODAL_GAP_MS);
+    else fn();
+  }, [MODAL_GAP_MS]);
+  useEffect(() => () => clearTimeout(manualGapTimerRef.current), []);
   const closeManualForm = useCallback(() => {
     setManualShown(false);
-    if (MODAL_GAP_MS > 0) setTimeout(() => setManualForm(null), MODAL_GAP_MS);
-    else setManualForm(null);
-  }, [MODAL_GAP_MS]);
+    afterModalGap(() => setManualForm(null));
+  }, [afterModalGap]);
   const [editMemoText, setEditMemoText] = useState('');
   const [isEditingMemo, setIsEditingMemo] = useState(false);
   useEffect(() => {
@@ -334,9 +343,9 @@ export default function StatsScreen() {
       end = `${two(Math.floor(endMin / 60))}:${two(endMin % 60)}`;
     }
     setManualForm({ date, subjectId: null, start, end, error: null });
-    if (MODAL_GAP_MS > 0) setTimeout(() => setManualShown(true), MODAL_GAP_MS);
-    else setManualShown(true);
-  }, [MODAL_GAP_MS]);
+    setManualShown(false); // 이미 보이던 상태에서 다시 열어도 앞 창이 닫힐 시간을 둔다
+    afterModalGap(() => setManualShown(true));
+  }, [afterModalGap]);
   const saveManualForm = () => {
     if (!manualForm) return;
     const r = app.addManualSession({ date: manualForm.date, start: manualForm.start, end: manualForm.end, subjectId: manualForm.subjectId });
@@ -401,8 +410,8 @@ export default function StatsScreen() {
       if (!map[id]) map[id] = { id, name, color, sec: 0, sessions: 0, densitySum: 0, densityN: 0, lastDate: '' };
       map[id].sec += (s.durationSec || 0);
       map[id].sessions += 1;
-      // 직접 입력은 점수가 없어 밀도 평균에서 뺀다
-      if (!isManualSession(s)) { map[id].densitySum += (s.focusDensity || 0); map[id].densityN += 1; }
+      // 점수 있는 기록만 평균에 — 전체·시간대 평균과 같은 판정(직접 입력·5분 미만 제외, density.countsForDensity)
+      if (countsForDensity(s)) { map[id].densitySum += (s.focusDensity || 0); map[id].densityN += 1; }
       if (!map[id].lastDate || s.date > map[id].lastDate) map[id].lastDate = s.date;
     });
     const total = Object.values(map).reduce((a, b) => a + b.sec, 0);
@@ -1492,8 +1501,7 @@ export default function StatsScreen() {
       const todayPct = Math.min(100, Math.round(todayTotalSec / Math.max(1, app.settings.dailyGoalMin * 60) * 100));
       const yPct = Math.min(100, Math.round(yesterdayData.sec / Math.max(1, app.settings.dailyGoalMin * 60) * 100));
       const d1 = fmtDiff(todayTotalSec - yesterdayData.sec, formatShort);
-      // 어느 쪽이든 점수가 없으면(0) 견주지 않는다
-      const d2 = todayAvgDensity > 0 && yesterdayData.avgDensity > 0 ? fmtDiff(todayAvgDensity - yesterdayData.avgDensity, n => `${n}점`) : { text: '-', up: null };
+      const d2 = densityDiff(todayAvgDensity, yesterdayData.avgDensity);
       const d3 = fmtDiff(todayPct - yPct, n => `${n}%`);
       return (<>
         <SCard cardKey="d_time" label="오늘" val={formatDuration(todayTotalSec)} valColor={T.accent}
@@ -1502,7 +1510,7 @@ export default function StatsScreen() {
         <SCard cardKey="d_density" label="집중밀도"
           val={todayAvgDensity > 0 ? `${todayTier.label} ${todayAvgDensity}점` : '-'}
           valColor={todayAvgDensity > 0 ? todayTier.color : T.sub}
-          activeVal={d2.text} activeValColor={diffColor(d2)} activeSub={yesterdayData.avgDensity > 0 ? `어제 ${yesterdayData.avgDensity}점` : '어제 점수 없음'} />
+          activeVal={d2.text} activeValColor={diffColor(d2)} activeSub={densityPrevLabel('어제', yesterdayData.avgDensity)} />
         <SCard cardKey="d_goal" label="목표달성" val={`${todayPct}%`} valColor={T.accent}
           sub={`목표 ${formatShort(app.settings.dailyGoalMin * 60)}`}
           activeVal={d3.text} activeValColor={diffColor(d3)} activeSub={`어제 ${yPct}%`} />
@@ -1511,7 +1519,7 @@ export default function StatsScreen() {
     if (tab === 'weekly') {
       const d1 = fmtDiff(weekTotal - weekPrevTotal, formatShort);
       const d2 = fmtDiff(weekStudyDays - weekPrevData.studyDays, n => `${n}일`);
-      const d3 = fmtDiff(weekAvgDensity - weekPrevData.avgDensity, n => `${n}점`);
+      const d3 = densityDiff(weekAvgDensity, weekPrevData.avgDensity);
       const wLabel = weekOffset === 0 ? '이번주' : weekOffset === -1 ? '지난주' : `${Math.abs(weekOffset)}주 전`;
       return (<>
         <SCard cardKey="w_time" label={wLabel} val={formatDuration(weekTotal)} valColor={T.accent}
@@ -1522,13 +1530,13 @@ export default function StatsScreen() {
         <SCard cardKey="w_density" label="집중밀도"
           val={weekAvgDensity > 0 ? `${getTier(weekAvgDensity).label} ${weekAvgDensity}점` : '-'}
           valColor={weekAvgDensity > 0 ? getTier(weekAvgDensity).color : T.sub}
-          activeVal={d3.text} activeValColor={diffColor(d3)} activeSub={`전주 ${weekPrevData.avgDensity}점`} />
+          activeVal={d3.text} activeValColor={diffColor(d3)} activeSub={densityPrevLabel('전주', weekPrevData.avgDensity)} />
       </>);
     }
     if (tab === 'monthly') {
       const d1 = fmtDiff(monthTotalSec - prevMonthData.sec, formatShort);
       const d2 = fmtDiff(monthStudyDays - prevMonthData.studyDays, n => `${n}일`);
-      const d3 = fmtDiff(monthAvgDensity - prevMonthData.avgDensity, n => `${n}점`);
+      const d3 = densityDiff(monthAvgDensity, prevMonthData.avgDensity);
       return (<>
         <SCard cardKey="m_time" label={viewMonthStr} val={formatDuration(monthTotalSec)} valColor={T.accent}
           sub={monthAvgDensity > 0 && monthTotalSec > 0 ? `순공 ${formatShort(pureStudySec(monthTotalSec, monthAvgDensity))}` : null}
@@ -1538,7 +1546,7 @@ export default function StatsScreen() {
         <SCard cardKey="m_density" label="평균밀도"
           val={monthAvgDensity > 0 ? `${getTier(monthAvgDensity).label} ${monthAvgDensity}점` : '-'}
           valColor={monthAvgDensity > 0 ? getTier(monthAvgDensity).color : T.sub}
-          activeVal={d3.text} activeValColor={diffColor(d3)} activeSub={`전달 ${prevMonthData.avgDensity}점`} />
+          activeVal={d3.text} activeValColor={diffColor(d3)} activeSub={densityPrevLabel('전달', prevMonthData.avgDensity)} />
       </>);
     }
     if (tab === 'heatmap') {
