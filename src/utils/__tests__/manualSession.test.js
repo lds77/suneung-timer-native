@@ -1,5 +1,5 @@
 // 공부 시간 직접 입력 — 검사·레코드·반영 범위 (utils/manualSession.js, 2026-12-15)
-import { validateManualEntry, buildManualSession, isManualSession, manualSecOf, MANUAL_MAX_SEC } from '../manualSession';
+import { validateManualEntry, buildManualSession, isManualSession, manualSecOf, liveStudySpans, MANUAL_MAX_SEC } from '../manualSession';
 import { calcAverageDensity } from '../density';
 import { todayStudySec } from '../studyRoomCore';
 
@@ -38,6 +38,61 @@ describe('validateManualEntry', () => {
     expect(validateManualEntry({ date: '12/15', start: '10:00', end: '11:00', now: NOW }).ok).toBe(false);
     expect(validateManualEntry({ date: '2026-12-14', start: '1000', end: '11:00', now: NOW }).ok).toBe(false);
     expect(validateManualEntry({ date: '2026-12-14', start: '24:00', end: '24:00', now: NOW }).ok).toBe(false);
+  });
+  it('없는 날짜는 막는다 (2월 30일이 3월 2일로 넘어가거나 13월이 NaN으로 통과하던 것)', () => {
+    expect(validateManualEntry({ date: '2026-02-30', start: '10:00', end: '11:00', now: NOW }).ok).toBe(false);
+    expect(validateManualEntry({ date: '2026-13-01', start: '10:00', end: '11:00', now: NOW }).ok).toBe(false);
+    expect(validateManualEntry({ date: '2026-04-31', start: '10:00', end: '11:00', now: NOW }).ok).toBe(false);
+    expect(validateManualEntry({ date: '2024-02-29', start: '10:00', end: '11:00', now: NOW }).ok).toBe(true); // 윤년
+  });
+  it('아직 기록되지 않은 타이머 구간과 겹치면 막는다', () => {
+    const live = [{ startedAt: at('2026-12-15', '10:00'), endedAt: at('2026-12-15', '10:30') }];
+    const r = validateManualEntry({ date: '2026-12-15', start: '10:00', end: '10:20', liveSpans: live, now: NOW });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('타이머');
+    expect(validateManualEntry({ date: '2026-12-15', start: '09:00', end: '10:00', liveSpans: live, now: NOW }).ok).toBe(true);
+  });
+});
+
+describe('liveStudySpans', () => {
+  const T0 = at('2026-12-15', '10:00');
+  const NOW_LIVE = at('2026-12-15', '10:30');
+  it('돌고 있는 공부 타이머는 시작부터 지금까지 막는다 (아스트라 재현: 10시 시작·10시 반에 10~10시 20분 입력)', () => {
+    const t = { id: 'a', type: 'free', status: 'running', startedAt: T0, resumedAt: T0, elapsedSecAtResume: 0 };
+    const spans = liveStudySpans([t], NOW_LIVE);
+    expect(spans).toEqual([{ startedAt: T0, endedAt: NOW_LIVE }]);
+    expect(validateManualEntry({ date: '2026-12-15', start: '10:00', end: '10:20', liveSpans: spans, now: NOW_LIVE }).ok).toBe(false);
+  });
+  it('멈춘 타이머도 막는다', () => {
+    const t = { id: 'a', type: 'countdown', status: 'paused', startedAt: T0, resumedAt: null, elapsedSec: 600 };
+    expect(liveStudySpans([t], NOW_LIVE)).toEqual([{ startedAt: T0, endedAt: NOW_LIVE }]);
+  });
+  it('끝난 타이머·랩 타이머·휴식 중인 페이즈는 막지 않는다', () => {
+    const done = { type: 'free', status: 'completed', startedAt: T0 };
+    const lap = { type: 'lap', status: 'running', startedAt: T0 };
+    const pomoBreak = { type: 'pomodoro', status: 'running', pomoPhase: 'break', pomoSet: 1, startedAt: T0, setStartedAt: T0 };
+    const seqBreak = { type: 'sequence', status: 'running', seqPhase: 'break', seqItems: [{}], seqIndex: 0, startedAt: T0 };
+    expect(liveStudySpans([done, lap, pomoBreak, seqBreak], NOW_LIVE)).toEqual([]);
+  });
+  it('뽀모도로 2세트부터는 그 세트의 시작부터, 모아 둔 세트는 휴식 중에도 막는다', () => {
+    const set2 = at('2026-12-15', '10:20');
+    const pomo = { type: 'pomodoro', status: 'running', pomoPhase: 'work', pomoSet: 1, startedAt: T0, setStartedAt: set2 };
+    expect(liveStudySpans([pomo], NOW_LIVE)).toEqual([{ startedAt: set2, endedAt: NOW_LIVE }]);
+    const held = { startedAt: T0, durationSec: 1500 };
+    const resting = { ...pomo, pomoPhase: 'break', heldSets: [held] };
+    expect(liveStudySpans([resting], NOW_LIVE)).toEqual([{ startedAt: T0, endedAt: T0 + 1500 * 1000 }]);
+  });
+  it('빈 값에도 깨지지 않는다', () => {
+    expect(liveStudySpans(undefined, NOW_LIVE)).toEqual([]);
+    expect(liveStudySpans([null], NOW_LIVE)).toEqual([]);
+  });
+  it('직접 입력을 넣는 훅이 진행 중 타이머 구간과 세션 읽기 실패를 본다', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const hook = fs.readFileSync(path.join(__dirname, '../../hooks/useAppState.js'), 'utf8');
+    const body = hook.slice(hook.indexOf('const addManualSession = useCallback'), hook.indexOf('const deleteManualSession'));
+    expect(body).toContain("isUnreadable('SESSIONS')");
+    expect(body).toContain('liveSpans: liveStudySpans(timersRef.current');
   });
 });
 

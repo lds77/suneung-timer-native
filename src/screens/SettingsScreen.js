@@ -825,7 +825,7 @@ export default function SettingsScreen() {
                 right={
                   <Switch
                     value={app.settings.streakReminderEnabled}
-                    onValueChange={(v) => app.updateSettings({ streakReminderEnabled: v })}
+                    onValueChange={(v) => app.updateNotifSettings({ streakReminderEnabled: v })}
                     trackColor={{ true: T.accent }}
                     thumbColor="white"
                   />
@@ -838,7 +838,7 @@ export default function SettingsScreen() {
                 right={
                   <Switch
                     value={app.settings.plannerNotifEnabled}
-                    onValueChange={(v) => app.updateSettings({ plannerNotifEnabled: v })}
+                    onValueChange={(v) => app.updateNotifSettings({ plannerNotifEnabled: v })}
                     trackColor={{ true: T.accent }}
                     thumbColor="white"
                   />

@@ -18,8 +18,8 @@ import { isTodayVisible, applyReorder, applyDailyTodoReset, sweepOrphanExamTodos
 import { makeNoteFromTodo } from '../utils/reviewNotes';
 import { deleteFiles as deleteAttachmentFiles } from '../utils/attachments';
 import { shouldNudgeBackup } from '../utils/backupNudge';
-import { validateManualEntry, buildManualSession, isManualSession, MANUAL_LABEL } from '../utils/manualSession';
-import { createNotifAsker, turnsOnNotifSetting } from '../utils/notifAsk';
+import { validateManualEntry, buildManualSession, isManualSession, liveStudySpans, MANUAL_LABEL } from '../utils/manualSession';
+import { createNotifAsker, turnsOnNotifSetting, shouldAskNotifPermission } from '../utils/notifAsk';
 import { updateAllWidgets } from '../widgets/updateStudyWidget';
 import { pomoPhaseTargetSec } from '../utils/pomo';
 import { initLiveActivity, syncLiveActivity, setLiveActivityAway } from '../utils/liveActivity';
@@ -352,11 +352,11 @@ export function AppProvider({ children }) {
     };
     // 모드 미선택이면 3지 선택 팝업 (requestModeSelect와 같은 규칙 — 세션당 1회)
     // 알림 권한을 아직 안 물었으면 그보다 먼저 묻는다 (askNotifThen, 2026-12-15)
-    askNotifThen(() => {
+    // 묻는 중이라 버려졌으면 false — 부르는 쪽(수능 시뮬레이션)이 「시작됐다」고 보고 화면을 넘기지 않게
+    return askNotifThen(() => {
       if (!focusModeRef.current) setPendingModeAction(() => startAction);
       else startAction();
     });
-    return true;
   }, []);
 
   // 연속모드 중도 종료 — 완주(seqFlip)·stopTimer와 같은 대접을 한다.
@@ -581,15 +581,17 @@ export function AppProvider({ children }) {
   // 결과적으로 3가지 모드(와 밀도 보너스 +5/+10/+15)의 존재 자체를 모른 채 쓰고 있었다.
   // 세션이 이미 시작된 뒤(focusMode 있음)에는 묻지 않으므로 '타이머마다'가 아니라 '세션마다'다.
   // 알림 권한은 첫 타이머를 시작할 때 묻는다 (2026-12-15).
-  // 아직 한 번도 묻지 않은 상태('undetermined')일 때만 한 줄 설명 → OS 허용 창 → 그다음 시작.
-  // 이미 허용·거부한 사람(예전 버전에서 앱을 켤 때 이미 답한 기존 사용자 포함)은 묻지 않고 바로 시작한다.
+  // OS가 허용 창을 띄울 수 있을 때만 한 줄 설명 → OS 허용 창 → 그다음 시작
+  // (iOS는 아직 안 물었을 때, 안드로이드 13+는 canAskAgain일 때 — 판단은 utils/notifAsk.js notifPermView).
+  // 이미 허용했거나 OS가 더는 창을 띄우지 않는 사람은 묻지 않고 바로 시작한다.
   // 시작(알림 예약)을 답이 나온 뒤로 미루는 이유: 허용 전에 예약하면 그 타이머의 끝 알림이 안 올 수 있다.
-  // 설정의 알림 토글을 켤 때도 같은 규칙으로 묻는다(updateNotifSettings). 판단은 utils/notifAsk.js
-  // 진행 상태(묻는 중에 들어온 두 번째 호출은 버림)는 utils/notifAsk.js createNotifAsker가 관리한다
+  // 설정의 알림 토글을 켤 때도 같은 규칙으로 묻는다(updateNotifSettings).
+  // 진행 상태(묻는 중에 들어온 두 번째 시작은 버리고, 설정 변경은 모았다가 답 뒤에)는 createNotifAsker가 관리한다
   const notifAskerRef = useRef(null);
   if (!notifAskerRef.current) {
     notifAskerRef.current = createNotifAsker({
-      getStatus: () => Notifications.getPermissionsAsync().then((perm) => perm?.status),
+      getPerm: () => Notifications.getPermissionsAsync(),
+      shouldAsk: (perm) => shouldAskNotifPermission(perm, { platform: Platform.OS, apiLevel: Platform.Version }),
       ask: (body) => new Promise((resolve) => {
         Alert.alert('알림을 켜 둘까?', body, [{
           text: '알겠어',
@@ -598,13 +600,19 @@ export function AppProvider({ children }) {
               .catch(() => {})
               .then(() => resolve());
           },
-        }], { cancelable: false });
+        }], {
+          cancelable: false,
+          // 안드로이드: 다른 창이 이 설명 창을 덮어 닫히면 버튼 콜백 대신 이것이 온다 — 묻지 못한 채로 풀어 준다
+          // (안 풀면 이후 시작이 모두 막혔다, 2026-12-16 아스트라 검토 P2). 다음 실행에서 다시 묻는다
+          onDismiss: () => resolve(),
+        });
       }),
     });
   }
-  const askNotifThen = useCallback((action, body = '타이머가 끝나거나 딴짓할 때 알려줄게') => {
-    notifAskerRef.current.askThen(action, body);
-  }, []);
+  // 반환값: 받아들였으면 true, 묻는 중이라 버렸으면 false(같은 버튼을 두 번 누른 것)
+  const askNotifThen = useCallback((action, body = '타이머가 끝나거나 딴짓할 때 알려줄게') => (
+    notifAskerRef.current.askThen(action, body)
+  ), []);
 
   const requestModeSelect = useCallback((action) => {
     if (focusModeRef.current) { action(); return; }
@@ -2984,6 +2992,9 @@ export function AppProvider({ children }) {
     if (sessionsRef.current.some(s => idSet.has(s.id) && s.edited)) return;
     const removed = sessionsRef.current.filter(s => idSet.has(s.id));
     if (removed.length === 0) return;
+    // ref도 바로 고친다 — 같은 이벤트에서 같은 id를 또 지우면 과목 누적이 두 번 빠지고,
+    // 지운 직후 같은 구간을 다시 넣으면 사라진 기록과 겹친다고 막혔다 (2026-12-16 아스트라 검토 P3)
+    sessionsRef.current = sessionsRef.current.filter(s => !idSet.has(s.id));
     setSessions(prev => prev.filter(s => !idSet.has(s.id)));
     const bySubj = {};
     removed.forEach(s => { if (s.subjectId) bySubj[s.subjectId] = (bySubj[s.subjectId] || 0) + (s.durationSec || 0); });
@@ -2997,8 +3008,12 @@ export function AppProvider({ children }) {
   // 검사는 여기서 다시 한다(화면이 넘긴 값을 믿지 않음). 성공하면 { ok:true, id }.
   // 합계·과목 시간·목표·잔디에는 들어가고, 밀도 평균·라운지 시간·울트라 스트릭에는 안 들어간다.
   // 연속 공부(streak)는 오늘 날짜로 넣을 때만 갱신한다 — updateStreak가 '오늘 공부함'으로 처리하기 때문.
+  // 세션 기록을 못 읽은 상태면 넣지 않는다 — 세션 저장은 실패하는데 과목 누적만 남고 성공으로 보였다
+  // (타이머 시작과 같은 막음, 2026-12-16 아스트라 검토 P2). 돌고 있는 타이머 구간과의 겹침도 본다(P1-2)
   const addManualSession = useCallback(({ date, start, end, subjectId = null }) => {
-    const v = validateManualEntry({ date, start, end, sessions: sessionsRef.current, now: Date.now() });
+    if (isUnreadable('SESSIONS')) return { ok: false, reason: '기록을 읽지 못해 지금은 넣을 수 없어요. 앱을 다시 켜 주세요' };
+    const now = Date.now();
+    const v = validateManualEntry({ date, start, end, sessions: sessionsRef.current, liveSpans: liveStudySpans(timersRef.current, now), now });
     if (!v.ok) return v;
     const subj = subjectId ? subjectsRef.current?.find(x => x.id === subjectId) : null;
     const rec = buildManualSession({
@@ -3230,9 +3245,14 @@ export function AppProvider({ children }) {
 
   // 설정 화면 알림 토글 전용 — 켤 때만 권한을 먼저 묻고(아직 안 물은 사람만), 답이 나온 뒤 저장한다.
   // 저장을 답 뒤로 미루는 이유는 타이머와 같다: 허용 전에 예약하면 그 알림이 안 올 수 있다.
+  // 묻는 중에 들어온 변경은 버리지 않는다 — 켜기는 모아 뒀다가 답 뒤에, 끄기도 그 뒤에 해서 순서를 지킨다
+  // (전에는 리포트 토글 둘을 빠르게 켜면 둘째가 사라졌다, 2026-12-16 아스트라 검토 P2)
   const updateNotifSettings = useCallback((patch) => {
-    if (!turnsOnNotifSetting(patch)) { updateSettings(patch); return; }
-    askNotifThen(() => updateSettings(patch), '리마인더와 리포트를 알림으로 보내 줄게');
+    const asker = notifAskerRef.current;
+    if (!turnsOnNotifSetting(patch)) { asker.whenSettled(() => updateSettings(patch)); return; }
+    if (!askNotifThen(() => updateSettings(patch), '리마인더와 리포트를 알림으로 보내 줄게')) {
+      asker.whenSettled(() => updateSettings(patch));
+    }
   }, [askNotifThen, updateSettings]);
 
   // 알림 설정 변경 감지

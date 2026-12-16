@@ -96,6 +96,16 @@ export default function StatsScreen() {
   const [editMemo, setEditMemo] = useState(null); // { sessionId, memo }
   // 공부 시간 직접 입력 폼 { date, subjectId, start, end, error } — 열려 있는 동안 날짜 상세 모달은 잠깐 숨긴다(메모 편집과 같은 방식)
   const [manualForm, setManualForm] = useState(null);
+  // 입력 창을 실제로 보일지 — 아이폰은 앞 창(날짜 상세)이 닫히는 애니메이션이 끝난 뒤에 다음 창을 연다.
+  // 같은 렌더에 한 창을 닫고 다른 창을 열면 iOS가 새 창을 못 띄울 수 있다(FocusScreen의 350ms와 같은 처리,
+  // 2026-12-16 아스트라 검토 P2). 닫을 때도 입력 창이 다 내려간 뒤에 날짜 상세가 돌아온다
+  const [manualShown, setManualShown] = useState(false);
+  const MODAL_GAP_MS = Platform.OS === 'ios' ? 350 : 0;
+  const closeManualForm = useCallback(() => {
+    setManualShown(false);
+    if (MODAL_GAP_MS > 0) setTimeout(() => setManualForm(null), MODAL_GAP_MS);
+    else setManualForm(null);
+  }, [MODAL_GAP_MS]);
   const [editMemoText, setEditMemoText] = useState('');
   const [isEditingMemo, setIsEditingMemo] = useState(false);
   useEffect(() => {
@@ -324,12 +334,14 @@ export default function StatsScreen() {
       end = `${two(Math.floor(endMin / 60))}:${two(endMin % 60)}`;
     }
     setManualForm({ date, subjectId: null, start, end, error: null });
-  }, []);
+    if (MODAL_GAP_MS > 0) setTimeout(() => setManualShown(true), MODAL_GAP_MS);
+    else setManualShown(true);
+  }, [MODAL_GAP_MS]);
   const saveManualForm = () => {
     if (!manualForm) return;
     const r = app.addManualSession({ date: manualForm.date, start: manualForm.start, end: manualForm.end, subjectId: manualForm.subjectId });
     if (!r || !r.ok) { setManualForm(f => f && { ...f, error: r?.reason || '넣지 못했어요' }); return; }
-    setManualForm(null);
+    closeManualForm();
     app.showToastCustom?.('공부 시간을 넣었어요 · 「직접 입력」으로 표시돼요', 'toru');
   };
   const confirmDeleteManual = useCallback((sess) => {
@@ -470,7 +482,8 @@ export default function StatsScreen() {
   // ── 일간 탭 카드 렌더러 (가로 LEFT/RIGHT 컬럼과 세로 단일 컬럼이 공유 — 두 벌 중복 단일화) ──
   const renderDensityGoalRow = () => (
     <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
-      {todaySessions.length > 0 && (
+      {/* 점수 있는 기록이 없으면(직접 입력·5분 미만뿐) 등급 카드를 내지 않는다 — 전에는 「C 0점」이 떴다 (2026-12-16) */}
+      {todayAvgDensity > 0 && (
         <TouchableOpacity style={[S.card, { backgroundColor: T.card, borderColor: T.border, flex: 1, marginBottom: 0, alignItems: 'center' }]}
           onPress={() => setShowDensityDetail(true)} activeOpacity={0.8}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch', alignItems: 'center', marginBottom: 6 }}>
@@ -712,7 +725,7 @@ export default function StatsScreen() {
     <View style={[S.card, { backgroundColor: T.card, borderColor: T.border }]}>
       <Text style={[S.secLabel, { color: T.sub }]}>요일별 공부량</Text>
       {weekData.map((d, i) => (
-        <TouchableOpacity key={i} onPress={() => d.sec > 0 && setDayDetailDate(d.date)} activeOpacity={d.sec > 0 ? 0.7 : 1}>
+        <TouchableOpacity key={i} onPress={() => !d.isFuture && setDayDetailDate(d.date)} activeOpacity={!d.isFuture ? 0.7 : 1}>
           <View style={S.barRow}>
             <Text style={[S.barDay, { color: d.isToday ? T.accent : d.isFuture ? T.border : T.sub }]}>{d.day}</Text>
             <View style={[S.barTrack, { backgroundColor: T.surface2 }]}>
@@ -846,8 +859,9 @@ export default function StatsScreen() {
           <View key={ri} style={S.calRow}>
             {calendarData.slice(ri * 7, ri * 7 + 7).map((cell, ci) => {
               if (!cell) return <View key={`e${ri * 7 + ci}`} style={S.calCell} />;
-              // 공부 기록이 없어도 할 일 기록(완료·못 한 일)이 있으면 연다
-              const openable = cell.sec > 0 || todoDates.has(cell.date);
+              // 오늘까지는 기록이 없어도 연다 — 타이머 없이 공부한 날을 직접 입력으로 채울 수 있게(2026-12-16 아스트라 검토 P2).
+              // 전에는 공부·할 일 기록이 있어야 열려서, 잔디(최근 16주)보다 오래된 빈 날은 넣을 길이 없었다
+              const openable = cell.sec > 0 || todoDates.has(cell.date) || cell.date <= today;
               return (
                 <TouchableOpacity key={cell.date} style={[S.calCell, cell.isToday && { borderWidth: 1.5, borderColor: T.accent, borderRadius: 6 }]} onPress={() => openable && setDayDetailDate(cell.date)} activeOpacity={openable ? 0.7 : 1}>
                   <View style={[S.calDot, { backgroundColor: getHeatColor(cell.sec) }]}>
@@ -1199,7 +1213,9 @@ export default function StatsScreen() {
     {(() => {
       const allSec = subjectAllStats.reduce((s, x) => s + x.sec, 0);
       const totalSess = subjectAllStats.reduce((s, x) => s + x.sessions, 0);
-      const avgD = totalSess > 0 ? Math.round(subjectAllStats.reduce((s, x) => s + x.densitySum, 0) / totalSess) : 0;
+      // 분모는 점수 있는 기록 수(densityN) — 세션 수로 나누면 직접 입력이 평균을 끌어내렸다(타이머 90점 + 직접 입력 = 45점, 2026-12-16)
+      const totalScored = subjectAllStats.reduce((s, x) => s + (x.densityN || 0), 0);
+      const avgD = totalScored > 0 ? Math.round(subjectAllStats.reduce((s, x) => s + x.densitySum, 0) / totalScored) : 0;
       const avgTier = getTier(avgD);
       const pureSec = avgD > 0 && allSec > 0 ? pureStudySec(allSec, avgD) : 0;
       const mkCard = (key, label, val, valColor, sub, activeVal, activeValColor, activeSub) => {
@@ -1456,21 +1472,37 @@ export default function StatsScreen() {
       </TouchableOpacity>
     );
   };
+  // 리포트 카드의 집중밀도 칸. 점수 있는 기록이 없으면(직접 입력·5분 미만뿐) 등급 대신 「-」 (2026-12-16 — 전에는 C 0점)
+  const renderDensityBox = (avg) => (avg > 0 ? (
+    <View style={{ flex: 1, backgroundColor: getTier(avg).color + '14', borderRadius: 12, padding: 12, alignItems: 'center' }}>
+      <View style={{ backgroundColor: getTier(avg).color + '28', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, marginBottom: 4 }}>
+        <Text style={{ fontSize: 16, fontWeight: '900', color: getTier(avg).color }}>{getTier(avg).label}</Text>
+      </View>
+      <Text style={{ fontSize: 13, fontWeight: '700', color: getTier(avg).color }}>{avg}점</Text>
+      <Text style={{ fontSize: 10, color: T.sub, marginTop: 2 }}>집중밀도</Text>
+    </View>
+  ) : (
+    <View style={{ flex: 1, backgroundColor: T.surface2, borderRadius: 12, padding: 12, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontSize: 16, fontWeight: '900', color: T.sub }}>-</Text>
+      <Text style={{ fontSize: 10, color: T.sub, marginTop: 2 }}>집중밀도 점수 없음</Text>
+    </View>
+  ));
   const renderSummaryCards = () => {
     if (tab === 'daily') {
       const todayPct = Math.min(100, Math.round(todayTotalSec / Math.max(1, app.settings.dailyGoalMin * 60) * 100));
       const yPct = Math.min(100, Math.round(yesterdayData.sec / Math.max(1, app.settings.dailyGoalMin * 60) * 100));
       const d1 = fmtDiff(todayTotalSec - yesterdayData.sec, formatShort);
-      const d2 = fmtDiff(todayAvgDensity - yesterdayData.avgDensity, n => `${n}점`);
+      // 어느 쪽이든 점수가 없으면(0) 견주지 않는다
+      const d2 = todayAvgDensity > 0 && yesterdayData.avgDensity > 0 ? fmtDiff(todayAvgDensity - yesterdayData.avgDensity, n => `${n}점`) : { text: '-', up: null };
       const d3 = fmtDiff(todayPct - yPct, n => `${n}%`);
       return (<>
         <SCard cardKey="d_time" label="오늘" val={formatDuration(todayTotalSec)} valColor={T.accent}
           sub={todayAvgDensity > 0 && todayTotalSec > 0 ? `순공 ${formatShort(pureStudySec(todayTotalSec, todayAvgDensity))}` : null}
           activeVal={d1.text} activeValColor={diffColor(d1)} activeSub={`어제 ${formatShort(yesterdayData.sec)}`} />
         <SCard cardKey="d_density" label="집중밀도"
-          val={todaySessions.length > 0 ? `${todayTier.label} ${todayAvgDensity}점` : '-'}
-          valColor={todaySessions.length > 0 ? todayTier.color : T.sub}
-          activeVal={d2.text} activeValColor={diffColor(d2)} activeSub={`어제 ${yesterdayData.avgDensity}점`} />
+          val={todayAvgDensity > 0 ? `${todayTier.label} ${todayAvgDensity}점` : '-'}
+          valColor={todayAvgDensity > 0 ? todayTier.color : T.sub}
+          activeVal={d2.text} activeValColor={diffColor(d2)} activeSub={yesterdayData.avgDensity > 0 ? `어제 ${yesterdayData.avgDensity}점` : '어제 점수 없음'} />
         <SCard cardKey="d_goal" label="목표달성" val={`${todayPct}%`} valColor={T.accent}
           sub={`목표 ${formatShort(app.settings.dailyGoalMin * 60)}`}
           activeVal={d3.text} activeValColor={diffColor(d3)} activeSub={`어제 ${yPct}%`} />
@@ -1830,13 +1862,7 @@ export default function StatsScreen() {
 
                 {/* 밀도 + 공부일 */}
                 <View style={{ flexDirection: 'row', paddingHorizontal: 16, marginBottom: 14, gap: 8 }}>
-                  <View style={{ flex: 1, backgroundColor: getTier(weekAvgDensity).color + '14', borderRadius: 12, padding: 12, alignItems: 'center' }}>
-                    <View style={{ backgroundColor: getTier(weekAvgDensity).color + '28', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, marginBottom: 4 }}>
-                      <Text style={{ fontSize: 16, fontWeight: '900', color: getTier(weekAvgDensity).color }}>{getTier(weekAvgDensity).label}</Text>
-                    </View>
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: getTier(weekAvgDensity).color }}>{weekAvgDensity}점</Text>
-                    <Text style={{ fontSize: 10, color: T.sub, marginTop: 2 }}>집중밀도</Text>
-                  </View>
+                  {renderDensityBox(weekAvgDensity)}
                   <View style={{ flex: 1, backgroundColor: T.surface2, borderRadius: 12, padding: 12, alignItems: 'center' }}>
                     <Text style={{ fontSize: 24, fontWeight: '900', color: T.text }}>{weekStudyDays}<Text style={{ fontSize: 14, color: T.sub }}>/7</Text></Text>
                     <Text style={{ fontSize: 10, color: T.sub, marginTop: 4 }}>공부일</Text>
@@ -2003,13 +2029,7 @@ export default function StatsScreen() {
 
                 {/* 밀도 + 목표달성 */}
                 <View style={{ flexDirection: 'row', paddingHorizontal: 16, marginBottom: 14, gap: 8 }}>
-                  <View style={{ flex: 1, backgroundColor: getTier(todayAvgDensity).color + '14', borderRadius: 12, padding: 12, alignItems: 'center' }}>
-                    <View style={{ backgroundColor: getTier(todayAvgDensity).color + '28', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, marginBottom: 4 }}>
-                      <Text style={{ fontSize: 16, fontWeight: '900', color: getTier(todayAvgDensity).color }}>{getTier(todayAvgDensity).label}</Text>
-                    </View>
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: getTier(todayAvgDensity).color }}>{todayAvgDensity}점</Text>
-                    <Text style={{ fontSize: 10, color: T.sub, marginTop: 2 }}>집중밀도</Text>
-                  </View>
+                  {renderDensityBox(todayAvgDensity)}
                   <View style={{ flex: 1, backgroundColor: T.surface2, borderRadius: 12, padding: 12, alignItems: 'center' }}>
                     {(() => {
                       const goalPct = Math.min(100, Math.round(todayTotalSec / Math.max(1, app.settings.dailyGoalMin * 60) * 100));
@@ -2111,13 +2131,7 @@ export default function StatsScreen() {
 
                 {/* 밀도 + 공부일 */}
                 <View style={{ flexDirection: 'row', paddingHorizontal: 16, marginBottom: 14, gap: 8 }}>
-                  <View style={{ flex: 1, backgroundColor: getTier(monthAvgDensity).color + '14', borderRadius: 12, padding: 12, alignItems: 'center' }}>
-                    <View style={{ backgroundColor: getTier(monthAvgDensity).color + '28', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, marginBottom: 4 }}>
-                      <Text style={{ fontSize: 16, fontWeight: '900', color: getTier(monthAvgDensity).color }}>{getTier(monthAvgDensity).label}</Text>
-                    </View>
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: getTier(monthAvgDensity).color }}>{monthAvgDensity}점</Text>
-                    <Text style={{ fontSize: 10, color: T.sub, marginTop: 2 }}>집중밀도</Text>
-                  </View>
+                  {renderDensityBox(monthAvgDensity)}
                   <View style={{ flex: 1, backgroundColor: T.surface2, borderRadius: 12, padding: 12, alignItems: 'center' }}>
                     <Text style={{ fontSize: 24, fontWeight: '900', color: T.accent }}>
                       {calendarData.filter(Boolean).length > 0 ? Math.round(monthStudyDays / calendarData.filter(Boolean).length * 100) : 0}%
@@ -2379,14 +2393,14 @@ export default function StatsScreen() {
       </Modal>
 
       {/* ── 공부 시간 직접 입력 폼 ── */}
-      <Modal visible={!!manualForm} transparent animationType="slide" onRequestClose={() => setManualForm(null)}>
+      <Modal visible={!!manualForm && manualShown} transparent animationType="slide" onRequestClose={closeManualForm}>
         <KeyboardAvoidingView style={S.moBottom} behavior="padding">
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setManualForm(null)} />
+          <Pressable style={StyleSheet.absoluteFill} onPress={closeManualForm} />
           {manualForm && (
             <View style={[S.dayDetailSheet, { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                 <Text style={[S.modalTitle, { color: T.text, fontSize: 17, textAlign: 'left', marginBottom: 0 }]}>공부 시간 직접 넣기</Text>
-                <TouchableOpacity onPress={() => setManualForm(null)} style={{ padding: 10 }} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                <TouchableOpacity onPress={closeManualForm} style={{ padding: 10 }} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                   <Text style={{ fontSize: 18, color: T.sub }}>✕</Text>
                 </TouchableOpacity>
               </View>
@@ -2422,7 +2436,7 @@ export default function StatsScreen() {
                   한 번에 1분부터 5시간까지 넣을 수 있어요. 이미 있는 기록과 겹치는 시간이나 아직 오지 않은 시각은 넣을 수 없어요.
                 </Text>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <TouchableOpacity onPress={() => setManualForm(null)}
+                  <TouchableOpacity onPress={closeManualForm}
                     style={{ flex: 1, alignItems: 'center', paddingVertical: 13, borderRadius: 12, borderWidth: 1, borderColor: T.border }}>
                     <Text style={{ fontSize: 15, color: T.sub, fontWeight: '700' }}>취소</Text>
                   </TouchableOpacity>
@@ -2630,7 +2644,7 @@ export default function StatsScreen() {
                   </View>
                   <View style={[S.summaryCard, { backgroundColor: T.card, borderColor: T.border, flex: 1 }]}>
                     <Text style={[S.sLabel, { color: T.sub }]}>평균 밀도</Text>
-                    <Text style={[S.sVal, { color: getTier(subjDetailData.avgDensity).color }]}>{subjDetailData.avgDensity}점</Text>
+                    <Text style={[S.sVal, { color: subjDetailData.avgDensity > 0 ? getTier(subjDetailData.avgDensity).color : T.sub }]}>{subjDetailData.avgDensity > 0 ? `${subjDetailData.avgDensity}점` : '-'}</Text>
                   </View>
                 </View>
                 {/* 마지막 공부일 */}

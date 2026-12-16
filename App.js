@@ -8,7 +8,7 @@ import {
   View, Text, TouchableOpacity, StyleSheet,
   StatusBar, ActivityIndicator, Modal,
   TextInput, ScrollView, Platform, Dimensions,
-  Animated, PanResponder, useWindowDimensions, Linking, Alert,
+  Animated, PanResponder, useWindowDimensions, Linking, Alert, AppState,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
@@ -24,6 +24,7 @@ import { buildDefaultSchedule, hasScheduleTemplate } from './src/utils/scheduleT
 import { normalizeRoomCode, isValidRoomCode } from './src/utils/studyRoomCore';
 import { openExactAlarmSettings, openAppNotifSettings } from './src/utils/permissions';
 import * as Notifications from 'expo-notifications';
+import { notifPermView } from './src/utils/notifAsk';
 import { getToday } from './src/utils/format';
 import { nextSuneung } from './src/utils/suneungDate';
 import { FONT_MAP, FONT_FAMILY_MAP } from './src/constants/fonts';
@@ -95,13 +96,22 @@ function OnboardingScreen() {
   // 그런 단계는 없다 — 홍보 영상 대본을 그 주석대로 썼다가 잡았다(2026-08-09)
   const [step, setStep] = useState(0);
   // 마지막 장 알림 안내는 실제 권한 상태를 읽어 보여준다 (2026-12-15 — 전에는 거절해도 「알림 설정 완료!」)
-  // 'undetermined'(아직 안 물음) | 'granted' | 'denied' | null(읽는 중·실패)
+  // 'undetermined'(아직 물을 수 있음) | 'granted' | 'denied' | null(읽는 중·실패)
+  // 판단은 타이머 시작 때 묻는 규칙과 같다(utils/notifAsk.js notifPermView) — 안드로이드 13+ 새 설치는
+  // status가 'denied'로 와서, 아직 안 물은 사람을 거절한 사람처럼 안내했다(2026-12-16 아스트라 검토 P1).
+  // 알림 설정을 열고 돌아오면 다시 읽는다(전에는 허용하고 와도 「꺼져 있어요」가 남았다)
   const [notifStatus, setNotifStatus] = useState(null);
   useEffect(() => {
-    if (step !== 3) return;
-    Notifications.getPermissionsAsync()
-      .then(p => setNotifStatus(p?.granted ? 'granted' : (p?.status === 'undetermined' ? 'undetermined' : 'denied')))
+    if (step !== 3) return undefined;
+    const read = () => Notifications.getPermissionsAsync()
+      .then(p => {
+        const view = notifPermView(p, { platform: Platform.OS, apiLevel: Platform.Version });
+        setNotifStatus(view === 'granted' ? 'granted' : view === 'askable' ? 'undetermined' : 'denied');
+      })
       .catch(() => setNotifStatus(null));
+    read();
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') read(); });
+    return () => sub.remove();
   }, [step]);
   const [selected, setSelected] = useState('toru');
   // 테마 색 단계는 뺐다(2026-12-15, 5장→4장) — 새 사용자는 기본 로즈핑크로 시작하고 설정 > 테마에서 바꾼다

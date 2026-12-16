@@ -235,7 +235,8 @@ export function getInsight(sec, density, streak) {
     return `${streak}${pool[Math.floor(Math.random() * pool.length)]}`;
   } else if (h >= 5) pool = CHEER_MSGS.longStudy;
   else if (h >= 2) pool = CHEER_MSGS.good;
-  else if (density < 66 && h > 0.5) pool = CHEER_MSGS.struggling;
+  // density 0은 「점수 없음」(직접 입력·5분 미만뿐)이다 — 낮은 집중으로 읽지 않는다 (2026-12-16)
+  else if (density > 0 && density < 66 && h > 0.5) pool = CHEER_MSGS.struggling;
   else if (h > 0 && h < 1) pool = CHEER_MSGS.justStarted;
   else pool = CHEER_MSGS.default;
   return pool[Math.floor(Math.random() * pool.length)];
@@ -262,8 +263,7 @@ export function buildReportText({ weekTotal, weekPrev, topSubject, avgDensity, s
 
 이번 주 공부시간: ${formatDuration(weekTotal)}
 ${diffStr}
-집중밀도: ${tier.label} (${avgDensity}점)
-최다 과목: ${topSubject || '미지정'}
+${avgDensity > 0 ? `집중밀도: ${tier.label} (${avgDensity}점)\n` : ''}최다 과목: ${topSubject || '미지정'}
 공부일수: ${studyDays}일 / 7일
 연속 공부: ${streak}일
 ${todoLine ? '\n' + todoLine : ''}${fsLine ? '\n' + fsLine : ''}${fsLine2 ? '\n' + fsLine2 : ''}
@@ -278,8 +278,7 @@ export function buildDayReportText({ date, totalSec, goalSec, avgDensity, sessio
 
 공부시간: ${formatDuration(totalSec)}
 목표 달성: ${pct}% (목표 ${formatDuration(goalSec)})
-집중밀도: ${tier.label} ${avgDensity}점
-세션: ${sessions}회
+${avgDensity > 0 ? `집중밀도: ${tier.label} ${avgDensity}점\n` : ''}세션: ${sessions}회
 ${topSubject ? `최다 과목: ${topSubject}` : ''}
 연속 공부: ${streak}일
 
@@ -292,8 +291,7 @@ export function buildMonthReportText({ monthStr, totalSec, studyDays, totalDays,
 
 총 공부시간: ${formatDuration(totalSec)}
 공부일: ${studyDays}/${totalDays}일
-평균 집중밀도: ${tier.label} ${avgDensity}점
-${topSubject ? `최다 과목: ${topSubject}` : ''}
+${avgDensity > 0 ? `평균 집중밀도: ${tier.label} ${avgDensity}점\n` : ''}${topSubject ? `최다 과목: ${topSubject}` : ''}
 
 #열공멀티타이머 #공부스타그램 #월간리포트`;
 }

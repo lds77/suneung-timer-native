@@ -336,3 +336,42 @@ describe('analyzeTimeZones — 직접 입력 기록', () => {
     expect(z.tier).not.toBeNull();
   });
 });
+
+// 점수 있는 기록이 없는 날·기간(직접 입력·5분 미만뿐) — 밀도 0을 「C 0점」·낮은 집중으로 읽지 않는다 (2026-12-16)
+describe('점수 없음(밀도 0) 표시', () => {
+  const { getInsight, buildReportText, buildDayReportText, buildMonthReportText, CHEER_MSGS } = require('../helpers');
+  test('직접 입력만 1시간 있는 날에 「집중이 어려운 날」 응원을 고르지 않는다', () => {
+    const spy = jest.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      const msg = getInsight(3600, 0, 0);
+      expect(CHEER_MSGS.struggling).not.toContain(msg);
+      expect(CHEER_MSGS.struggling).toContain(getInsight(3600, 50, 0)); // 실제로 낮으면 그대로
+    } finally { spy.mockRestore(); }
+  });
+  test('리포트 글에 집중밀도 줄을 빼고, 점수가 있으면 그대로 둔다', () => {
+    const week = { weekTotal: 3600, weekPrev: 0, topSubject: '수학', streak: 1, studyDays: 1, focusStats: {}, todoRate: null };
+    expect(buildReportText({ ...week, avgDensity: 0 })).not.toContain('집중밀도');
+    expect(buildReportText({ ...week, avgDensity: 80 })).toContain(`집중밀도: ${getTier(80).label} (80점)`);
+    const day = { date: '2026-12-16', totalSec: 3600, goalSec: 7200, sessions: 1, topSubject: '', streak: 1 };
+    expect(buildDayReportText({ ...day, avgDensity: 0 })).not.toContain('집중밀도');
+    expect(buildDayReportText({ ...day, avgDensity: 0 })).toContain('세션: 1회');
+    expect(buildDayReportText({ ...day, avgDensity: 80 })).toContain('집중밀도: ');
+    const month = { monthStr: '12월', totalSec: 3600, studyDays: 1, totalDays: 31, topSubject: '' };
+    expect(buildMonthReportText({ ...month, avgDensity: 0 })).not.toContain('집중밀도');
+    expect(buildMonthReportText({ ...month, avgDensity: 80 })).toContain('평균 집중밀도: ');
+  });
+  test('통계 화면이 점수 없음을 등급으로 바꾸지 않는다', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const src = fs.readFileSync(path.join(__dirname, '../../StatsScreen.js'), 'utf8');
+    // 리포트 세 장의 집중밀도 칸은 한 곳(renderDensityBox)에서 0을 「-」로 그린다
+    expect(src).toContain('{renderDensityBox(weekAvgDensity)}');
+    expect(src).toContain('{renderDensityBox(todayAvgDensity)}');
+    expect(src).toContain('{renderDensityBox(monthAvgDensity)}');
+    expect(src).not.toMatch(/getTier\((week|today|month)AvgDensity\)\.color \+ '14'/);
+    // 과목 탭 전체 평균의 분모는 점수 있는 기록 수
+    expect(src).toContain('/ totalScored)');
+    // 오늘 집중밀도 카드는 점수가 있을 때만
+    expect(src).toContain('{todayAvgDensity > 0 && (');
+  });
+});
