@@ -15,8 +15,16 @@ export const askedHereAsync = async () => {
   try { return (await FileSystem.getInfoAsync(uri)).exists === true; } catch { return null; }
 };
 
+// 남겼으면 true — 못 남기면 다음 시작에서 한 번 더 물을 수 있다(OS가 막는 상태면 설명 창 뒤 바로 끝난다)
 export const markAskedHereAsync = async () => {
   const uri = markerUri();
+  if (!uri) return false;
+  try { await FileSystem.writeAsStringAsync(uri, String(Date.now())); return true; } catch { return false; }
+};
+
+// 첫 OS 창을 답 없이 닫았거나 요청이 실패했을 때 — 다음 시작에서 다시 묻게 표시를 지운다
+export const clearAskedHereAsync = async () => {
+  const uri = markerUri();
   if (!uri) return;
-  try { await FileSystem.writeAsStringAsync(uri, String(Date.now())); } catch {}
+  try { await FileSystem.deleteAsync(uri, { idempotent: true }); } catch {}
 };

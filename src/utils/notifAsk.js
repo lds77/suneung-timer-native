@@ -57,6 +57,20 @@ export function shouldAskNotifPermission(perm, opts) {
   return notifPermView(perm, opts) === 'askable';
 }
 
+// 안드로이드 13+에서 이 설치의 첫 OS 창을 허용·거절 없이 닫았는가 (2026-12-16 아스트라 재검토 3 P2)
+// 답 없이 닫으면 OS는 다시 물을 수 있는데, expo는 「물었음」을 남기고 rationale은 false라 canAskAgain:false가 된다 —
+// 두 번 거절한 것과 같은 모양이라 다시 묻지 않았다. 묻기 전에 OS가 창을 띄울 수 있었고(canAskAgain) 이 설치에서
+// 처음 물었는데 결과가 canAskAgain:false면 답하지 않은 것이다(한 번 거절하면 rationale이 true가 된다).
+// 그때는 「이 설치에서 물었다」 표시를 지워 다음 시작에서 다시 묻는다.
+// 옛 앱에서 한 번 거절한 사람이 여기서 두 번째로 거절해도 이렇게 보인다 — 그러면 다음 시작에서 설명 창이 한 번 더
+// 뜨고 OS가 막아 바로 끝나며, 그때는 묻기 전부터 canAskAgain:false라 표시가 남는다
+export function notifDismissedUnanswered(pre, post, { platform, apiLevel } = {}) {
+  if (platform !== 'android' || !(typeof apiLevel === 'number' && apiLevel >= 33)) return false;
+  if (!pre || !post || typeof pre !== 'object' || typeof post !== 'object') return false;
+  return pre.askedHere === false && pre.canAskAgain !== false
+    && post.status !== 'granted' && post.granted !== true && post.canAskAgain === false;
+}
+
 // 묻는 중인 요청이 이만큼 지나도 끝나지 않으면 갇힌 것으로 본다 —
 // 설명 창(Alert)의 콜백이 오지 않으면(다른 창이 덮거나 화면이 사라짐) 이후 모든 시작이 막혔다(2026-12-16 아스트라 검토 P2).
 // 자동으로 풀리지는 않는다 — 다음 시작·설정 변경이 들어올 때 이 시간이 지났으면 갇힌 요청을 버린다
@@ -70,7 +84,8 @@ export const NOTIF_ASK_STALE_MS = 20000;
 //  - 권한 조회 자체가 실패하면 시작은 하되 「물었음」으로 치지 않는다(다음 시작·켜기에서 다시 시도)
 // getPerm: () => Promise<권한 응답>
 // shouldAsk: (권한 응답) => boolean
-// ask: (body, isCurrent) => Promise — 설명 창 → OS 허용 창까지 끝나면 풀린다. isCurrent()가 false면 OS 요청을 하지 말 것
+// ask: (body, isCurrent, perm) => Promise — 설명 창 → OS 허용 창까지 끝나면 풀린다. isCurrent()가 false면 OS 요청을 하지 말 것.
+//   perm은 묻기로 정한 그 권한 응답(getPerm 결과)이다
 // onError: 동작·큐 작업이 던진 오류를 받는다(하나가 던져도 나머지 큐는 계속한다)
 export function createNotifAsker({ getPerm, shouldAsk, ask, now = () => Date.now(), staleMs = NOTIF_ASK_STALE_MS, onError }) {
   let state = 'idle'; // 'idle' | 'asking' | 'done'
@@ -118,7 +133,7 @@ export function createNotifAsker({ getPerm, shouldAsk, ask, now = () => Date.now
       .then((perm) => {
         if (!isCurrent()) return; // 늦게 온 옛 조회 — 옛 설명 창을 띄우지 않는다
         if (!shouldAsk(perm)) { settle(id, action, 'done'); return; }
-        return Promise.resolve(ask(body, isCurrent)).catch(() => {}).then(() => settle(id, action, 'done'));
+        return Promise.resolve(ask(body, isCurrent, perm)).catch(() => {}).then(() => settle(id, action, 'done'));
       }, () => settle(id, action, 'idle'));
   };
   return {

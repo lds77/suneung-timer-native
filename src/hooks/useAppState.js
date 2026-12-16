@@ -19,8 +19,8 @@ import { makeNoteFromTodo } from '../utils/reviewNotes';
 import { deleteFiles as deleteAttachmentFiles } from '../utils/attachments';
 import { shouldNudgeBackup } from '../utils/backupNudge';
 import { validateManualEntry, buildManualSession, isManualSession, liveStudySpans, durationEditClash, durationEditMessage, MANUAL_LABEL } from '../utils/manualSession';
-import { createNotifAsker, turnsOnNotifSetting, shouldAskNotifPermission } from '../utils/notifAsk';
-import { askedHereAsync, markAskedHereAsync } from '../utils/notifAskMarker';
+import { createNotifAsker, turnsOnNotifSetting, shouldAskNotifPermission, notifDismissedUnanswered } from '../utils/notifAsk';
+import { askedHereAsync, markAskedHereAsync, clearAskedHereAsync } from '../utils/notifAskMarker';
 import { updateAllWidgets } from '../widgets/updateStudyWidget';
 import { pomoPhaseTargetSec } from '../utils/pomo';
 import { initLiveActivity, syncLiveActivity, setLiveActivityAway } from '../utils/liveActivity';
@@ -595,14 +595,20 @@ export function AppProvider({ children }) {
       getPerm: () => Promise.all([Notifications.getPermissionsAsync(), askedHereAsync()])
         .then(([perm, askedHere]) => ({ ...perm, askedHere })),
       shouldAsk: (perm) => shouldAskNotifPermission(perm, { platform: Platform.OS, apiLevel: Platform.Version, askedHere: perm.askedHere }),
-      ask: (body, isCurrent) => new Promise((resolve) => {
+      ask: (body, isCurrent, pre) => new Promise((resolve) => {
         Alert.alert('알림을 켜 둘까?', body, [{
           text: '알겠어',
           onPress: () => {
             // 갇힌 요청을 새 요청으로 바꾼 뒤 옛 창의 버튼이 눌리면 OS에 묻지 않는다(새 창이 묻는다)
             if (isCurrent && !isCurrent()) { resolve(); return; }
-            markAskedHereAsync();
+            const marked = markAskedHereAsync();
             Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: false, allowSound: true } })
+              .then(
+                // 첫 OS 창을 답 없이 닫았으면 다음 시작에서 다시 묻는다(OS는 아직 물을 수 있다)
+                (post) => notifDismissedUnanswered(pre, post, { platform: Platform.OS, apiLevel: Platform.Version })
+                  && marked.then(() => clearAskedHereAsync()),
+                () => marked.then(() => clearAskedHereAsync()), // 요청이 실패했으면 물은 것으로 치지 않는다
+              )
               .catch(() => {})
               .then(() => resolve());
           },
@@ -1543,8 +1549,30 @@ export function AppProvider({ children }) {
   const getRealRemainingSec = (t) => realRemainingSec(t);
 
   // 백그라운드 알림 예약 — 타이머 시작/재개 시 OS에 미리 등록
+  // ★한 타이머의 알림 예약·취소는 한 줄로 세운다 (2026-12-16 아스트라 재검토 3 P2).
+  //   완료 알림(complete-<id>)·페이즈 알림(phase-<id>-<시각>)은 identifier가 고정이라, 늦게 끝난 앞 작업이 뒤 작업이
+  //   방금 건 같은 identifier를 지울 수 있었다 — 전체 알림을 빠르게 두 번 껐다 켜면 켜져 있는데 완료 알림이 없었다.
+  //   안드로이드 expo-notifications는 요청마다 따로 스레드를 써서 끝나는 순서가 부른 순서와 같다는 보장도 없다.
+  //   작업 하나가 끝나야 다음이 시작한다. 한 작업이 15초 넘게 안 끝나면 다음 작업을 막지 않고 넘어간다
+  const notifOpChain = useRef(new Map()); // timerId → 마지막 작업 Promise
+  const NOTIF_OP_TIMEOUT_MS = 15000;
+  const queueNotifOp = (timerId, op) => {
+    const prev = notifOpChain.current.get(timerId) || Promise.resolve();
+    const run = () => new Promise((resolve) => {
+      const timer = setTimeout(resolve, NOTIF_OP_TIMEOUT_MS);
+      Promise.resolve().then(op).catch(() => {}).then(() => { clearTimeout(timer); resolve(); });
+    });
+    const next = prev.then(run);
+    notifOpChain.current.set(timerId, next);
+    next.then(() => { if (notifOpChain.current.get(timerId) === next) notifOpChain.current.delete(timerId); });
+    return next;
+  };
+  const scheduleTimerNotif = (...args) => queueNotifOp(args[0], () => scheduleTimerNotifNow(...args));
+  const cancelTimerNotif = (timerId) => queueNotifOp(timerId, () => cancelTimerNotifNow(timerId));
+  const scheduleAllPhaseNotifs = (timer, stillWanted) => queueNotifOp(timer.id, () => scheduleAllPhaseNotifsNow(timer, stillWanted));
+
   // stillWanted: 비동기 대기 뒤에도 이 예약이 여전히 필요한가(전체 알림 다시 켜기의 재예약이 넘긴다)
-  const scheduleTimerNotif = async (timerId, label, seconds, customTitle, customBody, stillWanted) => {
+  const scheduleTimerNotifNow = async (timerId, label, seconds, customTitle, customBody, stillWanted) => {
     // 안드: 종료 시각에 홈 위젯 강제 갱신 알람 — 앱이 죽어 있어도 '집중 중' 해제/오늘합계 반영.
     // 알림 설정과 무관한 위젯 표시 정확성용이라 notifEnabled 가드보다 먼저 예약한다.
     if (Platform.OS === 'android' && seconds > 0) {
@@ -1626,7 +1654,7 @@ export function AppProvider({ children }) {
 
   // 예약 알림 취소 — 일시정지/중지/삭제 시
   const lockAlarmIds = useRef(new Map()); // timerId -> [네이티브 진동 알람 id]
-  const cancelTimerNotif = async (timerId) => {
+  const cancelTimerNotifNow = async (timerId) => {
     try {
       // 위젯 강제 갱신 알람 취소 — 일시정지/중지/앱 내 완료 시 (앱이 살아 있으면 위젯 effect가 갱신함)
       cancelWidgetRefresh(`widget-refresh-${timerId}`);
@@ -1652,7 +1680,7 @@ export function AppProvider({ children }) {
   };
 
   // 뽀모도로·연속모드: 모든 미래 페이즈 알림 일괄 예약
-  const scheduleAllPhaseNotifs = async (timer, stillWanted) => {
+  const scheduleAllPhaseNotifsNow = async (timer, stillWanted) => {
     // 안드: 마지막 페이즈 종료 시각(연속모드는 전체 완료 시각)에 위젯 강제 갱신 알람.
     // 같은 id 재예약은 기존 알람 대체 — 페이즈 전환마다 호출돼도 1개만 유지된다.
     if (Platform.OS === 'android') {

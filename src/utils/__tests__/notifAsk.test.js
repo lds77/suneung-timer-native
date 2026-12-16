@@ -1,6 +1,6 @@
 // 알림 권한 묻기 판단 (첫 타이머·설정 알림 토글·온보딩 안내 공용)
 import {
-  NOTIF_SETTING_KEYS, turnsOnNotifSetting, notifPermView, shouldAskNotifPermission, createNotifAsker,
+  NOTIF_SETTING_KEYS, turnsOnNotifSetting, notifPermView, shouldAskNotifPermission, createNotifAsker, notifDismissedUnanswered,
 } from '../notifAsk';
 
 const fs = require('fs');
@@ -88,6 +88,29 @@ describe('notifPermView / shouldAskNotifPermission', () => {
     expect(notifPermView(undefined, ANDROID13)).toBe('denied');
     expect(notifPermView(null, IOS)).toBe('denied');
   });
+  it('첫 OS 창을 답 없이 닫으면 표시를 지울 차례다 — 거절·허용·차단과 가른다 (재검토 3 P2)', () => {
+    const fresh = { status: 'denied', canAskAgain: true, granted: false, askedHere: false };
+    const closed = { status: 'denied', canAskAgain: false, granted: false };
+    expect(notifDismissedUnanswered(fresh, closed, ANDROID13)).toBe(true);
+    // 한 번 거절하면 rationale이 true라 canAskAgain:true — 답한 것
+    expect(notifDismissedUnanswered(fresh, { ...closed, canAskAgain: true }, ANDROID13)).toBe(false);
+    expect(notifDismissedUnanswered(fresh, { status: 'granted', canAskAgain: true, granted: true }, ANDROID13)).toBe(false);
+    // 이 설치에서 전에 물었다(두 번째 거절) — 답한 것
+    expect(notifDismissedUnanswered({ ...fresh, askedHere: true }, closed, ANDROID13)).toBe(false);
+    // 묻기 전부터 OS가 막혀 있었다(옛 앱에서 두 번 거절·되살아난 표시) — 지우면 매번 묻는다
+    expect(notifDismissedUnanswered({ ...fresh, canAskAgain: false }, closed, ANDROID13)).toBe(false);
+    // 표시를 못 읽었으면(null) 건드리지 않는다, 아이폰·안드 12 이하도 아니다
+    expect(notifDismissedUnanswered({ ...fresh, askedHere: null }, closed, ANDROID13)).toBe(false);
+    expect(notifDismissedUnanswered(fresh, closed, { platform: 'ios' })).toBe(false);
+    expect(notifDismissedUnanswered(fresh, closed, ANDROID12)).toBe(false);
+    expect(notifDismissedUnanswered(undefined, closed, ANDROID13)).toBe(false);
+  });
+  it('훅이 묻기 전 응답을 넘겨 받고, 답 없이 닫혔거나 요청이 실패하면 표시를 지운다', () => {
+    const hook = read('../../hooks/useAppState.js');
+    expect(hook).toContain('ask: (body, isCurrent, pre) => new Promise(');
+    expect(hook).toContain('notifDismissedUnanswered(pre, post, { platform: Platform.OS, apiLevel: Platform.Version })');
+    expect(hook).toContain('() => marked.then(() => clearAskedHereAsync()), // 요청이 실패');
+  });
   it('훅과 온보딩이 같은 판단을 쓰고 안드로이드 API 수준을 넘긴다', () => {
     const hook = read('../../hooks/useAppState.js');
     expect(hook).toMatch(/shouldAskNotifPermission\(perm, \{ platform: Platform\.OS, apiLevel: Platform\.Version, askedHere: perm\.askedHere \}\)/);
@@ -100,6 +123,15 @@ describe('createNotifAsker', () => {
   const flush = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)); };
   const deferred = () => { let resolve; let reject; const p = new Promise((r, j) => { resolve = r; reject = j; }); return { p, resolve, reject }; };
   const make = (over = {}) => createNotifAsker({ getPerm: () => Promise.resolve({}), shouldAsk: () => true, ask: () => Promise.resolve(), ...over });
+
+  it('ask에 묻기로 정한 그 권한 응답을 넘긴다', async () => {
+    const perm = { status: 'denied', canAskAgain: true, askedHere: false };
+    const ask = jest.fn(() => Promise.resolve());
+    const asker = make({ getPerm: () => Promise.resolve(perm), ask });
+    asker.askThen(() => {}, 'b');
+    await flush();
+    expect(ask).toHaveBeenCalledWith('b', expect.any(Function), perm);
+  });
 
   it('묻는 동안 들어온 둘째 시작은 실행하지 않고, 첫째만 답 뒤에 한 번 실행한다', async () => {
     const answer = deferred();
