@@ -20,6 +20,7 @@ import { deleteFiles as deleteAttachmentFiles } from '../utils/attachments';
 import { shouldNudgeBackup } from '../utils/backupNudge';
 import { validateManualEntry, buildManualSession, isManualSession, liveStudySpans, durationEditClash, durationEditMessage, MANUAL_LABEL } from '../utils/manualSession';
 import { createNotifAsker, turnsOnNotifSetting, shouldAskNotifPermission } from '../utils/notifAsk';
+import { askedHereAsync, markAskedHereAsync } from '../utils/notifAskMarker';
 import { updateAllWidgets } from '../widgets/updateStudyWidget';
 import { pomoPhaseTargetSec } from '../utils/pomo';
 import { initLiveActivity, syncLiveActivity, setLiveActivityAway } from '../utils/liveActivity';
@@ -590,14 +591,17 @@ export function AppProvider({ children }) {
   const notifAskerRef = useRef(null);
   if (!notifAskerRef.current) {
     notifAskerRef.current = createNotifAsker({
-      getPerm: () => Notifications.getPermissionsAsync(),
-      shouldAsk: (perm) => shouldAskNotifPermission(perm, { platform: Platform.OS, apiLevel: Platform.Version }),
+      // 이 설치에서 물었는지도 함께 읽는다 — expo의 「물었음」은 자동 백업으로 되살아나 믿을 수 없다(notifAskMarker)
+      getPerm: () => Promise.all([Notifications.getPermissionsAsync(), askedHereAsync()])
+        .then(([perm, askedHere]) => ({ ...perm, askedHere })),
+      shouldAsk: (perm) => shouldAskNotifPermission(perm, { platform: Platform.OS, apiLevel: Platform.Version, askedHere: perm.askedHere }),
       ask: (body, isCurrent) => new Promise((resolve) => {
         Alert.alert('알림을 켜 둘까?', body, [{
           text: '알겠어',
           onPress: () => {
             // 갇힌 요청을 새 요청으로 바꾼 뒤 옛 창의 버튼이 눌리면 OS에 묻지 않는다(새 창이 묻는다)
             if (isCurrent && !isCurrent()) { resolve(); return; }
+            markAskedHereAsync();
             Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: false, allowSound: true } })
               .catch(() => {})
               .then(() => resolve());

@@ -30,7 +30,8 @@ export function turnsOnNotifSetting(patch) {
 //  'askable' — 아직 OS 허용 창을 띄울 수 있다(묻는 차례)
 //  'denied'  — 꺼져 있고 앱이 OS 창을 띄울 수 없다(설정에서 켜야 한다)
 // platform: Platform.OS, apiLevel: Platform.Version(안드로이드 API 수준)
-export function notifPermView(perm, { platform, apiLevel } = {}) {
+// askedHere: 이 설치에서 OS 창을 띄운 적이 있는가(utils/notifAskMarker.js — 백업되지 않는 표시). 모르면 넘기지 않는다
+export function notifPermView(perm, { platform, apiLevel, askedHere } = {}) {
   if (!perm || typeof perm !== 'object') return 'denied';
   if (perm.status === 'granted') return 'granted';
   if (platform === 'android') {
@@ -38,7 +39,10 @@ export function notifPermView(perm, { platform, apiLevel } = {}) {
     if (typeof apiLevel === 'number' && apiLevel < 33) return 'denied';
     // 권한은 받았는데 사용자가 앱 알림을 꺼 둔 경우(granted:true, status:'denied')는 OS 창이 안 뜬다
     if (perm.granted === true) return 'denied';
-    return perm.canAskAgain === false ? 'denied' : 'askable';
+    if (perm.canAskAgain !== false) return 'askable';
+    // canAskAgain:false인데 이 설치에서 물은 적이 없다 — expo의 「물었음」이 자동 백업으로 되살아난 것이다.
+    // 이 설치의 OS는 아직 창을 띄울 수 있다(2026-12-16 사용자 실기기: 재설치 뒤 첫 타이머에서 안 물었다)
+    return askedHere === false ? 'askable' : 'denied';
   }
   // iOS: 한 번 답하면 OS가 다시 묻지 않는다 — 아직 안 물은 상태일 때만.
   // 조용한 알림(PROVISIONAL=3)·App Clip 임시 허용(EPHEMERAL=4)도 expo가 status를 'undetermined'로 내지만

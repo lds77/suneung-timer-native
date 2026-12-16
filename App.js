@@ -25,6 +25,7 @@ import { normalizeRoomCode, isValidRoomCode } from './src/utils/studyRoomCore';
 import { openExactAlarmSettings, openAppNotifSettings } from './src/utils/permissions';
 import * as Notifications from 'expo-notifications';
 import { notifPermView } from './src/utils/notifAsk';
+import { askedHereAsync } from './src/utils/notifAskMarker';
 import { getToday } from './src/utils/format';
 import { nextSuneung } from './src/utils/suneungDate';
 import { FONT_MAP, FONT_FAMILY_MAP } from './src/constants/fonts';
@@ -103,9 +104,9 @@ function OnboardingScreen() {
   const [notifStatus, setNotifStatus] = useState(null);
   useEffect(() => {
     if (step !== 3) return undefined;
-    const read = () => Notifications.getPermissionsAsync()
-      .then(p => {
-        const view = notifPermView(p, { platform: Platform.OS, apiLevel: Platform.Version });
+    const read = () => Promise.all([Notifications.getPermissionsAsync(), askedHereAsync()])
+      .then(([p, askedHere]) => {
+        const view = notifPermView(p, { platform: Platform.OS, apiLevel: Platform.Version, askedHere });
         setNotifStatus(view === 'granted' ? 'granted' : view === 'askable' ? 'undetermined' : 'denied');
       })
       .catch(() => setNotifStatus(null));

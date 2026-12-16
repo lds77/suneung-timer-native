@@ -47,6 +47,15 @@ describe('notifPermView / shouldAskNotifPermission', () => {
   it('안드로이드 13+에서 두 번 거절해 OS가 더는 창을 안 띄우면 묻지 않는다', () => {
     const blocked = { status: 'denied', canAskAgain: false, granted: false };
     expect(notifPermView(blocked, ANDROID13)).toBe('denied');
+    expect(notifPermView(blocked, { ...ANDROID13, askedHere: true })).toBe('denied');
+    expect(notifPermView(blocked, { ...ANDROID13, askedHere: null })).toBe('denied'); // 표시를 못 읽으면 물은 것으로
+  });
+  it('재설치·새 폰: 자동 백업이 expo의 「물었음」을 되살려 canAskAgain:false여도 이 설치에서 안 물었으면 묻는다 (12-16 실기기)', () => {
+    const restored = { status: 'denied', canAskAgain: false, granted: false };
+    expect(notifPermView(restored, { ...ANDROID13, askedHere: false })).toBe('askable');
+    // 앱 알림을 꺼 둔 경우·12 이하는 그대로 묻지 않는다
+    expect(notifPermView({ ...restored, granted: true }, { ...ANDROID13, askedHere: false })).toBe('denied');
+    expect(notifPermView(restored, { ...ANDROID12, askedHere: false })).toBe('denied');
   });
   it('안드로이드 13+ 허용', () => {
     expect(notifPermView({ status: 'granted', canAskAgain: true, granted: true }, ANDROID13)).toBe('granted');
@@ -81,9 +90,9 @@ describe('notifPermView / shouldAskNotifPermission', () => {
   });
   it('훅과 온보딩이 같은 판단을 쓰고 안드로이드 API 수준을 넘긴다', () => {
     const hook = read('../../hooks/useAppState.js');
-    expect(hook).toMatch(/shouldAskNotifPermission\(perm, \{ platform: Platform\.OS, apiLevel: Platform\.Version \}\)/);
+    expect(hook).toMatch(/shouldAskNotifPermission\(perm, \{ platform: Platform\.OS, apiLevel: Platform\.Version, askedHere: perm\.askedHere \}\)/);
     const app = read('../../../App.js');
-    expect(app).toMatch(/notifPermView\(p, \{ platform: Platform\.OS, apiLevel: Platform\.Version \}\)/);
+    expect(app).toMatch(/notifPermView\(p, \{ platform: Platform\.OS, apiLevel: Platform\.Version, askedHere \}\)/);
   });
 });
 
@@ -375,6 +384,17 @@ describe('createNotifAsker', () => {
 
 describe('훅 연결', () => {
   const hook = read('../../hooks/useAppState.js');
+  it('이 설치에서 물었는지(백업되지 않는 표시)를 읽어 판단하고, OS에 묻기 직전에 표시를 남긴다', () => {
+    expect(hook).toContain('Promise.all([Notifications.getPermissionsAsync(), askedHereAsync()])');
+    expect(hook).toContain('askedHere: perm.askedHere');
+    const mark = hook.indexOf('markAskedHereAsync();');
+    expect(mark).toBeGreaterThan(-1);
+    expect(mark).toBeLessThan(hook.indexOf('Notifications.requestPermissionsAsync({ ios: { allowAlert: true'));
+    const app = read('../../../App.js');
+    expect(app).toContain('notifPermView(p, { platform: Platform.OS, apiLevel: Platform.Version, askedHere })');
+    const marker = read('../notifAskMarker.js');
+    expect(marker).toContain('FileSystem.cacheDirectory'); // 자동 백업에서 빠지는 곳이어야 한다
+  });
   it('전체 알림을 꺼 둔 사람에게는 시작 때 묻지 않는다', () => {
     const body = hook.slice(hook.indexOf('const askNotifThen = useCallback'), hook.indexOf('const requestModeSelect'));
     expect(body).toContain('settingsRef.current.notifEnabled === false) return asker.run(action);');
