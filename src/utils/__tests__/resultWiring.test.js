@@ -11,7 +11,7 @@ const callback = (name, bindings) => {
   const fn = declaration.init.type === 'CallExpression' ? declaration.init.arguments[0] : declaration.init;
   return new Function(...Object.keys(bindings), `return (${source.slice(fn.start, fn.end)});`)(...Object.values(bindings));
 };
-const { seqFlipCore, pomoFlipCore, restoreTimerCore, calcTimerResult, buildSessionRecord, inStudyBreak, recordStartedAt, shouldHoldPomoSet, heldSetsReady } = require('../timerCore');
+const { seqFlipCore, pomoFlipCore, restoreTimerCore, calcTimerResult, buildSessionRecord, inStudyBreak, recordStartedAt, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch } = require('../timerCore');
 const { sequenceResultData, nextPendingResult, resultSessionId, updatePendingResult } = require('../pendingResults');
 const { durationEditClash } = require('../manualSession');
 
@@ -283,15 +283,22 @@ test('실제 resumeTimer: 리셋된 타이머를 시작하면 시작 시각을 �
   const timersRef = { current: [
     { id: 'reset', type: 'pomodoro', status: 'paused', startedAt: 100, resumedAt: null, elapsedSec: 0, pomoSet: 0, pomoPhase: 'work' },
     { id: 'paused', type: 'pomodoro', status: 'paused', startedAt: 200, resumedAt: 250, elapsedSec: 600, pomoSet: 1, pomoPhase: 'work' },
+    // 2세트가 시작된 그 순간 0초로 멈춘 것 — 첫 세트의 열쇠(startedAt)는 두고 그 세트의 시작을 새로 찍는다 (재검토 2 P1)
+    { id: 'set2', type: 'pomodoro', status: 'paused', startedAt: 300, setStartedAt: 400, resumedAt: null, elapsedSec: 0, pomoSet: 1, pomoPhase: 'work' },
   ] };
   const resume = callback('resumeTimer', {
     timersRef, setTimers: update => { timersRef.current = update(timersRef.current); },
     scheduleTimerNotif: jest.fn(), getRealRemainingSec: () => 0, scheduleAllPhaseNotifs: jest.fn(), scheduleCapNotif: jest.fn(),
+    restartsFresh, freshStartPatch,
   });
   const before = Date.now();
   resume('reset');
   resume('paused');
-  const [reset, paused] = timersRef.current;
+  resume('set2');
+  const [reset, paused, set2] = timersRef.current;
+  expect(set2.startedAt).toBe(300);
+  expect(set2.setStartedAt).toBeGreaterThanOrEqual(before);
+  expect(recordStartedAt(set2)).toBe(set2.resumedAt);
   expect(reset.startedAt).toBeGreaterThanOrEqual(before);
   expect(reset.resumedAt).toBe(reset.startedAt);
   expect(paused.startedAt).toBe(200);

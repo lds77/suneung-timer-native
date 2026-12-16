@@ -10,7 +10,7 @@
 // 레코드 표식은 manual:true 하나뿐이다 — focusDensity/tier는 null(점수 없음)로 둔다.
 
 import { toDateStr, generateId } from './format';
-import { isStudying, recordStartedAt, wallElapsedSec } from './timerCore';
+import { isStudying, recordStartedAt, restartsFresh } from './timerCore';
 
 export const MANUAL_MIN_SEC = 60;          // 1분
 export const MANUAL_MAX_SEC = 5 * 3600;    // 한 번에 5시간까지 (결과 창 '시간 수정' 상한과 같은 값)
@@ -86,9 +86,10 @@ export const liveStudySpans = (timers, nowMs = Date.now()) => {
       if (h && Number.isFinite(h.startedAt)) spans.push({ startedAt: h.startedAt, endedAt: h.startedAt + (h.durationSec || 0) * 1000 });
     }
     if (!isStudying(t)) continue;
-    // 리셋해서 0초로 멈춘 타이머는 다시 시작할 때 시작 시각을 새로 찍는다 — 지난 시간이 기록될 일이 없으니 막지 않는다
-    // (2026-12-16 아스트라 재검토 P3: 리셋한 타이머가 그 전 시간 전체를 직접 입력 불가로 만들었다)
-    if (t.status === 'paused' && !(wallElapsedSec(t, nowMs) > 0)) continue;
+    // 0초로 멈춘 타이머는 다시 시작할 때 기록될 시작 시각을 새로 찍는다(timerCore.freshStartPatch) — 지난 시간이 기록될 일이 없으니 막지 않는다
+    // (2026-12-16 아스트라 재검토 P3: 리셋한 타이머가 그 전 시간 전체를 직접 입력 불가로 만들었다 /
+    //  재검토 2 P1: 뽀모도로 2세트 시작에 멈춘 것은 재개가 기록 시각을 안 바꿔 두 번 셌다 — 재개와 같은 판단을 쓴다)
+    if (restartsFresh(t)) continue;
     const st = recordStartedAt(t);
     if (Number.isFinite(st) && st < nowMs) spans.push({ startedAt: st, endedAt: nowMs });
   }
@@ -109,6 +110,30 @@ export const durationEditClash = (target, newSec, sessions = []) => {
   const to = target.startedAt + newSec * 1000;
   return (sessions || []).find(s => s && s.id !== target.id && isManualSession(s) && Number.isFinite(s.startedAt)
     && s.startedAt < to && from < s.startedAt + (s.durationSec || 0) * 1000) || null;
+};
+
+/**
+ * 겹칠 때 결과 창에 띄울 말 — 늘릴 수 있는 데까지를 알려 준다 (2026-12-16 아스트라 재검토 2 P3).
+ * 전에는 「그 기록을 먼저 지우면 늘릴 수 있어요」였는데, 직접 입력은 통계 화면에서만 지울 수 있고
+ * 결과 창을 닫으면 같은 기록의 시간 수정으로 돌아올 수 없어 따를 수 없는 안내였다.
+ * @returns {string|null} 겹치지 않으면 null
+ */
+export const durationEditMessage = (target, newSec, sessions = []) => {
+  if (!durationEditClash(target, newSec, sessions)) return null;
+  const oldEnd = target.startedAt + (target.durationSec || 0) * 1000;
+  let limitAt = null; // 지금 끝 뒤로 처음 만나는 직접 입력의 시작
+  for (const s of sessions || []) {
+    if (!s || s.id === target.id || !isManualSession(s) || !Number.isFinite(s.startedAt)) continue;
+    const at = s.startedAt >= oldEnd ? s.startedAt
+      : (s.startedAt + (s.durationSec || 0) * 1000 > oldEnd ? oldEnd : null); // 이미 끝에 걸쳐 있으면 더 못 늘린다
+    if (at != null && (limitAt == null || at < limitAt)) limitAt = at;
+  }
+  const maxMin = limitAt == null ? 0 : Math.floor((limitAt - target.startedAt) / 60000);
+  if (maxMin <= Math.floor((target.durationSec || 0) / 60)) return '직접 입력한 기록과 시간이 겹쳐서 더 늘릴 수 없어요';
+  const h = Math.floor(maxMin / 60);
+  const m = maxMin % 60;
+  const label = h ? (m ? `${h}시간 ${m}분` : `${h}시간`) : `${m}분`;
+  return `직접 입력한 기록과 시간이 겹쳐요. ${label}까지 늘릴 수 있어요`;
 };
 
 /** 직접 입력 세션 레코드 — 타이머 세션과 같은 모양에 manual:true, 점수 없음 */

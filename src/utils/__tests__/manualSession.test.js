@@ -1,5 +1,5 @@
 // 공부 시간 직접 입력 — 검사·레코드·반영 범위 (utils/manualSession.js, 2026-12-15)
-import { validateManualEntry, buildManualSession, isManualSession, manualSecOf, liveStudySpans, durationEditClash, MANUAL_MAX_SEC } from '../manualSession';
+import { validateManualEntry, buildManualSession, isManualSession, manualSecOf, liveStudySpans, durationEditClash, durationEditMessage, MANUAL_MAX_SEC } from '../manualSession';
 import { calcAverageDensity } from '../density';
 import { todayStudySec } from '../studyRoomCore';
 
@@ -88,6 +88,33 @@ describe('liveStudySpans', () => {
     const held = { startedAt: T0, durationSec: 600 };
     expect(liveStudySpans([{ ...reset, type: 'pomodoro', pomoPhase: 'work', heldSets: [held] }], NOW_LIVE)).toEqual([{ startedAt: T0, endedAt: T0 + 600000 }]);
   });
+  it('뽀모도로 2세트 시작에 0초로 멈췄다 재개하면 기록 시각이 재개 시각이다 (재검토 2 P1 — 멈춘 동안 넣은 직접 입력과 안 겹친다)', () => {
+    const { recordStartedAt, restartsFresh, freshStartPatch } = require('../timerCore');
+    const set2 = at('2026-12-15', '10:30');
+    const paused = { id: 'p', type: 'pomodoro', status: 'paused', pomoPhase: 'work', pomoSet: 1, startedAt: T0, setStartedAt: set2, resumedAt: null, elapsedSec: 0 };
+    const now37 = at('2026-12-15', '10:37');
+    expect(liveStudySpans([paused], now37)).toEqual([]);
+    expect(validateManualEntry({ date: '2026-12-15', start: '10:31', end: '10:35', liveSpans: [], now: now37 }).ok).toBe(true);
+    // 재개 — 훅과 같은 판단·같은 칸
+    expect(restartsFresh(paused)).toBe(true);
+    const resumed = { ...paused, status: 'running', resumedAt: now37, elapsedSecAtResume: 0, ...freshStartPatch(paused, now37) };
+    expect(resumed.startedAt).toBe(T0); // 첫 세트의 중복 열쇠는 그대로
+    expect(recordStartedAt(resumed)).toBe(now37);
+    expect(liveStudySpans([resumed], at('2026-12-15', '10:43'))).toEqual([{ startedAt: now37, endedAt: at('2026-12-15', '10:43') }]);
+    // 1세트·자유 타이머는 startedAt을 새로 찍는다(2026-12-02 리셋 규칙 그대로)
+    expect(freshStartPatch({ type: 'free' }, now37)).toEqual({ startedAt: now37 });
+    expect(freshStartPatch({ type: 'pomodoro', pomoSet: 0 }, now37)).toEqual({ startedAt: now37 });
+    // 몇 초라도 돈 멈춤은 새로 찍지 않는다
+    expect(restartsFresh({ ...paused, elapsedSec: 3 })).toBe(false);
+    expect(restartsFresh({ ...paused, status: 'running' })).toBe(false);
+  });
+  it('재개 훅이 같은 판단(restartsFresh·freshStartPatch)을 쓴다', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const hook = fs.readFileSync(path.join(__dirname, '../../hooks/useAppState.js'), 'utf8');
+    const body = hook.slice(hook.indexOf('const resumeTimer = useCallback'), hook.indexOf('const stopFeedbackToast'));
+    expect(body).toContain('restartsFresh(t) ? freshStartPatch(t, now)');
+  });
   it('빈 값에도 깨지지 않는다', () => {
     expect(liveStudySpans(undefined, NOW_LIVE)).toEqual([]);
     expect(liveStudySpans([null], NOW_LIVE)).toEqual([]);
@@ -112,6 +139,20 @@ describe('durationEditClash — 결과 창 시간 수정 (재검토 P1)', () => 
   it('겹치기 전까지 늘리거나 줄이는 것은 된다', () => {
     expect(durationEditClash(set1, 25 * 60 + 50, [set1, manual])).toBe(null); // 10:25:10 + 50초 = 10:26:00 끝, 맞닿기만
     expect(durationEditClash(set1, 20 * 60, [set1, manual])).toBe(null);
+  });
+  it('겹치면 늘릴 수 있는 데까지 알려 준다 (재검토 2 P3 — 지우라는 안내는 따를 수 없었다)', () => {
+    // 10:00:10 시작 → 10:26 직접 입력 시작 → 25분 50초까지라 분 단위로는 25분이 끝, 이미 25분이라 더 못 늘린다
+    expect(durationEditMessage(set1, 29 * 60, [set1, manual])).toBe('직접 입력한 기록과 시간이 겹쳐서 더 늘릴 수 없어요');
+    const short = { ...set1, durationSec: 10 * 60 };
+    expect(durationEditMessage(short, 29 * 60, [short, manual])).toBe('직접 입력한 기록과 시간이 겹쳐요. 25분까지 늘릴 수 있어요');
+    const early = { ...set1, startedAt: new Date('2026-12-15T09:00:00').getTime(), durationSec: 20 * 60 };
+    expect(durationEditMessage(early, 120 * 60, [early, manual])).toBe('직접 입력한 기록과 시간이 겹쳐요. 1시간 26분까지 늘릴 수 있어요');
+    expect(durationEditMessage(set1, 25 * 60 + 50, [set1, manual])).toBe(null);
+    // 결과 창은 훅의 이 말을 그대로 띄운다
+    const fs = require('fs');
+    const path = require('path');
+    const hook = fs.readFileSync(path.join(__dirname, '../../hooks/useAppState.js'), 'utf8');
+    expect(hook).toContain('return durationEditMessage(target, newSec, sessionsRef.current);');
   });
   it('타이머 기록끼리의 겹침은 보지 않는다(원래 있던 경로)', () => {
     const set2 = { id: 's2', startedAt: new Date('2026-12-15T10:30:00').getTime(), durationSec: 1500 };

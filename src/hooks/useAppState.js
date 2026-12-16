@@ -18,7 +18,7 @@ import { isTodayVisible, applyReorder, applyDailyTodoReset, sweepOrphanExamTodos
 import { makeNoteFromTodo } from '../utils/reviewNotes';
 import { deleteFiles as deleteAttachmentFiles } from '../utils/attachments';
 import { shouldNudgeBackup } from '../utils/backupNudge';
-import { validateManualEntry, buildManualSession, isManualSession, liveStudySpans, durationEditClash, MANUAL_LABEL } from '../utils/manualSession';
+import { validateManualEntry, buildManualSession, isManualSession, liveStudySpans, durationEditClash, durationEditMessage, MANUAL_LABEL } from '../utils/manualSession';
 import { createNotifAsker, turnsOnNotifSetting, shouldAskNotifPermission } from '../utils/notifAsk';
 import { updateAllWidgets } from '../widgets/updateStudyWidget';
 import { pomoPhaseTargetSec } from '../utils/pomo';
@@ -27,7 +27,7 @@ import { syncOngoingNotif } from '../utils/ongoingNotif';
 import { pinScreen, unpinScreen, isScreenPinned, scheduleLockAlarm, cancelLockAlarm, scheduleWidgetRefresh, cancelWidgetRefresh, isScreenOff, awayMsSinceScreenOn, screenWentOffAround, screenStateSupported, armAwayWatch, disarmAwayWatch, isInCall, msSinceCall } from '../utils/screenPin';
 import { isRealAwayAfterScreenOn, awayMinMs, IOS_AWAY_NOTIF_DELAY_SEC, ANDROID_AWAY_NOTIF_DELAY_SEC, AWAY_NOW_ID, AWAY_NOTIF_IDS, wasIdleBeforeBackground, awayMsAfterCall, awayMsAfterBreak, iosAwayBeforeLockMs } from '../utils/focusAway';
 import { setShield, shieldSupported, setLockWatch, consumeScreenLock, lockDetectSupported, callDetectSupported, isInCallIOS, msSinceCallIOS, consumeCallHeldIOS } from '../utils/focusShield';
-import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, breakEndsAtMs, shouldHoldPomoSet, heldSetsReady } from '../utils/timerCore';
+import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, breakEndsAtMs, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch } from '../utils/timerCore';
 import { syncPresence as syncStudyRoomPresence, forcePresenceResync, heartbeatPresence, subscribeRoomStatus as subscribeStudyRoomStatus, subscribeFocusSession as subscribeStudyFocusSession, subscribeMyCheers as subscribeStudyMyCheers, reconcileMembership as reconcileStudyRoomMembership, getMyUid as getMyStudyRoomUid, getCachedRoomId as getCachedStudyRoomId, saveMyEnded as saveStudyEnded, loadMyEnded as loadStudyEnded } from '../utils/studyRoom';
 import { buildPresence as buildStudyPresence, todayStudySec as studyRoomTodaySec, trackPresence as trackStudyPresence, EMPTY_PRESENCE_TRACK as EMPTY_STUDY_PRESENCE_TRACK, focusSessionView as studyFocusSessionView, cheerView as studyCheerView, isLoungeCode as isStudyLoungeCode } from '../utils/studyRoomCore';
 import { getRandomMessage } from '../constants/characters';
@@ -617,11 +617,7 @@ export function AppProvider({ children }) {
   // 그때는 「물었음」으로 치지 않아, 나중에 전체 알림을 켜면(updateNotifSettings) 그때 묻는다 (2026-12-16 재검토 P2)
   const askNotifThen = useCallback((action, body = '타이머가 끝나거나 딴짓할 때 알려줄게') => {
     const asker = notifAskerRef.current;
-    if (settingsRef.current && settingsRef.current.notifEnabled === false) {
-      if (asker.isBusy()) return false;
-      action();
-      return true;
-    }
+    if (settingsRef.current && settingsRef.current.notifEnabled === false) return asker.run(action);
     return asker.askThen(action, body);
   }, []);
 
@@ -1543,7 +1539,8 @@ export function AppProvider({ children }) {
   const getRealRemainingSec = (t) => realRemainingSec(t);
 
   // 백그라운드 알림 예약 — 타이머 시작/재개 시 OS에 미리 등록
-  const scheduleTimerNotif = async (timerId, label, seconds, customTitle, customBody) => {
+  // stillWanted: 비동기 대기 뒤에도 이 예약이 여전히 필요한가(전체 알림 다시 켜기의 재예약이 넘긴다)
+  const scheduleTimerNotif = async (timerId, label, seconds, customTitle, customBody, stillWanted) => {
     // 안드: 종료 시각에 홈 위젯 강제 갱신 알람 — 앱이 죽어 있어도 '집중 중' 해제/오늘합계 반영.
     // 알림 설정과 무관한 위젯 표시 정확성용이라 notifEnabled 가드보다 먼저 예약한다.
     if (Platform.OS === 'android' && seconds > 0) {
@@ -1559,6 +1556,8 @@ export function AppProvider({ children }) {
       // 맵 유실(리마운트/복원) 시에도 이전 완료 알림이 중복 예약되지 않도록 저장소 스캔
       await cancelTaggedNotifs(timerId, ['complete']);
       if (seconds <= 0) return;
+      // 지우는 동안 전체 알림이 꺼졌으면 걸지 않는다(2026-12-16 아스트라 재검토 2 P2: 다시 끈 뒤에 완료 알림이 살아났다)
+      if (!settingsRef.current.notifEnabled || (stillWanted && !stillWanted())) return;
       const sec = Math.max(1, Math.ceil(seconds));
       // Android: DATE 트리거 → USE_EXACT_ALARM/SCHEDULE_EXACT_ALARM 권한 시 setExactAndAllowWhileIdle 사용
       // iOS: TIME_INTERVAL 트리거 → expo-notifications의 DATE→Int() ms 잘림 버그 우회 (최대 1초 오차 방지)
@@ -1578,6 +1577,11 @@ export function AppProvider({ children }) {
         },
         trigger,
       });
+      // 거는 동안 꺼졌으면 방금 건 것을 지운다 — 끄기의 전체 취소가 먼저 끝났을 수 있다
+      if (!settingsRef.current.notifEnabled || (stillWanted && !stillWanted())) {
+        Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
+        return;
+      }
       notifIdMap.current.set(timerId, id);
 
       // 시험 강도(안드): 화면 고정 중엔 OS가 알림 소리/진동을 차단 → 완료 시각에 네이티브 진동 알람 병행
@@ -1594,9 +1598,9 @@ export function AppProvider({ children }) {
   // 자유(카운트업) 타이머 상한(5시간) 도달 알림 — 카운트다운 완료 예약과 같은 identifier
   // 체계(complete-{id})라 취소/교체/위젯 갱신 알람을 그대로 탄다. 랩은 세션을 기록하지
   // 않으므로 알림 없이 틱/복귀 경로에서 조용히 종료된다.
-  const scheduleCapNotif = (t) => {
+  const scheduleCapNotif = (t, stillWanted) => {
     const remain = getRealRemainingSec(t);
-    if (remain > 0) scheduleTimerNotif(t.id, t.label, remain, `${t.label} 자동 종료`, '5시간 연속 기록! 여기까지 저장하고 타이머를 종료했어요');
+    if (remain > 0) scheduleTimerNotif(t.id, t.label, remain, `${t.label} 자동 종료`, '5시간 연속 기록! 여기까지 저장하고 타이머를 종료했어요', stillWanted);
   };
 
   // OS 예약 저장소에서 이 타이머의 알림을 태그(content.data)로 찾아 일괄 취소.
@@ -1644,7 +1648,7 @@ export function AppProvider({ children }) {
   };
 
   // 뽀모도로·연속모드: 모든 미래 페이즈 알림 일괄 예약
-  const scheduleAllPhaseNotifs = async (timer) => {
+  const scheduleAllPhaseNotifs = async (timer, stillWanted) => {
     // 안드: 마지막 페이즈 종료 시각(연속모드는 전체 완료 시각)에 위젯 강제 갱신 알람.
     // 같은 id 재예약은 기존 알람 대체 — 페이즈 전환마다 호출돼도 1개만 유지된다.
     if (Platform.OS === 'android') {
@@ -1666,8 +1670,9 @@ export function AppProvider({ children }) {
     // 맵이 비어 있어 이전 세션의 예약 세트가 살아남고, 페이즈 시각은 벽시계 기준 결정적이라
     // 재예약마다 같은 시각의 알림이 한 장씩 쌓여 중복 발송됐다 (shouldAbort로 최신 호출 세트 보호)
     await cancelTaggedNotifs(timer.id, ['phase'], () => phaseNotifRunId.current.get(timer.id) !== runId);
-    // 취소하는 동안 더 최신 호출이 들어왔으면 중단 (그쪽이 새로 예약함)
+    // 취소하는 동안 더 최신 호출이 들어왔거나 전체 알림이 꺼졌으면 중단 (그쪽이 새로 예약함 / 끄기가 지움)
     if (phaseNotifRunId.current.get(timer.id) !== runId) return;
+    if (!settingsRef.current.notifEnabled || (stillWanted && !stillWanted())) return;
 
     // Step 1: 알림 스펙 목록 계산 (순수 — timerCore.buildPhaseNotifSpecs, 기준 시각은 resumedAt)
     const specs = buildPhaseNotifSpecs(timer);
@@ -1706,7 +1711,8 @@ export function AppProvider({ children }) {
     const timerStillActive = timersRef.current.some(
       t => t.id === timer.id && (t.status === 'running' || t.status === 'paused')
     );
-    if (superseded || !timerStillActive) {
+    const notWanted = !settingsRef.current.notifEnabled || (stillWanted && !stillWanted());
+    if (superseded || !timerStillActive || notWanted) {
       ids.forEach(id => Notifications.cancelScheduledNotificationAsync(id).catch(() => {}));
       return;
     }
@@ -2140,7 +2146,7 @@ export function AppProvider({ children }) {
     const now = Date.now();
     setTimers(prev => prev.map(t => t.id === id && t.status === 'paused' ? {
       ...t, status: 'running', resumedAt: now, elapsedSecAtResume: t.elapsedSec,
-      ...(t.resumedAt == null && !t.elapsedSec ? { startedAt: now } : {}),
+      ...(restartsFresh(t) ? freshStartPatch(t, now) : {}),
     } : t));
   }, []);
 
@@ -3054,8 +3060,7 @@ export function AppProvider({ children }) {
   // 늘리는 구간이 직접 입력 기록과 겹치면 막는다(같은 시간을 두 번 센다). 결과 창이 확인 전에 이유를 보여 준다
   const sessionDurationBlock = useCallback((sessionId, newSec) => {
     const target = sessionsRef.current.find(s => s.id === sessionId);
-    return durationEditClash(target, newSec, sessionsRef.current)
-      ? '직접 입력한 기록과 시간이 겹쳐요. 그 기록을 먼저 지우면 늘릴 수 있어요' : null;
+    return durationEditMessage(target, newSec, sessionsRef.current);
   }, []);
   const updateSessionDuration = useCallback((sessionId, newSec) => {
     const target = sessionsRef.current.find(s => s.id === sessionId);
@@ -3278,23 +3283,30 @@ export function AppProvider({ children }) {
   // 다시 걸기는 앞의 지우기(비동기)가 끝난 뒤에 한다 — 늦게 끝난 지우기가 새 예약을 지우지 않게
   const notifCancelRef = useRef(Promise.resolve());
   const prevNotifEnabledRef = useRef(null);
+  // 켜고 끌 때마다 오른다 — 앞 세대의 재예약은 대기 뒤에 이것을 보고 멈춘다(2026-12-16 아스트라 재검토 2 P2)
+  const notifGenRef = useRef(0);
   useEffect(() => {
     if (loading) return;
     const prev = prevNotifEnabledRef.current;
     prevNotifEnabledRef.current = settings.notifEnabled;
+    const gen = ++notifGenRef.current;
     if (!settings.notifEnabled) {
+      phaseNotifRunId.current.clear(); // 진행 중인 페이즈 예약은 끝에서 「밀려났다」로 보고 제 것을 지운다
       notifCancelRef.current = Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
       notifIdMap.current.clear();
       return;
     }
     if (prev !== false) return; // 처음 켜질 때(앱 시작)는 복원 경로가 이미 건다
     notifCancelRef.current.then(() => {
-      if (!settingsRef.current?.notifEnabled) return;
+      if (notifGenRef.current !== gen || !settingsRef.current?.notifEnabled) return;
       timersRef.current.forEach((t) => {
         if (t.status !== 'running') return;
-        if (t.type === 'countdown') scheduleTimerNotif(t.id, t.label, getRealRemainingSec(t));
-        else if (t.type === 'pomodoro' || t.type === 'sequence') scheduleAllPhaseNotifs(t);
-        else if (t.type === 'free') scheduleCapNotif(t);
+        // 거는 동안 다시 껐거나(세대가 바뀜) 그 타이머를 멈췄으면 걸지 않는다
+        const stillWanted = () => notifGenRef.current === gen && !!settingsRef.current?.notifEnabled
+          && timersRef.current.some(x => x.id === t.id && x.status === 'running');
+        if (t.type === 'countdown') scheduleTimerNotif(t.id, t.label, getRealRemainingSec(t), undefined, undefined, stillWanted);
+        else if (t.type === 'pomodoro' || t.type === 'sequence') scheduleAllPhaseNotifs(t, stillWanted);
+        else if (t.type === 'free') scheduleCapNotif(t, stillWanted);
       });
     });
   }, [settings.notifEnabled, loading]);

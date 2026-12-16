@@ -72,19 +72,36 @@ export function createNotifAsker({ getPerm, shouldAsk, ask, now = () => Date.now
   let state = 'idle'; // 'idle' | 'asking' | 'done'
   let reqId = 0;
   let startedAt = 0;
-  const queue = [];
+  const queue = []; // { fn, ask, body } — ask: 비우는 도중 묻지 않은 채 들어온 켜기라 차례가 오면 먼저 묻는다
   let draining = false;
   const busy = () => state === 'asking' && now() - startedAt < staleMs;
   const runSafe = (fn) => { try { fn(); } catch (e) { if (onError) onError(e); } };
-  const drain = () => {
-    if (draining) return;
+  // first: 답이 나온 요청의 동작 — 큐보다 먼저 하되, 그 안에서 들어온 설정 변경도 큐 뒤로 줄을 세운다
+  // (2026-12-16 아스트라 재검토 2 P3: 동작 안에서 들어온 변경이 먼저 기다리던 변경을 앞질렀다)
+  // 비우는 도중 누가 새로 묻기 시작했으면 멈춘다 — 남은 변경은 그 답 뒤에 한다
+  const drain = (first) => {
+    if (draining) { if (first) runSafe(first); return; }
     draining = true;
-    try { while (queue.length) runSafe(queue.shift()); } finally { draining = false; }
+    try {
+      if (first) runSafe(first);
+      while (queue.length && state !== 'asking') {
+        const e = queue[0];
+        if (e.ask && state === 'idle') { e.ask = false; start(() => {}, e.body); break; }
+        queue.shift();
+        runSafe(e.fn);
+      }
+    } finally { draining = false; }
   };
   const settle = (id, action, next) => {
     if (id !== reqId || state !== 'asking') return; // 늦게 온 옛 응답·두 번째 응답
     state = next;
-    runSafe(action);
+    drain(action);
+  };
+  // 갇힌 요청을 묻지 못한 채 풀어 준다 — 늦게 온 그 조회는 요청 번호로 걸러진다. 모아 둔 변경을 먼저 하고 then을 한다
+  const release = (then) => {
+    reqId += 1;
+    state = 'idle';
+    if (then) queue.push({ fn: then, ask: false });
     drain();
   };
   const start = (action, body) => {
@@ -108,20 +125,23 @@ export function createNotifAsker({ getPerm, shouldAsk, ask, now = () => Date.now
       start(action, body); // 처음이거나 갇힌 요청 — 새로 묻는다(모아 둔 설정 변경은 그대로 남는다)
       return true;
     },
+    // 묻지 않고 하기 — 전체 알림을 꺼 둔 사람의 시작. 묻는 중이면 두 번 누름으로 보고 버리고(false),
+    // 갇힌 요청은 풀어 늦게 온 조회가 시작 뒤에 옛 설명 창을 띄우지 않게 한다(2026-12-16 아스트라 재검토 2 P3)
+    run(action) {
+      if (busy()) return false;
+      if (state === 'asking') { release(action); return true; }
+      if (draining) { queue.push({ fn: action, ask: false }); return true; }
+      action();
+      return true;
+    },
     // 설정 변경 — needsAsk(알림을 켜는 변경)면 필요할 때 먼저 묻는다. 순서는 늘 들어온 순서
     setting(fn, needsAsk, body) {
-      if (draining) { queue.push(fn); return; }
+      if (draining) { queue.push({ fn, ask: !!needsAsk && state === 'idle', body }); return; }
       if (state === 'done') { fn(); return; }
-      if (busy()) { queue.push(fn); return; }
-      if (needsAsk) { queue.push(fn); start(() => {}, body); return; }
-      if (state === 'asking') {
-        // 갇힌 요청 — 묻지 못한 채 풀어 준다. 모아 둔 변경을 먼저 하고 이번 변경을 한다(다음 켜기·시작에서 다시 묻는다)
-        reqId += 1;
-        state = 'idle';
-        queue.push(fn);
-        drain();
-        return;
-      }
+      if (busy()) { queue.push({ fn, ask: false, body }); return; }
+      if (needsAsk) { queue.push({ fn, ask: false, body }); start(() => {}, body); return; }
+      // 갇힌 요청 — 묻지 못한 채 풀어 준다. 모아 둔 변경을 먼저 하고 이번 변경을 한다(다음 켜기·시작에서 다시 묻는다)
+      if (state === 'asking') { release(fn); return; }
       fn();
     },
     isBusy: busy,

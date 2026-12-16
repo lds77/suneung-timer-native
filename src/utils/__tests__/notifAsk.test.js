@@ -301,13 +301,83 @@ describe('createNotifAsker', () => {
     await flush();
     expect(order).toEqual(['start', 'q1', 'q2', 'nested']);
   });
+
+  // 2026-12-16 아스트라 재검토 2 P3
+  it('답이 나온 요청의 동작 안에서 들어온 변경도 먼저 기다리던 변경 뒤에 한다', async () => {
+    const asker = make({ shouldAsk: () => false });
+    const saved = [];
+    asker.askThen(() => { asker.setting(() => saved.push(false), false, 'b'); }, 'b');
+    asker.setting(() => saved.push(true), true, 'b');
+    await flush();
+    expect(saved).toEqual([true, false]); // 나중에 든 끄기가 마지막
+  });
+
+  it('조회가 실패해 비우는 도중 들어온 켜기는 먼저 묻는다', async () => {
+    let calls = 0;
+    const getPerm = jest.fn(() => (++calls === 1 ? Promise.reject(new Error('x')) : Promise.resolve({})));
+    const ask = jest.fn(() => Promise.resolve());
+    const asker = make({ getPerm, ask });
+    const order = [];
+    asker.setting(() => { order.push('a'); asker.setting(() => order.push('on'), true, 'b'); }, true, 'b');
+    await flush();
+    expect(getPerm).toHaveBeenCalledTimes(2);
+    expect(ask).toHaveBeenCalledTimes(1); // 둘째 조회가 성공해 물었다
+    expect(order).toEqual(['a', 'on']);
+    expect(asker.getState()).toBe('done');
+  });
+
+  it('조회가 거듭 실패해도 켜기는 한 번 더 묻고 나서 하고, 끝없이 다시 묻지 않는다', async () => {
+    const getPerm = jest.fn(() => Promise.reject(new Error('x')));
+    const asker = make({ getPerm });
+    const order = [];
+    asker.setting(() => { order.push('a'); asker.setting(() => order.push('on'), true, 'b'); }, true, 'b');
+    await flush();
+    expect(order).toEqual(['a', 'on']);
+    expect(getPerm).toHaveBeenCalledTimes(2);
+    expect(asker.getState()).toBe('idle');
+  });
+
+  it('비우는 도중 시작이 새로 묻기 시작하면 남은 변경은 그 답 뒤에 한다', async () => {
+    const first = deferred();
+    let n = 0;
+    const getPerm = jest.fn(() => (++n === 1 ? Promise.reject(new Error('x')) : first.p));
+    const asker = make({ getPerm, ask: () => Promise.resolve() });
+    const order = [];
+    asker.setting(() => { order.push('a'); asker.askThen(() => order.push('start'), 'b'); }, true, 'b');
+    asker.setting(() => order.push('q'), false, 'b');
+    await flush();
+    expect(order).toEqual(['a']);
+    first.resolve({});
+    await flush();
+    expect(order).toEqual(['a', 'start', 'q']);
+  });
+
+  it('묻지 않고 하기(run): 묻는 중이면 버리고, 갇힌 요청은 풀어 옛 창을 띄우지 않는다', async () => {
+    let t = 0;
+    const perm = deferred();
+    const ask = jest.fn(() => Promise.resolve());
+    const asker = make({ getPerm: () => perm.p, ask, now: () => t, staleMs: 1000 });
+    const order = [];
+    asker.setting(() => order.push('on'), true, 'b');
+    expect(asker.run(() => order.push('busy'))).toBe(false);
+    t = 5000; // 조회가 갇혔다
+    expect(asker.run(() => order.push('start'))).toBe(true);
+    expect(order).toEqual(['on', 'start']); // 모아 둔 켜기 먼저, 그다음 시작
+    perm.resolve({});
+    await flush();
+    expect(ask).not.toHaveBeenCalled(); // 늦게 온 옛 조회는 창을 띄우지 않는다
+    expect(asker.getState()).toBe('idle');
+    const later = jest.fn();
+    expect(asker.run(later)).toBe(true);
+    expect(later).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('훅 연결', () => {
   const hook = read('../../hooks/useAppState.js');
   it('전체 알림을 꺼 둔 사람에게는 시작 때 묻지 않는다', () => {
     const body = hook.slice(hook.indexOf('const askNotifThen = useCallback'), hook.indexOf('const requestModeSelect'));
-    expect(body).toContain('settingsRef.current.notifEnabled === false');
+    expect(body).toContain('settingsRef.current.notifEnabled === false) return asker.run(action);');
     expect(body.indexOf('notifEnabled === false')).toBeLessThan(body.indexOf('asker.askThen'));
   });
   it('설정 토글은 하나의 큐(setting)로 간다', () => {
@@ -318,10 +388,10 @@ describe('훅 연결', () => {
     expect(hook).toMatch(/if \(isCurrent && !isCurrent\(\)\) \{ resolve\(\); return; \}/);
   });
   it('전체 알림을 다시 켜면 진행 중 타이머의 알림을 다시 건다', () => {
-    const body = hook.slice(hook.indexOf('const prevNotifEnabledRef'), hook.indexOf('const prevNotifEnabledRef') + 1500);
+    const body = hook.slice(hook.indexOf('const prevNotifEnabledRef'), hook.indexOf('const prevNotifEnabledRef') + 2600);
     expect(body).toContain('if (prev !== false) return;');
     expect(body).toContain('notifCancelRef.current.then(');
-    expect(body).toContain("scheduleTimerNotif(t.id, t.label, getRealRemainingSec(t))");
+    expect(body).toContain('scheduleTimerNotif(t.id, t.label, getRealRemainingSec(t), undefined, undefined, stillWanted)');
   });
   it('시작 함수가 받아들였는지를 돌려주고, 즐겨찾기는 시작됐을 때만 화면을 넘긴다', () => {
     expect(hook).toMatch(/return askNotifThen\(\(\) => \{\s+if \(!focusModeRef\.current\) setPendingModeAction\(\(\) => doStart\);/);

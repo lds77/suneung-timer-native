@@ -267,6 +267,14 @@ export const recordStartedAt = (t) => {
   if (t.setStartedAt) return t.setStartedAt;
   return t.resumedAt ? t.resumedAt - (t.elapsedSecAtResume || 0) * 1000 : t.startedAt;
 };
+// 0초로 멈춘 타이머(리셋했거나 페이즈가 바뀐 그 순간 멈춘 것) — 다시 시작하면 기록될 시작 시각을 새로 찍는다.
+// 직접 입력 겹침 검사(liveStudySpans)도 같은 판단으로 이 타이머를 뺀다 — 둘이 갈리면 같은 시간을 두 번 센다
+export const restartsFresh = (t) => !!t && t.status === 'paused' && t.resumedAt == null && !t.elapsedSec;
+// 그때 새로 찍을 칸 — recordStartedAt이 읽는 칸이어야 한다. 뽀모도로 2세트부터는 startedAt이 첫 세트의 중복 열쇠라
+// 그대로 두고 그 세트의 시작(setStartedAt)을 찍는다 (2026-12-16 아스트라 재검토 2 P1: 재개는 startedAt만 바꾸고
+// 기록은 setStartedAt을 써서, 2세트 시작에 멈췄다 재개한 판이 멈춘 동안의 시각으로 기록됐다)
+export const freshStartPatch = (t, nowMs) =>
+  (t && t.type === 'pomodoro' && t.pomoSet > 0) ? { setStartedAt: nowMs } : { startedAt: nowMs };
 // 세션은 5분(300초) 이상 + 쉬는시간 항목(isBreak)이 아닐 때만 (불변식 5·7).
 // 연속모드 세션은 timerType 'countdown'으로 기록 (불변식 6).
 export const seqFlipCore = (t, nowMs = Date.now()) => {
