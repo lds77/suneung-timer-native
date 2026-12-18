@@ -1,0 +1,27 @@
+workflows:
+  ios-manual:
+    name: yeolgong iOS IPA (manual)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      node: 24.13.0
+      xcode: latest
+      groups:
+        - expo_ios
+    scripts:
+      - name: Check signing inputs and install dependencies
+        script: |
+          set -eu
+          : "${EXPO_TOKEN:?Add EXPO_TOKEN as a secret in expo_ios}"
+          : "${APPLE_TEAM_ID:?Add APPLE_TEAM_ID to expo_ios for the widget}"
+          test -z "${APP_VARIANT:-}"
+          npm ci
+          node -e "const c = require('expo/config').getConfig(process.cwd()).exp; if (c.ios.bundleIdentifier !== 'com.yeolgong.timer' || c.extra.eas.projectId !== 'ff1ee02a-77f5-4799-96d9-accb8eab8b36') throw Error('Unexpected app'); console.log(c.version, c.ios.buildNumber)"
+      - name: Build signed IPA on this Mac
+        script: |
+          set -eu
+          mkdir -p "$CM_BUILD_DIR/artifacts"
+          npx --yes eas-cli@28.5.0 build --platform ios --profile production --local --non-interactive --output "$CM_BUILD_DIR/artifacts/yeolgong.ipa"
+          test -s "$CM_BUILD_DIR/artifacts/yeolgong.ipa"
+    artifacts:
+      - artifacts/*.ipa
