@@ -182,11 +182,12 @@ const restoreCallbacks = timers => {
   const setRestoring = jest.fn();
   const saveRef = { current: 42 };
   const cleared = [];
+  const restoringRef = { current: false };
   const canRestoreBackup = callback('canRestoreBackup', { timersRef });
-  const begin = callback('beginBackupRestore', { canRestoreBackup, setRestoring, saveRef,
+  const begin = callback('beginBackupRestore', { canRestoreBackup, setRestoring, saveRef, restoringRef,
     clearTimeout: id => cleared.push(id) });
-  const finish = callback('finishBackupRestore', { setRestoring });
-  return { begin, finish, setRestoring, cleared };
+  const finish = callback('finishBackupRestore', { setRestoring, restoringRef });
+  return { begin, finish, setRestoring, cleared, restoringRef };
 };
 
 test.each(['running', 'paused'])('실제 복원 시작 콜백: %s 타이머가 있으면 저장 변경 전에 거부한다', status => {
@@ -197,12 +198,15 @@ test.each(['running', 'paused'])('실제 복원 시작 콜백: %s 타이머가 �
 });
 
 test('실제 복원 시작/종료 콜백: 화면이 아니라 복원 플래그만 세우고 성공·실패 모두 해제한다', () => {
-  const { begin, finish, setRestoring, cleared } = restoreCallbacks([{ status: 'completed' }]);
+  const { begin, finish, setRestoring, cleared, restoringRef } = restoreCallbacks([{ status: 'completed' }]);
   expect(begin()).toBe(true);
   expect(setRestoring).toHaveBeenCalledWith(true);
+  // 렌더를 기다리지 않고 바로 막는다 — 그 사이 백그라운드가 옛 기록을 다시 쓰지 않게 (재검토 2 P2-B)
+  expect(restoringRef.current).toBe(true);
   expect(cleared).toEqual([42]); // 예약된 자동 저장 디바운스를 먼저 취소한다
   finish();
   expect(setRestoring).toHaveBeenLastCalledWith(false);
+  expect(restoringRef.current).toBe(false);
 });
 
 test('실제 reloadAllData: 복원 전 dedupe id를 폐기하고 복원 세션을 ref에도 반영한다', async () => {

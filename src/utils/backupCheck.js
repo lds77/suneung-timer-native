@@ -13,8 +13,12 @@
 // 기록은 살리고 칸만 걷는 것: 평가 대기(pendingResult)·메모·이름의 모양이 틀린 경우 — 그 칸이
 // 평가 화면·통계에서 앱을 죽인다(재검토 P1-4). 걷으면 그 기록의 평가 창만 안 뜬다
 
+import { resultSessionId } from './pendingResults';
+
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const APP_RUN_KEY = /^(complete|pomo|seq)\|/;
+// 앱이 만드는 실행 열쇠의 전체 모양 — complete|타이머|시작 · pomo|타이머|시작|세트 · seq|타이머|항목|시작.
+// 앞부분만 맞는 깨진 열쇠는 옛 규칙(열쇠·시작·시간이 모두 같을 때만 겹침)으로 본다 (재검토 2 P2-C)
+const APP_RUN_KEY = /^(complete\|[^|]+\|\d+|(pomo|seq)\|[^|]+\|\d+\|\d+)$/;
 
 const isPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const optString = (v) => v === undefined || v === null || typeof v === 'string';
@@ -28,6 +32,11 @@ export const validPendingResult = (p) => {
   if (p.result !== undefined && p.result !== null && !isPlainObject(p.result)) return false;
   return true;
 };
+
+// 기록에 붙은 평가 대기는 그 기록 자신을 가리켜야 한다 — 앱은 그렇게만 붙인다(pendingResults.enqueueResult).
+// 빈 {}는 닫을 수 없는 평가 창을 띄우고, 남을 가리키면 그 창의 「기록 삭제」가 남의 기록을 지운다 (재검토 2 P1-A)
+export const pendingFitsSession = (s) => !!s && validPendingResult(s.pendingResult)
+  && resultSessionId(s.pendingResult) === s.id;
 
 export const isRealDateStr = (v) => {
   if (typeof v !== 'string') return false;
@@ -68,7 +77,7 @@ export const cleanBackupSessions = (list) => {
       delete rec[field];
       repaired++;
     };
-    if (rec.pendingResult !== undefined && rec.pendingResult !== null && !validPendingResult(rec.pendingResult)) drop('pendingResult');
+    if (rec.pendingResult !== undefined && rec.pendingResult !== null && !pendingFitsSession(rec)) drop('pendingResult');
     if (!optString(rec.memo)) drop('memo');
     if (!optString(rec.label)) drop('label');
     sessions.push(rec);

@@ -3,7 +3,7 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
-import { cleanBackupSessions } from './backupCheck';
+import { cleanBackupSessions, pendingFitsSession } from './backupCheck';
 
 const KEYS = {
   SETTINGS: '@yeolgong/settings',
@@ -187,9 +187,18 @@ export const saveSessions = (sessions, { force = false } = {}) => {
   return sessionWrite;
 };
 // ★출시판에서 이미 시간을 줄인 세션은 다시 편집할 수 없어, 로드·백업 때도 같은 상한을 적용한다.
-const clampSessions = (sessions) => !Array.isArray(sessions) ? sessions
-  : sessions.map(s => Number.isFinite(s?.durationSec) && s.loungeTogetherSec > s.durationSec
-    ? { ...s, loungeTogetherSec: s.durationSec } : s);
+// ★평가 대기가 그 기록 자신을 가리키지 않으면 걷는다 — 옛 앱이 깨진 백업을 그대로 넣었을 수 있다.
+//   그대로 두면 닫을 수 없는 평가 창이 앱 맨 위에 뜬다 (재검토 2 P1-A)
+const tidySession = (s) => {
+  let r = s;
+  if (Number.isFinite(r?.durationSec) && r.loungeTogetherSec > r.durationSec) r = { ...r, loungeTogetherSec: r.durationSec };
+  if (r && typeof r === 'object' && r.pendingResult != null && !pendingFitsSession(r)) {
+    r = { ...r };
+    delete r.pendingResult;
+  }
+  return r;
+};
+const clampSessions = (sessions) => !Array.isArray(sessions) ? sessions : sessions.map(tidySession);
 export const loadSessions = async (fallback = []) => {
   await sessionWrite;
   let sessions;
@@ -369,8 +378,9 @@ export const exportBackupData = async () => {
   return data;
 };
 
-// 돌려주는 값: { dropped, duplicates } — 빼고 복원한 기록 수 (화면이 알린다)
-export const importBackupData = async (data) => {
+// 돌려주는 값: { dropped, duplicates, repaired } — 빼고 복원한 기록 수 (화면이 알린다)
+// allowUnrecoverable: 지금 값을 읽을 수 없어 실패해도 되돌릴 수 없다는 것을 사용자가 확인했다 (재검토 2 P1-C)
+export const importBackupData = async (data, { allowUnrecoverable = false } = {}) => {
   if (!data || data._meta?.app !== 'yeolgong') throw new Error('invalid_backup');
   await sessionWrite;
   const keys = BACKUP_KEYS.filter(k => data[k] !== undefined && matchesShape(data[k], BACKUP_KEY_SHAPES[k]));
@@ -392,6 +402,11 @@ export const importBackupData = async (data) => {
     before[k] = await readTwice(() => AsyncStorage.getItem(KEYS[k]));
   }
   const beforeSessions = checked ? await readTwice(readSessions) : undefined;
+  // ★끝내 못 읽은 값이 있으면, 따로 확인받기 전에는 아무것도 바꾸지 않는다 — 실패하면 되돌릴 근거가 없다
+  const cantUndo = keys.filter(k => (k === 'SESSIONS' ? beforeSessions : before[k]) === undefined);
+  if (cantUndo.length && !allowUnrecoverable) {
+    throw Object.assign(new Error('restore_cannot_backup_current'), { keys: cantUndo });
+  }
   // 복원은 덮어쓰겠다는 선택이라 못 읽던 키에도 쓴다. 보호는 여기서 풀지 않는다 — 복원이 중간에
   // 실패하면 화면의 빈 목록이 남은 기록을 덮는다. 성공하면 reloadAllData가 다시 읽으며 푼다.
   // ★기록부터 쓴다 — 가장 크고 실패하기 쉬운 쓰기라, 여기서 실패하면 아무것도 바뀌지 않은 채 멈춘다
@@ -404,19 +419,20 @@ export const importBackupData = async (data) => {
       written.push(k);
     }
   } catch {
-    let undone = true;
+    const notUndone = []; // 백업 값이 남은 키 — 화면이 「무엇이」 남았는지 말한다
     for (const k of written) {
       try {
         if (before[k] === null) await AsyncStorage.removeItem(KEYS[k]);
         else if (before[k] !== undefined) await AsyncStorage.setItem(KEYS[k], before[k]);
-        else undone = false;
-      } catch { undone = false; }
+        else notUndone.push(k);
+      } catch { notUndone.push(k); }
     }
     if (checked) {
-      if (beforeSessions === undefined) undone = false;
-      else if (!(await saveSessions(beforeSessions ?? [], { force: true }))) undone = false;
+      if (beforeSessions === undefined) notUndone.push('SESSIONS');
+      else if (!(await saveSessions(beforeSessions ?? [], { force: true }))) notUndone.push('SESSIONS');
     }
-    throw new Error(undone ? 'restore_failed' : 'restore_partial');
+    if (notUndone.length) throw Object.assign(new Error('restore_partial'), { notUndone });
+    throw new Error('restore_failed');
   }
   return { dropped: checked?.dropped || 0, duplicates: checked?.duplicates || 0, repaired: checked?.repaired || 0 };
 };

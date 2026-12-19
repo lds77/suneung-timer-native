@@ -244,7 +244,7 @@ describe('백업 복원 — 아스트라 재검토 P1-2·P1-3', () => {
     expect(await loadSessions()).toEqual([]);
   });
 
-  test('되돌릴 원래 값을 못 읽은 채 실패하면 「일부만」이라고 알린다', async () => {
+  test('원래 값을 끝내 못 읽으면 확인받기 전에는 바꾸지 않고, 확인 뒤 실패하면 무엇이 남았는지 알린다', async () => {
     await saveSessions(mine);
     mockStore['@yeolgong/settings'] = JSON.stringify({ theme: 'mine' });
     const realGet = storage().getItem.getMockImplementation();
@@ -253,10 +253,14 @@ describe('백업 복원 — 아스트라 재검토 P1-2·P1-3', () => {
       ? Promise.reject(new Error('read')) : realGet(k));
     storage().setItem.mockImplementation((k, v) => k === '@yeolgong/subjects'
       ? Promise.reject(new Error('full')) : realSet(k, v));
+    const backup = { _meta: { app: 'yeolgong' }, SETTINGS: { theme: 'backup' },
+      SUBJECTS: [{ id: 's' }], SESSIONS: [{ id: 'b', date: '2026-12-04', durationSec: 60 }] };
     try {
-      await expect(importBackupData({ _meta: { app: 'yeolgong' }, SETTINGS: { theme: 'backup' },
-        SUBJECTS: [{ id: 's' }], SESSIONS: [{ id: 'b', date: '2026-12-04', durationSec: 60 }] }))
-        .rejects.toThrow('restore_partial');
+      await expect(importBackupData(backup)).rejects.toThrow('restore_cannot_backup_current');
+      expect((await loadSessions()).map(s => s.id)).toEqual(['mine']); // 아무것도 안 바뀌었다
+      const err = await importBackupData(backup, { allowUnrecoverable: true }).catch(e => e);
+      expect(err.message).toBe('restore_partial');
+      expect(err.notUndone).toEqual(['SETTINGS']); // 기록은 되돌렸고, 못 읽은 설정만 백업 값이 남았다
     } finally {
       storage().getItem.mockImplementation(realGet);
       storage().setItem.mockImplementation(realSet);
@@ -280,4 +284,14 @@ describe('백업 복원 — 아스트라 재검토 P1-2·P1-3', () => {
     }
     expect(JSON.parse(mockStore['@yeolgong/settings'])).toEqual({ theme: 'mine' });
   });
+});
+
+test('불러온 기록에서도 그 기록을 가리키지 않는 평가 대기는 걷는다 (재검토 2 P1-A — 옛 앱이 넣은 깨진 백업)', async () => {
+  mockStore['@yeolgong/sessions'] = JSON.stringify([
+    { id: 'a', durationSec: 60, pendingResult: {} },
+    { id: 'b', durationSec: 60, pendingResult: { sessionId: 'a' } },
+    { id: 'c', durationSec: 60, pendingResult: { sessionId: 'c' } },
+  ]);
+  const list = await loadSessions();
+  expect(list.map(s => !!s.pendingResult)).toEqual([false, false, true]);
 });

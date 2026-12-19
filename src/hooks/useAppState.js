@@ -2562,6 +2562,8 @@ export function AppProvider({ children }) {
     let cancelled = false;
     let retry = null;
     const attempt = async (n) => {
+      // 백업 복원이 시작됐으면 옛 목록을 다시 쓰지 않는다 — 대기 중이던 재시도도 (재검토 2 P2-B)
+      if (restoringRef.current) return;
       // 성공하면 그동안 못 쓴 최신 스냅샷(일시정지 등)도 이어서 쓴다(saveQueue.persistSessions)
       const ok = await saveQueue.persistSessions(sessions);
       if (ok || cancelled || n >= SESSION_SAVE_RETRY_MS.length) return;
@@ -3498,11 +3500,16 @@ export function AppProvider({ children }) {
   const beginBackupRestore = useCallback(() => {
     if (!canRestoreBackup()) return false;
     clearTimeout(saveRef.current);
+    // ★렌더를 기다리지 않고 바로 막는다 — 그 사이 백그라운드가 옛 기록을 다시 쓰면 복원한 기록을 덮는다 (재검토 2 P2-B)
+    restoringRef.current = true;
     setRestoring(true);
     return true;
   }, [canRestoreBackup]);
   // 성공·실패 어느 쪽이든 반드시 풀린다 (호출부 SettingsScreen의 finally)
-  const finishBackupRestore = useCallback(() => setRestoring(false), []);
+  const finishBackupRestore = useCallback(() => {
+    restoringRef.current = false;
+    setRestoring(false);
+  }, []);
 
   // 백업 복원 후 전체 상태 다시 로드
   const reloadAllData = useCallback(async () => {

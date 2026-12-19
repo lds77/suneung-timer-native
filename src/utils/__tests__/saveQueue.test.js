@@ -103,3 +103,67 @@ test('막힌 동안 여러 번 요청하면 가장 마지막 것만 쓴다', asy
   expect(await queue.persistSessions(list)).toBe(true);
   expect(disk()).toEqual(later);
 });
+
+// 재검토 2 P1-B — 기록은 성공했는데 스냅샷 쓰기 자체가 실패하면, 들고 있던 요청이 다시 쓰이지 않았다
+describe('스냅샷 쓰기 자체의 실패', () => {
+  const failNextSnapshotWrite = () => {
+    const real = storage.setItem.getMockImplementation();
+    let used = false;
+    storage.setItem.mockImplementation((k, v) => {
+      if (!used && k === SNAP) { used = true; return Promise.reject(new Error('io')); }
+      return real(k, v);
+    });
+  };
+
+  test('실패한 일시정지는 정해 둔 시각에 다시 써서 디스크에 남긴다', async () => {
+    const { createSaveQueue } = require('../saveQueue');
+    const timers = [];
+    const q = createSaveQueue({ saveSessions: S.saveSessions, saveTimerSnapshot: S.saveTimerSnapshot,
+      clearTimerSnapshot: S.clearTimerSnapshot, schedule: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } });
+    await q.persistSessions([{ id: 'old', durationSec: 60 }]);
+    failNextSnapshotWrite();
+    expect(await q.requestSnapshot({ snapshot: paused })).toBe(false);
+    expect(disk()).toEqual(running);
+    expect(timers.map(t => t.ms)).toEqual([2000]);
+    await timers[0].fn();
+    for (let i = 0; i < 20 && disk()?.savedAt !== 2; i++) await Promise.resolve();
+    expect(disk()).toEqual(paused);
+  });
+
+  test('실패한 정리 요청도 복귀·백그라운드에서 다시 쓴다 (기록이 밀리지 않았어도)', async () => {
+    const list = [{ id: 'old', durationSec: 60 }];
+    await queue.persistSessions(list);
+    const real = storage.removeItem.getMockImplementation();
+    storage.removeItem.mockImplementationOnce(() => Promise.reject(new Error('io')));
+    expect(await queue.requestSnapshot({ clear: true })).toBe(false);
+    expect(disk()).toEqual(running);
+    expect(queue.persistIfBehind(list)).toBe(false); // 기록은 밀리지 않았다 — 그래도 스냅샷은 다시 쓴다
+    for (let i = 0; i < 20 && disk() !== null; i++) await Promise.resolve();
+    expect(disk()).toBeNull();
+    storage.removeItem.mockImplementation(real);
+  });
+});
+
+// 재검토 2 P2-A — 앱을 켜고 첫 기록 쓰기 전에 백그라운드 저장이 오면, 스냅샷만 앞으로 갔다
+test('첫 기록 쓰기 전에는 스냅샷을 들고만 있다가 첫 쓰기가 성공하면 쓴다', async () => {
+  const { createSaveQueue } = require('../saveQueue');
+  const q = createSaveQueue({ saveSessions: S.saveSessions, saveTimerSnapshot: S.saveTimerSnapshot, clearTimerSnapshot: S.clearTimerSnapshot });
+  expect(q.persistIfBehind([{ id: 'set1', durationSec: 1500 }])).toBe(false);
+  expect(await q.requestSnapshot({ snapshot: paused })).toBe(false);
+  expect(disk()).toEqual(running); // 앞으로 가지 않았다
+  failNextSessionWrite();
+  expect(await q.persistSessions([{ id: 'set1', durationSec: 1500 }])).toBe(false);
+  expect(disk()).toEqual(running); // 첫 기록이 실패하면 여전히 그대로
+  expect(await q.persistSessions([{ id: 'set1', durationSec: 1500 }])).toBe(true);
+  expect(disk()).toEqual(paused);
+});
+
+test('같은 목록을 쓰는 중에 또 맡기면 한 번만 쓴다', async () => {
+  const list = [{ id: 'old', durationSec: 60 }, { id: 'x', durationSec: 1 }];
+  storage.setItem.mockClear();
+  const a = queue.persistSessions(list);
+  const b = queue.persistSessions(list);
+  expect(b).toBe(a);
+  await a;
+  expect(storage.setItem.mock.calls.filter(c => c[0] === '@yeolgong/sessions')).toHaveLength(1);
+});

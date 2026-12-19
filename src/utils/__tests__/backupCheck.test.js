@@ -62,7 +62,7 @@ test('날짜 칸이 없는 옛 기록·0초 기록은 남긴다', () => {
 
 // 재검토 P2-2 — 연속모드는 항목마다 시작 시각이 바뀐다. A 항목 때의 스냅샷으로 B에서 끝낸 실행을 알아봐야 한다
 describe('runAlreadyEnded', () => {
-  const t = { id: 'seq', startedAt: 1000 };
+  const t = { id: 'seq', type: 'sequence', startedAt: 1000 };
   test('같은 실행의 종료', () => {
     expect(runAlreadyEnded(t, [{ dedupeKey: 'complete|seq|1000' }])).toBe(true);
   });
@@ -72,7 +72,35 @@ describe('runAlreadyEnded', () => {
   test('다시 시작하기 전 옛 실행의 종료는 새 실행을 끝내지 않는다', () => {
     expect(runAlreadyEnded({ id: 'seq', startedAt: 5000 }, [{ dedupeKey: 'complete|seq|1000' }])).toBe(false);
   });
+  test('연속모드가 아니면 열쇠가 똑같을 때만 — 시계를 뒤로 돌린 기기의 다시 시작을 버리지 않는다', () => {
+    const cd = { id: 'cd', type: 'countdown', startedAt: 1000 };
+    expect(runAlreadyEnded(cd, [{ dedupeKey: 'complete|cd|1000' }])).toBe(true);
+    expect(runAlreadyEnded(cd, [{ dedupeKey: 'complete|cd|5000' }])).toBe(false);
+  });
   test('항목이 자연스럽게 끝난 기록(seq|)·다른 타이머는 끝이 아니다', () => {
     expect(runAlreadyEnded(t, [{ dedupeKey: 'seq|seq|0|1000' }, { dedupeKey: 'complete|seq2|3000' }])).toBe(false);
   });
+});
+
+// 재검토 2 P1-A — 빈 평가 대기는 닫을 수 없는 평가 창을 띄우고, 남을 가리키면 「기록 삭제」가 남의 기록을 지운다
+describe('평가 대기는 그 기록 자신을 가리켜야 한다', () => {
+  const { pendingFitsSession } = require('../backupCheck');
+  test.each([[{}], [{ seqSessionIds: [] }], [{ sessionId: '' }], [{ sessionId: 'other' }]])('%j는 걷는다', (pr) => {
+    const { sessions, repaired } = cleanBackupSessions([{ ...ok, pendingResult: pr }]);
+    expect(repaired).toBe(1);
+    expect(sessions[0].pendingResult).toBeUndefined();
+  });
+  test('그 기록을 가리키는 평가·연속모드 평가는 남긴다', () => {
+    expect(pendingFitsSession({ id: 'a', pendingResult: { sessionId: 'a' } })).toBe(true);
+    expect(pendingFitsSession({ id: 'b', pendingResult: { seqSessionIds: ['a', 'b'], resultId: 'sequence|t|1' } })).toBe(true);
+  });
+});
+
+test('앞부분만 맞는 깨진 실행 열쇠는 옛 규칙으로 — 시간이 다르면 둘 다 남긴다 (재검토 2 P2-C)', () => {
+  for (const key of ['complete|', 'pomo|t', 'seq|t|bad']) {
+    const a = { ...ok, dedupeKey: key, startedAt: 1 };
+    expect(cleanBackupSessions([a, { ...a, id: 'b', durationSec: 900 }]).duplicates).toBe(0);
+  }
+  const good = { ...ok, dedupeKey: 'pomo|t|100|2', startedAt: 100 };
+  expect(cleanBackupSessions([good, { ...good, id: 'b', durationSec: 900 }]).duplicates).toBe(1);
 });

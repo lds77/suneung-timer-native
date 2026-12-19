@@ -156,10 +156,14 @@ describe('읽지 못한 것은 덮어쓰지 않는다', () => {
     expect(await S.saveSessions(make(3))).toBe(true);
   });
 
-  test('백업 복원은 못 읽던 항목도 덮어쓴다', async () => {
+  test('백업 복원은 못 읽던 항목도 덮어쓴다 — 되돌릴 수 없다는 것을 확인받은 뒤에', async () => {
     mockStore[KEY] = broken;
     await S.loadSessions();
-    await S.importBackupData({ _meta: { app: 'yeolgong' }, SESSIONS: make(2) });
+    // 확인받기 전에는 아무것도 바꾸지 않는다 (재검토 2 P1-C)
+    await expect(S.importBackupData({ _meta: { app: 'yeolgong' }, SESSIONS: make(2) }))
+      .rejects.toThrow('restore_cannot_backup_current');
+    expect(mockStore[KEY]).toBe(broken);
+    await S.importBackupData({ _meta: { app: 'yeolgong' }, SESSIONS: make(2) }, { allowUnrecoverable: true });
     // 화면이 다시 읽기 전까지는 메모리의 빈 목록이 덮지 못한다
     expect(await S.saveSessions([])).toBe(false);
     S.resetReadState(); // reloadAllData가 하는 일
@@ -171,7 +175,7 @@ describe('읽지 못한 것은 덮어쓰지 않는다', () => {
     mockStore[KEY] = broken;
     await S.loadSessions();
     AsyncStorage.setItem.mockRejectedValueOnce(new Error('full'));
-    await expect(S.importBackupData({ _meta: { app: 'yeolgong' }, SESSIONS: make(1) }))
+    await expect(S.importBackupData({ _meta: { app: 'yeolgong' }, SESSIONS: make(1) }, { allowUnrecoverable: true }))
       .rejects.toThrow('restore_sessions_failed');
     expect(S.isUnreadable('SESSIONS')).toBe(true);
     expect(await S.saveSessions([])).toBe(false);

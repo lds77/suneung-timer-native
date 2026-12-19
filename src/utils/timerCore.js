@@ -387,8 +387,14 @@ export const runEndKey = (t) => `complete|${t.id}|${t.startedAt}`;
 // ★「더 나중」까지 보는 이유: 연속모드는 항목마다 시작 시각이 바뀐다. A 항목 때의 스냅샷이 남은 채
 //   B 항목에서 끝냈으면 끝난 열쇠는 B의 시작 시각을 단다 — A의 시각만 찾으면 못 알아보고 B를 다시 기록한다.
 //   다시 시작한 타이머는 시작 시각이 새로 찍히므로, 옛 실행의 종료가 새 실행을 지우지는 않는다
+//   그 밖의 타이머는 실행 하나의 시작 시각이 바뀌지 않으므로 열쇠가 똑같을 때만 — 시계를 뒤로 돌린 기기에서
+//   다시 시작한 실행을 옛 종료로 착각하지 않게 (재검토 2 4-2)
 export const runAlreadyEnded = (t, sessions) => {
   if (!t || t.id == null || !Array.isArray(sessions)) return false;
+  if (t.type !== 'sequence') {
+    const key = runEndKey(t);
+    return sessions.some(s => s && s.dedupeKey === key);
+  }
   const prefix = `complete|${t.id}|`;
   const from = Number(t.startedAt);
   return sessions.some(s => {

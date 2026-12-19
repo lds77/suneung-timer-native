@@ -1085,14 +1085,17 @@ export default function SettingsScreen() {
                 `${data._meta.exportedAt?.slice(0, 10) || ''} 백업을 복원하면 현재 데이터가 덮어씌워집니다.${photoN > 0 ? `\n오답노트 사진 ${photoN}장도 함께 복원돼요.` : ''}${leftOutNote} 계속할까요?`,
                 [
                   { text: '취소', style: 'cancel', onPress: () => { if (stage) finishRestore(stage); } },
-                  { text: '복원', style: 'destructive', onPress: async () => {
+                  { text: '복원', style: 'destructive', onPress: () => {
+                    // allowUnrecoverable: 지금 기록을 읽지 못해 복원 전 상태로 되돌릴 수 없는데도 바꾸기로 한 두 번째 시도 (재검토 2 P1-C)
+                    const runRestore = async (allowUnrecoverable) => {
                     if (!app.beginBackupRestore()) {
                       if (stage) await finishRestore(stage);
                       Alert.alert('타이머 실행 중', '타이머를 종료한 뒤 백업을 복원해 주세요.');
                       return;
                     }
+                    let keepStage = false; // 한 번 더 묻는 동안은 풀어 둔 사진 파일을 지우지 않는다
                     try {
-                      const report = await importBackupData(data);
+                      const report = await importBackupData(data, { allowUnrecoverable });
                       // 사진은 기록보다 뒤에 — 노트가 참조하는 파일만 되돌린다
                       if (root) {
                         await restoreFiles(root, filesToRestore(archiveFiles, data.REVIEW_NOTES || []));
@@ -1109,9 +1112,25 @@ export default function SettingsScreen() {
                         : '데이터가 성공적으로 복원되었습니다.')
                         + (skipped ? `\n\n${skipped}은 빼고 복원했어요.` : ''));
                     } catch (e) {
-                      // 되돌리지 못했으면 「일부만 바뀌었다」고 말한다 — 「실패」라고만 하면 아무것도 안 바뀐 줄 안다 (재검토 P1-3)
-                      if (e?.message === 'restore_partial') {
-                        Alert.alert('일부만 복원됨', '공부 기록은 백업으로 바뀌었지만 다른 데이터 일부를 원래대로 되돌리지 못했어요. 같은 백업을 한 번 더 복원해 주세요.');
+                      if (e?.message === 'restore_cannot_backup_current') {
+                        // 지금 기록을 읽을 수 없다 — 복원하다 실패하면 되돌릴 수 없다는 것을 알고 고르게 한다
+                        keepStage = true;
+                        const dropStage = () => { if (stage) finishRestore(stage); };
+                        Alert.alert(
+                          '지금 기록을 읽을 수 없어요',
+                          '이대로 복원하다 실패하면 지금 상태로 되돌릴 수 없어요. 그래도 이 백업으로 바꿀까요?',
+                          [
+                            { text: '취소', style: 'cancel', onPress: dropStage },
+                            { text: '백업으로 바꾸기', style: 'destructive', onPress: () => { runRestore(true); } },
+                          ],
+                          { cancelable: true, onDismiss: dropStage },
+                        );
+                      } else if (e?.message === 'restore_partial') {
+                        // 되돌리지 못했으면 「무엇이」 백업 값으로 남았는지 말한다 — 「실패」라고만 하면 아무것도 안 바뀐 줄 안다
+                        const sessionsLeft = (e.notUndone || []).includes('SESSIONS');
+                        Alert.alert('일부만 복원됨', sessionsLeft
+                          ? '공부 기록은 백업으로 바뀌었지만 다른 데이터 일부를 원래대로 되돌리지 못했어요. 같은 백업을 한 번 더 복원해 주세요.'
+                          : '공부 기록은 원래대로 되돌렸지만 설정 등 일부는 백업 값으로 남았어요. 같은 백업을 한 번 더 복원해 주세요.');
                       } else if (e?.message === 'restore_no_valid_sessions') {
                         Alert.alert('복원 실패', '백업 속 공부 기록을 하나도 읽을 수 없어요. 지금 기록은 그대로 두었어요.');
                       } else {
@@ -1119,8 +1138,10 @@ export default function SettingsScreen() {
                       }
                     } finally {
                       app.finishBackupRestore();
-                      if (stage) await finishRestore(stage);
+                      if (stage && !keepStage) await finishRestore(stage);
                     }
+                    };
+                    runRestore(false);
                   }},
                 ]
               );
