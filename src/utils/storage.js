@@ -272,7 +272,16 @@ export const loadDailyRecords = () => loadJSON(KEYS.DAILY_RECORDS, {});
 // resetReadState에도 남는다 — 백업 복원 직후의 빈 타이머 목록이 지우면 안 된다
 let snapshotHeld = false;
 export const holdTimerSnapshot = () => { snapshotHeld = true; };
+// 스냅샷 저장·정리의 차례 번호 — 기다리는 사이 더 새 요청이 오면 옛 요청은 쓰지 않는다.
+// 늦게 끝난 옛 쓰기가 최신 스냅샷을 덮지 않게 (점검 3-3)
+let snapshotOp = 0;
 export const saveTimerSnapshot = async (snapshot) => {
+  const op = ++snapshotOp;
+  // ★기록 저장이 끝나고 성공한 뒤에만 스냅샷을 앞으로 보낸다. 뽀모 세트를 기록하는 쓰기가 실패했는데
+  //   스냅샷만 다음 휴식으로 넘어가면, 앱이 죽었을 때 그 세트를 다시 기록할 근거가 없어진다 (점검 3-3).
+  //   이전 스냅샷을 남기면 복원이 그 세트를 다시 기록하고, 이미 저장된 것은 dedupeKey가 막는다
+  if (await sessionWrite === false) return false;
+  if (op !== snapshotOp) return false;
   // 기록을 못 읽은 실행에서는 스냅샷도 건드리지 않는다 — 저장 못 한 채 다음 단계로 넘어가면 그 공부가 사라진다
   if (unreadable.has(KEYS.SESSIONS)) return false;
   const ok = await saveJSON(KEYS.TIMER_SNAPSHOT, snapshot);
@@ -293,7 +302,9 @@ export const loadTimerSnapshot = async () => {
   return null;
 };
 export const clearTimerSnapshot = async () => {
+  const op = ++snapshotOp;
   if (await sessionWrite === false) return; // 기록 저장 실패 시 복구에 필요한 스냅샷 보존
+  if (op !== snapshotOp) return; // 기다리는 사이 새 타이머의 스냅샷 저장이 왔다
   if (snapshotHeld || unreadable.has(KEYS.SESSIONS)) return;
   try { await AsyncStorage.removeItem(KEYS.TIMER_SNAPSHOT); } catch {}
 };

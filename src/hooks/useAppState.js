@@ -28,7 +28,7 @@ import { syncOngoingNotif } from '../utils/ongoingNotif';
 import { pinScreen, unpinScreen, isScreenPinned, scheduleLockAlarm, cancelLockAlarm, scheduleWidgetRefresh, cancelWidgetRefresh, isScreenOff, awayMsSinceScreenOn, screenWentOffAround, screenStateSupported, armAwayWatch, disarmAwayWatch, isInCall, msSinceCall } from '../utils/screenPin';
 import { isRealAwayAfterScreenOn, awayMinMs, IOS_AWAY_NOTIF_DELAY_SEC, ANDROID_AWAY_NOTIF_DELAY_SEC, AWAY_NOW_ID, AWAY_NOTIF_IDS, wasIdleBeforeBackground, awayMsAfterCall, awayMsAfterBreak, iosAwayBeforeLockMs } from '../utils/focusAway';
 import { setShield, shieldSupported, setLockWatch, consumeScreenLock, lockDetectSupported, callDetectSupported, isInCallIOS, msSinceCallIOS, consumeCallHeldIOS } from '../utils/focusShield';
-import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, breakEndsAtMs, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch } from '../utils/timerCore';
+import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, breakEndsAtMs, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, runAlreadyEnded, snapshotShape } from '../utils/timerCore';
 import { syncPresence as syncStudyRoomPresence, forcePresenceResync, heartbeatPresence, subscribeRoomStatus as subscribeStudyRoomStatus, subscribeFocusSession as subscribeStudyFocusSession, subscribeMyCheers as subscribeStudyMyCheers, reconcileMembership as reconcileStudyRoomMembership, getMyUid as getMyStudyRoomUid, getCachedRoomId as getCachedStudyRoomId, saveMyEnded as saveStudyEnded, loadMyEnded as loadStudyEnded } from '../utils/studyRoom';
 import { buildPresence as buildStudyPresence, todayStudySec as studyRoomTodaySec, trackPresence as trackStudyPresence, EMPTY_PRESENCE_TRACK as EMPTY_STUDY_PRESENCE_TRACK, focusSessionView as studyFocusSessionView, cheerView as studyCheerView, isLoungeCode as isStudyLoungeCode } from '../utils/studyRoomCore';
 import { getRandomMessage } from '../constants/characters';
@@ -104,6 +104,8 @@ let staleNotifCleanupDone = false;
 // 짧은 할일도 누적 시간에 반영되지만, 1분 공부에 밀도 점수·자기평가 모달까지 뜨면
 // 사용자가 의아해한다(2026-07-25 사용자 판단). 기록은 조용히 남기고 모달만 5분부터.
 const RESULT_MODAL_MIN_SEC = 300;
+// 기록 쓰기가 실패했을 때 같은 목록으로 다시 해 보는 간격 (점검 3-3)
+const SESSION_SAVE_RETRY_MS = [2000, 5000, 15000];
 
 const DEFAULT_SETTINGS = {
   mainCharacter: 'toru', dailyGoalMin: 360, pomodoroWorkMin: 25, pomodoroBreakMin: 5,
@@ -2483,6 +2485,8 @@ export function AppProvider({ children }) {
           // 분기 결정은 timerCore.restoreTimerCore(순수, 테스트 有) — 여기선 부수효과만 수행
           const restored = activeTimers.map(t => {
             if (t.status === 'completed' && t.pendingResult) return t;
+            // 이미 끝내 기록한 실행 — 스냅샷이 종료보다 뒤처졌다. 되살리면 같은 공부를 다시 센다 (점검 3-2)
+            if (runAlreadyEnded(t, sessionsRef.current)) return null;
             const plan = restoreTimerCore(t, gap, now);
             if (plan.kind === 'complete') {
               // 앱이 꺼져 있는 동안 목표/상한 도달: 세션 기록 후 제거 (기록 없이 버리면 공부시간 유실).
@@ -2539,8 +2543,19 @@ export function AppProvider({ children }) {
   }, []);
 
   // 기록과 평가 대기는 함께 즉시 저장한다. 다른 설정의 디바운스에 밀리지 않는다.
+  // ★쓰기가 실패하면 같은 목록으로 몇 번 더 해 본다 — 그동안 스냅샷은 앞으로 가지 않는다(storage.saveTimerSnapshot).
+  //   기록이 바뀌면 새 목록으로 다시 시작한다 (점검 3-3)
   useEffect(() => {
-    if (!loading && !restoring) saveSessions(sessions);
+    if (loading || restoring) return undefined;
+    let cancelled = false;
+    let retry = null;
+    const attempt = async (n) => {
+      const ok = await saveSessions(sessions);
+      if (ok || cancelled || n >= SESSION_SAVE_RETRY_MS.length) return;
+      retry = setTimeout(() => attempt(n + 1), SESSION_SAVE_RETRY_MS[n]);
+    };
+    attempt(0);
+    return () => { cancelled = true; clearTimeout(retry); };
   }, [sessions, loading, restoring]);
 
   // 자동 저장
@@ -2862,14 +2877,15 @@ export function AppProvider({ children }) {
 
   // 타이머 스냅샷 자동 저장 (앱 강제종료 대비) — 스로틀 방식 (5초마다 최대 1회)
   // 디바운스는 1초 틱마다 리셋되어 영원히 실행되지 않으므로 스로틀을 사용
+  // ★틱(달리는 타이머의 elapsedSec)이 아닌 변화는 바로 저장한다 — 일시정지·재개·완료·삭제·페이즈 전환·평가 대기·
+  //   모아 둔 세트. 일시정지 직후 5초 안에 앱이 죽으면 달리던 스냅샷이 남아 멈춘 동안이 공부로 더해졌다 (점검 3-1)
   const lastSnapshotSaveRef = useRef(0);
-  const lastPendingSnapshotRef = useRef('[]');
+  const lastSnapshotShapeRef = useRef('[]');
   useEffect(() => {
     if (loading) return;
-    // 모아 둔 세트가 생기거나 없어질 때도 바로 저장한다
-    const pendingSignature = JSON.stringify(timers.filter(t => t.pendingResult || t.heldSets).map(t => [t.pendingResult, t.heldSets?.length]));
-    const pendingChanged = pendingSignature !== lastPendingSnapshotRef.current;
-    lastPendingSnapshotRef.current = pendingSignature;
+    const shape = snapshotShape(timers);
+    const pendingChanged = shape !== lastSnapshotShapeRef.current;
+    lastSnapshotShapeRef.current = shape;
     const hasActive = timers.some(t => t.status === 'running' || t.status === 'paused' || t.pendingResult);
     if (hasActive) {
       const now = Date.now();

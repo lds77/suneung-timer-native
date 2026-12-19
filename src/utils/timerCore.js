@@ -377,3 +377,20 @@ export const restoreTimerCore = (timer, gapSec, nowMs = Date.now()) => {
   }
   return { kind: 'pause', timer: { ...t, elapsedSec: newElapsed, status: 'paused', resumedAt: null, elapsedSecAtResume: newElapsed } };
 };
+
+// ── 강제종료 대비 스냅샷 ──
+// 한 번의 실행(타이머 id + 시작 시각)이 끝나며 남기는 기록의 열쇠. 수동 종료·카운트다운 완주·5시간 상한이 같은 열쇠를 쓴다.
+export const runEndKey = (t) => `complete|${t.id}|${t.startedAt}`;
+
+// 이 실행이 이미 끝나 기록됐는가 — 스냅샷이 그보다 뒤처져 있으면 복원·위젯이 같은 공부를 한 번 더 센다 (점검 3-2·4-1)
+export const runAlreadyEnded = (t, sessions) => {
+  if (!t || !Array.isArray(sessions)) return false;
+  const key = runEndKey(t);
+  return sessions.some(s => s && s.dedupeKey === key);
+};
+
+// 스냅샷을 바로 저장해야 하는 변화인가를 가르는 모양. 달리는 타이머의 elapsedSec(1초 틱)만 빼고 본다 —
+// 일시정지·재개·리셋·완료·삭제·페이즈·항목·평가 대기·모아 둔 세트가 바뀌면 모양이 달라진다 (점검 3-1).
+// 틱만 바뀐 것은 5초에 한 번이면 된다 — 복원은 벽시계(resumedAt)로 다시 셈한다
+export const snapshotShape = (timers) => JSON.stringify((timers || []).map(t =>
+  t && t.status === 'running' ? { ...t, elapsedSec: undefined } : t));

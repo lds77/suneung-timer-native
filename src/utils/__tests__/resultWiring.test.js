@@ -11,7 +11,7 @@ const callback = (name, bindings) => {
   const fn = declaration.init.type === 'CallExpression' ? declaration.init.arguments[0] : declaration.init;
   return new Function(...Object.keys(bindings), `return (${source.slice(fn.start, fn.end)});`)(...Object.values(bindings));
 };
-const { seqFlipCore, pomoFlipCore, restoreTimerCore, calcTimerResult, buildSessionRecord, inStudyBreak, recordStartedAt, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch } = require('../timerCore');
+const { seqFlipCore, pomoFlipCore, restoreTimerCore, calcTimerResult, buildSessionRecord, inStudyBreak, recordStartedAt, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, snapshotShape, runAlreadyEnded } = require('../timerCore');
 const { sequenceResultData, nextPendingResult, resultSessionId, updatePendingResult } = require('../pendingResults');
 const { durationEditClash } = require('../manualSession');
 
@@ -127,11 +127,25 @@ test('실제 콜드스타트 restored.map 콜백: 완료 복원 기록에 평가
   const timer = { id: 'timer', type: 'countdown', status: 'running', startedAt: 100,
     elapsedSec: 100, totalSec: 600, pauseCount: 0, todoId: 'todo' };
   const harness = completionBindings(timer);
-  const bindings = { ...harness.bindings, restoreTimerCore, calcTimerResult,
+  const bindings = { ...harness.bindings, restoreTimerCore, calcTimerResult, runAlreadyEnded,
+    sessionsRef: { current: [] },
     gap: 600, now: 700100, mergedSettings: { schoolLevel: 'high' }, showToastCustom: jest.fn() };
   const restore = new Function(...Object.keys(bindings), `return (${source.slice(fn.start, fn.end)});`)(...Object.values(bindings));
   expect(restore(timer)).toBeNull();
   expect(expectLinkedResult(harness).result.durationSec).toBe(600);
+
+  // 점검 3-2 — 10분에 손으로 끝내 기록했는데 스냅샷이 그보다 뒤처져 남아 있었다. 되살리면 25분이 또 들어간다
+  const ended = { id: 'pomo', type: 'pomodoro', status: 'running', startedAt: 500, resumedAt: 500,
+    elapsedSecAtResume: 0, elapsedSec: 480, pomoPhase: 'work', pomoSet: 0, pauseCount: 0 };
+  const record = jest.fn();
+  const afterEnd = { ...bindings, recordSessionInternal: record,
+    sessionsRef: { current: [{ id: 's10', durationSec: 600, dedupeKey: 'complete|pomo|500' }] } };
+  const restoreAfterEnd = new Function(...Object.keys(afterEnd), `return (${source.slice(fn.start, fn.end)});`)(...Object.values(afterEnd));
+  expect(restoreAfterEnd(ended)).toBeNull();
+  expect(restoreAfterEnd({ ...ended, status: 'paused', resumedAt: null })).toBeNull();
+  expect(record).not.toHaveBeenCalled();
+  // 다시 시작한 실행(시작 시각이 다르다)은 그대로 되살린다
+  expect(restoreAfterEnd({ ...ended, startedAt: 900, resumedAt: 900, status: 'paused' })).not.toBeNull();
 });
 
 test('콜드스타트 screen_off 복원은 exam 설정이어도 저장/모달 밀도가 일치한다', () => {
@@ -576,11 +590,43 @@ describe('오래 안 본 뽀모도로 세트는 묻고 기록한다', () => {
   test('모아 둔 세트가 생기면 5초를 기다리지 않고 스냅샷에 남긴다', () => {
     const save = jest.fn();
     const bindings = { loading: false, timers: reopen(13).timersRef.current,
-      lastPendingSnapshotRef: { current: '[]' }, lastSnapshotSaveRef: { current: now },
+      lastSnapshotShapeRef: { current: '[]' }, lastSnapshotSaveRef: { current: now }, snapshotShape,
       saveTimerSnapshot: save, clearTimerSnapshot: jest.fn(), focusModeRef: { current: null } };
-    effectWith('lastPendingSnapshotRef', bindings)();
+    effectWith('lastSnapshotShapeRef', bindings)();
     expect(save).toHaveBeenCalledTimes(1);
     expect(save.mock.calls[0][0].timers[0].heldSets).toHaveLength(24);
+  });
+
+  // 점검 3-1 — 일시정지 직후 5초 안에 앱이 죽으면 달리던 스냅샷이 남아 멈춘 동안이 공부로 더해졌다
+  describe('스냅샷은 틱이 아닌 변화를 바로 남긴다', () => {
+    const running = { id: 'a', type: 'free', status: 'running', startedAt: 1, resumedAt: 1000, elapsedSecAtResume: 0, elapsedSec: 40 };
+    const runEffect = (timers, lastShape, lastSave) => {
+      const save = jest.fn();
+      effectWith('lastSnapshotShapeRef', { loading: false, timers, snapshotShape,
+        lastSnapshotShapeRef: { current: lastShape }, lastSnapshotSaveRef: { current: lastSave },
+        saveTimerSnapshot: save, clearTimerSnapshot: jest.fn(), focusModeRef: { current: null } })();
+      return save;
+    };
+    test('마지막 저장 1초 뒤 일시정지해도 바로 저장한다', () => {
+      const paused = { ...running, status: 'paused', resumedAt: null, elapsedSecAtResume: 41, elapsedSec: 41 };
+      const save = runEffect([paused], snapshotShape([running]), Date.now() - 1000);
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(save.mock.calls[0][0].timers[0].status).toBe('paused');
+    });
+    test('틱만 바뀐 것은 5초 제한을 지킨다', () => {
+      const save = runEffect([{ ...running, elapsedSec: 41 }], snapshotShape([running]), Date.now() - 1000);
+      expect(save).not.toHaveBeenCalled();
+    });
+    test('틱도 5초가 지나면 저장한다', () => {
+      const save = runEffect([{ ...running, elapsedSec: 46 }], snapshotShape([running]), Date.now() - 6000);
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+    test('타이머를 지우면 모양이 바뀌어 바로 반영한다', () => {
+      const other = { ...running, id: 'b', status: 'paused', resumedAt: null };
+      const save = runEffect([other], snapshotShape([running, other]), Date.now() - 1000);
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(save.mock.calls[0][0].timers.map(t => t.id)).toEqual(['b']);
+    });
   });
 
   test.each(['resetTimer', 'restartTimer'])('%s는 모아 둔 세트를 버린다', name => {

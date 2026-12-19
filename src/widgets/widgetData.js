@@ -6,7 +6,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isTodayVisible, currentTodoDay, todoDayStartHourOf } from '../utils/todoUtils'; // 순수 함수 — 헤드리스 안전
 import { todoDayOf } from '../utils/format'; // 순수 함수
-import { COUNTUP_MAX_SEC, inStudyBreak } from '../utils/timerCore'; // 순수 모듈
+import { COUNTUP_MAX_SEC, inStudyBreak, runAlreadyEnded } from '../utils/timerCore'; // 순수 모듈
 
 const K = {
   SETTINGS: '@yeolgong/settings',
@@ -119,7 +119,10 @@ export const getWidgetData = async () => {
     if (!resumedAt) return;
     const sec = Math.round((Date.now() - resumedAt) / 1000) + (t.elapsedSecAtResume || 0);
     if (sec < t.totalSec || sec > 24 * 3600) return; // 미완료/좀비 스냅샷 제외
-    if (!(t.totalSec >= 300 || (t.planId && t.totalSec >= 30))) return;
+    // 이미 끝내 기록한 실행 — 스냅샷이 종료보다 뒤처져 남았다. 저장된 세션에 이미 들어 있다 (점검 4-1)
+    if (runAlreadyEnded(t, sessArr)) return;
+    // 기록 기준은 복원과 같다: 5분 이상, 계획·할 일에 이은 타이머는 30초 이상
+    if (!(t.totalSec >= 300 || ((t.planId || t.todoId) && t.totalSec >= 30))) return;
     if (dateStr(new Date(t.startedAt)) !== today) return;
     totalSec += t.totalSec;
     if (t.planId) pendingByPlan[t.planId] = (pendingByPlan[t.planId] || 0) + t.totalSec;

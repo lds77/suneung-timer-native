@@ -15,7 +15,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   },
 }));
 
-const { exportBackupData, importBackupData, loadSessions, saveSessions, clearTimerSnapshot, saveTodos, loadTodos } = require('../storage');
+const { exportBackupData, importBackupData, loadSessions, saveSessions, clearTimerSnapshot, saveTimerSnapshot, loadTimerSnapshot, saveTodos, loadTodos } = require('../storage');
 
 beforeEach(() => { mockStore = {}; });
 
@@ -64,6 +64,53 @@ test('기록 쓰기 실패 시 완료 스냅샷을 보존하고 다음 저장은
   expect(await saveSessions([{ id: 's', pendingResult: { sessionId: 's' } }])).toBe(true);
   await clearTimerSnapshot();
   expect(storage.removeItem).toHaveBeenCalledWith('@yeolgong/timerSnapshot');
+});
+
+// 점검 3-3 — 세트를 기록하는 쓰기가 실패했는데 스냅샷만 다음 휴식으로 넘어가면, 앱이 죽었을 때 그 세트가 사라진다
+describe('스냅샷은 기록 쓰기가 성공한 뒤에만 앞으로 간다', () => {
+  const storage = () => require('@react-native-async-storage/async-storage').default;
+  const work = { savedAt: 1, timers: [{ id: 'p', status: 'running', pomoPhase: 'work', pomoSet: 0 }] };
+  const rest = { savedAt: 2, timers: [{ id: 'p', status: 'running', pomoPhase: 'break', pomoSet: 1 }] };
+
+  test('세션 쓰기 실패 시 다음 휴식 스냅샷으로 전진하지 않는다', async () => {
+    expect(await saveTimerSnapshot(work)).toBe(true);
+    storage().setItem.mockRejectedValueOnce(new Error('disk full'));
+    const writing = saveSessions([{ id: 'set1', dedupeKey: 'pomo|p|1|0' }]);
+    expect(await saveTimerSnapshot(rest)).toBe(false);
+    expect(await writing).toBe(false);
+    expect(await loadTimerSnapshot()).toEqual(work);
+  });
+
+  test('다시 써서 성공하면 그 뒤 스냅샷은 앞으로 간다', async () => {
+    storage().setItem.mockRejectedValueOnce(new Error('disk full'));
+    expect(await saveSessions([{ id: 'set1' }])).toBe(false);
+    expect(await saveTimerSnapshot(rest)).toBe(false);
+    expect(await saveSessions([{ id: 'set1' }])).toBe(true);
+    expect(await saveTimerSnapshot(rest)).toBe(true);
+    expect(await loadTimerSnapshot()).toEqual(rest);
+  });
+
+  test('기다리는 사이 더 새 요청이 오면 옛 스냅샷은 쓰지 않는다', async () => {
+    let finishWrite;
+    storage().setItem.mockImplementationOnce(() => new Promise(resolve => { finishWrite = resolve; }));
+    const writing = saveSessions([{ id: 'set1' }]);
+    const older = saveTimerSnapshot(work);
+    const newer = saveTimerSnapshot(rest);
+    for (let i = 0; i < 50 && !finishWrite; i++) await Promise.resolve(); // 기록 쓰기가 setItem까지 갈 때까지
+    finishWrite();
+    await writing;
+    expect(await older).toBe(false);
+    expect(await newer).toBe(true);
+    expect(await loadTimerSnapshot()).toEqual(rest);
+  });
+
+  test('정리 뒤에 온 새 타이머의 저장이 이긴다', async () => {
+    expect(await saveTimerSnapshot(work)).toBe(true);
+    const clearing = clearTimerSnapshot();
+    const saving = saveTimerSnapshot(rest);
+    await Promise.all([clearing, saving]);
+    expect(await loadTimerSnapshot()).toEqual(rest);
+  });
 });
 
 describe('exportBackupData', () => {

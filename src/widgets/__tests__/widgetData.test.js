@@ -278,3 +278,32 @@ describe('실행 중 타이머 (집중 중 표시)', () => {
     expect(d2.runningLabel).toBe('');
   });
 });
+
+// 점검 4-1 — 앱이 꺼진 채 끝난 카운트다운의 잠정 가산이, 이미 저장된 같은 실행을 한 번 더 셌다
+describe('getWidgetData 끝난 카운트다운 잠정 가산', () => {
+  const today = todayStr();
+  const start = Date.now() - 650 * 1000;
+  const sameDay = new Date(start).getDate() === new Date().getDate(); // 자정 직후 11분은 건너뛴다
+  const snap = (extra = {}) => ({ savedAt: start, timers: [{ id: 'cd', type: 'countdown', status: 'running',
+    startedAt: start, resumedAt: start, elapsedSecAtResume: 0, elapsedSec: 0, totalSec: 600, ...extra }] });
+
+  test('저장된 10분 세션과 같은 실행 스냅샷이 남아 있어도 위젯은 10분이다', async () => {
+    if (!sameDay) return;
+    seed({ sessions: [{ id: 's', date: today, durationSec: 600, dedupeKey: `complete|cd|${start}` }], timerSnap: snap() });
+    expect((await getWidgetData()).totalSec).toBe(600);
+  });
+
+  test('아직 저장되지 않은 완료 타이머는 한 번만 잠정 가산한다', async () => {
+    if (!sameDay) return;
+    seed({ timerSnap: snap() });
+    expect((await getWidgetData()).totalSec).toBe(600);
+  });
+
+  test('할 일에 이은 타이머는 계획처럼 30초부터 센다', async () => {
+    if (!sameDay) return;
+    seed({ timerSnap: snap({ totalSec: 60, todoId: 'todo' }) });
+    expect((await getWidgetData()).totalSec).toBe(60);
+    seed({ timerSnap: snap({ totalSec: 60 }) });
+    expect((await getWidgetData()).totalSec).toBe(0);
+  });
+});
