@@ -17,18 +17,21 @@ import { isRestItem } from './seqFav';
 // ★누적(elapsedSecAtResume)은 소수일 수 있다 — 일시정지가 초 미만을 남긴다. 누적과 이번 구간을 더한 뒤 한 번만 내린다.
 //   구간마다 내리면 149.8초 + 150.8초가 299초가 되어 5분 기준을 넘긴 공부가 기록되지 않았다 (점검 1-6).
 //   누적이 정수(옛 스냅샷·리셋)면 예전 값과 같다
+//   ★합은 정수 밀리초로 한다 — 소수 초를 그대로 더하면 1.005+8.040+20.955가 29.999999999999996이 되어
+//   정확히 30초인 할 일 공부가 빠졌다 (점검 묶음 2 아스트라 P2-1)
+const carryMs = (t) => Math.round((Number(t.elapsedSecAtResume) || 0) * 1000);
 export const wallElapsedSec = (t, nowMs = Date.now()) =>
   t.resumedAt
-    ? Math.floor((t.elapsedSecAtResume || 0) + (nowMs - t.resumedAt) / 1000)
+    ? Math.floor((carryMs(t) + Math.round(nowMs - t.resumedAt)) / 1000)
     : t.elapsedSec;
 
 // 지금 시각까지의 정확한 경과(초, 소수 포함). 멈춘 타이머는 남겨 둔 누적을 쓰되, 표시 값과 어긋나면(다른 곳이
 // elapsedSec만 바꾼 경우) 표시 값을 믿는다 (점검 1-6)
 // ★달리는지는 status로 본다 — 멈춘 타이머가 옛 resumedAt을 들고 있는 경우가 있다(옛 스냅샷·다른 경로)
 export const preciseElapsedSec = (t, nowMs = Date.now()) => {
-  if (t.status === 'running' && t.resumedAt) return (t.elapsedSecAtResume || 0) + (nowMs - t.resumedAt) / 1000;
-  const carry = t.elapsedSecAtResume;
-  return Number.isFinite(carry) && Math.floor(carry) === t.elapsedSec ? carry : (t.elapsedSec || 0);
+  if (t.status === 'running' && t.resumedAt) return (carryMs(t) + Math.round(nowMs - t.resumedAt)) / 1000;
+  const carry = carryMs(t) / 1000;
+  return Number.isFinite(Number(t.elapsedSecAtResume)) && Math.floor(carry) === t.elapsedSec ? carry : (t.elapsedSec || 0);
 };
 
 // 카운트업(자유/랩) 상한 — 도달 시 카운트다운 완료와 동일하게 자동 종료.
@@ -63,11 +66,21 @@ export const settleElapsed = (t, nowMs = Date.now()) => {
   const e = Math.max(t.elapsedSec || 0, Math.min(wallElapsedSec(t, nowMs), Number.isFinite(target) && target > 0 ? target : Infinity));
   return e === t.elapsedSec ? t : { ...t, elapsedSec: e };
 };
-// 일시정지에 남길 누적 — 확정한 경과에서 초 미만까지. 목표에 걸려 잘렸으면 정수 그대로
+// 일시정지에 남길 누적 — 확정한 경과에서 초 미만까지. 목표에 닿았거나 확정값과 어긋나면 확정값 그대로
+// (목표를 소수만큼 넘긴 누적을 남기면 재개 뒤 완료가 1초 늦고 결과가 목표를 넘었다 — 아스트라 P2-4)
 export const pauseCarrySec = (t, nowMs = Date.now()) => {
   const settled = settleElapsed(t, nowMs);
+  const e = settled?.elapsedSec ?? 0;
   const exact = preciseElapsedSec(t, nowMs);
-  return Math.floor(exact) > (settled?.elapsedSec ?? 0) ? settled.elapsedSec : exact;
+  const target = settleTargetSec(t);
+  if ((Number.isFinite(target) && target > 0 && exact >= target) || Math.floor(exact) !== e) return e;
+  return exact;
+};
+// 달리는 타이머가 지금 페이즈 목표에 닿았는가 — 그 순간의 일시정지는 멈추지 않고 틱이 완료·전환을 처리하게 둔다
+export const reachedPhaseTarget = (t, nowMs = Date.now()) => {
+  if (!t || t.status !== 'running' || !t.resumedAt) return false;
+  const target = settleTargetSec(t);
+  return Number.isFinite(target) && target > 0 && wallElapsedSec(t, nowMs) >= target;
 };
 
 // 현재 페이즈의 정확한 종료 시각(ms) — Date.now()가 아니라 resumedAt 기반.
@@ -110,8 +123,8 @@ export const pomoFlipCore = (t, nowMs = Date.now()) => {
       // ★세트가 실제로 시작한 시각 — 중도 종료·삭제와 같은 recordStartedAt. 종료 시각에서 길이를 빼면 일시정지한
       //   만큼 밀려, 23:50에 시작해 자정을 넘겨 멈췄다 끝낸 세트가 다음 날 00:10으로 기록됐다 (점검 1-4)
       startedAt: recordStartedAt(t),
-      // 장시간 보류 판단은 실제 페이즈 종료 시각으로 한다(시작 시각 + 길이는 멈춘 시간만큼 이르다)
-      phaseEndedAt: workPhaseEndAt,
+      // 실제로 끝난 시각 — 멈춘 시간이 있으면 시작 + 길이보다 늦다. 장시간 보류 판단과 직접 입력 겹침 검사가 쓴다
+      spanEndAt: workPhaseEndAt,
       durationSec: t.pomoWorkMin * 60, mode: 'pomodoro',
       pauseCount: t.pauseCount, timerType: 'pomodoro',
       pomoSets: t.pomoSet + 1,
@@ -146,7 +159,16 @@ export const pomoFlipCore = (t, nowMs = Date.now()) => {
 export const POMO_ASK_AFTER_MS = 3 * 60 * 60 * 1000;
 // 한 번 모으기 시작하면 답하기 전까지의 세트는 모두 모은다
 export const shouldHoldPomoSet = (t, workSession, nowMs = Date.now()) =>
-  !!t.heldSets?.length || nowMs - (workSession.phaseEndedAt ?? (workSession.startedAt + workSession.durationSec * 1000)) > POMO_ASK_AFTER_MS;
+  !!t.heldSets?.length || nowMs - sessionSpanEnd(workSession) > POMO_ASK_AFTER_MS;
+
+// 기록이 실제로 차지한 구간의 끝(ms) — 멈췄다 끝낸 세트·항목은 시작 + 공부한 초보다 늦게 끝났다.
+// 직접 입력이 그 사이(멈춘 뒤 다시 공부한 구간)에 들어가 같은 시간을 두 번 세지 않게 한다 (아스트라 P1-2).
+// 하루를 넘는 값은 믿지 않는다(손상·시계 이상)
+export const sessionSpanEnd = (s) => {
+  const end = (Number(s?.startedAt) || 0) + (Number(s?.durationSec) || 0) * 1000;
+  const span = Number(s?.spanEndAt);
+  return Number.isFinite(span) && span > end && span - Number(s.startedAt) <= 24 * 3600 * 1000 ? span : end;
+};
 // 모은 세트를 지금 물어도 되는가 — 지난 페이즈를 다 따라잡기 전에 물으면 세트 수가 모자라게 나온다
 export const heldSetsReady = (t, nowMs = Date.now()) =>
   !!t?.heldSets?.length && (t.status !== 'running' || wallElapsedSec(t, nowMs) < pomoPhaseTargetSec(t));
@@ -194,7 +216,7 @@ export const buildSessionRecord = (spec, ctx = {}) => {
     subjectId = null, label = '', startedAt = null, durationSec, mode = 'free',
     pauseCount = 0, memo = '', exitCount = 0, focusMode: fm = 'screen_off',
     timerType = 'free', completionRatio = 1, pomoSets = 0, selfRating = null,
-    planId = null, todoId = null, densityOverride = null, dedupeKey = null,
+    planId = null, todoId = null, densityOverride = null, dedupeKey = null, spanEndAt = null,
   } = spec;
   const { schoolLevel = 'high', ultraFocusLevel = 'normal', nowMs = Date.now() } = ctx;
   const density = densityOverride ?? calculateDensity({
@@ -207,6 +229,8 @@ export const buildSessionRecord = (spec, ctx = {}) => {
   return {
     id: generateId('sess_'), date: toDateStr(new Date(sessStart)), subjectId, label: label.trim(),
     startedAt: sessStart, endedAt: sessStart + durationSec * 1000,
+    // 멈춘 시간이 끼어 실제 끝이 더 늦을 때만 남긴다 — endedAt(시작 + 공부한 초)의 뜻은 그대로 (sessionSpanEnd)
+    ...(sessionSpanEnd({ startedAt: sessStart, durationSec, spanEndAt }) > sessStart + durationSec * 1000 ? { spanEndAt } : {}),
     durationSec, mode, focusDensity: density, tier: getTier(density).id,
     pausedCount: pauseCount, exitCount, focusMode: fm,
     verified: fm === 'screen_on' && exitCount === 0,
@@ -303,7 +327,13 @@ export const recordStartedAt = (t) => {
 };
 // 0초로 멈춘 타이머(리셋했거나 페이즈가 바뀐 그 순간 멈춘 것) — 다시 시작하면 기록될 시작 시각을 새로 찍는다.
 // 직접 입력 겹침 검사(liveStudySpans)도 같은 판단으로 이 타이머를 뺀다 — 둘이 갈리면 같은 시간을 두 번 센다
-export const restartsFresh = (t) => !!t && t.status === 'paused' && t.resumedAt == null && !t.elapsedSec;
+// ★0초로 보여도 1초 미만을 남기고 멈춘 것은 새 시작이 아니다 — 0.8초에 멈췄다 재개한 타이머가 새로 시작한 것으로
+//   분류되어 누적이 사라지고 299초로 5분을 놓쳤다 (아스트라 P1-1)
+export const restartsFresh = (t) => {
+  if (!t || t.status !== 'paused' || t.resumedAt != null || t.elapsedSec) return false;
+  const carry = Number(t.elapsedSecAtResume);
+  return !(carry > 0 && carry < 1);
+};
 // 그때 새로 찍을 칸 — recordStartedAt이 읽는 칸이어야 한다. 뽀모도로 2세트부터는 startedAt이 첫 세트의 중복 열쇠라
 // 그대로 두고 그 세트의 시작(setStartedAt)을 찍는다 (2026-12-16 아스트라 재검토 2 P1: 재개는 startedAt만 바꾸고
 // 기록은 setStartedAt을 써서, 2세트 시작에 멈췄다 재개한 판이 멈춘 동안의 시각으로 기록됐다)
@@ -320,6 +350,7 @@ export const seqFlipCore = (t, nowMs = Date.now()) => {
       durationSec: t.totalSec, mode: 'countdown', pauseCount: t.pauseCount,
       timerType: 'countdown', completionRatio: 1,
       dedupeKey: `seq|${t.id}|${t.seqIndex}|${t.startedAt}`,
+      spanEndAt: phaseEndAtMs(t, t.totalSec, nowMs), // 실제로 끝난 시각 (멈춘 시간 포함)
     } : null;
     if (isLastItem) {
       return {
@@ -428,6 +459,13 @@ export const runEndKey = (t) => `complete|${t.id}|${t.startedAt}`;
 //   다시 시작한 실행을 옛 종료로 착각하지 않게 (재검토 2 4-2)
 export const runAlreadyEnded = (t, sessions) => {
   if (!t || t.id == null || !Array.isArray(sessions)) return false;
+  // 리셋해 0초로 멈춘 타이머는 다시 시작하면 새 시각을 찍는다 — 옛 실행의 기록이 남아 있어도 끝난 실행이 아니다
+  if (restartsFresh(t)) return false;
+  // ★지금 공부 페이즈(뽀모도로 세트·연속모드 항목)가 이미 기록됐으면 스냅샷이 뒤처진 것이다 — 이어서 종료하면
+  //   같은 세트를 complete 열쇠로 한 번 더 남긴다 (아스트라 P1-3)
+  const phaseKey = t.type === 'pomodoro' && t.pomoPhase === 'work' ? `pomo|${t.id}|${t.startedAt}|${t.pomoSet || 0}`
+    : t.type === 'sequence' && t.seqPhase === 'work' ? `seq|${t.id}|${t.seqIndex || 0}|${t.startedAt}` : null;
+  if (phaseKey && sessions.some(s => s && s.dedupeKey === phaseKey)) return true;
   if (t.type !== 'sequence') {
     const key = runEndKey(t);
     return sessions.some(s => s && s.dedupeKey === key);

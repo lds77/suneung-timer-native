@@ -22,7 +22,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { createStyles } from './focus/styles';
 import { hexLuminance, getSchoolDefaultFavs, resolveIcon, CalendarIcon } from './focus/helpers';
 import { seqFavFields, seqStartFromFav } from '../utils/seqFav';
-import { inStudyBreak, isStudying } from '../utils/timerCore';
+import { inStudyBreak, isStudying, wallElapsedSec } from '../utils/timerCore';
 import { goalPaceLine } from '../utils/goalPace';
 
 import LoungeSeats from '../components/LoungeSeats';
@@ -257,9 +257,8 @@ export default function FocusScreen() {
   // 500ms 인터벌 + Math.floor 상태 업데이트 방식에서는 연속 렌더 간격이 500ms로 줄어
   // 1초가 0.5초처럼 보이는 현상이 발생하므로, 렌더 시점에 항상 현재 시각 기준으로 계산
   const getLivePhaseElapsed = (t) => {
-    if (t.status === 'running' && t.resumedAt) {
-      return (t.elapsedSecAtResume || 0) + Math.floor((Date.now() - t.resumedAt) / 1000);
-    }
+    // 핵심 경과와 같은 식 — 누적의 초 미만까지 더한 뒤 내린다 (점검 묶음 2 아스트라 P2-2)
+    if (t.status === 'running' && t.resumedAt) return wallElapsedSec(t, Date.now());
     return t.elapsedSec;
   };
   const getDisplay = (t) => {

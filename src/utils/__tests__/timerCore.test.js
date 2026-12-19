@@ -119,7 +119,7 @@ describe('pomoFlipCore', () => {
     const { workSession, next } = pomoFlipCore(t, twoHoursLater);
     expect(next.resumedAt).toBe(workEndAt); // 불변식 2: 전환 시각은 호출 시점 무관
     expect(workSession.startedAt).toBe(t.startedAt);
-    expect(workSession.phaseEndedAt).toBe(workEndAt);
+    expect(workSession.spanEndAt).toBe(workEndAt);
     expect(pomoFlipCore(t, NOW + 9 * 3600 * 1000).workSession).toEqual(workSession);
   });
 });

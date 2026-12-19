@@ -136,7 +136,8 @@ docs/                     설계·릴리스 문서. release-next-build-checklist
 { id, date(YYYY-MM-DD), subjectId, label, startedAt, endedAt, durationSec,
   mode, focusDensity, tier, pausedCount, exitCount, focusMode, verified,
   selfRating, memo, planId, todoId, schoolLevel, ultraFocusLevel, timerType,
-  completionRatio, pomoSets }
+  completionRatio, pomoSets,
+  spanEndAt? }   // 멈췄다 끝낸 기록의 실제 끝(ms) — endedAt(시작 + 공부한 초)보다 늦을 때만. 직접 입력 겹침 검사용(timerCore.sessionSpanEnd)
 
 // subjects
 { id, name, color, totalElapsedSec, isFavorite }
@@ -155,6 +156,8 @@ docs/                     설계·릴리스 문서. release-next-build-checklist
 > 이 규칙들을 수정할 땐 timerCore와 그 테스트를 함께 고칠 것 — useAppState에서 우회 구현 금지.
 
 1. **경과 시간은 벽시계 기준**: `elapsed = elapsedSecAtResume + (now - resumedAt)/1000`.
+   `elapsedSecAtResume`은 소수(밀리초 단위)일 수 있다 — 일시정지가 1초 미만을 남긴다. 합은 정수 밀리초로 하고 한 번만 내린다(`wallElapsedSec`).
+   종료·삭제·포기·일시정지는 `settleElapsed`로 그 순간까지 확정한 값을 안내와 기록에 함께 쓴다 (2026-12-19 점검 1-6)
    `elapsedSec` 필드는 표시용 캐시일 뿐 직접 누적하지 말 것 (백그라운드에서 어긋남)
 2. **페이즈 전환 시각은 `resumedAt` 기반 계산** (`Date.now()` 금지 — 틱 오버슈트가 누적됨)
 3. **세션 기록은 `recordSessionInternal` + `dedupeKey`** — 틱이 setTimers 업데이터 안에서 부수효과를

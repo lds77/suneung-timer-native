@@ -6,7 +6,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isTodayVisible, currentTodoDay, todoDayStartHourOf } from '../utils/todoUtils'; // 순수 함수 — 헤드리스 안전
 import { todoDayOf } from '../utils/format'; // 순수 함수
-import { COUNTUP_MAX_SEC, inStudyBreak, runAlreadyEnded } from '../utils/timerCore'; // 순수 모듈
+import { COUNTUP_MAX_SEC, inStudyBreak, runAlreadyEnded, wallElapsedSec } from '../utils/timerCore'; // 순수 모듈
 
 const K = {
   SETTINGS: '@yeolgong/settings',
@@ -25,7 +25,8 @@ export const activeRunningInfo = (t, nowMs = Date.now()) => {
   if (inStudyBreak(t)) return null;
   const resumedAt = t.resumedAt || t.startedAt;
   if (!resumedAt) return null;
-  const sec = Math.round((nowMs - resumedAt) / 1000) + (t.elapsedSecAtResume || 0);
+  // 앱의 완료 판정과 같은 식 — 따로 반올림하면 끝난 타이머를 집중 중으로 보거나 너무 일찍 끝낸다 (아스트라 P2-3)
+  const sec = wallElapsedSec({ ...t, resumedAt }, nowMs);
   if (sec < 0 || sec > 24 * 3600) return null; // 시계 이상/좀비 스냅샷 방어
   // 현재 페이즈 목표를 넘겼으면 '실행 중' 아님 — 앱이 꺼진 채 타이머가 종료/페이즈 전환되면
   // 스냅샷은 그대로라, 이 가드가 없으면 다음 헤드리스 렌더(30분 주기/클릭)에서도
@@ -117,7 +118,7 @@ export const getWidgetData = async () => {
     if (!t || t.status !== 'running' || t.type !== 'countdown' || !(t.totalSec > 0) || !t.startedAt) return;
     const resumedAt = t.resumedAt || t.startedAt;
     if (!resumedAt) return;
-    const sec = Math.round((Date.now() - resumedAt) / 1000) + (t.elapsedSecAtResume || 0);
+    const sec = wallElapsedSec({ ...t, resumedAt }, Date.now());
     if (sec < t.totalSec || sec > 24 * 3600) return; // 미완료/좀비 스냅샷 제외
     // 이미 끝내 기록한 실행 — 스냅샷이 종료보다 뒤처져 남았다. 저장된 세션에 이미 들어 있다 (점검 4-1)
     if (runAlreadyEnded(t, sessArr)) return;
