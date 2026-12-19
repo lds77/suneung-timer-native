@@ -670,6 +670,23 @@ describe('아스트라 재검토 6 반영 (점검 묶음 2)', () => {
     }
   });
 
+  test('재검토 8 P2 창을 띄운 사이 다시 재개했으면 그 답은 쓰지 않는다', () => {
+    for (const pick of [0, 1]) {
+      const h = stopHarness();
+      const now = jest.spyOn(Date, 'now').mockReturnValue(askAt);
+      h.stop('p');
+      // 다른 경로가 같은 세트를 재개하고 1분이 흘렀다
+      h.timersRef.current = h.timersRef.current.map(t => ({ ...t, status: 'running', resumedAt: askAt + 5 * S, pausedAt: null }));
+      now.mockReturnValue(askAt + 65 * S);
+      tickTo(h, askAt + 65 * S);
+      h.alert.mock.calls[0][2][pick].onPress();
+      now.mockRestore();
+      expect(h.records).toEqual([]);
+      expect(h.timersRef.current[0].status).toBe('running');
+      expect(h.toast.mock.calls[0][0]).toContain('다시 눌러');
+    }
+  });
+
   test('재검토 7 이미 멈춰 둔 타이머를 끝낼 때도 묻고, 답하면 멈춘 그대로 기록한다', () => {
     const h = stopHarness();
     h.timersRef.current = [{ ...revived(), status: 'paused', resumedAt: null, elapsedSecAtResume: 1020, pausedAt: askAt, pauseCount: 1 }];

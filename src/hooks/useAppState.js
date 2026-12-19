@@ -2251,7 +2251,8 @@ export function AppProvider({ children }) {
     if (askSec > 0) {
       // 묻는 동안 멈춰 둔다 — 창을 보는 동안 시간이 더해지거나 다음 페이즈로 넘어가 다른 세트를 기록했다
       // (재검토 7 P1-1·P1-2). 사용자가 누른 일시정지가 아니라서 일시정지 횟수는 세지 않는다
-      if (timer.status === 'running' && !reachedPhaseTarget(timer, now)) {
+      const freezing = timer.status === 'running' && !reachedPhaseTarget(timer, now);
+      if (freezing) {
         cancelTimerNotif(id);
         const freeze = t => t.id === id && t.status === 'running' ? {
           ...t, status: 'paused', pausedAt: now,
@@ -2261,11 +2262,13 @@ export function AppProvider({ children }) {
         setTimers(prev => prev.map(freeze));
       }
       const run = `${timer.startedAt}|${timer.pomoSet}|${timer.pomoPhase}`;
+      // 물을 때 멈춰 둔 그 모습이어야 답을 쓴다 — 그사이 다시 재개했으면 그 뒤 공부까지 기록하거나 버렸다 (재검토 8 P2)
+      const pausedAt = freezing ? now : timer.pausedAt;
       const answer = (skip) => {
         const cur = timersRef.current.find(t => t.id === id);
         if (!cur || cur.status === 'completed') return; // 그사이 다른 길로 끝났다 — 기록도 안내도 하지 않는다
-        if (`${cur.startedAt}|${cur.pomoSet}|${cur.pomoPhase}` !== run) {
-          showToastCustom('그사이 다음 단계로 넘어갔어요 · 종료를 다시 눌러 주세요', 'paengi');
+        if (`${cur.startedAt}|${cur.pomoSet}|${cur.pomoPhase}` !== run || cur.status !== 'paused' || cur.pausedAt !== pausedAt) {
+          showToastCustom('그사이 타이머가 바뀌었어요 · 종료를 다시 눌러 주세요', 'paengi');
           return;
         }
         stopTimer(id, { asked: true, skip });
