@@ -13,7 +13,7 @@ import { readRoomStatus, subscribeRoomConnection, subscribeRoomLayout } from '..
 import { DEFAULT_MIX, migrateSoundSettings } from '../constants/focusMixes';
 import { createFocusMixPlayer } from '../utils/focusMixPlayer';
 import { saveSettings, loadSettings, saveSubjects, loadSubjects, saveSessions, loadSessions, saveDDays, loadDDays, saveTodos, loadTodos, saveTodoLog, loadTodoLog, saveTodoMissed, loadTodoMissed, saveCountupFavs, loadCountupFavs, saveFavs, loadFavs, saveWeeklySchedule, loadWeeklySchedule, saveTimerSnapshot, loadTimerSnapshot, clearTimerSnapshot, consumeWidgetTodoDirty, saveReviewNotes, loadReviewNotes, getUnreadableKeys, isUnreadable, resetReadState, reloadWidgetTodos, holdTimerSnapshot } from '../utils/storage';
-import { getToday, getYesterday, toDateStr, getWeekStartStr, generateId, formatDuration } from '../utils/format';
+import { getToday, getYesterday, toDateStr, getWeekStartStr, generateId, formatDuration, formatRecordedDuration } from '../utils/format';
 import { isTodayVisible, applyReorder, applyDailyTodoReset, sweepOrphanExamTodos, editTodoInPlace, normalizeSubtasks, toggleTodoSubtask, currentTodoDay, todoDayStartHourOf, DEFAULT_TODO_DAY_START_HOUR, recordTodoLog, mergeTodoMissed } from '../utils/todoUtils';
 import { makeNoteFromTodo } from '../utils/reviewNotes';
 import { deleteFiles as deleteAttachmentFiles } from '../utils/attachments';
@@ -29,7 +29,7 @@ import { pinScreen, unpinScreen, isScreenPinned, scheduleLockAlarm, cancelLockAl
 import { isRealAwayAfterScreenOn, awayMinMs, IOS_AWAY_NOTIF_DELAY_SEC, ANDROID_AWAY_NOTIF_DELAY_SEC, AWAY_NOW_ID, AWAY_NOTIF_IDS, wasIdleBeforeBackground, awayMsAfterCall, awayMsAfterBreak, iosAwayBeforeLockMs } from '../utils/focusAway';
 import { setShield, shieldSupported, setLockWatch, consumeScreenLock, lockDetectSupported, callDetectSupported, isInCallIOS, msSinceCallIOS, consumeCallHeldIOS } from '../utils/focusShield';
 import { createSaveQueue } from '../utils/saveQueue';
-import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, breakEndsAtMs, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, runAlreadyEnded, snapshotShape } from '../utils/timerCore';
+import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, settleElapsed, pauseCarrySec, preciseElapsedSec, breakEndsAtMs, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, runAlreadyEnded, snapshotShape } from '../utils/timerCore';
 import { syncPresence as syncStudyRoomPresence, forcePresenceResync, heartbeatPresence, subscribeRoomStatus as subscribeStudyRoomStatus, subscribeFocusSession as subscribeStudyFocusSession, subscribeMyCheers as subscribeStudyMyCheers, reconcileMembership as reconcileStudyRoomMembership, getMyUid as getMyStudyRoomUid, getCachedRoomId as getCachedStudyRoomId, saveMyEnded as saveStudyEnded, loadMyEnded as loadStudyEnded } from '../utils/studyRoom';
 import { buildPresence as buildStudyPresence, todayStudySec as studyRoomTodaySec, trackPresence as trackStudyPresence, EMPTY_PRESENCE_TRACK as EMPTY_STUDY_PRESENCE_TRACK, focusSessionView as studyFocusSessionView, cheerView as studyCheerView, isLoungeCode as isStudyLoungeCode } from '../utils/studyRoomCore';
 import { getRandomMessage } from '../constants/characters';
@@ -278,8 +278,8 @@ export function AppProvider({ children }) {
           if (!t.resumedAt) {
             return { ...t, resumedAt: Date.now(), elapsedSecAtResume: t.elapsedSec };
           }
-          const wallElapsed = Math.floor((Date.now() - t.resumedAt) / 1000);
-          const newElapsed = (t.elapsedSecAtResume || 0) + wallElapsed;
+          // 누적(소수 포함)과 이번 구간을 더한 뒤 한 번만 내린다 (점검 1-6, timerCore.wallElapsedSec)
+          const newElapsed = wallElapsedSec(t, Date.now());
           // elapsedSec 변화 없으면 스킵 (불필요한 리렌더 방지)
           if (newElapsed === t.elapsedSec) return t;
           anyChanged = true;
@@ -371,10 +371,12 @@ export function AppProvider({ children }) {
   const cancelSequence = useCallback(() => {
     // 모달이 안 뜨는 종료(5분 미만·휴식 중)에 아무 피드백이 없던 문제 — stopTimer와 같은 처리
     const timer = timersRef.current.find(t => t.type === 'sequence' && t.status !== 'completed');
+    const now = Date.now();
     lounge.endWork(timer);
-    stopFeedbackToast(timer);
-    setTimers(prev => prev.map(t => {
-      if (t.type !== 'sequence' || t.status === 'completed') return t;
+    stopFeedbackToast(timer, now);
+    setTimers(prev => prev.map(t0 => {
+      if (t0.type !== 'sequence' || t0.status === 'completed') return t0;
+      const t = settleElapsed(t0, now); // 안내와 같은 시각까지 경과를 확정 (점검 1-6)
       cancelTimerNotif(t.id);
       const result = calcResult(t, t.elapsedSec, { seqPartial: true });
       // 휴식 페이즈 중 종료는 기록하지 않는다 (불변식 5 — 직전 work는 seqFlip이 이미 기록)
@@ -1072,7 +1074,7 @@ export function AppProvider({ children }) {
             if (t.status !== 'running') return t;
             // wall clock 기반으로 실제 경과 시간 계산 (resumedAt 없으면 gap 방식 폴백)
             const e = t.resumedAt
-              ? (t.elapsedSecAtResume || 0) + Math.floor((Date.now() - t.resumedAt) / 1000)
+              ? wallElapsedSec(t, Date.now())
               : t.elapsedSec + gap;
             if (t.type === 'countdown' && e >= t.totalSec) {
               const completedT = { ...t, elapsedSec: t.totalSec };
@@ -1188,7 +1190,9 @@ export function AppProvider({ children }) {
       lounge.endWork(t);
       cancelTimerNotif(t.id);
     });
-    setTimers(prev => prev.map(t => {
+    const giveUpAt = Date.now();
+    setTimers(prev => prev.map(t0 => {
+      const t = settleElapsed(t0, giveUpAt); // 포기한 그 시각까지 경과를 확정 (점검 1-6)
       if (t.status === 'running' || t.status === 'paused') {
         const sessId = fireComplete(t);
         return { ...t, status: 'completed', result: calcResult(t, t.elapsedSec, { seqPartial: true }), gaveUp: true, ...(sessId ? { memoSessionId: sessId } : {}) };
@@ -2171,7 +2175,12 @@ export function AppProvider({ children }) {
       return;
     }
     cancelTimerNotif(id); // 예약 알림 취소
-    setTimers(prev => prev.map(t => t.id === id ? { ...t, status: 'paused', pauseCount: t.pauseCount + 1, elapsedSecAtResume: t.elapsedSec, resumedAt: null } : t));
+    // ★지금까지 경과를 확정하고 초 미만은 누적에 남긴다 — 마지막 틱 값을 쓰면 일시정지마다 최대 1초가 사라졌다 (점검 1-6)
+    const now = Date.now();
+    setTimers(prev => prev.map(t => t.id === id ? {
+      ...t, status: 'paused', pauseCount: t.pauseCount + 1,
+      elapsedSec: (settleElapsed(t, now) || t).elapsedSec, elapsedSecAtResume: pauseCarrySec(t, now), resumedAt: null,
+    } : t));
   }, []);
   const resumeTimer = useCallback((id) => {
     // 남은 시간으로 알림 재예약
@@ -2191,7 +2200,8 @@ export function AppProvider({ children }) {
     //   새 시각은 불변식 4(세션 날짜 = 시작일)에도 맞다. 일시정지했다 재개한 타이머는 resumedAt이 있어 그대로다
     const now = Date.now();
     setTimers(prev => prev.map(t => t.id === id && t.status === 'paused' ? {
-      ...t, status: 'running', resumedAt: now, elapsedSecAtResume: t.elapsedSec,
+      // 남겨 둔 초 미만까지 이어 센다 (점검 1-6)
+      ...t, status: 'running', resumedAt: now, elapsedSecAtResume: restartsFresh(t) ? 0 : preciseElapsedSec(t, now),
       ...(restartsFresh(t) ? freshStartPatch(t, now) : {}),
     } : t));
   }, []);
@@ -2202,23 +2212,27 @@ export function AppProvider({ children }) {
   // 카드를 되살리는 건 별도 판단이고, 최소한 '왜 기록이 안 됐는지'는 알려준다.
   // ※판정은 timersRef(틱 캐시 ≤100ms)의 벽시계 경과 — 아래 setTimers 업데이터가 쓰는 값보다
   //   같거나 크므로, '미기록' 안내가 실제로는 기록된 세션에 뜨는 일은 없다
-  const stopFeedbackToast = (t) => {
+  // ★안내와 기록이 같은 값을 쓴다 — 호출부가 같은 now로 settleElapsed한 값을 기록에 쓴다 (점검 1-6)
+  const stopFeedbackToast = (t, now = Date.now()) => {
     if (!t || t.type === 'lap' || t.status === 'completed') return;
     const inBreak = inStudyBreak(t);
     if (inBreak) { showToastCustom('휴식을 끝냈어요 · 휴식 시간은 기록하지 않아요', 'toru'); return; }
-    const el = wallElapsedSec(t, Date.now());
+    const el = settleElapsed(t, now).elapsedSec;
     const minRec = (t.planId || t.todoId) ? 30 : 300; // 불변식 7
-    if (el < minRec) showToastCustom(`${formatDuration(el)} · ${minRec === 30 ? '30초' : '5분'} 미만이라 기록되지 않았어요`, 'paengi');
-    else if (el < RESULT_MODAL_MIN_SEC) showToastCustom(`${formatDuration(el)} 기록했어요`, 'toru');
+    // 1분 미만은 초로 말한다 — 45초를 기록하고 「0분 기록했어요」라고 하면 저장이 안 된 줄 안다 (점검 5-2)
+    if (el < minRec) showToastCustom(`${formatRecordedDuration(el)} · ${minRec === 30 ? '30초' : '5분'} 미만이라 기록되지 않았어요`, 'paengi');
+    else if (el < RESULT_MODAL_MIN_SEC) showToastCustom(`${formatRecordedDuration(el)} 기록했어요`, 'toru');
   };
 
   const stopTimer = useCallback((id) => {
     const timer = timersRef.current.find(t => t.id === id);
+    const now = Date.now();
     lounge.endWork(timer);
     cancelTimerNotif(id);
-    stopFeedbackToast(timer);
-    setTimers(prev => prev.map(t => {
-      if (t.id !== id) return t;
+    stopFeedbackToast(timer, now);
+    setTimers(prev => prev.map(t0 => {
+      if (t0.id !== id) return t0;
+      const t = settleElapsed(t0, now); // 안내와 같은 시각까지 경과를 확정 (점검 1-6)
       // 휴식 페이즈 중 중지 → 휴식 시간을 공부 세션으로 기록하지 않음 (work 페이즈는 flip 시 이미 기록됨)
       const inBreakPhase = inStudyBreak(t);
       if (t.type !== 'lap' && !inBreakPhase && (t.elapsedSec >= 300 || ((t.planId || t.todoId) && t.elapsedSec >= 30)) && t.status !== 'completed') {
@@ -2271,13 +2285,15 @@ export function AppProvider({ children }) {
     const timer = timersRef.current.find(t => t.id === id);
     lounge.endWork(timer);
     cancelTimerNotif(id); // 예약 알림 취소
-    // 삭제해도 ■ 종료와 같은 기준으로 기록한다 — 할 일·계획은 30초, 나머지는 5분(불변식 7)
+    // 삭제해도 ■ 종료와 같은 기준으로 기록한다 — 할 일·계획은 30초, 나머지는 5분(불변식 7).
+    // 판단·안내·기록이 같은 시각까지 확정한 경과를 쓴다 (점검 1-6)
+    const now = Date.now();
     const keeps = (t) => !!t && t.type !== 'lap' && !inStudyBreak(t)
       && (t.status === 'running' || t.status === 'paused')
-      && t.elapsedSec >= ((t.planId || t.todoId) ? 30 : 300);
-    if (keeps(timer)) stopFeedbackToast(timer); // 결과 창이 안 뜨는 5분 미만 기록은 알려 준다
+      && settleElapsed(t, now).elapsedSec >= ((t.planId || t.todoId) ? 30 : 300);
+    if (keeps(timer)) stopFeedbackToast(timer, now); // 결과 창이 안 뜨는 5분 미만 기록은 알려 준다
     setTimers(prev => {
-      const t = prev.find(timer => timer.id === id);
+      const t = settleElapsed(prev.find(timer => timer.id === id), now);
       if (keeps(t)) {
         const mode = focusModeRef.current || 'screen_off';
         const ufState = ultraRef.current;

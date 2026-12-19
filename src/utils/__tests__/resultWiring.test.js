@@ -11,7 +11,7 @@ const callback = (name, bindings) => {
   const fn = declaration.init.type === 'CallExpression' ? declaration.init.arguments[0] : declaration.init;
   return new Function(...Object.keys(bindings), `return (${source.slice(fn.start, fn.end)});`)(...Object.values(bindings));
 };
-const { seqFlipCore, pomoFlipCore, restoreTimerCore, calcTimerResult, buildSessionRecord, inStudyBreak, recordStartedAt, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, snapshotShape, runAlreadyEnded } = require('../timerCore');
+const { seqFlipCore, pomoFlipCore, restoreTimerCore, calcTimerResult, buildSessionRecord, inStudyBreak, recordStartedAt, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, snapshotShape, runAlreadyEnded, settleElapsed, preciseElapsedSec } = require('../timerCore');
 const { sequenceResultData, nextPendingResult, resultSessionId, updatePendingResult } = require('../pendingResults');
 const { durationEditClash } = require('../manualSession');
 
@@ -55,7 +55,7 @@ const completionBindings = timer => {
         records.push(record);
         return record.id;
       },
-      setCompletedResultData: enqueue, calcResult: calcTimerResult, inStudyBreak, recordStartedAt,
+      setCompletedResultData: enqueue, calcResult: calcTimerResult, inStudyBreak, recordStartedAt, settleElapsed,
       focusModeRef: { current: 'screen_off' }, ultraRef: { current: {} },
       RESULT_MODAL_MIN_SEC: 300, cancelTimerNotif: jest.fn(), stopFeedbackToast: jest.fn(),
       planResultExtras: () => ({}),
@@ -307,7 +307,7 @@ test('실제 resumeTimer: 리셋된 타이머를 시작하면 시작 시각을 �
   const resume = callback('resumeTimer', {
     timersRef, setTimers: update => { timersRef.current = update(timersRef.current); },
     scheduleTimerNotif: jest.fn(), getRealRemainingSec: () => 0, scheduleAllPhaseNotifs: jest.fn(), scheduleCapNotif: jest.fn(),
-    restartsFresh, freshStartPatch,
+    restartsFresh, freshStartPatch, preciseElapsedSec,
   });
   const before = Date.now();
   resume('reset');

@@ -109,16 +109,18 @@ describe('pomoFlipCore', () => {
     expect(next.resumedAt).toBe(t.resumedAt + 15 * 60 * 1000);
   });
 
-  test('캐치업 플립(큰 오버슈트): 세션 시각은 실제 페이즈 구간 역산 — 호출 시점(nowMs)과 무관 (불변식 4 연계)', () => {
+  test('캐치업 플립(큰 오버슈트): 세션 시각은 그 세트가 실제로 시작한 때 — 호출 시점(nowMs)과 무관 (불변식 4 연계)', () => {
     // bg 복귀/스냅샷 복원이 몇 시간 뒤에 지난 세트를 전진시켜도, 세션은 그 세트가
-    // 실제로 진행된 시각으로 기록돼야 한다 (nowMs 기준이면 전부 '지금'으로 뭉치고 날짜 귀속도 틀어짐)
+    // 실제로 진행된 시각으로 기록돼야 한다 (nowMs 기준이면 전부 '지금'으로 뭉치고 날짜 귀속도 틀어짐).
+    // ★시작은 recordStartedAt — 중도 종료와 같은 값. 종료에서 길이를 빼면 멈춘 만큼 밀린다 (점검 1-4)
     const t = { ...base, pomoPhase: 'work', pomoSet: 0 };
     const workEndAt = t.resumedAt + 25 * 60 * 1000;
     const twoHoursLater = NOW + 2 * 3600 * 1000;
     const { workSession, next } = pomoFlipCore(t, twoHoursLater);
     expect(next.resumedAt).toBe(workEndAt); // 불변식 2: 전환 시각은 호출 시점 무관
-    expect(workSession.startedAt).toBe(workEndAt - 25 * 60 * 1000);
-    expect(workSession.startedAt + workSession.durationSec * 1000).toBe(workEndAt);
+    expect(workSession.startedAt).toBe(t.startedAt);
+    expect(workSession.phaseEndedAt).toBe(workEndAt);
+    expect(pomoFlipCore(t, NOW + 9 * 3600 * 1000).workSession).toEqual(workSession);
   });
 });
 

@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const parser = require('@babel/parser');
 const {
-  pomoFlipCore, calcTimerResult, inStudyBreak, isStudying, recordStartedAt, restoreTimerCore,
+  pomoFlipCore, calcTimerResult, inStudyBreak, isStudying, recordStartedAt, restoreTimerCore, settleElapsed,
 } = require('../timerCore');
 
 const parse = (file) => {
@@ -74,13 +74,16 @@ describe('뽀모도로 2세트의 시작 시각', () => {
     let updater;
     const stopTimer = pick('hooks/useAppState.js', 'stopTimer', {
       timersRef: { current: [running] }, lounge: { endWork: jest.fn() }, cancelTimerNotif: jest.fn(),
-      stopFeedbackToast: jest.fn(), setTimers: fn => { updater = fn; }, inStudyBreak, recordStartedAt,
+      stopFeedbackToast: jest.fn(), setTimers: fn => { updater = fn; }, inStudyBreak, recordStartedAt, settleElapsed,
       recordSessionInternal: record, focusModeRef: { current: 'screen_off' }, ultraRef: { current: {} },
       calcResult: calcTimerResult, RESULT_MODAL_MIN_SEC: 300, setCompletedResultData: jest.fn(),
       planResultExtras: () => ({}),
     });
+    // 누른 시각 = 세트 시작 + 600초 (종료는 그 시각까지 경과를 확정한다, 점검 1-6)
+    jest.spyOn(Date, 'now').mockReturnValue(T0 + 40 * MIN);
     stopTimer('p1');
     updater([running]);
+    jest.restoreAllMocks();
     expect(record.mock.calls[0][0]).toMatchObject({
       startedAt: T0 + 30 * MIN, durationSec: 600, dedupeKey: `complete|p1|${T0}`,
     });

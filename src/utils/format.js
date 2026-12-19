@@ -29,6 +29,14 @@ export const formatDuration = (totalSec) => {
 };
 
 /**
+ * 종료 안내용 — 1분 미만은 초로 말한다. 45초를 기록하고도 「0분 기록했어요」라고 하면 저장이 안 된 줄 안다 (점검 5-2)
+ */
+export const formatRecordedDuration = (totalSec) => {
+  const sec = Math.max(0, Math.floor(totalSec));
+  return sec < 60 ? `${sec}초` : formatDuration(sec);
+};
+
+/**
  * 초를 간단하게 "Xh Ym" (영문 약어)
  */
 export const formatShort = (totalSec) => {

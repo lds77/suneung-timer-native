@@ -14,10 +14,22 @@ import { isRestItem } from './seqFav';
 
 // 벽시계 기준 실제 경과 초 (정수, 틱과 동일 규칙).
 // elapsedSec 필드는 표시용 캐시일 뿐 — 경과는 항상 이 함수로 계산해야 백그라운드에서 안 어긋난다.
+// ★누적(elapsedSecAtResume)은 소수일 수 있다 — 일시정지가 초 미만을 남긴다. 누적과 이번 구간을 더한 뒤 한 번만 내린다.
+//   구간마다 내리면 149.8초 + 150.8초가 299초가 되어 5분 기준을 넘긴 공부가 기록되지 않았다 (점검 1-6).
+//   누적이 정수(옛 스냅샷·리셋)면 예전 값과 같다
 export const wallElapsedSec = (t, nowMs = Date.now()) =>
   t.resumedAt
-    ? (t.elapsedSecAtResume || 0) + Math.floor((nowMs - t.resumedAt) / 1000)
+    ? Math.floor((t.elapsedSecAtResume || 0) + (nowMs - t.resumedAt) / 1000)
     : t.elapsedSec;
+
+// 지금 시각까지의 정확한 경과(초, 소수 포함). 멈춘 타이머는 남겨 둔 누적을 쓰되, 표시 값과 어긋나면(다른 곳이
+// elapsedSec만 바꾼 경우) 표시 값을 믿는다 (점검 1-6)
+// ★달리는지는 status로 본다 — 멈춘 타이머가 옛 resumedAt을 들고 있는 경우가 있다(옛 스냅샷·다른 경로)
+export const preciseElapsedSec = (t, nowMs = Date.now()) => {
+  if (t.status === 'running' && t.resumedAt) return (t.elapsedSecAtResume || 0) + (nowMs - t.resumedAt) / 1000;
+  const carry = t.elapsedSecAtResume;
+  return Number.isFinite(carry) && Math.floor(carry) === t.elapsedSec ? carry : (t.elapsedSec || 0);
+};
 
 // 카운트업(자유/랩) 상한 — 도달 시 카운트다운 완료와 동일하게 자동 종료.
 // 잊힌 타이머 방어: 방치된 카운트업이 수백 시간짜리 세션으로 기록되면 통계가 오염된다
@@ -36,6 +48,26 @@ export const realRemainingSec = (t, nowMs = Date.now()) => {
   if (t.type === 'pomodoro') return Math.max(0, pomoPhaseTargetSec(t) - realElapsedSec);
   if (t.type === 'free' || t.type === 'lap') return Math.max(0, COUNTUP_MAX_SEC - realElapsedSec);
   return 0;
+};
+
+// 종료·삭제·포기·일시정지 직전에 지금 시각까지 경과를 확정한다 — 마지막 틱(최대 1초 전)의 값을 쓰면 안내는
+// 「기록했어요」인데 기록은 기준(30초·5분)에 모자라 빠질 수 있었다. 페이즈 목표는 넘기지 않는다(넘긴 것은 틱이
+// 완료로 처리한다) (점검 1-6)
+const settleTargetSec = (t) => (t.type === 'countdown' ? t.totalSec
+  : t.type === 'pomodoro' ? pomoPhaseTargetSec(t)
+  : t.type === 'sequence' ? (t.seqPhase === 'work' ? t.totalSec : t.seqBreakSec)
+  : COUNTUP_MAX_SEC);
+export const settleElapsed = (t, nowMs = Date.now()) => {
+  if (!t || t.status !== 'running' || !t.resumedAt) return t;
+  const target = settleTargetSec(t);
+  const e = Math.max(t.elapsedSec || 0, Math.min(wallElapsedSec(t, nowMs), Number.isFinite(target) && target > 0 ? target : Infinity));
+  return e === t.elapsedSec ? t : { ...t, elapsedSec: e };
+};
+// 일시정지에 남길 누적 — 확정한 경과에서 초 미만까지. 목표에 걸려 잘렸으면 정수 그대로
+export const pauseCarrySec = (t, nowMs = Date.now()) => {
+  const settled = settleElapsed(t, nowMs);
+  const exact = preciseElapsedSec(t, nowMs);
+  return Math.floor(exact) > (settled?.elapsedSec ?? 0) ? settled.elapsedSec : exact;
 };
 
 // 현재 페이즈의 정확한 종료 시각(ms) — Date.now()가 아니라 resumedAt 기반.
@@ -75,9 +107,11 @@ export const pomoFlipCore = (t, nowMs = Date.now()) => {
     const workPhaseEndAt = phaseEndAtMs(t, t.pomoWorkMin * 60, nowMs);
     const workSession = {
       subjectId: t.subjectId, label: t.label,
-      // 페이즈 실제 종료 시각 기준 역산 — nowMs 기준이면 bg/복원 캐치업 플립에서
-      // 몇 시간 전 세트가 전부 '지금' 시각으로 기록됨 (자정 걸치면 날짜 귀속도 틀어짐)
-      startedAt: workPhaseEndAt - t.pomoWorkMin * 60 * 1000,
+      // ★세트가 실제로 시작한 시각 — 중도 종료·삭제와 같은 recordStartedAt. 종료 시각에서 길이를 빼면 일시정지한
+      //   만큼 밀려, 23:50에 시작해 자정을 넘겨 멈췄다 끝낸 세트가 다음 날 00:10으로 기록됐다 (점검 1-4)
+      startedAt: recordStartedAt(t),
+      // 장시간 보류 판단은 실제 페이즈 종료 시각으로 한다(시작 시각 + 길이는 멈춘 시간만큼 이르다)
+      phaseEndedAt: workPhaseEndAt,
       durationSec: t.pomoWorkMin * 60, mode: 'pomodoro',
       pauseCount: t.pauseCount, timerType: 'pomodoro',
       pomoSets: t.pomoSet + 1,
@@ -112,7 +146,7 @@ export const pomoFlipCore = (t, nowMs = Date.now()) => {
 export const POMO_ASK_AFTER_MS = 3 * 60 * 60 * 1000;
 // 한 번 모으기 시작하면 답하기 전까지의 세트는 모두 모은다
 export const shouldHoldPomoSet = (t, workSession, nowMs = Date.now()) =>
-  !!t.heldSets?.length || nowMs - (workSession.startedAt + workSession.durationSec * 1000) > POMO_ASK_AFTER_MS;
+  !!t.heldSets?.length || nowMs - (workSession.phaseEndedAt ?? (workSession.startedAt + workSession.durationSec * 1000)) > POMO_ASK_AFTER_MS;
 // 모은 세트를 지금 물어도 되는가 — 지난 페이즈를 다 따라잡기 전에 물으면 세트 수가 모자라게 나온다
 export const heldSetsReady = (t, nowMs = Date.now()) =>
   !!t?.heldSets?.length && (t.status !== 'running' || wallElapsedSec(t, nowMs) < pomoPhaseTargetSec(t));
@@ -351,7 +385,11 @@ export const restoreTimerCore = (timer, gapSec, nowMs = Date.now()) => {
     t = { ...t, setStartedAt: recordStartedAt(t) };
   }
   const addedSec = t.status === 'running' ? gapSec : 0;
-  const newElapsed = t.elapsedSec + addedSec;
+  // ★달리던 타이머는 resumedAt(epoch)으로 정확히 다시 잰다 — 정수 경과에 정수 공백을 더하면 초 미만이 두 번 버려진다.
+  //   멈춘 타이머는 남겨 둔 누적(소수)을 그대로 이어 준다 (점검 1-6)
+  const exact = t.status === 'running' && t.resumedAt ? preciseElapsedSec(t, nowMs) : null;
+  const newElapsed = exact !== null ? Math.floor(exact) : t.elapsedSec + addedSec;
+  const carry = exact !== null ? exact : (t.status === 'running' ? newElapsed : preciseElapsedSec(t, nowMs));
   if (t.type === 'countdown') {
     const e = Math.min(newElapsed, t.totalSec);
     if (e >= t.totalSec) {
@@ -359,8 +397,8 @@ export const restoreTimerCore = (timer, gapSec, nowMs = Date.now()) => {
       const record = t.totalSec >= 300 || (!!(t.planId || t.todoId) && t.totalSec >= 30);
       return { kind: 'complete', record, durationSec: t.totalSec, timerType: 'countdown', capped: false };
     }
-    if (t.status === 'running') return { kind: 'resume', timer: { ...t, elapsedSec: e, status: 'running', resumedAt: nowMs, elapsedSecAtResume: e } };
-    return { kind: 'pause', timer: { ...t, elapsedSec: e, status: 'paused', resumedAt: null, elapsedSecAtResume: e } };
+    if (t.status === 'running') return { kind: 'resume', timer: { ...t, elapsedSec: e, status: 'running', resumedAt: nowMs, elapsedSecAtResume: Math.min(carry, t.totalSec) } };
+    return { kind: 'pause', timer: { ...t, elapsedSec: e, status: 'paused', resumedAt: null, elapsedSecAtResume: Math.min(carry, t.totalSec) } };
   }
   // 불변식 9: 카운트업 상한 — 자유는 기록 후 제거, 랩은 조용히 제거. paused는 상한 미적용(경과 정지 상태)
   if ((t.type === 'free' || t.type === 'lap') && t.status === 'running' && newElapsed >= COUNTUP_MAX_SEC) {
@@ -370,12 +408,11 @@ export const restoreTimerCore = (timer, gapSec, nowMs = Date.now()) => {
     // 뽀모/연속: stale 페이즈로 재앵커하면 페이즈 알림 스펙이 0개가 되고 틱 캐치업이 페이즈마다
     // 진동을 울린다 → 벽시계 경과(resumedAt은 epoch라 프로세스가 죽어도 유효)로 전진 대상 표시
     if ((t.type === 'pomodoro' || t.type === 'sequence') && t.resumedAt) {
-      const wallElapsed = (t.elapsedSecAtResume || 0) + Math.floor((nowMs - t.resumedAt) / 1000);
-      return { kind: 'fastforward', timer: { ...t, elapsedSec: wallElapsed } };
+      return { kind: 'fastforward', timer: { ...t, elapsedSec: wallElapsedSec(t, nowMs) } };
     }
-    return { kind: 'resume', timer: { ...t, elapsedSec: newElapsed, status: 'running', resumedAt: nowMs, elapsedSecAtResume: newElapsed } };
+    return { kind: 'resume', timer: { ...t, elapsedSec: newElapsed, status: 'running', resumedAt: nowMs, elapsedSecAtResume: carry } };
   }
-  return { kind: 'pause', timer: { ...t, elapsedSec: newElapsed, status: 'paused', resumedAt: null, elapsedSecAtResume: newElapsed } };
+  return { kind: 'pause', timer: { ...t, elapsedSec: newElapsed, status: 'paused', resumedAt: null, elapsedSecAtResume: carry } };
 };
 
 // ── 강제종료 대비 스냅샷 ──
