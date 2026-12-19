@@ -566,6 +566,7 @@ describe('오래 안 본 뽀모도로 세트는 묻고 기록한다', () => {
     expect(h.lounge.endWork).toHaveBeenCalledTimes(1);
   });
 
+  const h0 = b => b.timers[0];
   const ask = (over = {}) => {
     const h = reopen(13);
     const bindings = { loading: false, askingHeldRef: { current: false }, isUnreadable: () => false,
@@ -582,19 +583,20 @@ describe('오래 안 본 뽀모도로 세트는 묻고 기록한다', () => {
     expect(message).toContain('24세트(10시간)');
     expect(options).toEqual({ cancelable: false });
     buttons.forEach(button => button.onPress());
-    expect(b.resolveHeldSets.mock.calls).toEqual([['p', false], ['p', true]]);
+    // 「기록하기」는 보여 준 세트만 넘긴다 — 창을 열어 둔 동안 더 모인 세트는 다시 묻는다 (재검토 4 P2-1)
+    const shown = h0(b).heldSets.map(w => w.dedupeKey);
+    expect(b.resolveHeldSets.mock.calls).toEqual([['p', false], ['p', true, shown]]);
     effectWith('heldSetsReady', b)();
     expect(b.Alert.alert).toHaveBeenCalledTimes(1); // 답하기 전에는 다시 묻지 않는다
   });
 
-  test('이미 기록한 세트는 묻는 수에서 빼고, 모두 기록돼 있으면 묻지 않고 비운다 (재검토 2 P2-3)', () => {
+  test('이미 기록한 세트는 묻는 수에서 빼고, 모두 기록돼 있으면 묻지도 비우지도 않는다 (재검토 2 P2-3 · 재검토 4 P1-3)', () => {
     const keys = reopen(13).timersRef.current[0].heldSets.map(w => ({ dedupeKey: w.dedupeKey }));
     const one = ask({ sessionsRef: { current: keys.slice(0, 1) } });
     expect(one.Alert.alert.mock.calls[0][1]).toContain('23세트');
     const all = ask({ sessionsRef: { current: keys } });
     expect(all.Alert.alert).not.toHaveBeenCalled();
-    expect(all.setTimers).toHaveBeenCalledTimes(1);
-    expect(all.setTimers.mock.calls[0][0]([{ id: 'p', heldSets: [1] }])[0].heldSets).toBeUndefined();
+    expect(all.setTimers).not.toHaveBeenCalled(); // 비우면 「오래 비웠다」가 끊겨 뒤 세트가 확인 없이 기록됐다
   });
 
   test.each([['불러오는 중', { loading: true }], ['기록을 못 읽은 실행', { isUnreadable: () => true }]])(

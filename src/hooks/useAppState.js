@@ -2899,18 +2899,25 @@ export function AppProvider({ children }) {
   // 모아 둔 뽀모도로 세트를 묻는다. 기록을 못 읽은 실행에서는 저장할 수 없으니 묻지 않는다
   // (그 실행에서는 스냅샷을 건드리지 않으므로 다음 실행에 다시 모아서 묻는다)
   const askingHeldRef = useRef(false);
-  const resolveHeldSets = (timerId, record) => {
+  // shownKeys: 확인창에 보여 준 세트 — 그것만 기록한다. 창을 열어 둔 동안 더 모인 세트는 남겨 다시 묻는다
+  // (재검토 4 P2-1: 16세트라고 묻고 17세트를 기록했다)
+  const resolveHeldSets = (timerId, record, shownKeys = null) => {
     askingHeldRef.current = false;
     const timer = timersRef.current.find(t => t.id === timerId);
     if (!timer?.heldSets?.length) return;
+    const shown = shownKeys ? new Set(shownKeys) : null;
+    const asked = w => !shown || shown.has(w.dedupeKey);
     // 이미 기록한 세트는 세지 않는다 — 기록은 열쇠로 건너뛴다 (재검토 2 P2-3)
-    if (record) showToastCustom(`${freshHeldSets(timer, sessionsRef.current).length}세트를 기록했어요`, 'toru');
+    if (record) showToastCustom(`${freshHeldSets(timer, sessionsRef.current).filter(asked).length}세트를 기록했어요`, 'toru');
     else { lounge.endWork(timer); cancelTimerNotif(timerId); }
     setTimers(prev => prev.flatMap(t => {
       if (t.id !== timerId || !t.heldSets?.length) return [t];
       if (!record) return []; // 잊고 켜 둔 타이머다 — 계속 돌면 다시 쌓인다
-      t.heldSets.forEach(w => recordPomoSet(t, w, 'screen_off', 0));
-      return [{ ...t, heldSets: undefined }];
+      t.heldSets.filter(asked).forEach(w => recordPomoSet(t, w, 'screen_off', 0));
+      // 남기는 것은 보여 주지 않은 새 세트뿐 — 이미 기록한 세트까지 남기면 묻지도 않은 채 「오래 비웠다」가 이어졌다
+      const done = new Set((sessionsRef.current || []).map(s => s && s.dedupeKey));
+      const rest = t.heldSets.filter(w => !asked(w) && !done.has(w.dedupeKey));
+      return [{ ...t, heldSets: rest.length ? rest : undefined }];
     }));
   };
   useEffect(() => {
@@ -2918,11 +2925,10 @@ export function AppProvider({ children }) {
     const t = timers.find(x => heldSetsReady(x));
     if (!t) return;
     // 이미 기록한 세트는 묻지 않는다. 모두 기록돼 있으면 묻지 않고 모아 둔 것만 비운다 (재검토 2 P2-3)
+    // 모두 이미 기록돼 있으면 묻지 않는다. 비우지도 않는다 — 비우면 「오래 비웠다」가 끊겨, 휴식 중 끝낸 실행이 뒤처진
+    // 스냅샷으로 되살아났을 때 뒤 세트가 확인 없이 기록됐다 (재검토 4 P1-3). 새 세트가 모이면 그것만 묻는다
     const fresh = freshHeldSets(t, sessionsRef.current);
-    if (!fresh.length) {
-      setTimers(prev => prev.map(x => (x.id === t.id ? { ...x, heldSets: undefined } : x)));
-      return;
-    }
+    if (!fresh.length) return;
     askingHeldRef.current = true;
     const sec = fresh.reduce((sum, w) => sum + w.durationSec, 0);
     Alert.alert(
@@ -2930,7 +2936,7 @@ export function AppProvider({ children }) {
       `앱을 보지 않은 동안 ${fresh.length}세트(${formatDuration(sec)})가 지나갔어요. 공부한 것으로 기록할까요?\n\n「기록 안 함」을 고르면 이 타이머도 끝나요.`,
       [
         { text: '기록 안 함', style: 'destructive', onPress: () => resolveHeldSets(t.id, false) },
-        { text: '기록하기', onPress: () => resolveHeldSets(t.id, true) },
+        { text: '기록하기', onPress: () => resolveHeldSets(t.id, true, fresh.map(w => w.dedupeKey)) },
       ],
       { cancelable: false },
     );
@@ -3183,8 +3189,11 @@ export function AppProvider({ children }) {
     // 남기면 줄인 뒤에도 옛 구간이 직접 입력을 막았다 (점검 묶음 2 재검토 P2-1)
     const edit = s => {
       if (s.id !== sessionId) return s;
+      // 실제 끝(spanEndAt)은 줄일 때만 버린다 — 같은 시간으로 확정하거나 늘려도 버리면 멈춘 뒤 다시 공부한 구간에
+      // 직접 입력이 들어가 같은 시간을 두 번 셌다 (점검 묶음 2 재검토 4 P1-1). 줄이면 시작 + 고친 시간이 그 기록의 구간
       const { spanEndAt: _span, tailSec: _tail, ...rest } = s; // tailSec: 12/19 미리보기의 옛 칸
-      return { ...rest, durationSec: newSec, edited: true,
+      const keepSpan = newSec >= (s.durationSec || 0) && Number.isFinite(s.spanEndAt) ? { spanEndAt: s.spanEndAt } : {};
+      return { ...rest, ...keepSpan, durationSec: newSec, edited: true,
         ...(Number.isFinite(s.startedAt) ? { endedAt: s.startedAt + newSec * 1000 } : {}),
         ...(s.loungeTogetherSec > newSec ? { loungeTogetherSec: newSec } : {}) };
     };

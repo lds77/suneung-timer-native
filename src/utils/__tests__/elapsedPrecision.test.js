@@ -459,7 +459,8 @@ describe('아스트라 재검토 2 반영 (점검 묶음 2) — [시작, 실제 
     });
     const now = jest.spyOn(Date, 'now');
     now.mockReturnValue(at(9, 1)); pause('f');
-    expect(liveStudySpans(timersRef.current, at(11, 30))).toEqual([{ startedAt: at(9, 0), endedAt: at(9, 1) }]);
+    // 멈춰 있는 동안은 지금까지 막는다 — 디스크에는 아직 달리는 스냅샷이 남아 있을 수 있다 (재검토 4 P1-2)
+    expect(liveStudySpans(timersRef.current, at(11, 30))).toEqual([{ startedAt: at(9, 0), endedAt: at(11, 30) }]);
     now.mockReturnValue(at(12, 0)); stop('f');
     now.mockRestore();
     expect(records[0]).toMatchObject({ durationSec: 60 });
@@ -474,5 +475,42 @@ describe('아스트라 재검토 2 반영 (점검 묶음 2) — [시작, 실제 
     expect(sessions.every(s => s.spanEndAt === undefined)).toBe(true);
     expect(() => validateManualEntry({ date: '2026-12-18', start: '10:00', end: '10:30', sessions: [bad], now: at(12, 0) })).not.toThrow();
     expect(sessionSpans(bad)).toEqual([[at(9, 0), at(9, 25)]]);
+  });
+});
+
+describe('아스트라 재검토 4 반영 (점검 묶음 2)', () => {
+  const at = (h, m) => new Date(2026, 11, 18, h, m).getTime();
+  test('P1-1 시간을 같게 확정하거나 늘리면 실제 끝까지 계속 막고, 줄이면 시작 + 고친 시간으로 돌아간다', () => {
+    const base = { id: 's', startedAt: at(9, 0), endedAt: at(9, 25), durationSec: 1500, spanEndAt: at(10, 20) };
+    const editWith = (newSec) => {
+      let sessions = [{ ...base }];
+      const edit = callback('updateSessionDuration', {
+        sessionsRef: { current: sessions }, durationEditClash, setSessions: fn => { sessions = fn(sessions); }, setSubjects: jest.fn(),
+      });
+      expect(edit('s', newSec)).toBe(true);
+      return sessions[0];
+    };
+    const check = (s, start, end) => validateManualEntry({ date: '2026-12-18', start, end, sessions: [s], now: at(12, 0) }).ok;
+    expect(editWith(1500).spanEndAt).toBe(at(10, 20));
+    expect(check(editWith(1500), '10:00', '10:20')).toBe(false);
+    expect(check(editWith(1560), '10:00', '10:20')).toBe(false);
+    expect(editWith(1200).spanEndAt).toBeUndefined();
+    expect(check(editWith(1200), '10:00', '10:20')).toBe(true);
+  });
+
+  test('P2-1 확인창에 보여 준 세트만 기록하고, 그 뒤 모인 새 세트는 남겨 다시 묻는다', () => {
+    const recorded = [];
+    const held = [1, 2, 3].map(n => ({ dedupeKey: `pomo|p|${T0}|${n}`, durationSec: 300 }));
+    const timersRef = { current: [{ id: 'p', type: 'pomodoro', status: 'running', heldSets: [{ dedupeKey: `pomo|p|${T0}|0`, durationSec: 300 }, ...held] }] };
+    const toast = jest.fn();
+    const resolve = callback('resolveHeldSets', {
+      askingHeldRef: { current: true }, timersRef, setTimers: fn => { timersRef.current = fn(timersRef.current); },
+      showToastCustom: toast, lounge: { endWork: jest.fn() }, cancelTimerNotif: jest.fn(), freshHeldSets,
+      sessionsRef: { current: [{ dedupeKey: `pomo|p|${T0}|0` }] }, recordPomoSet: (t, w) => recorded.push(w.dedupeKey),
+    });
+    resolve('p', true, held.slice(0, 2).map(w => w.dedupeKey)); // 창에는 1·2세트를 보여 줬고 3세트는 그 뒤에 모였다
+    expect(recorded).toEqual(held.slice(0, 2).map(w => w.dedupeKey));
+    expect(toast).toHaveBeenCalledWith('2세트를 기록했어요', 'toru');
+    expect(timersRef.current[0].heldSets).toEqual([held[2]]); // 이미 기록한 0세트는 남기지 않는다
   });
 });
