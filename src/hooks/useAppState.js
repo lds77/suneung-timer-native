@@ -29,7 +29,7 @@ import { pinScreen, unpinScreen, isScreenPinned, scheduleLockAlarm, cancelLockAl
 import { isRealAwayAfterScreenOn, awayMinMs, IOS_AWAY_NOTIF_DELAY_SEC, ANDROID_AWAY_NOTIF_DELAY_SEC, AWAY_NOW_ID, AWAY_NOTIF_IDS, wasIdleBeforeBackground, awayMsAfterCall, awayMsAfterBreak, iosAwayBeforeLockMs } from '../utils/focusAway';
 import { setShield, shieldSupported, setLockWatch, consumeScreenLock, lockDetectSupported, callDetectSupported, isInCallIOS, msSinceCallIOS, consumeCallHeldIOS } from '../utils/focusShield';
 import { createSaveQueue } from '../utils/saveQueue';
-import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, settleElapsed, pauseCarrySec, preciseElapsedSec, reachedPhaseTarget, phaseEndAtMs, spanEndFields, studyEndAt, freshHeldSets, breakEndsAtMs, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, runAlreadyEnded, snapshotShape } from '../utils/timerCore';
+import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, settleElapsed, pauseCarrySec, preciseElapsedSec, reachedPhaseTarget, phaseEndAtMs, spanEndFields, studyEndAt, freshHeldSets, staleHeldStop, breakEndsAtMs, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, runAlreadyEnded, snapshotShape } from '../utils/timerCore';
 import { syncPresence as syncStudyRoomPresence, forcePresenceResync, heartbeatPresence, subscribeRoomStatus as subscribeStudyRoomStatus, subscribeFocusSession as subscribeStudyFocusSession, subscribeMyCheers as subscribeStudyMyCheers, reconcileMembership as reconcileStudyRoomMembership, getMyUid as getMyStudyRoomUid, getCachedRoomId as getCachedStudyRoomId, saveMyEnded as saveStudyEnded, loadMyEnded as loadStudyEnded } from '../utils/studyRoom';
 import { buildPresence as buildStudyPresence, todayStudySec as studyRoomTodaySec, trackPresence as trackStudyPresence, EMPTY_PRESENCE_TRACK as EMPTY_STUDY_PRESENCE_TRACK, focusSessionView as studyFocusSessionView, cheerView as studyCheerView, isLoungeCode as isStudyLoungeCode } from '../utils/studyRoomCore';
 import { getRandomMessage } from '../constants/characters';
@@ -2242,18 +2242,35 @@ export function AppProvider({ children }) {
     else if (el < RESULT_MODAL_MIN_SEC) showToastCustom(`${formatRecordedDuration(el)} 기록했어요`, 'toru');
   };
 
-  const stopTimer = useCallback((id) => {
+  const stopTimer = useCallback((id, opts = {}) => {
     const timer = timersRef.current.find(t => t.id === id);
-    const now = Date.now();
+    const now = opts.at || Date.now();
+    // 앞 세트를 다 기록한 채 되살아난 뽀모도로는 멈춘 세트를 기록하기 전에 묻는다 (재검토 6 P1-1).
+    // 답할 때까지 타이머는 그대로 두고, 답하면 물은 시각까지만 센다
+    // 모아 둔 세트가 없는 타이머(거의 전부)는 기록을 훑지 않는다
+    const askSec = opts.asked || !timer?.heldSets?.length ? 0 : staleHeldStop(timer, sessionsRef.current, now);
+    if (askSec > 0) {
+      Alert.alert(
+        '이 세트도 기록할까요?',
+        `앞 세트는 이미 기록했어요. 지금 멈추는 세트 ${formatRecordedDuration(askSec)}를 공부한 것으로 기록할까요?\n\n그사이 직접 넣은 공부 시간이 있다면 같은 시간이 두 번 들어갈 수 있어요.`,
+        [
+          { text: '기록 안 함', style: 'destructive', onPress: () => stopTimer(id, { asked: true, at: now, skip: true }) },
+          { text: '기록하기', onPress: () => stopTimer(id, { asked: true, at: now }) },
+        ],
+        { cancelable: false },
+      );
+      return;
+    }
     lounge.endWork(timer);
     cancelTimerNotif(id);
-    stopFeedbackToast(timer, now);
+    if (opts.skip) showToastCustom('이 세트는 기록하지 않고 멈췄어요', 'paengi');
+    else stopFeedbackToast(timer, now);
     setTimers(prev => prev.map(t0 => {
       if (t0.id !== id) return t0;
       const t = settleElapsed(t0, now); // 안내와 같은 시각까지 경과를 확정 (점검 1-6)
       // 휴식 페이즈 중 중지 → 휴식 시간을 공부 세션으로 기록하지 않음 (work 페이즈는 flip 시 이미 기록됨)
       const inBreakPhase = inStudyBreak(t);
-      if (t.type !== 'lap' && !inBreakPhase && (t.elapsedSec >= 300 || ((t.planId || t.todoId) && t.elapsedSec >= 30)) && t.status !== 'completed') {
+      if (!opts.skip && t.type !== 'lap' && !inBreakPhase && (t.elapsedSec >= 300 || ((t.planId || t.todoId) && t.elapsedSec >= 30)) && t.status !== 'completed') {
         const mode = focusModeRef.current || 'screen_off';
         const ufState = ultraRef.current;
         // 연속모드는 항목 기준 카운트다운으로 기록 (seqFlip/cancelSequence와 동일 규칙 — 밀도 공식·통계 라벨 일관)
@@ -3185,8 +3202,6 @@ export function AppProvider({ children }) {
     const oldSec = target.durationSec || 0;
     const delta = newSec - oldSec;
     // ★결과 창과 백업이 같은 값을 읽도록 공부 시간과 함께한 시간을 한 번에 고친다. 끝 시각도 맞춘다
-    // 고친 기록의 실제 구간(spanEndAt·tailSec)은 버린다 — 시작 + 고친 시간이 그 기록의 구간이다.
-    // 남기면 줄인 뒤에도 옛 구간이 직접 입력을 막았다 (점검 묶음 2 재검토 P2-1)
     const edit = s => {
       if (s.id !== sessionId) return s;
       // 실제 끝(spanEndAt)은 고친 만큼 옮긴다 — 1분 줄이면 1분 앞당기고 늘리면 그만큼 뒤로. 버리면 멈춘 뒤 다시

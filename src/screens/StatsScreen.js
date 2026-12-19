@@ -28,6 +28,7 @@ import {
 } from './stats/helpers';
 import { DayDetailContent, SubjectRatioCard, ManualBadge } from './stats/components/DayDetail';
 import { isManualSession, manualSecOf } from '../utils/manualSession';
+import { sessionSpanEnd } from '../utils/timerCore';
 import GoalRing from './stats/components/GoalRing';
 import SubjectDonut from './stats/components/SubjectDonut';
 import {
@@ -650,7 +651,7 @@ export default function StatsScreen() {
       {todaySessions.filter(s => (s.durationSec || 0) >= 300 || isManualSession(s)).slice().sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0)).map(sess => {
         const subj = app.subjects.find(s => s.id === sess.subjectId);
         const startH = sess.startedAt ? formatHM(sess.startedAt) : '';
-        const endH = sess.startedAt ? formatHM(sess.startedAt + (sess.durationSec || 0) * 1000) : '';
+        const endH = sess.startedAt ? formatHM(sessionSpanEnd(sess)) : '';
         const tier = getTier(sess.focusDensity || 0);
         return (
           <TouchableOpacity key={sess.id}
@@ -2576,7 +2577,7 @@ export default function StatsScreen() {
                         const subj = app.subjects.find(s => s.id === sess.subjectId);
                         const tier = getTier(sess.focusDensity || 0);
                         const startH = sess.startedAt ? formatHM(sess.startedAt) : '';
-                        const endH = sess.startedAt ? formatHM(sess.startedAt + (sess.durationSec || 0) * 1000) : '';
+                        const endH = sess.startedAt ? formatHM(sessionSpanEnd(sess)) : '';
                         return (
                           <View key={sess.id} style={[S.sessCard, { borderLeftColor: subj ? subj.color : '#B2BEC3' }]}>
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 3 }}>
@@ -2821,7 +2822,7 @@ export default function StatsScreen() {
               const subjColor = subj ? subj.color : '#B2BEC3';
               const tier = getTier(sess.focusDensity || 0);
               const startH = sess.startedAt ? formatHM(sess.startedAt) : null;
-              const endH = sess.startedAt ? formatHM(sess.startedAt + (sess.durationSec || 0) * 1000) : null;
+              const endH = sess.startedAt ? formatHM(sessionSpanEnd(sess)) : null;
               const bd = getDensityBreakdown({
                 pausedCount: sess.pausedCount || 0,
                 totalSec: sess.durationSec || 0,

@@ -98,6 +98,17 @@ export const studyEndAt = (t, nowMs = Date.now()) =>
 // 묻는 수·기록한 수는 이것으로 센다 (재검토 2 P2-3 · 재검토 3 P1-1: 모으는 것 자체는 막지 않는다 — 막으면 뒤 세트가 확인 없이 기록됐다)
 export const freshHeldSets = (t, sessions = []) =>
   (t?.heldSets || []).filter(w => !(sessions || []).some(s => s && s.dedupeKey === w.dedupeKey));
+// 모아 둔 세트가 전부 이미 기록된 뽀모도로 — 정상 경로에서는 기록한 세트를 남기지 않으므로(resolveHeldSets)
+// 뒤처진 스냅샷에서 되살아난 실행이다. 그사이 직접 넣은 공부 시간과 겹칠 수 있어, 지금 세트를 기록하기 전에 묻는다.
+// 물을 초(기록될 공부 시간)를 돌려준다 — 0이면 묻지 않는다 (점검 묶음 2 재검토 6 P1-1)
+export const staleHeldStop = (t, sessions = [], nowMs = Date.now()) => {
+  if (!t || t.type !== 'pomodoro' || !t.heldSets?.length || t.status === 'completed') return 0;
+  if (freshHeldSets(t, sessions).length > 0) return 0;
+  const s = settleElapsed(t, nowMs);
+  if (inStudyBreak(s)) return 0;
+  const minRec = (s.planId || s.todoId) ? 30 : 300; // stopTimer와 같은 기록 문턱 (불변식 7)
+  return s.elapsedSec >= minRec ? s.elapsedSec : 0;
+};
 
 // 현재 페이즈의 정확한 종료 시각(ms) — Date.now()가 아니라 resumedAt 기반.
 // 틱은 페이즈 목표를 지나친 뒤(오버슈트) 실행되므로, Date.now()를 쓰면 매 전환마다

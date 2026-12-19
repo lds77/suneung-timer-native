@@ -12,6 +12,7 @@ import { pureStudySec } from '../../../utils/density';
 import { stripLeadingEmoji, formatHM } from '../helpers';
 import SubjectDonut from './SubjectDonut';
 import { isManualSession, MANUAL_LABEL } from '../../../utils/manualSession';
+import { sessionSpanEnd } from '../../../utils/timerCore';
 
 // 「직접 입력」 표시 — 타이머 없이 넣은 기록은 어디서 보이든 이 표시가 붙는다 (2026-12-15 사용자 요청).
 // 밀도 점수 배지 자리에 대신 들어간다(점수가 없으므로).
@@ -61,7 +62,7 @@ function SessionCard({ sess, subjects, T, S, onDeleteManual }) {
   const subj = subjects.find(s => s.id === sess.subjectId);
   const tier = getTier(sess.focusDensity || 0);
   const startH = sess.startedAt ? formatHM(sess.startedAt) : '';
-  const endH = sess.startedAt ? formatHM(sess.startedAt + (sess.durationSec || 0) * 1000) : '';
+  const endH = sess.startedAt ? formatHM(sessionSpanEnd(sess)) : '';
   return (
     <View style={[S.sessCard, { borderLeftColor: subj ? subj.color : '#B2BEC3' }]}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 3 }}>
