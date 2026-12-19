@@ -90,6 +90,14 @@ export const reachedPhaseTarget = (t, nowMs = Date.now()) => {
 //   켜지며 기준점이 바뀌어도 공부한 시간은 반드시 그 안에 있다 — 두 번 세는 것보다 넉넉히 막는 편이 낫다
 //   (liveStudySpans와 같은 판단. 재검토 2 P1-1·P1-2: 마지막 구간만 따로 막던 방식은 그 사이 공부를 놓쳤다)
 export const spanEndFields = (endMs) => (Number.isFinite(endMs) ? { spanEndAt: endMs } : {});
+// 공부가 실제로 끝난 때 — 멈춘 타이머는 멈춘 때(pausedAt), 그 밖은 지금. 멈춰 둔 채 몇 시간 뒤 끝내도
+// 그 사이 따로 공부한 시간을 직접 입력할 수 있게 (재검토 3 P2-1). 멈춘 때를 모르면(옛 스냅샷·울트라 이탈 정지) 지금
+export const studyEndAt = (t, nowMs = Date.now()) =>
+  (t && t.status === 'paused' && Number.isFinite(t.pausedAt) && t.pausedAt <= nowMs ? t.pausedAt : nowMs);
+// 모아 둔 세트 중 아직 기록되지 않은 것 — 뒤처진 스냅샷을 전진하면 이미 저장한 세트가 섞여 들어온다.
+// 묻는 수·기록한 수는 이것으로 센다 (재검토 2 P2-3 · 재검토 3 P1-1: 모으는 것 자체는 막지 않는다 — 막으면 뒤 세트가 확인 없이 기록됐다)
+export const freshHeldSets = (t, sessions = []) =>
+  (t?.heldSets || []).filter(w => !(sessions || []).some(s => s && s.dedupeKey === w.dedupeKey));
 
 // 현재 페이즈의 정확한 종료 시각(ms) — Date.now()가 아니라 resumedAt 기반.
 // 틱은 페이즈 목표를 지나친 뒤(오버슈트) 실행되므로, Date.now()를 쓰면 매 전환마다
@@ -481,8 +489,10 @@ export const runEndKey = (t) => `complete|${t.id}|${t.startedAt}`;
 //   다시 시작한 실행을 옛 종료로 착각하지 않게 (재검토 2 4-2)
 export const runAlreadyEnded = (t, sessions) => {
   if (!t || t.id == null || !Array.isArray(sessions)) return false;
-  // 리셋해 0초로 멈춘 타이머는 다시 시작하면 새 시각을 찍는다 — 옛 실행의 기록이 남아 있어도 끝난 실행이 아니다
-  if (restartsFresh(t)) return false;
+  // 리셋해 0초로 멈춘 타이머는 다시 시작하면 새 시각을 찍는다 — 옛 실행의 기록이 남아 있어도 끝난 실행이 아니다.
+  // ★단 뽀모도로 2세트부터는 다시 시작해도 세트 시작(setStartedAt)만 바뀌고 실행 열쇠(startedAt)는 그대로라
+  //   검사를 건너뛰면 되살린 타이머의 새 공부가 이미 끝낸 기록의 열쇠에 흡수됐다 (재검토 3 P1-2)
+  if (restartsFresh(t) && !(t.type === 'pomodoro' && t.pomoSet > 0)) return false;
   // ★지금 공부 페이즈(뽀모도로 세트·연속모드 항목)가 이미 기록됐으면 스냅샷이 뒤처진 것이다 — 이어서 종료하면
   //   같은 세트를 complete 열쇠로 한 번 더 남긴다 (아스트라 P1-3)
   //   ★멈춘 스냅샷만 — 달리던 스냅샷은 전진(fastForwardPhases)하며 이미 기록한 페이즈는 열쇠로 건너뛰고 그 뒤 페이즈를

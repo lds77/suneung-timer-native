@@ -11,7 +11,7 @@ const callback = (name, bindings) => {
   const fn = declaration.init.type === 'CallExpression' ? declaration.init.arguments[0] : declaration.init;
   return new Function(...Object.keys(bindings), `return (${source.slice(fn.start, fn.end)});`)(...Object.values(bindings));
 };
-const { seqFlipCore, pomoFlipCore, restoreTimerCore, calcTimerResult, buildSessionRecord, inStudyBreak, recordStartedAt, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, snapshotShape, runAlreadyEnded, settleElapsed, spanEndFields, preciseElapsedSec, phaseEndAtMs } = require('../timerCore');
+const { seqFlipCore, pomoFlipCore, restoreTimerCore, calcTimerResult, buildSessionRecord, inStudyBreak, recordStartedAt, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, snapshotShape, runAlreadyEnded, settleElapsed, spanEndFields, studyEndAt, freshHeldSets, preciseElapsedSec, phaseEndAtMs } = require('../timerCore');
 const { sequenceResultData, nextPendingResult, resultSessionId, updatePendingResult } = require('../pendingResults');
 const { durationEditClash } = require('../manualSession');
 
@@ -55,7 +55,7 @@ const completionBindings = timer => {
         records.push(record);
         return record.id;
       },
-      setCompletedResultData: enqueue, calcResult: calcTimerResult, inStudyBreak, recordStartedAt, settleElapsed, spanEndFields,
+      setCompletedResultData: enqueue, calcResult: calcTimerResult, inStudyBreak, recordStartedAt, settleElapsed, spanEndFields, studyEndAt, freshHeldSets,
       focusModeRef: { current: 'screen_off' }, ultraRef: { current: {} },
       RESULT_MODAL_MIN_SEC: 300, cancelTimerNotif: jest.fn(), stopFeedbackToast: jest.fn(),
       planResultExtras: () => ({}), sessionsRef: { current: [] },
@@ -570,7 +570,7 @@ describe('오래 안 본 뽀모도로 세트는 묻고 기록한다', () => {
     const h = reopen(13);
     const bindings = { loading: false, askingHeldRef: { current: false }, isUnreadable: () => false,
       timers: h.timersRef.current, heldSetsReady, formatDuration, Alert: { alert: jest.fn() },
-      resolveHeldSets: jest.fn(), ...over };
+      resolveHeldSets: jest.fn(), freshHeldSets, sessionsRef: { current: [] }, setTimers: jest.fn(), ...over };
     effectWith('heldSetsReady', bindings)();
     return bindings;
   };
@@ -585,6 +585,16 @@ describe('오래 안 본 뽀모도로 세트는 묻고 기록한다', () => {
     expect(b.resolveHeldSets.mock.calls).toEqual([['p', false], ['p', true]]);
     effectWith('heldSetsReady', b)();
     expect(b.Alert.alert).toHaveBeenCalledTimes(1); // 답하기 전에는 다시 묻지 않는다
+  });
+
+  test('이미 기록한 세트는 묻는 수에서 빼고, 모두 기록돼 있으면 묻지 않고 비운다 (재검토 2 P2-3)', () => {
+    const keys = reopen(13).timersRef.current[0].heldSets.map(w => ({ dedupeKey: w.dedupeKey }));
+    const one = ask({ sessionsRef: { current: keys.slice(0, 1) } });
+    expect(one.Alert.alert.mock.calls[0][1]).toContain('23세트');
+    const all = ask({ sessionsRef: { current: keys } });
+    expect(all.Alert.alert).not.toHaveBeenCalled();
+    expect(all.setTimers).toHaveBeenCalledTimes(1);
+    expect(all.setTimers.mock.calls[0][0]([{ id: 'p', heldSets: [1] }])[0].heldSets).toBeUndefined();
   });
 
   test.each([['불러오는 중', { loading: true }], ['기록을 못 읽은 실행', { isUnreadable: () => true }]])(

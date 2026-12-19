@@ -10,7 +10,7 @@
 // 레코드 표식은 manual:true 하나뿐이다 — focusDensity/tier는 null(점수 없음)로 둔다.
 
 import { toDateStr, generateId } from './format';
-import { isStudying, recordStartedAt, restartsFresh, sessionSpans } from './timerCore';
+import { isStudying, recordStartedAt, restartsFresh, sessionSpans, studyEndAt } from './timerCore';
 
 export const MANUAL_MIN_SEC = 60;          // 1분
 export const MANUAL_MAX_SEC = 5 * 3600;    // 한 번에 5시간까지 (결과 창 '시간 수정' 상한과 같은 값)
@@ -89,7 +89,9 @@ export const liveStudySpans = (timers, nowMs = Date.now()) => {
     //  재검토 2 P1: 뽀모도로 2세트 시작에 멈춘 것은 재개가 기록 시각을 안 바꿔 두 번 셌다 — 재개와 같은 판단을 쓴다)
     if (restartsFresh(t)) continue;
     const st = recordStartedAt(t);
-    if (Number.isFinite(st) && st < nowMs) spans.push({ startedAt: st, endedAt: nowMs });
+    // 멈춘 타이머는 멈춘 때까지 — 멈춰 둔 동안 따로 공부한 시간은 넣을 수 있다 (재검토 3 P2-1)
+    const end = studyEndAt(t, nowMs);
+    if (Number.isFinite(st) && st < end) spans.push({ startedAt: st, endedAt: end });
   }
   return spans;
 };
