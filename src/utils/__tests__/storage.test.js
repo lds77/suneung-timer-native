@@ -188,3 +188,41 @@ test('출시판에서 이미 줄인 세션은 다시 열 때와 백업할 때 �
   expect(await loadSessions()).toEqual(expected);
   expect((await exportBackupData()).SESSIONS).toEqual(expected);
 });
+
+// 점검 1-8 — 손상·중복이 든 백업이 정상 기록을 덮어쓰고, 같은 기록이 두 번 합산됐다
+describe('백업 복원은 먼저 고르고, 중간에 실패하면 되돌린다', () => {
+  const storage = () => require('@react-native-async-storage/async-storage').default;
+  const ok = { id: 'a', date: '2026-12-01', durationSec: 600, dedupeKey: 'complete|t|1', startedAt: 1 };
+
+  test('빈 항목·숫자가 아닌 시간·없는 날짜·같은 id는 빼고, 몇 건 뺐는지 돌려준다', async () => {
+    const report = await importBackupData({ _meta: { app: 'yeolgong' }, SESSIONS: [
+      ok, null, { ...ok, id: 'b', durationSec: 'x' }, { ...ok, id: 'c', date: '2026-02-30' },
+      { ...ok }, { ...ok, id: 'd' }, { id: 'old', durationSec: 300 },
+    ] });
+    expect(report).toEqual({ dropped: 3, duplicates: 2 });
+    expect((await loadSessions()).map(s => s.id)).toEqual(['a', 'old']);
+  });
+
+  test('정상 옛 백업과 직접 입력 기록은 그대로 복원된다', async () => {
+    const manual = { id: 'm', date: '2026-12-02', durationSec: 1800, manual: true };
+    const report = await importBackupData({ _meta: { app: 'yeolgong' }, SESSIONS: [ok, manual, { id: 'z', durationSec: 0 }] });
+    expect(report).toEqual({ dropped: 0, duplicates: 0 });
+    expect(await loadSessions()).toHaveLength(3);
+  });
+
+  test('기록을 쓴 뒤 설정 쓰기가 실패하면 기록과 앞서 쓴 키를 복원 전 값으로 돌린다', async () => {
+    await saveSessions([{ id: 'mine', date: '2026-12-03', durationSec: 900 }]);
+    mockStore['@yeolgong/settings'] = JSON.stringify({ theme: 'mine' });
+    const real = storage().setItem.getMockImplementation();
+    storage().setItem.mockImplementation((k, v) => k === '@yeolgong/subjects'
+      ? Promise.reject(new Error('full')) : real(k, v));
+    try {
+      await expect(importBackupData({ _meta: { app: 'yeolgong' }, SETTINGS: { theme: 'backup' },
+        SUBJECTS: [{ id: 's' }], SESSIONS: [ok] })).rejects.toThrow('restore_failed');
+    } finally {
+      storage().setItem.mockImplementation(real);
+    }
+    expect(JSON.parse(mockStore['@yeolgong/settings'])).toEqual({ theme: 'mine' });
+    expect((await loadSessions()).map(s => s.id)).toEqual(['mine']);
+  });
+});

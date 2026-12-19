@@ -3,6 +3,7 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
+import { cleanBackupSessions } from './backupCheck';
 
 const KEYS = {
   SETTINGS: '@yeolgong/settings',
@@ -367,19 +368,43 @@ export const exportBackupData = async () => {
   return data;
 };
 
+// 돌려주는 값: { dropped, duplicates } — 빼고 복원한 기록 수 (화면이 알린다)
 export const importBackupData = async (data) => {
   if (!data || data._meta?.app !== 'yeolgong') throw new Error('invalid_backup');
   await sessionWrite;
-  for (const k of BACKUP_KEYS) {
-    if (data[k] !== undefined && matchesShape(data[k], BACKUP_KEY_SHAPES[k])) {
-      // 복원은 덮어쓰겠다는 선택이라 못 읽던 키에도 쓴다. 보호는 여기서 풀지 않는다 — 복원이 중간에
-      // 실패하면 화면의 빈 목록이 남은 기록을 덮는다. 성공하면 reloadAllData가 다시 읽으며 푼다
-      if (k === 'SESSIONS') {
-        if (!(await saveSessions(data[k], { force: true }))) throw new Error('restore_sessions_failed');
-      } else {
-        await AsyncStorage.setItem(KEYS[k], JSON.stringify(data[k]));
-      }
-    }
+  const keys = BACKUP_KEYS.filter(k => data[k] !== undefined && matchesShape(data[k], BACKUP_KEY_SHAPES[k]));
+  // ★쓰기 전에 먼저 고른다 (점검 1-8) — 빈 항목(null)은 기록 목록을 도는 곳에서 앱을 죽이고,
+  //   같은 기록이 두 번 들어 있으면 합계가 부푼다. 옛 기록을 새 기준으로 지우지는 않는다(backupCheck)
+  const checked = keys.includes('SESSIONS') ? cleanBackupSessions(data.SESSIONS) : null;
+  // 되돌릴 값 — 기록 다음 키를 쓰다 실패하면, 이미 쓴 키를 복원 전 값으로 돌린다.
+  // 못 읽은 키는 되돌리지 못한다(undefined) — 원래도 그 키는 화면이 쓰지 못하던 값이다
+  const before = {};
+  for (const k of keys) {
+    if (k === 'SESSIONS') continue;
+    try { before[k] = await AsyncStorage.getItem(KEYS[k]); } catch { before[k] = undefined; }
   }
-  return true;
+  let beforeSessions;
+  if (checked) { try { beforeSessions = await readSessions(); } catch { beforeSessions = undefined; } }
+  // 복원은 덮어쓰겠다는 선택이라 못 읽던 키에도 쓴다. 보호는 여기서 풀지 않는다 — 복원이 중간에
+  // 실패하면 화면의 빈 목록이 남은 기록을 덮는다. 성공하면 reloadAllData가 다시 읽으며 푼다.
+  // ★기록부터 쓴다 — 가장 크고 실패하기 쉬운 쓰기라, 여기서 실패하면 아무것도 바뀌지 않은 채 멈춘다
+  if (checked && !(await saveSessions(checked.sessions, { force: true }))) throw new Error('restore_sessions_failed');
+  const written = [];
+  try {
+    for (const k of keys) {
+      if (k === 'SESSIONS') continue;
+      await AsyncStorage.setItem(KEYS[k], JSON.stringify(data[k]));
+      written.push(k);
+    }
+  } catch {
+    for (const k of written) {
+      try {
+        if (before[k] === null) await AsyncStorage.removeItem(KEYS[k]);
+        else if (before[k] !== undefined) await AsyncStorage.setItem(KEYS[k], before[k]);
+      } catch {}
+    }
+    if (checked && beforeSessions !== undefined) await saveSessions(beforeSessions ?? [], { force: true });
+    throw new Error('restore_failed');
+  }
+  return { dropped: checked?.dropped || 0, duplicates: checked?.duplicates || 0 };
 };

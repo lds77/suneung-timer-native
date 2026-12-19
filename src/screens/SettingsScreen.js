@@ -1079,16 +1079,22 @@ export default function SettingsScreen() {
                       return;
                     }
                     try {
-                      await importBackupData(data);
+                      const report = await importBackupData(data);
                       // 사진은 기록보다 뒤에 — 노트가 참조하는 파일만 되돌린다
                       if (root) {
                         await restoreFiles(root, filesToRestore(archiveFiles, data.REVIEW_NOTES || []));
                       }
                       await app.reloadAllData();
                       await refreshPhotoUsage();
-                      Alert.alert('복원 완료', photoN > 0
+                      // 빼고 복원한 기록이 있으면 숫자로 알린다 (점검 1-8) — 말없이 줄어들면 기록이 사라진 줄 안다
+                      const skipped = [
+                        report?.dropped ? `읽을 수 없는 기록 ${report.dropped}건` : null,
+                        report?.duplicates ? `겹친 기록 ${report.duplicates}건` : null,
+                      ].filter(Boolean).join(', ');
+                      Alert.alert('복원 완료', (photoN > 0
                         ? `데이터와 사진 ${photoN}장을 복원했어요.`
-                        : '데이터가 성공적으로 복원되었습니다.');
+                        : '데이터가 성공적으로 복원되었습니다.')
+                        + (skipped ? `\n\n${skipped}은 빼고 복원했어요.` : ''));
                     } catch {
                       Alert.alert('복원 실패', '데이터를 복원하는 중 오류가 발생했습니다.');
                     } finally {
