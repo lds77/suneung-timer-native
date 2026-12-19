@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const parser = require('@babel/parser');
 const {
-  pomoFlipCore, calcTimerResult, inStudyBreak, isStudying, recordStartedAt, restoreTimerCore, settleElapsed,
+  pomoFlipCore, calcTimerResult, inStudyBreak, isStudying, recordStartedAt, restoreTimerCore, settleElapsed, recordSpanFields,
 } = require('../timerCore');
 
 const parse = (file) => {
@@ -74,7 +74,7 @@ describe('뽀모도로 2세트의 시작 시각', () => {
     let updater;
     const stopTimer = pick('hooks/useAppState.js', 'stopTimer', {
       timersRef: { current: [running] }, lounge: { endWork: jest.fn() }, cancelTimerNotif: jest.fn(),
-      stopFeedbackToast: jest.fn(), setTimers: fn => { updater = fn; }, inStudyBreak, recordStartedAt, settleElapsed,
+      stopFeedbackToast: jest.fn(), setTimers: fn => { updater = fn; }, inStudyBreak, recordStartedAt, settleElapsed, recordSpanFields,
       recordSessionInternal: record, focusModeRef: { current: 'screen_off' }, ultraRef: { current: {} },
       calcResult: calcTimerResult, RESULT_MODAL_MIN_SEC: 300, setCompletedResultData: jest.fn(),
       planResultExtras: () => ({}),

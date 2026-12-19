@@ -246,15 +246,19 @@ describe('buildPhaseNotifSpecs', () => {
     expect(buildPhaseNotifSpecs({ type: 'free', resumedAt: NOW }, NOW)).toEqual([]);
   });
 
-  test('stale 상태(경과가 페이즈 목표 초과)는 스펙 0개 — 복원/복귀 시 반드시 페이즈 전진 후 예약해야 하는 이유', () => {
-    // 첫 경계가 과거면 루프가 즉시 종료돼 미래 페이즈까지 전부 무음이 된다.
-    // useAppState의 fastForwardPhases가 전진을 보장하는 전제를 문서화하는 테스트
+  test('stale 상태(경과가 페이즈 목표 초과)도 지난 페이즈는 건너뛰고 앞으로 올 알림을 건다', () => {
+    // 예전에는 첫 경계가 과거면 루프가 즉시 끝나 미래 페이즈까지 전부 무음이 됐다 — 틱이 전환하기 전에
+    // 백그라운드로 들어가면 실제로 일어났다 (점검 묶음 2 재검토 P2-2)
     const stale = {
       type: 'pomodoro', label: '수학', pomoPhase: 'work', pomoSet: 0,
       pomoWorkMin: 25, pomoBreakMin: 5,
       resumedAt: NOW - 30 * 60_000, elapsedSecAtResume: 0, // work 25분이 5분 전에 끝난 상태
     };
-    expect(buildPhaseNotifSpecs(stale, NOW)).toEqual([]);
+    const specs = buildPhaseNotifSpecs(stale, NOW);
+    expect(specs).toHaveLength(16);
+    expect(specs.every(s => s.absMs > NOW)).toBe(true);
+    // 지난 「집중 완료」(5분 전)와 지금 막 끝난 휴식은 빠지고, 첫 알림은 다음 세트의 집중 완료(25분 뒤)
+    expect(specs[0]).toMatchObject({ absMs: NOW + 25 * 60_000, title: '수학 집중 완료!' });
   });
 
   test('stale 상태를 pomoFlipCore로 전진시키면 미래 스펙이 정상 생성된다', () => {

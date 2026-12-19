@@ -29,7 +29,7 @@ import { pinScreen, unpinScreen, isScreenPinned, scheduleLockAlarm, cancelLockAl
 import { isRealAwayAfterScreenOn, awayMinMs, IOS_AWAY_NOTIF_DELAY_SEC, ANDROID_AWAY_NOTIF_DELAY_SEC, AWAY_NOW_ID, AWAY_NOTIF_IDS, wasIdleBeforeBackground, awayMsAfterCall, awayMsAfterBreak, iosAwayBeforeLockMs } from '../utils/focusAway';
 import { setShield, shieldSupported, setLockWatch, consumeScreenLock, lockDetectSupported, callDetectSupported, isInCallIOS, msSinceCallIOS, consumeCallHeldIOS } from '../utils/focusShield';
 import { createSaveQueue } from '../utils/saveQueue';
-import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, settleElapsed, pauseCarrySec, preciseElapsedSec, reachedPhaseTarget, phaseEndAtMs, breakEndsAtMs, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, runAlreadyEnded, snapshotShape } from '../utils/timerCore';
+import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, settleElapsed, pauseCarrySec, preciseElapsedSec, reachedPhaseTarget, phaseEndAtMs, recordSpanFields, breakEndsAtMs, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, runAlreadyEnded, snapshotShape } from '../utils/timerCore';
 import { syncPresence as syncStudyRoomPresence, forcePresenceResync, heartbeatPresence, subscribeRoomStatus as subscribeStudyRoomStatus, subscribeFocusSession as subscribeStudyFocusSession, subscribeMyCheers as subscribeStudyMyCheers, reconcileMembership as reconcileStudyRoomMembership, getMyUid as getMyStudyRoomUid, getCachedRoomId as getCachedStudyRoomId, saveMyEnded as saveStudyEnded, loadMyEnded as loadStudyEnded } from '../utils/studyRoom';
 import { buildPresence as buildStudyPresence, todayStudySec as studyRoomTodaySec, trackPresence as trackStudyPresence, EMPTY_PRESENCE_TRACK as EMPTY_STUDY_PRESENCE_TRACK, focusSessionView as studyFocusSessionView, cheerView as studyCheerView, isLoungeCode as isStudyLoungeCode } from '../utils/studyRoomCore';
 import { getRandomMessage } from '../constants/characters';
@@ -388,7 +388,7 @@ export function AppProvider({ children }) {
       if (!inStudyBreak(t) && t.elapsedSec >= 300) {
         const mode = focusModeRef.current || 'screen_off';
         const ufState = ultraRef.current;
-        const sessId = recordSessionInternal({ subjectId: t.subjectId, label: t.label, startedAt: t.startedAt, durationSec: t.elapsedSec, mode: 'countdown', pauseCount: t.pauseCount, focusMode: mode, exitCount: mode === 'screen_on' ? (ufState.exitCount || 0) : 0, timerType: 'countdown', completionRatio: Math.min(1, t.elapsedSec / Math.max(1, t.totalSec)), dedupeKey: `complete|${t.id}|${t.startedAt}`, spanEndAt: now });
+        const sessId = recordSessionInternal({ subjectId: t.subjectId, label: t.label, startedAt: t.startedAt, durationSec: t.elapsedSec, mode: 'countdown', pauseCount: t.pauseCount, focusMode: mode, exitCount: mode === 'screen_on' ? (ufState.exitCount || 0) : 0, timerType: 'countdown', completionRatio: Math.min(1, t.elapsedSec / Math.max(1, t.totalSec)), dedupeKey: `complete|${t.id}|${t.startedAt}`, ...recordSpanFields(t, now) });
         // 기록 기준 300초 = RESULT_MODAL_MIN_SEC이라 추가 게이트 불필요.
         // 완주 모달과 달리 대상은 방금 끝낸 항목 하나 — isSeq:false여야 문구가 맞고 시간 수정도 열린다
         setCompletedResultData({ timerId: t.id, result, isSeq: false, sessionId: sessId });
@@ -1424,8 +1424,8 @@ export function AppProvider({ children }) {
         completionRatio: recType === 'countdown' ? Math.min(1, t.elapsedSec / Math.max(1, t.totalSec)) : 1,
         pomoSets: t.pomoSet || 0, planId: t.planId || null, todoId: t.todoId || null,
         dedupeKey: `complete|${t.id}|${t.startedAt}`,
-        // 실제로 끝난 시각 — 자연 완료는 목표에 닿은 시각, 그 밖(그만하기·포기)은 지금 (직접 입력 겹침 검사용)
-        spanEndAt: naturalEnd && t.resumedAt ? phaseEndAtMs(t, t.type === 'countdown' ? t.totalSec : COUNTUP_MAX_SEC) : Date.now(),
+        // 실제 마지막 연속 구간 — 자연 완료는 목표에 닿은 시각, 그 밖(그만하기·포기)은 지금까지 (직접 입력 겹침 검사용)
+        ...recordSpanFields(t, naturalEnd && t.resumedAt ? phaseEndAtMs(t, t.type === 'countdown' ? t.totalSec : COUNTUP_MAX_SEC) : Date.now()),
       });
       // 완료 결과 모달 트리거 (랩/시퀀스 제외)
       if (t.type !== 'sequence') {
@@ -2248,7 +2248,7 @@ export function AppProvider({ children }) {
         const ufState = ultraRef.current;
         // 연속모드는 항목 기준 카운트다운으로 기록 (seqFlip/cancelSequence와 동일 규칙 — 밀도 공식·통계 라벨 일관)
         const recType = t.type === 'sequence' ? 'countdown' : t.type;
-        const sessId = recordSessionInternal({ subjectId: t.subjectId, label: t.label, startedAt: recordStartedAt(t), durationSec: t.elapsedSec, mode: recType, pauseCount: t.pauseCount, focusMode: mode, exitCount: mode === 'screen_on' ? (ufState.exitCount || 0) : 0, timerType: recType, completionRatio: recType === 'countdown' ? Math.min(1, t.elapsedSec / Math.max(1, t.totalSec)) : 1, pomoSets: t.pomoSet || 0, planId: t.planId || null, todoId: t.todoId || null, dedupeKey: `complete|${t.id}|${t.startedAt}` , spanEndAt: now });
+        const sessId = recordSessionInternal({ subjectId: t.subjectId, label: t.label, startedAt: recordStartedAt(t), durationSec: t.elapsedSec, mode: recType, pauseCount: t.pauseCount, focusMode: mode, exitCount: mode === 'screen_on' ? (ufState.exitCount || 0) : 0, timerType: recType, completionRatio: recType === 'countdown' ? Math.min(1, t.elapsedSec / Math.max(1, t.totalSec)) : 1, pomoSets: t.pomoSet || 0, planId: t.planId || null, todoId: t.todoId || null, dedupeKey: `complete|${t.id}|${t.startedAt}`, ...recordSpanFields(t, now) });
         const result = calcResult(t, t.elapsedSec, { seqPartial: true });
         // 완료 결과 모달 트리거 (랩 제외)
         // 할일 타이머(todoId)는 planId가 주입돼 있어도 계획 게이트를 건너뛰고 할일 결과 모달을 띄운다 (위 stop 경로와 동일 규칙)
@@ -2314,7 +2314,7 @@ export function AppProvider({ children }) {
           timerType: recType, completionRatio: recType === 'countdown' ? Math.min(1, t.elapsedSec / Math.max(1, t.totalSec)) : 1,
           pomoSets: t.pomoSet || 0, planId: t.planId || null, todoId: t.todoId || null,
           dedupeKey: `complete|${t.id}|${t.startedAt}`,
-          spanEndAt: now, // 실제로 끝난 시각 (직접 입력 겹침 검사용)
+          ...recordSpanFields(t, now), // 실제 마지막 연속 구간 (직접 입력 겹침 검사용)
         });
         if (t.elapsedSec >= RESULT_MODAL_MIN_SEC) {
           setCompletedResultData({ timerId: t.id, sessionId, isSeq: false,
@@ -2535,6 +2535,8 @@ export function AppProvider({ children }) {
                   focusMode: 'screen_off', exitCount: 0, timerType: plan.timerType,
                   completionRatio: 1, planId: t.planId || null, todoId: t.todoId || null,
                   dedupeKey: `complete|${t.id}|${t.startedAt}`,
+                  // 앱이 꺼진 동안 목표에 닿은 시각까지의 마지막 연속 구간 (직접 입력 겹침 검사용, 재검토 P1-2)
+                  ...recordSpanFields(t, phaseEndAtMs(t, plan.durationSec, now)),
                 });
                 if (plan.durationSec >= RESULT_MODAL_MIN_SEC) {
                   setCompletedResultData({
@@ -3160,9 +3162,15 @@ export function AppProvider({ children }) {
     const oldSec = target.durationSec || 0;
     const delta = newSec - oldSec;
     // ★결과 창과 백업이 같은 값을 읽도록 공부 시간과 함께한 시간을 한 번에 고친다. 끝 시각도 맞춘다
-    const edit = s => s.id !== sessionId ? s : { ...s, durationSec: newSec, edited: true,
-      ...(Number.isFinite(s.startedAt) ? { endedAt: s.startedAt + newSec * 1000 } : {}),
-      ...(s.loungeTogetherSec > newSec ? { loungeTogetherSec: newSec } : {}) };
+    // 고친 기록의 실제 구간(spanEndAt·tailSec)은 버린다 — 시작 + 고친 시간이 그 기록의 구간이다.
+    // 남기면 줄인 뒤에도 옛 구간이 직접 입력을 막았다 (점검 묶음 2 재검토 P2-1)
+    const edit = s => {
+      if (s.id !== sessionId) return s;
+      const { spanEndAt: _span, tailSec: _tail, ...rest } = s;
+      return { ...rest, durationSec: newSec, edited: true,
+        ...(Number.isFinite(s.startedAt) ? { endedAt: s.startedAt + newSec * 1000 } : {}),
+        ...(s.loungeTogetherSec > newSec ? { loungeTogetherSec: newSec } : {}) };
+    };
     sessionsRef.current = sessionsRef.current.map(edit); // 같은 이벤트에서 차액을 두 번 반영하지 않는다.
     setSessions(prev => prev.map(edit));
     if (target.subjectId) {

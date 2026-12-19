@@ -54,7 +54,8 @@ test('연속모드 재예약은 전환 때 담아 둔 모습이 아니라 지금
   jest.setSystemTime(start + (660 + 60) * 1000);
   const staleBreak = { ...base, seqPhase: 'break', seqIndex: 0, totalSec: 600, resumedAt: start + 600 * 1000 };
   const now = { ...base, seqPhase: 'work', seqIndex: 1, totalSec: 600, resumedAt: start + 660 * 1000, elapsedSec: 60 };
-  expect(buildPhaseNotifSpecs(staleBreak)).toHaveLength(0); // 담아 둔 모습으로는 하나도 안 만들어진다
+  // 담아 둔 모습으로도 지난 페이즈를 건너뛰어 지금 모습과 같은 알림을 만든다 (점검 묶음 2 재검토 P2-2)
+  expect(buildPhaseNotifSpecs(staleBreak)).toEqual(buildPhaseNotifSpecs(now));
   const scheduled = [];
   effect('seqRescheduleQueue.current.splice', {
     seqRescheduleQueue: { current: [staleBreak] }, timers: [now],

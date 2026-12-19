@@ -60,10 +60,12 @@ const settleTargetSec = (t) => (t.type === 'countdown' ? t.totalSec
   : t.type === 'pomodoro' ? pomoPhaseTargetSec(t)
   : t.type === 'sequence' ? (t.seqPhase === 'work' ? t.totalSec : t.seqBreakSec)
   : COUNTUP_MAX_SEC);
+// 목표가 있는 페이즈인가 — 연속모드 0초 휴식(집중 화면의 연속 실행)도 목표 0으로 본다 (재검토 P2-3)
+const hasTarget = (target) => Number.isFinite(target) && target >= 0;
 export const settleElapsed = (t, nowMs = Date.now()) => {
   if (!t || t.status !== 'running' || !t.resumedAt) return t;
   const target = settleTargetSec(t);
-  const e = Math.max(t.elapsedSec || 0, Math.min(wallElapsedSec(t, nowMs), Number.isFinite(target) && target > 0 ? target : Infinity));
+  const e = Math.max(t.elapsedSec || 0, Math.min(wallElapsedSec(t, nowMs), hasTarget(target) ? target : Infinity));
   return e === t.elapsedSec ? t : { ...t, elapsedSec: e };
 };
 // 일시정지에 남길 누적 — 확정한 경과에서 초 미만까지. 목표에 닿았거나 확정값과 어긋나면 확정값 그대로
@@ -73,14 +75,22 @@ export const pauseCarrySec = (t, nowMs = Date.now()) => {
   const e = settled?.elapsedSec ?? 0;
   const exact = preciseElapsedSec(t, nowMs);
   const target = settleTargetSec(t);
-  if ((Number.isFinite(target) && target > 0 && exact >= target) || Math.floor(exact) !== e) return e;
+  if ((hasTarget(target) && exact >= target) || Math.floor(exact) !== e) return e;
   return exact;
 };
 // 달리는 타이머가 지금 페이즈 목표에 닿았는가 — 그 순간의 일시정지는 멈추지 않고 틱이 완료·전환을 처리하게 둔다
 export const reachedPhaseTarget = (t, nowMs = Date.now()) => {
   if (!t || t.status !== 'running' || !t.resumedAt) return false;
   const target = settleTargetSec(t);
-  return Number.isFinite(target) && target > 0 && wallElapsedSec(t, nowMs) >= target;
+  return hasTarget(target) && wallElapsedSec(t, nowMs) >= target;
+};
+
+// 기록이 실제로 차지한 마지막 연속 구간 — 마지막 재개부터 끝까지. 멈춘 동안은 막지 않으면서 멈춘 뒤 다시
+// 공부한 구간에 직접 입력이 들어가는 것을 막는다 (아스트라 P1-2 · 재검토 P1-3: 하루 넘게 멈춘 세트도).
+// 달리는 타이머일 때만 안다 — 멈춘 채 끝낸 것은 마지막 구간이 언제 끝났는지 모른다
+export const recordSpanFields = (t, endMs) => {
+  if (!t || t.status !== 'running' || !t.resumedAt || !Number.isFinite(endMs) || endMs <= t.resumedAt) return {};
+  return { spanEndAt: endMs, tailSec: Math.floor((endMs - t.resumedAt) / 1000) };
 };
 
 // 현재 페이즈의 정확한 종료 시각(ms) — Date.now()가 아니라 resumedAt 기반.
@@ -123,7 +133,9 @@ export const pomoFlipCore = (t, nowMs = Date.now()) => {
       // ★세트가 실제로 시작한 시각 — 중도 종료·삭제와 같은 recordStartedAt. 종료 시각에서 길이를 빼면 일시정지한
       //   만큼 밀려, 23:50에 시작해 자정을 넘겨 멈췄다 끝낸 세트가 다음 날 00:10으로 기록됐다 (점검 1-4)
       startedAt: recordStartedAt(t),
-      // 실제로 끝난 시각 — 멈춘 시간이 있으면 시작 + 길이보다 늦다. 장시간 보류 판단과 직접 입력 겹침 검사가 쓴다
+      // 실제로 끝난 시각과 마지막 연속 구간 — 멈춘 시간이 있으면 시작 + 길이보다 늦다.
+      // 장시간 보류 판단(spanEndAt)과 직접 입력 겹침 검사(sessionSpans)가 쓴다
+      ...recordSpanFields(t, workPhaseEndAt),
       spanEndAt: workPhaseEndAt,
       durationSec: t.pomoWorkMin * 60, mode: 'pomodoro',
       pauseCount: t.pauseCount, timerType: 'pomodoro',
@@ -161,13 +173,29 @@ export const POMO_ASK_AFTER_MS = 3 * 60 * 60 * 1000;
 export const shouldHoldPomoSet = (t, workSession, nowMs = Date.now()) =>
   !!t.heldSets?.length || nowMs - sessionSpanEnd(workSession) > POMO_ASK_AFTER_MS;
 
-// 기록이 실제로 차지한 구간의 끝(ms) — 멈췄다 끝낸 세트·항목은 시작 + 공부한 초보다 늦게 끝났다.
-// 직접 입력이 그 사이(멈춘 뒤 다시 공부한 구간)에 들어가 같은 시간을 두 번 세지 않게 한다 (아스트라 P1-2).
-// 하루를 넘는 값은 믿지 않는다(손상·시계 이상)
+// 기록이 실제로 끝난 시각(ms) — 멈췄다 끝낸 세트는 시작 + 공부한 초보다 늦게 끝났다. 장시간 보류 판단용
 export const sessionSpanEnd = (s) => {
   const end = (Number(s?.startedAt) || 0) + (Number(s?.durationSec) || 0) * 1000;
   const span = Number(s?.spanEndAt);
-  return Number.isFinite(span) && span > end && span - Number(s.startedAt) <= 24 * 3600 * 1000 ? span : end;
+  return Number.isFinite(span) && span > end ? span : end;
+};
+// 마지막 연속 구간 [시작, 끝] — 시작 + 공부한 초 구간 밖으로 1초 이상 나갈 때만. 끝은 초로 내린다
+// (직접 입력은 분 단위라, 밀리초 꼬리 때문에 다음 분의 입력이 막히지 않게 — 재검토 P2-1)
+const tailSpan = (startedAt, durationSec, spanEndAt, tailSec) => {
+  const start = Number(startedAt); const dur = Number(durationSec) || 0;
+  const span = Number(spanEndAt); const tail = Math.min(Number(tailSec), dur);
+  if (!Number.isFinite(start) || !Number.isFinite(span) || !(tail > 0)) return null;
+  const end = Math.floor(span / 1000) * 1000;
+  const from = end - tail * 1000;
+  return from >= start && end - (start + dur * 1000) >= 1000 ? [from, end] : null;
+};
+// 기록이 실제로 차지한 구간들 — 직접 입력 겹침 검사가 쓴다 (아스트라 P1-2)
+export const sessionSpans = (s) => {
+  if (!s || !Number.isFinite(s.startedAt)) return [];
+  const spans = [[s.startedAt, s.startedAt + (Number(s.durationSec) || 0) * 1000]];
+  const tail = tailSpan(s.startedAt, s.durationSec, s.spanEndAt, s.tailSec);
+  if (tail) spans.push(tail);
+  return spans;
 };
 // 모은 세트를 지금 물어도 되는가 — 지난 페이즈를 다 따라잡기 전에 물으면 세트 수가 모자라게 나온다
 export const heldSetsReady = (t, nowMs = Date.now()) =>
@@ -216,7 +244,7 @@ export const buildSessionRecord = (spec, ctx = {}) => {
     subjectId = null, label = '', startedAt = null, durationSec, mode = 'free',
     pauseCount = 0, memo = '', exitCount = 0, focusMode: fm = 'screen_off',
     timerType = 'free', completionRatio = 1, pomoSets = 0, selfRating = null,
-    planId = null, todoId = null, densityOverride = null, dedupeKey = null, spanEndAt = null,
+    planId = null, todoId = null, densityOverride = null, dedupeKey = null, spanEndAt = null, tailSec = null,
   } = spec;
   const { schoolLevel = 'high', ultraFocusLevel = 'normal', nowMs = Date.now() } = ctx;
   const density = densityOverride ?? calculateDensity({
@@ -229,8 +257,8 @@ export const buildSessionRecord = (spec, ctx = {}) => {
   return {
     id: generateId('sess_'), date: toDateStr(new Date(sessStart)), subjectId, label: label.trim(),
     startedAt: sessStart, endedAt: sessStart + durationSec * 1000,
-    // 멈춘 시간이 끼어 실제 끝이 더 늦을 때만 남긴다 — endedAt(시작 + 공부한 초)의 뜻은 그대로 (sessionSpanEnd)
-    ...(sessionSpanEnd({ startedAt: sessStart, durationSec, spanEndAt }) > sessStart + durationSec * 1000 ? { spanEndAt } : {}),
+    // 멈춘 시간이 끼어 마지막 연속 구간이 시작 + 공부한 초 밖으로 나갈 때만 남긴다 — endedAt의 뜻은 그대로 (sessionSpans)
+    ...(tailSpan(sessStart, durationSec, spanEndAt, tailSec) ? { spanEndAt, tailSec: Math.min(tailSec, durationSec) } : {}),
     durationSec, mode, focusDensity: density, tier: getTier(density).id,
     pausedCount: pauseCount, exitCount, focusMode: fm,
     verified: fm === 'screen_on' && exitCount === 0,
@@ -255,44 +283,50 @@ export const buildPhaseNotifSpecs = (timer, nowMs = Date.now()) => {
     let absMs = baseTime + (firstTarget - (timer.elapsedSecAtResume || 0)) * 1000;
     let phase = timer.pomoPhase;
     let set = timer.pomoSet;
-    let count = 0;
-    while (absMs > nowMs && count < 16) {
+    // ★첫 종료가 이미 지났어도(틱이 전환하기 전에 백그라운드로 들어간 경우) 지난 페이즈를 건너뛰고 앞으로 올 것을
+    //   건다 — 예전에는 하나도 안 걸어 이후 알림이 전부 사라졌다 (점검 묶음 2 재검토 P2-2)
+    let count = 0; let guard = 0;
+    while (count < 16 && guard++ < 400) {
+      const future = absMs > nowMs;
       if (phase === 'work') {
         // 휴식 길이: 4세트마다 긴 휴식(15분) — 틱/표시/LA와 동일하게 pomoBreakMinOf 사용
         phase = (set + 1) % 4 === 0 ? 'longbreak' : 'break';
         set++;
-        specs.push({ absMs, title: `${timer.label} 집중 완료!`, body: phase === 'longbreak' ? '긴 휴식이에요, 푹 쉬자!' : '기지개 한 번 펴자!' });
+        if (future) { specs.push({ absMs, title: `${timer.label} 집중 완료!`, body: phase === 'longbreak' ? '긴 휴식이에요, 푹 쉬자!' : '기지개 한 번 펴자!' }); count++; }
         absMs += pomoBreakMinOf({ pomoPhase: phase, pomoBreakMin: timer.pomoBreakMin }) * 60 * 1000;
       } else {
-        specs.push({ absMs, title: `${timer.label} 휴식 끝!`, body: '다시 달려보자!' });
+        if (future) { specs.push({ absMs, title: `${timer.label} 휴식 끝!`, body: '다시 달려보자!' }); count++; }
         phase = 'work';
         absMs += timer.pomoWorkMin * 60 * 1000;
       }
-      count++;
     }
   } else if (timer.type === 'sequence') {
     const firstTarget = timer.seqPhase === 'work' ? timer.totalSec : timer.seqBreakSec;
     let absMs = baseTime + (firstTarget - (timer.elapsedSecAtResume || 0)) * 1000;
     let idx = timer.seqIndex;
     let phase = timer.seqPhase;
-    while (absMs > nowMs) {
+    // 지난 페이즈(0초 휴식 포함)는 건너뛰고 앞으로 올 것만 건다 (재검토 P2-2 · P2-3)
+    let guard = 0;
+    while (guard++ < 400) {
+      const future = absMs > nowMs;
       if (phase === 'work') {
         const nextIdx = idx + 1;
         if (nextIdx >= timer.seqTotal) {
-          specs.push({ absMs, title: '연속 실행 완료!', body: '모든 과목을 끝냈어!' });
+          if (future) specs.push({ absMs, title: '연속 실행 완료!', body: '모든 과목을 끝냈어!' });
           break;
         }
-        if (timer.seqBreakSec > 0) {
+        if (timer.seqBreakSec > 0 && future) {
           specs.push({ absMs, title: `${timer.seqItems[idx].label} 완료!`, body: `물 한 잔 마시고 와요 (${Math.round(timer.seqBreakSec / 60)}분)` });
         }
         phase = 'break';
-        absMs += timer.seqBreakSec * 1000;
+        absMs += (timer.seqBreakSec || 0) * 1000;
       } else {
         idx++;
         if (idx >= timer.seqTotal) break;
         const ni = timer.seqItems[idx];
+        if (!ni) break;
         const niSec = ni.totalSec || ((ni.min || 0) * 60);
-        specs.push({ absMs, title: `▶ ${ni.label} 시작!`, body: ni.isBreak ? '잠깐 쉬어요' : '다음 과목 시작! 집중!' });
+        if (future) specs.push({ absMs, title: `▶ ${ni.label} 시작!`, body: ni.isBreak ? '잠깐 쉬어요' : '다음 과목 시작! 집중!' });
         phase = 'work';
         absMs += niSec * 1000;
       }
@@ -350,7 +384,7 @@ export const seqFlipCore = (t, nowMs = Date.now()) => {
       durationSec: t.totalSec, mode: 'countdown', pauseCount: t.pauseCount,
       timerType: 'countdown', completionRatio: 1,
       dedupeKey: `seq|${t.id}|${t.seqIndex}|${t.startedAt}`,
-      spanEndAt: phaseEndAtMs(t, t.totalSec, nowMs), // 실제로 끝난 시각 (멈춘 시간 포함)
+      ...recordSpanFields(t, phaseEndAtMs(t, t.totalSec, nowMs)), // 실제 마지막 연속 구간 (직접 입력 겹침 검사용)
     } : null;
     if (isLastItem) {
       return {
@@ -463,7 +497,10 @@ export const runAlreadyEnded = (t, sessions) => {
   if (restartsFresh(t)) return false;
   // ★지금 공부 페이즈(뽀모도로 세트·연속모드 항목)가 이미 기록됐으면 스냅샷이 뒤처진 것이다 — 이어서 종료하면
   //   같은 세트를 complete 열쇠로 한 번 더 남긴다 (아스트라 P1-3)
-  const phaseKey = t.type === 'pomodoro' && t.pomoPhase === 'work' ? `pomo|${t.id}|${t.startedAt}|${t.pomoSet || 0}`
+  //   ★멈춘 스냅샷만 — 달리던 스냅샷은 전진(fastForwardPhases)하며 이미 기록한 페이즈는 열쇠로 건너뛰고 그 뒤 페이즈를
+  //   기록한다. 달리던 것까지 끝난 것으로 보면 앱이 꺼진 동안 이어진 다음 세트·항목이 사라졌다 (재검토 P1-1)
+  const phaseKey = t.status !== 'paused' ? null
+    : t.type === 'pomodoro' && t.pomoPhase === 'work' ? `pomo|${t.id}|${t.startedAt}|${t.pomoSet || 0}`
     : t.type === 'sequence' && t.seqPhase === 'work' ? `seq|${t.id}|${t.seqIndex || 0}|${t.startedAt}` : null;
   if (phaseKey && sessions.some(s => s && s.dedupeKey === phaseKey)) return true;
   if (t.type !== 'sequence') {

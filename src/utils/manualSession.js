@@ -10,7 +10,7 @@
 // 레코드 표식은 manual:true 하나뿐이다 — focusDensity/tier는 null(점수 없음)로 둔다.
 
 import { toDateStr, generateId } from './format';
-import { isStudying, recordStartedAt, restartsFresh, sessionSpanEnd } from './timerCore';
+import { isStudying, recordStartedAt, restartsFresh, sessionSpans } from './timerCore';
 
 export const MANUAL_MIN_SEC = 60;          // 1분
 export const MANUAL_MAX_SEC = 5 * 3600;    // 한 번에 5시간까지 (결과 창 '시간 수정' 상한과 같은 값)
@@ -54,13 +54,9 @@ export const validateManualEntry = ({ date, start, end, sessions = [], liveSpans
   if (durationSec < MANUAL_MIN_SEC) return { ok: false, reason: '1분 이상부터 넣을 수 있어요' };
   if (durationSec > MANUAL_MAX_SEC) return { ok: false, reason: '한 번에 5시간까지 넣을 수 있어요' };
   // 다른 기록(타이머·직접 입력 모두)과 시간이 겹치면 막는다 — 같은 시간을 두 번 세지 않게
-  const clash = (sessions || []).find(s => {
-    if (!s || !Number.isFinite(s.startedAt)) return false;
-    // 멈췄다 끝낸 기록은 실제 끝(spanEndAt)까지 본다 — 시작 + 공부한 초로만 보면 그 뒤 다시 공부한 구간에
-    // 직접 입력이 들어가 같은 시간을 두 번 셌다 (아스트라 P1-2)
-    const sEnd = sessionSpanEnd(s);
-    return s.startedAt < endedAt && startedAt < sEnd;
-  });
+  // 멈췄다 끝낸 기록은 마지막 연속 구간(재개~끝)도 본다 — 시작 + 공부한 초로만 보면 멈춘 뒤 다시 공부한 구간에
+  // 직접 입력이 들어가 같은 시간을 두 번 셌다 (아스트라 P1-2)
+  const clash = (sessions || []).find(s => sessionSpans(s).some(([a, b]) => a < endedAt && startedAt < b));
   if (clash) return { ok: false, reason: '이미 있는 기록과 시간이 겹쳐요', clashId: clash.id };
   // 아직 기록되지 않은 타이머 구간(돌고 있거나 멈춘 타이머·뽀모도로 보류 세트)과도 겹치면 막는다 —
   // 타이머가 끝나면 그 시간이 기록되어 같은 시간을 두 번 세게 된다 (2026-12-16 아스트라 검토 P1-2)
@@ -85,7 +81,7 @@ export const liveStudySpans = (timers, nowMs = Date.now()) => {
   for (const t of timers || []) {
     if (!t || (t.status !== 'running' && t.status !== 'paused')) continue;
     for (const h of t.heldSets || []) {
-      if (h && Number.isFinite(h.startedAt)) spans.push({ startedAt: h.startedAt, endedAt: sessionSpanEnd(h) });
+      for (const [a, b] of sessionSpans(h)) spans.push({ startedAt: a, endedAt: b });
     }
     if (!isStudying(t)) continue;
     // 0초로 멈춘 타이머는 다시 시작할 때 기록될 시작 시각을 새로 찍는다(timerCore.freshStartPatch) — 지난 시간이 기록될 일이 없으니 막지 않는다

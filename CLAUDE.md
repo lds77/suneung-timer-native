@@ -137,7 +137,8 @@ docs/                     설계·릴리스 문서. release-next-build-checklist
   mode, focusDensity, tier, pausedCount, exitCount, focusMode, verified,
   selfRating, memo, planId, todoId, schoolLevel, ultraFocusLevel, timerType,
   completionRatio, pomoSets,
-  spanEndAt? }   // 멈췄다 끝낸 기록의 실제 끝(ms) — endedAt(시작 + 공부한 초)보다 늦을 때만. 직접 입력 겹침 검사용(timerCore.sessionSpanEnd)
+  spanEndAt?, tailSec? }  // 멈췄다 끝낸 기록의 실제 끝(ms)과 마지막 연속 구간 길이(재개~끝) — 그 구간이 시작 + 공부한 초 밖으로
+                          // 1초 이상 나갈 때만. 직접 입력 겹침 검사(timerCore.sessionSpans)·뽀모도로 보류 판단용. 시간을 고치면 버린다
 
 // subjects
 { id, name, color, totalElapsedSec, isFavorite }
