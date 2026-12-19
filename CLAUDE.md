@@ -138,7 +138,7 @@ docs/                     설계·릴리스 문서. release-next-build-checklist
   selfRating, memo, planId, todoId, schoolLevel, ultraFocusLevel, timerType,
   completionRatio, pomoSets,
   spanEndAt? }   // 멈췄다 끝낸 기록의 실제 끝(ms) — 시작 + 공부한 초보다 1초 이상 늦을 때만. 직접 입력은 [시작, 실제 끝]을
-                 // 통째로 막는다(멈춘 구간까지 — 두 번 세는 것보다 낫다, timerCore.sessionSpans). 뽀모도로 보류 판단용. 시간을 고치면 버린다
+                 // 통째로 막는다(멈춘 구간까지 — 두 번 세는 것보다 낫다, timerCore.sessionSpans). 뽀모도로 보류 판단용. 시간을 고치면 고친 만큼 옮긴다
 
 // subjects
 { id, name, color, totalElapsedSec, isFavorite }

@@ -10,7 +10,7 @@
 // 레코드 표식은 manual:true 하나뿐이다 — focusDensity/tier는 null(점수 없음)로 둔다.
 
 import { toDateStr, generateId } from './format';
-import { isStudying, recordStartedAt, restartsFresh, sessionSpans } from './timerCore';
+import { isStudying, recordStartedAt, restartsFresh, sessionSpans, sessionSpanEnd } from './timerCore';
 
 export const MANUAL_MIN_SEC = 60;          // 1분
 export const MANUAL_MAX_SEC = 5 * 3600;    // 한 번에 5시간까지 (결과 창 '시간 수정' 상한과 같은 값)
@@ -107,8 +107,10 @@ export const durationEditClash = (target, newSec, sessions = []) => {
   if (!target || !Number.isFinite(target.startedAt) || !Number.isFinite(newSec)) return null;
   const oldSec = target.durationSec || 0;
   if (newSec <= oldSec) return null;
-  const from = target.startedAt + oldSec * 1000;
-  const to = target.startedAt + newSec * 1000;
+  // 늘어나는 구간은 실제 끝(멈췄다 끝낸 기록은 spanEndAt) 뒤로 본다 — 시작 + 공부한 초 뒤로 보면 멈춘 동안을
+  // 검사해, 휴식 중에 넣은 직접 입력과 같은 시간을 두 번 셌다 (점검 묶음 2 재검토 5 P1-2)
+  const from = sessionSpanEnd(target);
+  const to = from + (newSec - oldSec) * 1000;
   return (sessions || []).find(s => s && s.id !== target.id && isManualSession(s) && Number.isFinite(s.startedAt)
     && s.startedAt < to && from < s.startedAt + (s.durationSec || 0) * 1000) || null;
 };
@@ -121,7 +123,7 @@ export const durationEditClash = (target, newSec, sessions = []) => {
  */
 export const durationEditMessage = (target, newSec, sessions = []) => {
   if (!durationEditClash(target, newSec, sessions)) return null;
-  const oldEnd = target.startedAt + (target.durationSec || 0) * 1000;
+  const oldEnd = sessionSpanEnd(target); // 실제 끝 (durationEditClash와 같은 기준)
   let limitAt = null; // 지금 끝 뒤로 처음 만나는 직접 입력의 시작
   for (const s of sessions || []) {
     if (!s || s.id === target.id || !isManualSession(s) || !Number.isFinite(s.startedAt)) continue;
@@ -129,7 +131,7 @@ export const durationEditMessage = (target, newSec, sessions = []) => {
       : (s.startedAt + (s.durationSec || 0) * 1000 > oldEnd ? oldEnd : null); // 이미 끝에 걸쳐 있으면 더 못 늘린다
     if (at != null && (limitAt == null || at < limitAt)) limitAt = at;
   }
-  const maxMin = limitAt == null ? 0 : Math.floor((limitAt - target.startedAt) / 60000);
+  const maxMin = limitAt == null ? 0 : Math.floor(((target.durationSec || 0) * 1000 + (limitAt - oldEnd)) / 60000);
   if (maxMin <= Math.floor((target.durationSec || 0) / 60)) return '직접 입력한 기록과 시간이 겹쳐서 더 늘릴 수 없어요';
   const h = Math.floor(maxMin / 60);
   const m = maxMin % 60;

@@ -8,7 +8,9 @@ const {
   pomoFlipCore, shouldHoldPomoSet, buildSessionRecord, inStudyBreak, recordStartedAt, calcTimerResult,
   restartsFresh, freshStartPatch, POMO_ASK_AFTER_MS, runAlreadyEnded,
 } = require('../timerCore');
-const { validateManualEntry, liveStudySpans, durationEditClash } = require('../manualSession');
+const { validateManualEntry, liveStudySpans, durationEditClash, durationEditMessage } = require('../manualSession');
+const { heldSetsReady } = require('../timerCore');
+const { formatDuration } = require('../format');
 const { activeRunningInfo } = require('../../widgets/widgetData');
 const { cleanBackupSessions } = require('../backupCheck');
 const { phaseEndAtMs, buildPhaseNotifSpecs, sessionSpans } = require('../timerCore');
@@ -324,7 +326,7 @@ describe('아스트라 재검토 반영 (점검 묶음 2)', () => {
     expect(validateManualEntry({ date: '2026-12-19', start: '10:00', end: '10:15', sessions: [record], now: at(12, 0) }).ok).toBe(true);
   });
 
-  test('P2-1 시간을 고치면 옛 구간은 버리고 시작 + 고친 시간으로 돌아간다', () => {
+  test('P2-1 잊고 켜 둔 타이머를 줄이면 줄인 만큼 실제 끝도 앞당겨, 그 뒤에 직접 입력을 넣을 수 있다', () => {
     const at = (h, m) => new Date(2026, 11, 19, h, m).getTime();
     // 09:00 시작 → 09:30 공부 끝났는데 잊고 있다가 10:00에 멈춤 없이 종료 → 결과 창에서 30분으로 줄임
     let sessions = [{ id: 's', startedAt: at(9, 0), endedAt: at(10, 0), durationSec: 3600, spanEndAt: at(10, 0) + 5000, tailSec: 3605 }];
@@ -333,7 +335,7 @@ describe('아스트라 재검토 반영 (점검 묶음 2)', () => {
       sessionsRef, durationEditClash, setSessions: fn => { sessions = fn(sessions); }, setSubjects: jest.fn(),
     });
     expect(edit('s', 1800)).toBe(true);
-    expect(sessions[0].spanEndAt).toBeUndefined();
+    expect(sessions[0].spanEndAt).toBe(at(9, 30) + 5000);
     expect(sessions[0].tailSec).toBeUndefined();
     expect(validateManualEntry({ date: '2026-12-19', start: '09:35', end: '09:50', sessions, now: at(12, 0) }).ok).toBe(true);
   });
@@ -480,7 +482,7 @@ describe('아스트라 재검토 2 반영 (점검 묶음 2) — [시작, 실제 
 
 describe('아스트라 재검토 4 반영 (점검 묶음 2)', () => {
   const at = (h, m) => new Date(2026, 11, 18, h, m).getTime();
-  test('P1-1 시간을 같게 확정하거나 늘리면 실제 끝까지 계속 막고, 줄이면 시작 + 고친 시간으로 돌아간다', () => {
+  test('P1-1 시간을 같게 확정하거나 늘리면 실제 끝까지 계속 막고, 줄이면 줄인 만큼 실제 끝을 앞당긴다 (재검토 5 P1-1)', () => {
     const base = { id: 's', startedAt: at(9, 0), endedAt: at(9, 25), durationSec: 1500, spanEndAt: at(10, 20) };
     const editWith = (newSec) => {
       let sessions = [{ ...base }];
@@ -494,8 +496,11 @@ describe('아스트라 재검토 4 반영 (점검 묶음 2)', () => {
     expect(editWith(1500).spanEndAt).toBe(at(10, 20));
     expect(check(editWith(1500), '10:00', '10:20')).toBe(false);
     expect(check(editWith(1560), '10:00', '10:20')).toBe(false);
-    expect(editWith(1200).spanEndAt).toBeUndefined();
-    expect(check(editWith(1200), '10:00', '10:20')).toBe(true);
+    expect(editWith(1560).spanEndAt).toBe(at(10, 21));
+    // 1분 줄이면 실제 끝도 1분 앞당긴다 — 10:00~10:19는 그대로 막고 10:19~10:20만 풀린다
+    expect(editWith(1440).spanEndAt).toBe(at(10, 19));
+    expect(check(editWith(1440), '10:00', '10:19')).toBe(false);
+    expect(check(editWith(1440), '10:19', '10:20')).toBe(true);
   });
 
   test('P2-1 확인창에 보여 준 세트만 기록하고, 그 뒤 모인 새 세트는 남겨 다시 묻는다', () => {
@@ -512,5 +517,40 @@ describe('아스트라 재검토 4 반영 (점검 묶음 2)', () => {
     expect(recorded).toEqual(held.slice(0, 2).map(w => w.dedupeKey));
     expect(toast).toHaveBeenCalledWith('2세트를 기록했어요', 'toru');
     expect(timersRef.current[0].heldSets).toEqual([held[2]]); // 이미 기록한 0세트는 남기지 않는다
+  });
+});
+
+describe('아스트라 재검토 5 반영 (점검 묶음 2)', () => {
+  const at = (h, m) => new Date(2026, 11, 18, h, m).getTime();
+  test('P1-2 시간을 늘리는 구간은 실제 끝 뒤로 검사한다 — 휴식 중에 넣은 직접 입력과 겹치면 막는다', () => {
+    // 09:00 시작 → 09:05 멈춤 → 10:00 재개 → 10:20 완료, 휴식 중 10:20~10:24 직접 입력
+    const target = { id: 's', startedAt: at(9, 0), durationSec: 1500, spanEndAt: at(10, 20) };
+    const manual = { id: 'm', manual: true, startedAt: at(10, 20), durationSec: 240 };
+    expect(durationEditClash(target, 1740, [target, manual])).toBe(manual);
+    expect(durationEditMessage(target, 1740, [target, manual])).toBe('직접 입력한 기록과 시간이 겹쳐서 더 늘릴 수 없어요');
+    // 실제 끝이 없는 기록은 전과 같다
+    expect(durationEditClash({ ...target, spanEndAt: undefined }, 1740, [manual])).toBeNull();
+  });
+
+  test('P1-3 이미 기록한 보류 목록을 든 끝난 타이머가 다른 타이머의 새 세트 확인을 막지 않는다', () => {
+    const recorded = [0, 1].map(n => ({ dedupeKey: `pomo|a|${T0}|${n}`, durationSec: 300 }));
+    const freshB = [0, 1].map(n => ({ dedupeKey: `pomo|b|${T0 + 1}|${n}`, durationSec: 300 }));
+    const timers = [
+      { id: 'a', status: 'completed', heldSets: recorded },
+      { id: 'b', status: 'paused', heldSets: freshB },
+    ];
+    const alert = jest.fn();
+    const source = fs.readFileSync(path.join(__dirname, '../../hooks/useAppState.js'), 'utf8');
+    const node = provider.body.body.find(n => n.expression?.callee?.name === 'useEffect'
+      && source.slice(n.start, n.end).includes('heldSetsReady'));
+    const fx = node.expression.arguments[0];
+    const bindings = { loading: false, askingHeldRef: { current: false }, isUnreadable: () => false, timers, heldSetsReady,
+      formatDuration: s => `${s}초`, Alert: { alert }, resolveHeldSets: jest.fn(), freshHeldSets,
+      sessionsRef: { current: recorded }, setTimers: jest.fn() };
+    new Function(...Object.keys(bindings), `return (${source.slice(fx.start, fx.end)});`)(...Object.values(bindings))();
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert.mock.calls[0][1]).toContain('2세트');
+    alert.mock.calls[0][2][1].onPress();
+    expect(bindings.resolveHeldSets).toHaveBeenCalledWith('b', true, freshB.map(w => w.dedupeKey));
   });
 });

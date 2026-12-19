@@ -2922,13 +2922,13 @@ export function AppProvider({ children }) {
   };
   useEffect(() => {
     if (loading || askingHeldRef.current || isUnreadable('SESSIONS')) return;
-    const t = timers.find(x => heldSetsReady(x));
+    // 아직 기록하지 않은 세트가 있는 타이머만 묻는다(이미 기록한 세트는 세지 않는다, 재검토 2 P2-3).
+    // 모두 기록된 목록은 비우지 않는다 — 비우면 「오래 비웠다」가 끊겨, 휴식 중 끝낸 실행이 뒤처진 스냅샷으로
+    // 되살아났을 때 뒤 세트가 확인 없이 기록됐다 (재검토 4 P1-3). 그런 타이머에서 찾기를 끝내면 그 뒤 타이머의
+    // 새 세트를 못 물어 공부 기록이 사라졌다 (재검토 5 P1-3)
+    const t = timers.find(x => heldSetsReady(x) && freshHeldSets(x, sessionsRef.current).length > 0);
     if (!t) return;
-    // 이미 기록한 세트는 묻지 않는다. 모두 기록돼 있으면 묻지 않고 모아 둔 것만 비운다 (재검토 2 P2-3)
-    // 모두 이미 기록돼 있으면 묻지 않는다. 비우지도 않는다 — 비우면 「오래 비웠다」가 끊겨, 휴식 중 끝낸 실행이 뒤처진
-    // 스냅샷으로 되살아났을 때 뒤 세트가 확인 없이 기록됐다 (재검토 4 P1-3). 새 세트가 모이면 그것만 묻는다
     const fresh = freshHeldSets(t, sessionsRef.current);
-    if (!fresh.length) return;
     askingHeldRef.current = true;
     const sec = fresh.reduce((sum, w) => sum + w.durationSec, 0);
     Alert.alert(
@@ -3189,10 +3189,11 @@ export function AppProvider({ children }) {
     // 남기면 줄인 뒤에도 옛 구간이 직접 입력을 막았다 (점검 묶음 2 재검토 P2-1)
     const edit = s => {
       if (s.id !== sessionId) return s;
-      // 실제 끝(spanEndAt)은 줄일 때만 버린다 — 같은 시간으로 확정하거나 늘려도 버리면 멈춘 뒤 다시 공부한 구간에
-      // 직접 입력이 들어가 같은 시간을 두 번 셌다 (점검 묶음 2 재검토 4 P1-1). 줄이면 시작 + 고친 시간이 그 기록의 구간
+      // 실제 끝(spanEndAt)은 고친 만큼 옮긴다 — 1분 줄이면 1분 앞당기고 늘리면 그만큼 뒤로. 버리면 멈춘 뒤 다시
+      // 공부한 구간에 직접 입력이 들어가 같은 시간을 두 번 셌다 (점검 묶음 2 재검토 4 P1-1 · 재검토 5 P1-1).
+      // 앞당긴 끝이 시작 + 고친 시간보다 이르면 sessionSpanEnd가 그쪽을 쓴다
       const { spanEndAt: _span, tailSec: _tail, ...rest } = s; // tailSec: 12/19 미리보기의 옛 칸
-      const keepSpan = newSec >= (s.durationSec || 0) && Number.isFinite(s.spanEndAt) ? { spanEndAt: s.spanEndAt } : {};
+      const keepSpan = Number.isFinite(s.spanEndAt) ? { spanEndAt: s.spanEndAt + (newSec - (s.durationSec || 0)) * 1000 } : {};
       return { ...rest, ...keepSpan, durationSec: newSec, edited: true,
         ...(Number.isFinite(s.startedAt) ? { endedAt: s.startedAt + newSec * 1000 } : {}),
         ...(s.loungeTogetherSec > newSec ? { loungeTogetherSec: newSec } : {}) };
