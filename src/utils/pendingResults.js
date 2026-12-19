@@ -18,6 +18,8 @@ export const nextPendingResult = (sessions, timers, preferredId = null) => {
   const eligible = s => {
     const data = s.pendingResult;
     if (!data) return false;
+    // 대상 id가 없는 평가는 닫을 수도 없다 — 띄우지 않는다 (재검토 3 P1-1)
+    if (!resultSessionId(data)) return false;
     // 뽀모도로는 공부/휴식을 진행하는 동안 보류하고 종료 후 세트별로 평가한다.
     return !data.deferUntilTimerStops || !timers.some(t =>
       t.id === data.timerId && t.startedAt === data.timerStartedAt

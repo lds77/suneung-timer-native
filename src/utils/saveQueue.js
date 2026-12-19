@@ -18,7 +18,7 @@
 
 const RETRY_MS = [2000, 5000, 15000];
 
-export const createSaveQueue = ({ saveSessions, saveTimerSnapshot, clearTimerSnapshot, schedule = setTimeout }) => {
+export const createSaveQueue = ({ saveSessions, saveTimerSnapshot, clearTimerSnapshot, schedule = setTimeout, cancelSchedule = clearTimeout }) => {
   let requested = null; // 마지막으로 쓰기를 맡긴 기록 목록 (null = 아직 한 번도 안 맡김 = 로딩 전)
   let dirty = false;    // 그 쓰기가 실패했다
   let inflight = null;  // requested를 쓰는 중인 약속 — 같은 목록을 겹쳐 쓰지 않는다
@@ -30,6 +30,12 @@ export const createSaveQueue = ({ saveSessions, saveTimerSnapshot, clearTimerSna
     if (retryTimer || retryN >= RETRY_MS.length) return;
     retryTimer = schedule(() => { retryTimer = null; retryN++; flush(); }, RETRY_MS[retryN]);
   };
+  // 옛 요청의 재시도 예약을 걷는다 — 남겨 두면 새 요청이 실패해도 2초 재시도를 못 걸고 15초를 기다렸다 (재검토 3 P2-1)
+  const resetRetry = () => {
+    if (retryTimer) cancelSchedule(retryTimer);
+    retryTimer = null;
+    retryN = 0;
+  };
 
   const flush = async () => {
     const req = pending;
@@ -37,17 +43,19 @@ export const createSaveQueue = ({ saveSessions, saveTimerSnapshot, clearTimerSna
     if (requested === null) return false; // 첫 기록 쓰기 전 — 들고만 있는다
     const ok = req.clear ? await clearTimerSnapshot() : await saveTimerSnapshot(req.snapshot);
     if (ok) {
-      if (pending === req) pending = null;
-      retryN = 0;
-    } else if (pending) {
-      scheduleRetry();
+      if (pending === req) {
+        pending = null;
+        resetRetry();
+      }
+    } else if (pending === req) {
+      scheduleRetry(); // 더 새 요청이 왔으면 그 요청의 flush가 제 재시도를 건다
     }
     return ok;
   };
 
   const requestSnapshot = (req) => {
     pending = req;
-    retryN = 0;
+    resetRetry();
     return flush();
   };
 

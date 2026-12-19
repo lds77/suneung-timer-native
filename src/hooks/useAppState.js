@@ -2562,8 +2562,10 @@ export function AppProvider({ children }) {
     let cancelled = false;
     let retry = null;
     const attempt = async (n) => {
-      // 백업 복원이 시작됐으면 옛 목록을 다시 쓰지 않는다 — 대기 중이던 재시도도 (재검토 2 P2-B)
+      // 백업 복원이 시작됐으면 옛 목록을 다시 쓰지 않는다 — 대기 중이던 재시도도 (재검토 2 P2-B).
+      // 화면의 기록이 이미 다른 목록이면(복원·새 기록) 그 목록의 effect가 쓴다 — 옛 목록으로 덮지 않는다 (재검토 3 P2-2)
       if (restoringRef.current) return;
+      if (n > 0 && sessionsRef.current !== sessions) return;
       // 성공하면 그동안 못 쓴 최신 스냅샷(일시정지 등)도 이어서 쓴다(saveQueue.persistSessions)
       const ok = await saveQueue.persistSessions(sessions);
       if (ok || cancelled || n >= SESSION_SAVE_RETRY_MS.length) return;

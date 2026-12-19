@@ -117,7 +117,8 @@ const findRoot = async (stage) => {
 // stage는 호출부가 finishRestore로 정리한다 — 파일 복사가 끝나기 전에 지우면 안 되므로.
 export const openArchive = async (uri) => {
   const fs = FS();
-  const stage = `${fs.cacheDirectory}restore_stage/`;
+  // 복원마다 따로 푼다 — 같은 자리를 쓰면 두 번째 파일을 여는 순간 첫 복원의 사진이 지워졌다 (재검토 3 P2-3)
+  const stage = `${fs.cacheDirectory}restore_stage_${Date.now()}_${Math.random().toString(36).slice(2, 8)}/`;
   await rmrf(stage);
   await fs.makeDirectoryAsync(stage, { intermediates: true });
   await Zip().unzip(toPath(uri), toPath(stage));
@@ -139,11 +140,18 @@ export const restoreFiles = async (root, files) => {
   try { await fs.makeDirectoryAsync(destDir, { intermediates: true }); } catch {}
   let restored = 0;
   for (const f of files) {
+    const dest = destDir + f;
+    const part = `${dest}.part`;
     try {
-      await fs.deleteAsync(destDir + f, { idempotent: true });
-      await fs.copyAsync({ from: root + ARCHIVE_DIR + f, to: destDir + f });
+      // ★옆에 먼저 복사하고 성공한 뒤에만 원래 사진을 바꾼다 — 복사가 실패하면 원래 사진이 남는다 (재검토 3 P2-3)
+      await fs.deleteAsync(part, { idempotent: true });
+      await fs.copyAsync({ from: root + ARCHIVE_DIR + f, to: part });
+      await fs.deleteAsync(dest, { idempotent: true });
+      await fs.moveAsync({ from: part, to: dest });
       restored += 1;
-    } catch {}
+    } catch {
+      try { await fs.deleteAsync(part, { idempotent: true }); } catch {}
+    }
   }
   return restored;
 };

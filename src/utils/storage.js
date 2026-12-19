@@ -3,7 +3,7 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
-import { cleanBackupSessions, pendingFitsSession } from './backupCheck';
+import { cleanBackupSessions, tidyPendingResults } from './backupCheck';
 
 const KEYS = {
   SETTINGS: '@yeolgong/settings',
@@ -189,16 +189,10 @@ export const saveSessions = (sessions, { force = false } = {}) => {
 // ★출시판에서 이미 시간을 줄인 세션은 다시 편집할 수 없어, 로드·백업 때도 같은 상한을 적용한다.
 // ★평가 대기가 그 기록 자신을 가리키지 않으면 걷는다 — 옛 앱이 깨진 백업을 그대로 넣었을 수 있다.
 //   그대로 두면 닫을 수 없는 평가 창이 앱 맨 위에 뜬다 (재검토 2 P1-A)
-const tidySession = (s) => {
-  let r = s;
-  if (Number.isFinite(r?.durationSec) && r.loungeTogetherSec > r.durationSec) r = { ...r, loungeTogetherSec: r.durationSec };
-  if (r && typeof r === 'object' && r.pendingResult != null && !pendingFitsSession(r)) {
-    r = { ...r };
-    delete r.pendingResult;
-  }
-  return r;
-};
-const clampSessions = (sessions) => !Array.isArray(sessions) ? sessions : sessions.map(tidySession);
+const clampLounge = (s) => Number.isFinite(s?.durationSec) && s.loungeTogetherSec > s.durationSec
+  ? { ...s, loungeTogetherSec: s.durationSec } : s;
+const clampSessions = (sessions) => !Array.isArray(sessions) ? sessions
+  : tidyPendingResults(sessions.map(clampLounge)).sessions;
 export const loadSessions = async (fallback = []) => {
   await sessionWrite;
   let sessions;

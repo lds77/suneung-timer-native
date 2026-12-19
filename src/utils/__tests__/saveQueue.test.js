@@ -167,3 +167,25 @@ test('같은 목록을 쓰는 중에 또 맡기면 한 번만 쓴다', async () 
   await a;
   expect(storage.setItem.mock.calls.filter(c => c[0] === '@yeolgong/sessions')).toHaveLength(1);
 });
+
+// 재검토 3 P2-1 — 옛 요청의 15초 재시도 예약이 남아, 새 요청이 실패해도 2초 재시도를 못 걸었다
+test('새 요청은 옛 재시도 예약을 걷고 제 재시도를 2초부터 건다', async () => {
+  const { createSaveQueue } = require('../saveQueue');
+  const scheduled = [];
+  const cancelled = [];
+  const q = createSaveQueue({
+    saveSessions: async () => true,
+    saveTimerSnapshot: async () => false,
+    clearTimerSnapshot: async () => false,
+    schedule: (fn, ms) => { scheduled.push({ fn, ms }); return scheduled.length; },
+    cancelSchedule: (h) => cancelled.push(h),
+  });
+  await q.persistSessions([]);
+  await q.requestSnapshot({ snapshot: paused });
+  await scheduled[0].fn(); // 2초 재시도 실패 → 5초
+  await scheduled[1].fn(); // 5초 재시도 실패 → 15초
+  expect(scheduled.map(s => s.ms)).toEqual([2000, 5000, 15000]);
+  await q.requestSnapshot({ clear: true }); // 새 요청도 실패
+  expect(cancelled).toEqual([3]); // 15초 예약을 걷었다
+  expect(scheduled[3].ms).toBe(2000);
+});

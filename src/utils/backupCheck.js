@@ -35,8 +35,49 @@ export const validPendingResult = (p) => {
 
 // 기록에 붙은 평가 대기는 그 기록 자신을 가리켜야 한다 — 앱은 그렇게만 붙인다(pendingResults.enqueueResult).
 // 빈 {}는 닫을 수 없는 평가 창을 띄우고, 남을 가리키면 그 창의 「기록 삭제」가 남의 기록을 지운다 (재검토 2 P1-A)
-export const pendingFitsSession = (s) => !!s && validPendingResult(s.pendingResult)
-  && resultSessionId(s.pendingResult) === s.id;
+export const pendingFitsSession = (s) => {
+  if (!s || !validPendingResult(s.pendingResult)) return false;
+  const id = resultSessionId(s.pendingResult);
+  // 양쪽이 다 비어 있어도 「같다」가 아니다 — id 없는 기록의 {}가 닫을 수 없는 평가 창을 띄웠다 (재검토 3 P1-1)
+  if (id === undefined || id === null || id === '' || id !== s.id) return false;
+  const seq = s.pendingResult.seqSessionIds;
+  // 한 기록 평가(sessionId)와 연속모드 평가(seqSessionIds)가 섞이면 평가는 한 곳에, 삭제는 다른 곳에 간다 (재검토 3 P1-2)
+  if (s.pendingResult.sessionId && Array.isArray(seq) && seq.length > 0) return false;
+  return true;
+};
+
+// 연속모드 평가가 가리키는 기록이 전부 그 연속모드 타이머의 것인가 — 평가 창의 「기록 삭제」는 이 목록을 통째로 지운다.
+// 앱은 연속모드 기록에 seq|타이머|… (항목 완주) 또는 complete|타이머|… (중간 종료) 열쇠를 단다.
+// 열쇠가 없는 옛 기록이면 확인할 수 없으니 평가만 걷는다 — 공부 기록은 그대로 (재검토 3 P1-2)
+const seqPendingFits = (s, byId) => {
+  const p = s.pendingResult;
+  const seq = p && p.seqSessionIds;
+  if (!Array.isArray(seq) || seq.length === 0) return true;
+  if (typeof p.timerId !== 'string' || !p.timerId) return false;
+  const mine = [`seq|${p.timerId}|`, `complete|${p.timerId}|`];
+  return seq.every(id => {
+    const r = byId.get(id);
+    const key = r && typeof r.dedupeKey === 'string' ? r.dedupeKey : '';
+    return mine.some(m => key.startsWith(m));
+  });
+};
+
+// 목록 전체를 보고 맞지 않는 평가 대기만 걷는다. 기록은 하나도 빼지 않는다. 돌려주는 값: { sessions, repaired }
+export const tidyPendingResults = (list) => {
+  if (!Array.isArray(list)) return { sessions: list, repaired: 0 };
+  const byId = new Map();
+  for (const s of list) if (s && s.id != null && !byId.has(s.id)) byId.set(s.id, s);
+  let repaired = 0;
+  const sessions = list.map(s => {
+    if (!s || typeof s !== 'object' || s.pendingResult == null) return s;
+    if (pendingFitsSession(s) && seqPendingFits(s, byId)) return s;
+    repaired++;
+    const r = { ...s };
+    delete r.pendingResult;
+    return r;
+  });
+  return { sessions, repaired };
+};
 
 export const isRealDateStr = (v) => {
   if (typeof v !== 'string') return false;
@@ -77,10 +118,11 @@ export const cleanBackupSessions = (list) => {
       delete rec[field];
       repaired++;
     };
-    if (rec.pendingResult !== undefined && rec.pendingResult !== null && !pendingFitsSession(rec)) drop('pendingResult');
     if (!optString(rec.memo)) drop('memo');
     if (!optString(rec.label)) drop('label');
     sessions.push(rec);
   }
-  return { sessions, dropped, duplicates, repaired };
+  // 평가 대기는 목록 전체를 본 뒤에 고른다 — 연속모드 평가는 다른 기록을 가리킨다
+  const tidy = tidyPendingResults(sessions);
+  return { sessions: tidy.sessions, dropped, duplicates, repaired: repaired + tidy.repaired };
 };

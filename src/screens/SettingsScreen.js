@@ -1097,9 +1097,10 @@ export default function SettingsScreen() {
                     try {
                       const report = await importBackupData(data, { allowUnrecoverable });
                       // 사진은 기록보다 뒤에 — 노트가 참조하는 파일만 되돌린다
-                      if (root) {
-                        await restoreFiles(root, filesToRestore(archiveFiles, data.REVIEW_NOTES || []));
-                      }
+                      // 실제로 옮긴 수를 센다 — 복사가 실패한 사진까지 「복원했다」고 말하지 않는다 (재검토 3 P2-3)
+                      const photosDone = root
+                        ? await restoreFiles(root, filesToRestore(archiveFiles, data.REVIEW_NOTES || []))
+                        : 0;
                       await app.reloadAllData();
                       await refreshPhotoUsage();
                       // 빼고 복원한 기록이 있으면 숫자로 알린다 (점검 1-8) — 말없이 줄어들면 기록이 사라진 줄 안다
@@ -1107,10 +1108,16 @@ export default function SettingsScreen() {
                         report?.dropped ? `읽을 수 없는 기록 ${report.dropped}건` : null,
                         report?.duplicates ? `겹친 기록 ${report.duplicates}건` : null,
                       ].filter(Boolean).join(', ');
-                      Alert.alert('복원 완료', (photoN > 0
-                        ? `데이터와 사진 ${photoN}장을 복원했어요.`
+                      const photoNote = photoN > 0 && photosDone < photoN
+                        ? `\n\n사진 ${photoN - photosDone}장은 옮기지 못했어요. 저장 공간을 확인한 뒤 같은 백업을 다시 복원해 주세요.`
+                        : '';
+                      const repairNote = report?.repaired
+                        ? `\n\n기록 ${report.repaired}곳의 깨진 평가·메모 정보는 지우고 복원했어요(공부 시간은 그대로예요).`
+                        : '';
+                      Alert.alert('복원 완료', (photosDone > 0
+                        ? `데이터와 사진 ${photosDone}장을 복원했어요.`
                         : '데이터가 성공적으로 복원되었습니다.')
-                        + (skipped ? `\n\n${skipped}은 빼고 복원했어요.` : ''));
+                        + (skipped ? `\n\n${skipped}은 빼고 복원했어요.` : '') + photoNote + repairNote);
                     } catch (e) {
                       if (e?.message === 'restore_cannot_backup_current') {
                         // 지금 기록을 읽을 수 없다 — 복원하다 실패하면 되돌릴 수 없다는 것을 알고 고르게 한다

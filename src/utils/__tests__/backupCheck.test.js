@@ -18,10 +18,14 @@ test('평가 대기 정보만 깨진 기록은 그 칸만 걷고 기록은 살�
 
 test('정상 평가 대기·연속모드 평가는 그대로 둔다', () => {
   const pr = { sessionId: 'a', timerId: 't', result: { density: 80 } };
-  const seq = { resultId: 'sequence|t|1', seqSessionIds: ['a', 'b'], isSeq: true };
+  const seq = { timerId: 't', resultId: 'sequence|t|1', seqSessionIds: ['a', 'b'], isSeq: true };
   expect(validPendingResult(pr)).toBe(true);
   expect(validPendingResult(seq)).toBe(true);
-  const { sessions, repaired } = cleanBackupSessions([{ ...ok, pendingResult: pr }, { ...ok, id: 'b', pendingResult: seq }]);
+  // 연속모드 평가는 같은 타이머의 기록(seq|t|… · 중간 종료 complete|t|…)만 가리킨다
+  const { sessions, repaired } = cleanBackupSessions([
+    { ...ok, dedupeKey: 'seq|t|0|1', pendingResult: pr },
+    { ...ok, id: 'b', dedupeKey: 'complete|t|2', pendingResult: seq },
+  ]);
   expect(repaired).toBe(0);
   expect(sessions[1].pendingResult).toBe(seq);
 });
@@ -103,4 +107,48 @@ test('앞부분만 맞는 깨진 실행 열쇠는 옛 규칙으로 — 시간이
   }
   const good = { ...ok, dedupeKey: 'pomo|t|100|2', startedAt: 100 };
   expect(cleanBackupSessions([good, { ...good, id: 'b', durationSec: 900 }]).duplicates).toBe(1);
+});
+
+// 재검토 3 P1-1·P1-2
+describe('평가 대상 id가 있어야 하고, 연속모드 평가는 제 타이머의 기록만', () => {
+  test.each([[undefined, {}], [null, { resultId: null }], ['', { resultId: '' }]])('id %j의 평가 %j는 걷는다', (id, pr) => {
+    const rec = { date: '2026-12-19', durationSec: 600, pendingResult: pr };
+    if (id !== undefined) rec.id = id;
+    const { sessions } = cleanBackupSessions([rec]);
+    expect(sessions[0].pendingResult).toBeUndefined();
+    expect(sessions[0].durationSec).toBe(600); // 기록은 남는다
+  });
+
+  test('남의 기록을 끼워 넣은 연속모드 평가는 걷는다 — 「기록 삭제」가 그 기록까지 지웠다', () => {
+    const { sessions, repaired } = cleanBackupSessions([
+      { id: 'b', durationSec: 600, dedupeKey: 'complete|z|1' },
+      { id: 'a', durationSec: 600, dedupeKey: 'seq|q|1|100',
+        pendingResult: { isSeq: true, timerId: 'q', resultId: 'sequence|q|100', seqSessionIds: ['b', 'a'] } },
+    ]);
+    expect(repaired).toBe(1);
+    expect(sessions.map(s => s.id)).toEqual(['b', 'a']);
+    expect(sessions[1].pendingResult).toBeUndefined();
+  });
+
+  test('한 기록 평가와 연속모드 평가가 섞인 것은 걷는다 — 평가는 남에게, 삭제는 나에게 갔다', () => {
+    const { sessions } = cleanBackupSessions([
+      { id: 'b', durationSec: 60, dedupeKey: 'seq|q|0|1' },
+      { id: 'a', durationSec: 60, dedupeKey: 'seq|q|1|2', pendingResult: { sessionId: 'a', timerId: 'q', seqSessionIds: ['b'] } },
+    ]);
+    expect(sessions[1].pendingResult).toBeUndefined();
+  });
+
+  test('열쇠가 없는 옛 연속모드 기록이면 평가만 걷고 기록은 둔다', () => {
+    const { sessions } = cleanBackupSessions([
+      { id: 'b', durationSec: 60 },
+      { id: 'a', durationSec: 60, pendingResult: { timerId: 'q', seqSessionIds: ['b', 'a'] } },
+    ]);
+    expect(sessions).toHaveLength(2);
+    expect(sessions[1].pendingResult).toBeUndefined();
+  });
+
+  test('평가 창은 대상 id가 없는 평가를 고르지 않는다', () => {
+    expect(nextPendingResult([{ id: 'x', pendingResult: {} }], [])).toBeNull();
+    expect(nextPendingResult([{ id: 'x', pendingResult: { sessionId: 'x' } }], [])).toEqual({ sessionId: 'x' });
+  });
 });
