@@ -85,13 +85,11 @@ export const reachedPhaseTarget = (t, nowMs = Date.now()) => {
   return hasTarget(target) && wallElapsedSec(t, nowMs) >= target;
 };
 
-// 기록이 실제로 차지한 마지막 연속 구간 — 마지막 재개부터 끝까지. 멈춘 동안은 막지 않으면서 멈춘 뒤 다시
-// 공부한 구간에 직접 입력이 들어가는 것을 막는다 (아스트라 P1-2 · 재검토 P1-3: 하루 넘게 멈춘 세트도).
-// 달리는 타이머일 때만 안다 — 멈춘 채 끝낸 것은 마지막 구간이 언제 끝났는지 모른다
-export const recordSpanFields = (t, endMs) => {
-  if (!t || t.status !== 'running' || !t.resumedAt || !Number.isFinite(endMs) || endMs <= t.resumedAt) return {};
-  return { spanEndAt: endMs, tailSec: Math.floor((endMs - t.resumedAt) / 1000) };
-};
+// 기록의 실제 끝 시각 칸 — 멈춘 시간이 끼어 있으면 시작 + 공부한 초보다 늦다.
+// ★직접 입력은 [시작, 실제 끝]을 통째로 막는다. 멈춘 구간까지 막지만, 여러 번 멈췄거나 멈춘 채 끝냈거나 앱이 다시
+//   켜지며 기준점이 바뀌어도 공부한 시간은 반드시 그 안에 있다 — 두 번 세는 것보다 넉넉히 막는 편이 낫다
+//   (liveStudySpans와 같은 판단. 재검토 2 P1-1·P1-2: 마지막 구간만 따로 막던 방식은 그 사이 공부를 놓쳤다)
+export const spanEndFields = (endMs) => (Number.isFinite(endMs) ? { spanEndAt: endMs } : {});
 
 // 현재 페이즈의 정확한 종료 시각(ms) — Date.now()가 아니라 resumedAt 기반.
 // 틱은 페이즈 목표를 지나친 뒤(오버슈트) 실행되므로, Date.now()를 쓰면 매 전환마다
@@ -133,9 +131,7 @@ export const pomoFlipCore = (t, nowMs = Date.now()) => {
       // ★세트가 실제로 시작한 시각 — 중도 종료·삭제와 같은 recordStartedAt. 종료 시각에서 길이를 빼면 일시정지한
       //   만큼 밀려, 23:50에 시작해 자정을 넘겨 멈췄다 끝낸 세트가 다음 날 00:10으로 기록됐다 (점검 1-4)
       startedAt: recordStartedAt(t),
-      // 실제로 끝난 시각과 마지막 연속 구간 — 멈춘 시간이 있으면 시작 + 길이보다 늦다.
-      // 장시간 보류 판단(spanEndAt)과 직접 입력 겹침 검사(sessionSpans)가 쓴다
-      ...recordSpanFields(t, workPhaseEndAt),
+      // 실제로 끝난 시각 — 멈춘 시간이 있으면 시작 + 길이보다 늦다. 장시간 보류 판단과 직접 입력 겹침 검사가 쓴다
       spanEndAt: workPhaseEndAt,
       durationSec: t.pomoWorkMin * 60, mode: 'pomodoro',
       pauseCount: t.pauseCount, timerType: 'pomodoro',
@@ -173,29 +169,20 @@ export const POMO_ASK_AFTER_MS = 3 * 60 * 60 * 1000;
 export const shouldHoldPomoSet = (t, workSession, nowMs = Date.now()) =>
   !!t.heldSets?.length || nowMs - sessionSpanEnd(workSession) > POMO_ASK_AFTER_MS;
 
-// 기록이 실제로 끝난 시각(ms) — 멈췄다 끝낸 세트는 시작 + 공부한 초보다 늦게 끝났다. 장시간 보류 판단용
+// 기록이 실제로 끝난 시각(ms) — 멈췄다 끝낸 기록은 시작 + 공부한 초보다 늦게 끝났다.
+// 실제 끝은 초로 내리고, 시작 + 공부한 초보다 1초 이상 늦을 때만 쓴다 — 멈춘 적 없이 밀리초 늦게 끝낸 기록이
+// 다음 분의 직접 입력을 막지 않게 (재검토 P2-1). 숫자가 아닌 값(손상된 백업)은 무시한다 (재검토 2 P2-4)
+const asNum = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : NaN);
 export const sessionSpanEnd = (s) => {
-  const end = (Number(s?.startedAt) || 0) + (Number(s?.durationSec) || 0) * 1000;
-  const span = Number(s?.spanEndAt);
-  return Number.isFinite(span) && span > end ? span : end;
+  const start = asNum(s?.startedAt);
+  const end = (Number.isFinite(start) ? start : 0) + (asNum(s?.durationSec) || 0) * 1000;
+  const span = Math.floor(asNum(s?.spanEndAt) / 1000) * 1000;
+  return Number.isFinite(span) && span - end >= 1000 ? span : end;
 };
-// 마지막 연속 구간 [시작, 끝] — 시작 + 공부한 초 구간 밖으로 1초 이상 나갈 때만. 끝은 초로 내린다
-// (직접 입력은 분 단위라, 밀리초 꼬리 때문에 다음 분의 입력이 막히지 않게 — 재검토 P2-1)
-const tailSpan = (startedAt, durationSec, spanEndAt, tailSec) => {
-  const start = Number(startedAt); const dur = Number(durationSec) || 0;
-  const span = Number(spanEndAt); const tail = Math.min(Number(tailSec), dur);
-  if (!Number.isFinite(start) || !Number.isFinite(span) || !(tail > 0)) return null;
-  const end = Math.floor(span / 1000) * 1000;
-  const from = end - tail * 1000;
-  return from >= start && end - (start + dur * 1000) >= 1000 ? [from, end] : null;
-};
-// 기록이 실제로 차지한 구간들 — 직접 입력 겹침 검사가 쓴다 (아스트라 P1-2)
+// 기록이 차지한 구간 — [시작, 실제 끝]. 직접 입력 겹침 검사가 쓴다 (아스트라 P1-2)
 export const sessionSpans = (s) => {
-  if (!s || !Number.isFinite(s.startedAt)) return [];
-  const spans = [[s.startedAt, s.startedAt + (Number(s.durationSec) || 0) * 1000]];
-  const tail = tailSpan(s.startedAt, s.durationSec, s.spanEndAt, s.tailSec);
-  if (tail) spans.push(tail);
-  return spans;
+  const start = asNum(s?.startedAt);
+  return Number.isFinite(start) ? [[start, sessionSpanEnd(s)]] : [];
 };
 // 모은 세트를 지금 물어도 되는가 — 지난 페이즈를 다 따라잡기 전에 물으면 세트 수가 모자라게 나온다
 export const heldSetsReady = (t, nowMs = Date.now()) =>
@@ -244,7 +231,7 @@ export const buildSessionRecord = (spec, ctx = {}) => {
     subjectId = null, label = '', startedAt = null, durationSec, mode = 'free',
     pauseCount = 0, memo = '', exitCount = 0, focusMode: fm = 'screen_off',
     timerType = 'free', completionRatio = 1, pomoSets = 0, selfRating = null,
-    planId = null, todoId = null, densityOverride = null, dedupeKey = null, spanEndAt = null, tailSec = null,
+    planId = null, todoId = null, densityOverride = null, dedupeKey = null, spanEndAt = null,
   } = spec;
   const { schoolLevel = 'high', ultraFocusLevel = 'normal', nowMs = Date.now() } = ctx;
   const density = densityOverride ?? calculateDensity({
@@ -257,8 +244,8 @@ export const buildSessionRecord = (spec, ctx = {}) => {
   return {
     id: generateId('sess_'), date: toDateStr(new Date(sessStart)), subjectId, label: label.trim(),
     startedAt: sessStart, endedAt: sessStart + durationSec * 1000,
-    // 멈춘 시간이 끼어 마지막 연속 구간이 시작 + 공부한 초 밖으로 나갈 때만 남긴다 — endedAt의 뜻은 그대로 (sessionSpans)
-    ...(tailSpan(sessStart, durationSec, spanEndAt, tailSec) ? { spanEndAt, tailSec: Math.min(tailSec, durationSec) } : {}),
+    // 멈춘 시간이 끼어 실제 끝이 시작 + 공부한 초보다 1초 이상 늦을 때만 남긴다 — endedAt의 뜻은 그대로 (sessionSpanEnd)
+    ...(sessionSpanEnd({ startedAt: sessStart, durationSec, spanEndAt }) > sessStart + durationSec * 1000 ? { spanEndAt } : {}),
     durationSec, mode, focusDensity: density, tier: getTier(density).id,
     pausedCount: pauseCount, exitCount, focusMode: fm,
     verified: fm === 'screen_on' && exitCount === 0,
@@ -305,9 +292,10 @@ export const buildPhaseNotifSpecs = (timer, nowMs = Date.now()) => {
     let absMs = baseTime + (firstTarget - (timer.elapsedSecAtResume || 0)) * 1000;
     let idx = timer.seqIndex;
     let phase = timer.seqPhase;
-    // 지난 페이즈(0초 휴식 포함)는 건너뛰고 앞으로 올 것만 건다 (재검토 P2-2 · P2-3)
+    // 지난 페이즈(0초 휴식 포함)는 건너뛰고 앞으로 올 것만 건다 (재검토 P2-2 · P2-3). 항목마다 공부·휴식 두 번
     let guard = 0;
-    while (guard++ < 400) {
+    const maxSteps = (Number(timer.seqTotal) || 0) * 2 + 8;
+    while (guard++ < maxSteps) {
       const future = absMs > nowMs;
       if (phase === 'work') {
         const nextIdx = idx + 1;
@@ -384,7 +372,7 @@ export const seqFlipCore = (t, nowMs = Date.now()) => {
       durationSec: t.totalSec, mode: 'countdown', pauseCount: t.pauseCount,
       timerType: 'countdown', completionRatio: 1,
       dedupeKey: `seq|${t.id}|${t.seqIndex}|${t.startedAt}`,
-      ...recordSpanFields(t, phaseEndAtMs(t, t.totalSec, nowMs)), // 실제 마지막 연속 구간 (직접 입력 겹침 검사용)
+      ...spanEndFields(phaseEndAtMs(t, t.totalSec, nowMs)), // 실제로 끝난 시각 (직접 입력 겹침 검사용)
     } : null;
     if (isLastItem) {
       return {

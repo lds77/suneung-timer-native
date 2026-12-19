@@ -11,7 +11,7 @@ const callback = (name, bindings) => {
   const fn = declaration.init.type === 'CallExpression' ? declaration.init.arguments[0] : declaration.init;
   return new Function(...Object.keys(bindings), `return (${source.slice(fn.start, fn.end)});`)(...Object.values(bindings));
 };
-const { seqFlipCore, pomoFlipCore, restoreTimerCore, calcTimerResult, buildSessionRecord, inStudyBreak, recordStartedAt, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, snapshotShape, runAlreadyEnded, settleElapsed, recordSpanFields, preciseElapsedSec, phaseEndAtMs } = require('../timerCore');
+const { seqFlipCore, pomoFlipCore, restoreTimerCore, calcTimerResult, buildSessionRecord, inStudyBreak, recordStartedAt, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, snapshotShape, runAlreadyEnded, settleElapsed, spanEndFields, preciseElapsedSec, phaseEndAtMs } = require('../timerCore');
 const { sequenceResultData, nextPendingResult, resultSessionId, updatePendingResult } = require('../pendingResults');
 const { durationEditClash } = require('../manualSession');
 
@@ -55,10 +55,10 @@ const completionBindings = timer => {
         records.push(record);
         return record.id;
       },
-      setCompletedResultData: enqueue, calcResult: calcTimerResult, inStudyBreak, recordStartedAt, settleElapsed, recordSpanFields,
+      setCompletedResultData: enqueue, calcResult: calcTimerResult, inStudyBreak, recordStartedAt, settleElapsed, spanEndFields,
       focusModeRef: { current: 'screen_off' }, ultraRef: { current: {} },
       RESULT_MODAL_MIN_SEC: 300, cancelTimerNotif: jest.fn(), stopFeedbackToast: jest.fn(),
-      planResultExtras: () => ({}),
+      planResultExtras: () => ({}), sessionsRef: { current: [] },
     },
   };
 };
@@ -134,14 +134,14 @@ test('실제 콜드스타트 restored.map 콜백: 완료 복원 기록에 평가
   expect(restore(timer)).toBeNull();
   expect(expectLinkedResult(harness).result.durationSec).toBe(600);
 
-  // 재검토 P1-2 — 멈췄다 재개한 카운트다운이 앱이 꺼진 동안 끝나면 마지막 연속 구간(재개~목표)을 남긴다
+  // 재검토 P1-2 — 멈췄다 재개한 카운트다운이 앱이 꺼진 동안 끝나도 실제로 끝난 시각(목표 도달)을 남긴다
   // 0초에 시작해 300초 공부 → 700초 멈춤 → 1,000초에 재개 → 1,300초에 목표, 앱은 그 뒤(2,000초)에 켜진다
   const resumedCd = { ...timer, id: 'cd2', startedAt: 0, resumedAt: 1_000_000, elapsedSecAtResume: 300, elapsedSec: 400 };
   const cdHarness = completionBindings(resumedCd);
   const cdBindings = { ...bindings, ...cdHarness.bindings, now: 2_000_000 };
   const cdRestore = new Function(...Object.keys(cdBindings), `return (${source.slice(fn.start, fn.end)});`)(...Object.values(cdBindings));
   expect(cdRestore(resumedCd)).toBeNull();
-  expect(cdHarness.records[0]).toMatchObject({ durationSec: 600, spanEndAt: 1_300_000, tailSec: 300 });
+  expect(cdHarness.records[0]).toMatchObject({ durationSec: 600, spanEndAt: 1_300_000 });
 
   // 점검 3-2 — 10분에 손으로 끝내 기록했는데 스냅샷이 그보다 뒤처져 남아 있었다. 되살리면 25분이 또 들어간다
   const ended = { id: 'pomo', type: 'pomodoro', status: 'running', startedAt: 500, resumedAt: 500,

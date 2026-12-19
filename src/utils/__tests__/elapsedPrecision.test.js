@@ -4,12 +4,14 @@ const fs = require('fs');
 const path = require('path');
 const parser = require('@babel/parser');
 const {
-  wallElapsedSec, preciseElapsedSec, settleElapsed, recordSpanFields, pauseCarrySec, reachedPhaseTarget, restoreTimerCore,
+  wallElapsedSec, preciseElapsedSec, settleElapsed, spanEndFields, pauseCarrySec, reachedPhaseTarget, restoreTimerCore,
   pomoFlipCore, shouldHoldPomoSet, buildSessionRecord, inStudyBreak, recordStartedAt, calcTimerResult,
   restartsFresh, freshStartPatch, POMO_ASK_AFTER_MS, runAlreadyEnded,
 } = require('../timerCore');
 const { validateManualEntry, liveStudySpans, durationEditClash } = require('../manualSession');
 const { activeRunningInfo } = require('../../widgets/widgetData');
+const { cleanBackupSessions } = require('../backupCheck');
+const { phaseEndAtMs, buildPhaseNotifSpecs, sessionSpans } = require('../timerCore');
 const { formatRecordedDuration } = require('../format');
 
 const source = fs.readFileSync(path.join(__dirname, '../../hooks/useAppState.js'), 'utf8');
@@ -53,7 +55,7 @@ describe('1-6 초 미만이 일시정지마다 사라지지 않는다', () => {
     const setTimers = update => { timersRef.current = update(timersRef.current); };
     const pause = callback('pauseTimer', {
       settingsRef: { current: {} }, focusModeRef: { current: 'screen_off' }, showToastCustom: jest.fn(),
-      cancelTimerNotif: jest.fn(), setTimers, settleElapsed, recordSpanFields, pauseCarrySec, timersRef, reachedPhaseTarget,
+      cancelTimerNotif: jest.fn(), setTimers, settleElapsed, spanEndFields, pauseCarrySec, timersRef, reachedPhaseTarget,
     });
     const resume = callback('resumeTimer', {
       timersRef, setTimers, scheduleTimerNotif: jest.fn(), getRealRemainingSec: () => 0,
@@ -93,12 +95,12 @@ describe('1-6 종료 안내와 기록이 같은 값을 쓴다 (실제 기준 RES
     const toast = jest.fn();
     const modal = jest.fn();
     const stopFeedbackToast = callback('stopFeedbackToast', {
-      inStudyBreak, settleElapsed, recordSpanFields, formatRecordedDuration, showToastCustom: toast, RESULT_MODAL_MIN_SEC: 300,
+      inStudyBreak, settleElapsed, spanEndFields, formatRecordedDuration, showToastCustom: toast, RESULT_MODAL_MIN_SEC: 300,
     });
     const bindings = {
       lounge: { endWork: jest.fn() }, timersRef, setTimers: update => { timersRef.current = update(timersRef.current); },
       recordSessionInternal: spec => { const r = buildSessionRecord(spec); records.push(r); return r.id; },
-      setCompletedResultData: modal, calcResult: calcTimerResult, inStudyBreak, recordStartedAt, settleElapsed, recordSpanFields,
+      setCompletedResultData: modal, calcResult: calcTimerResult, inStudyBreak, recordStartedAt, settleElapsed, spanEndFields,
       focusModeRef: { current: 'screen_off' }, ultraRef: { current: {} },
       RESULT_MODAL_MIN_SEC: 300, cancelTimerNotif: jest.fn(), stopFeedbackToast, planResultExtras: () => ({}),
     };
@@ -146,7 +148,7 @@ describe('아스트라 검토 반영 (점검 묶음 2)', () => {
     return {
       pause: callback('pauseTimer', {
         settingsRef: { current: {} }, focusModeRef: { current: 'screen_off' }, showToastCustom: jest.fn(),
-        cancelTimerNotif: jest.fn(), setTimers, settleElapsed, recordSpanFields, pauseCarrySec, timersRef, reachedPhaseTarget,
+        cancelTimerNotif: jest.fn(), setTimers, settleElapsed, spanEndFields, pauseCarrySec, timersRef, reachedPhaseTarget,
       }),
       resume: callback('resumeTimer', {
         timersRef, setTimers, scheduleTimerNotif: jest.fn(), getRealRemainingSec: () => 0,
@@ -224,15 +226,15 @@ describe('아스트라 검토 반영 (점검 묶음 2)', () => {
     // 09:00 시작 → 09:10 멈춤 → 09:30 재개 → 09:45 자동 완료
     const t = { id: 'p', type: 'pomodoro', status: 'running', label: '수학', startedAt: at(9, 0), resumedAt: at(9, 30), elapsedSecAtResume: 600, elapsedSec: 1500, pomoPhase: 'work', pomoSet: 0, pomoWorkMin: 25, pomoBreakMin: 5, pauseCount: 1 };
     const record = buildSessionRecord(pomoFlipCore(t, at(9, 46)).workSession);
-    expect(record).toMatchObject({ startedAt: at(9, 0), endedAt: at(9, 25), spanEndAt: at(9, 45), tailSec: 900, durationSec: 1500 });
+    expect(record).toMatchObject({ startedAt: at(9, 0), endedAt: at(9, 25), spanEndAt: at(9, 45), durationSec: 1500 });
     const check = (start, end) => validateManualEntry({ date: '2026-12-18', start, end, sessions: [record], now: at(12, 0) });
     expect(check('09:30', '09:45').ok).toBe(false);
     expect(check('09:46', '10:00').ok).toBe(true);
-    // 멈춰 있던 09:25~09:30은 막지 않는다
-    expect(check('09:26', '09:29').ok).toBe(true);
+    // 멈춰 있던 09:10~09:30도 막는다 — 여러 번 멈췄어도 공부한 시간은 [시작, 실제 끝] 안에 있다 (넉넉히 막는다)
+    expect(check('09:12', '09:28').ok).toBe(false);
     // 보류 세트도 같은 구간으로 막는다
     expect(liveStudySpans([{ ...t, pomoPhase: 'break', heldSets: [pomoFlipCore(t, at(9, 46)).workSession] }], at(12, 0)))
-      .toEqual([{ startedAt: at(9, 0), endedAt: at(9, 25) }, { startedAt: at(9, 30), endedAt: at(9, 45) }]);
+      .toEqual([{ startedAt: at(9, 0), endedAt: at(9, 45) }]);
   });
 
   test('P2-3 위젯은 앱과 같은 식으로 완료를 본다 (누적 149.8초 + 150.3초 = 300초)', () => {
@@ -255,7 +257,7 @@ describe('5-2 1분 미만은 초로 말한다', () => {
   test('할 일 타이머 45초: 「45초 기록했어요」, 20초: 「20초 · 30초 미만이라 기록되지 않았어요」', () => {
     const toast = jest.fn();
     const stopFeedbackToast = callback('stopFeedbackToast', {
-      inStudyBreak, settleElapsed, recordSpanFields, formatRecordedDuration, showToastCustom: toast, RESULT_MODAL_MIN_SEC: 300,
+      inStudyBreak, settleElapsed, spanEndFields, formatRecordedDuration, showToastCustom: toast, RESULT_MODAL_MIN_SEC: 300,
     });
     const base = { type: 'free', status: 'running', todoId: 'todo', resumedAt: T0, elapsedSecAtResume: 0 };
     stopFeedbackToast({ ...base, elapsedSec: 45 }, T0 + 45.3 * S);
@@ -299,24 +301,24 @@ describe('1-4 뽀모도로 세트는 실제로 시작한 날로 기록한다', (
 });
 
 describe('아스트라 재검토 반영 (점검 묶음 2)', () => {
-  test('P1-3 하루 넘게 멈췄다 끝낸 세트도 마지막 구간을 막고, 방금 끝난 세트를 보류하지 않는다', () => {
+  test('P1-3 하루 넘게 멈췄다 끝낸 세트도 실제 끝까지 막고, 방금 끝난 세트를 보류하지 않는다', () => {
     const at = (d, h, m) => new Date(2026, 11, d, h, m).getTime();
     // 18일 09:00 시작 → 09:10 멈춤 → 19일 09:30 재개 → 09:45 자동 완료
     const t = { id: 'p', type: 'pomodoro', status: 'running', label: '수학', startedAt: at(18, 9, 0), resumedAt: at(19, 9, 30), elapsedSecAtResume: 600, elapsedSec: 1500, pomoPhase: 'work', pomoSet: 0, pomoWorkMin: 25, pomoBreakMin: 5, pauseCount: 1 };
     const { workSession } = pomoFlipCore(t, at(19, 9, 46));
     expect(shouldHoldPomoSet(t, workSession, at(19, 9, 46))).toBe(false);
     const record = buildSessionRecord(workSession);
-    expect(record).toMatchObject({ date: '2026-12-18', spanEndAt: at(19, 9, 45), tailSec: 900 });
+    expect(record).toMatchObject({ date: '2026-12-18', spanEndAt: at(19, 9, 45) });
     expect(validateManualEntry({ date: '2026-12-19', start: '09:30', end: '09:45', sessions: [record], now: at(19, 12, 0) }).ok).toBe(false);
-    // 멈춰 있던 18일 오후·19일 아침은 막지 않는다
-    expect(validateManualEntry({ date: '2026-12-18', start: '14:00', end: '15:00', sessions: [record], now: at(19, 12, 0) }).ok).toBe(true);
-    expect(validateManualEntry({ date: '2026-12-19', start: '08:00', end: '09:00', sessions: [record], now: at(19, 12, 0) }).ok).toBe(true);
+    // 실제 끝 뒤는 막지 않는다
+    expect(validateManualEntry({ date: '2026-12-19', start: '09:46', end: '10:30', sessions: [record], now: at(19, 12, 0) }).ok).toBe(true);
   });
 
   test('P2-1 멈춘 적 없이 밀리초 늦게 끝낸 기록은 구간을 따로 남기지 않는다 — 다음 분의 직접 입력이 된다', () => {
     const at = (h, m, s = 0, ms = 0) => new Date(2026, 11, 19, h, m, s, ms).getTime();
     const t = { type: 'free', status: 'running', resumedAt: at(9, 0), elapsedSecAtResume: 0, elapsedSec: 3600 };
-    const record = buildSessionRecord({ startedAt: at(9, 0), durationSec: 3600, ...recordSpanFields(t, at(10, 0, 0, 150)) });
+    const record = buildSessionRecord({ startedAt: at(9, 0), durationSec: 3600, ...spanEndFields(at(10, 0, 0, 150)) });
+    void t;
     expect(record.spanEndAt).toBeUndefined();
     expect(validateManualEntry({ date: '2026-12-19', start: '10:00', end: '10:15', sessions: [record], now: at(12, 0) }).ok).toBe(true);
   });
@@ -339,5 +341,96 @@ describe('아스트라 재검토 반영 (점검 묶음 2)', () => {
     const t = { type: 'sequence', status: 'running', seqPhase: 'break', seqBreakSec: 0, totalSec: 300, resumedAt: T0, elapsedSecAtResume: 0, elapsedSec: 0 };
     expect(reachedPhaseTarget(t, T0 + 150)).toBe(true);
     expect(pauseCarrySec(t, T0 + 150)).toBe(0);
+  });
+});
+
+describe('아스트라 재검토 2 반영 (점검 묶음 2) — [시작, 실제 끝]을 통째로 막는다', () => {
+  const at = (h, m) => new Date(2026, 11, 18, h, m).getTime();
+  const blocked = (record, start, end) => !validateManualEntry({ date: '2026-12-18', start, end, sessions: [record], now: at(12, 0) }).ok;
+
+  test('P1-1 목표 전에 앱을 다시 열어 기준점이 바뀌어도 그 전 재개 구간을 막는다', () => {
+    // 09:00 시작 → 09:10 멈춤 → 09:30 재개 → 09:40 앱 다시 열기(기준점 재설정) → 09:45 자동 완료
+    const t = { id: 'c', type: 'countdown', status: 'running', totalSec: 1500, startedAt: at(9, 0), resumedAt: at(9, 30), elapsedSecAtResume: 600, elapsedSec: 1100 };
+    const restored = restoreTimerCore(t, 0, at(9, 40)).timer;
+    expect(restored.resumedAt).toBe(at(9, 40));
+    const record = buildSessionRecord({ startedAt: restored.startedAt, durationSec: 1500, ...spanEndFields(phaseEndAtMs(restored, 1500)) });
+    expect(record.spanEndAt).toBe(at(9, 45));
+    expect(blocked(record, '09:30', '09:40')).toBe(true);
+  });
+
+  test('P1-2 두 번 멈춘 기록·이전 형식 기록도 중간 공부 구간을 막는다', () => {
+    const twice = buildSessionRecord({ startedAt: at(9, 0), durationSec: 1500, spanEndAt: at(9, 55) });
+    expect(blocked(twice, '09:30', '09:40')).toBe(true);
+    expect(blocked(twice, '09:56', '10:10')).toBe(false);
+  });
+
+  test('P1-2 멈춘 채 그만하면 그만한 때까지 막는다', () => {
+    const records = [];
+    const timer = { id: 'f', type: 'free', status: 'paused', label: '수학', startedAt: at(9, 0), resumedAt: null, elapsedSecAtResume: 1500, elapsedSec: 1500, pauseCount: 2 };
+    const timersRef = { current: [timer] };
+    const stop = callback('stopTimer', {
+      lounge: { endWork: jest.fn() }, timersRef, setTimers: update => { timersRef.current = update(timersRef.current); },
+      recordSessionInternal: spec => { const r = buildSessionRecord(spec); records.push(r); return r.id; },
+      setCompletedResultData: jest.fn(), calcResult: calcTimerResult, inStudyBreak, recordStartedAt, settleElapsed, spanEndFields,
+      focusModeRef: { current: 'screen_off' }, ultraRef: { current: {} },
+      RESULT_MODAL_MIN_SEC: 300, cancelTimerNotif: jest.fn(), stopFeedbackToast: jest.fn(), planResultExtras: () => ({}),
+    });
+    const now = jest.spyOn(Date, 'now').mockReturnValue(at(10, 0));
+    stop('f');
+    now.mockRestore();
+    expect(records[0]).toMatchObject({ durationSec: 1500, spanEndAt: at(10, 0) });
+    expect(blocked(records[0], '09:30', '09:45')).toBe(true);
+  });
+
+  test('P2-1 일시정지는 상태가 반영되기 전에도 ref에서 바로 멈춘 것으로 보인다', () => {
+    const t = { id: 'p', type: 'pomodoro', status: 'running', label: '수학', startedAt: T0, resumedAt: T0, elapsedSecAtResume: 0, elapsedSec: 200, pomoPhase: 'work', pomoSet: 0, pomoWorkMin: 5, pomoBreakMin: 1, pauseCount: 0 };
+    const timersRef = { current: [t] };
+    const pause = callback('pauseTimer', {
+      settingsRef: { current: {} }, focusModeRef: { current: 'screen_off' }, showToastCustom: jest.fn(),
+      cancelTimerNotif: jest.fn(), setTimers: jest.fn(), settleElapsed, pauseCarrySec, timersRef, reachedPhaseTarget,
+    });
+    const now = jest.spyOn(Date, 'now').mockReturnValue(T0 + 200_500);
+    pause('p');
+    now.mockRestore();
+    expect(timersRef.current[0].status).toBe('paused'); // 백그라운드 재예약은 running만 고른다
+  });
+
+  test('P2-2 재개 알림은 재개 시각을 기준으로 건다', () => {
+    const t = { id: 'p', type: 'pomodoro', status: 'paused', label: '수학', startedAt: T0, resumedAt: null, elapsedSecAtResume: 240, elapsedSec: 240, pomoPhase: 'work', pomoSet: 0, pomoWorkMin: 5, pomoBreakMin: 1, pauseCount: 1 };
+    const timersRef = { current: [t] };
+    const scheduled = [];
+    const resume = callback('resumeTimer', {
+      timersRef, setTimers: update => { timersRef.current = update(timersRef.current); },
+      scheduleTimerNotif: jest.fn(), getRealRemainingSec: () => 0, scheduleAllPhaseNotifs: x => scheduled.push(x),
+      scheduleCapNotif: jest.fn(), restartsFresh, freshStartPatch, preciseElapsedSec,
+    });
+    const now = jest.spyOn(Date, 'now').mockReturnValue(T0 + 600_000);
+    resume('p');
+    now.mockRestore();
+    expect(scheduled[0]).toMatchObject({ status: 'running', resumedAt: T0 + 600_000, elapsedSecAtResume: 240 });
+    expect(buildPhaseNotifSpecs(scheduled[0], T0 + 603_500)[0].absMs).toBe(T0 + 660_000); // 큐에서 3.5초 기다려도 그대로
+  });
+
+  test('P2-3 이미 기록한 세트는 보류 목록에 넣지 않는다', () => {
+    const t = { id: 'p', type: 'pomodoro', status: 'running', label: '수학', startedAt: T0, resumedAt: T0, elapsedSecAtResume: 0, elapsedSec: 300, pomoPhase: 'work', pomoSet: 0, pomoWorkMin: 5, pomoBreakMin: 5, pauseCount: 0 };
+    const deps = {
+      lounge: { beginPhase: jest.fn() }, pomoFlipCore, shouldHoldPomoSet, focusModeRef: { current: 'screen_off' }, ultraRef: { current: {} },
+      recordPomoSet: jest.fn(), settingsRef: { current: {} }, Vibration: { vibrate: jest.fn() },
+      sessionsRef: { current: [{ dedupeKey: `pomo|p|${T0}|0` }] },
+    };
+    const now = jest.spyOn(Date, 'now').mockReturnValue(T0 + 4 * 3600 * 1000); // 3시간 넘게 지나 보류 대상
+    const next = callback('pomoFlip', deps)(t, true);
+    now.mockRestore();
+    expect(next.heldSets).toBeUndefined();
+    expect(deps.recordPomoSet).not.toHaveBeenCalled();
+  });
+
+  test('P2-4 손상된 백업의 실제 끝 칸은 버리고, 직접 입력 검사는 예외를 내지 않는다', () => {
+    const bad = { id: 's', date: '2026-12-18', startedAt: at(9, 0), durationSec: 1500, spanEndAt: { toString: 1 } };
+    const { sessions, repaired } = cleanBackupSessions([bad, { ...bad, id: 't', spanEndAt: at(8, 0) }]);
+    expect(repaired).toBe(2);
+    expect(sessions.every(s => s.spanEndAt === undefined)).toBe(true);
+    expect(() => validateManualEntry({ date: '2026-12-18', start: '10:00', end: '10:30', sessions: [bad], now: at(12, 0) })).not.toThrow();
+    expect(sessionSpans(bad)).toEqual([[at(9, 0), at(9, 25)]]);
   });
 });

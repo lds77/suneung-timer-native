@@ -120,6 +120,9 @@ export const cleanBackupSessions = (list) => {
     };
     if (!optString(rec.memo)) drop('memo');
     if (!optString(rec.label)) drop('label');
+    // 실제 끝 시각(spanEndAt)은 숫자이고 시작보다 늦을 때만 — 손상된 값이 직접 입력 겹침 검사에서 예외를 냈다 (점검 묶음 2 재검토 2 P2-4)
+    if (rec.spanEndAt !== undefined && !(typeof rec.spanEndAt === 'number' && Number.isFinite(rec.spanEndAt)
+      && typeof rec.startedAt === 'number' && rec.spanEndAt > rec.startedAt)) drop('spanEndAt');
     sessions.push(rec);
   }
   // 평가 대기는 목록 전체를 본 뒤에 고른다 — 연속모드 평가는 다른 기록을 가리킨다
