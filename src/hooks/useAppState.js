@@ -2244,18 +2244,38 @@ export function AppProvider({ children }) {
 
   const stopTimer = useCallback((id, opts = {}) => {
     const timer = timersRef.current.find(t => t.id === id);
-    const now = opts.at || Date.now();
+    const now = Date.now();
     // 앞 세트를 다 기록한 채 되살아난 뽀모도로는 멈춘 세트를 기록하기 전에 묻는다 (재검토 6 P1-1).
-    // 답할 때까지 타이머는 그대로 두고, 답하면 물은 시각까지만 센다
     // 모아 둔 세트가 없는 타이머(거의 전부)는 기록을 훑지 않는다
     const askSec = opts.asked || !timer?.heldSets?.length ? 0 : staleHeldStop(timer, sessionsRef.current, now);
     if (askSec > 0) {
+      // 묻는 동안 멈춰 둔다 — 창을 보는 동안 시간이 더해지거나 다음 페이즈로 넘어가 다른 세트를 기록했다
+      // (재검토 7 P1-1·P1-2). 사용자가 누른 일시정지가 아니라서 일시정지 횟수는 세지 않는다
+      if (timer.status === 'running' && !reachedPhaseTarget(timer, now)) {
+        cancelTimerNotif(id);
+        const freeze = t => t.id === id && t.status === 'running' ? {
+          ...t, status: 'paused', pausedAt: now,
+          elapsedSec: settleElapsed(t, now).elapsedSec, elapsedSecAtResume: pauseCarrySec(t, now), resumedAt: null,
+        } : t;
+        timersRef.current = timersRef.current.map(freeze);
+        setTimers(prev => prev.map(freeze));
+      }
+      const run = `${timer.startedAt}|${timer.pomoSet}|${timer.pomoPhase}`;
+      const answer = (skip) => {
+        const cur = timersRef.current.find(t => t.id === id);
+        if (!cur || cur.status === 'completed') return; // 그사이 다른 길로 끝났다 — 기록도 안내도 하지 않는다
+        if (`${cur.startedAt}|${cur.pomoSet}|${cur.pomoPhase}` !== run) {
+          showToastCustom('그사이 다음 단계로 넘어갔어요 · 종료를 다시 눌러 주세요', 'paengi');
+          return;
+        }
+        stopTimer(id, { asked: true, skip });
+      };
       Alert.alert(
         '이 세트도 기록할까요?',
-        `앞 세트는 이미 기록했어요. 지금 멈추는 세트 ${formatRecordedDuration(askSec)}를 공부한 것으로 기록할까요?\n\n그사이 직접 넣은 공부 시간이 있다면 같은 시간이 두 번 들어갈 수 있어요.`,
+        `앞 세트는 이미 기록했어요. 지금 멈춘 세트 ${formatRecordedDuration(askSec)}를 공부한 것으로 기록할까요?\n\n그사이 직접 넣은 공부 시간이 있다면 같은 시간이 두 번 들어갈 수 있어요.`,
         [
-          { text: '기록 안 함', style: 'destructive', onPress: () => stopTimer(id, { asked: true, at: now, skip: true }) },
-          { text: '기록하기', onPress: () => stopTimer(id, { asked: true, at: now }) },
+          { text: '기록 안 함', style: 'destructive', onPress: () => answer(true) },
+          { text: '기록하기', onPress: () => answer(false) },
         ],
         { cancelable: false },
       );

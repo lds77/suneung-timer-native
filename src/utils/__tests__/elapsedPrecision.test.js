@@ -586,33 +586,45 @@ describe('아스트라 재검토 6 반영 (점검 묶음 2)', () => {
       lounge: { endWork: jest.fn() }, timersRef, setTimers: update => { timersRef.current = update(timersRef.current); },
       recordSessionInternal: spec => { const r = buildSessionRecord(spec); records.push(r); return r.id; },
       setCompletedResultData: jest.fn(), calcResult: calcTimerResult, inStudyBreak, recordStartedAt, settleElapsed, spanEndFields, studyEndAt,
-      freshHeldSets, staleHeldStop, sessionsRef: { current: recorded }, Alert: { alert }, formatRecordedDuration, showToastCustom: toast,
-      focusModeRef: { current: 'screen_off' }, ultraRef: { current: {} }, stopTimer: (...a) => stop(...a),
+      freshHeldSets, staleHeldStop, reachedPhaseTarget, pauseCarrySec, sessionsRef: { current: recorded }, Alert: { alert },
+      formatRecordedDuration, showToastCustom: toast, focusModeRef: { current: 'screen_off' }, ultraRef: { current: {} },
+      stopTimer: (...a) => stop(...a),
       RESULT_MODAL_MIN_SEC: 300, cancelTimerNotif: jest.fn(), stopFeedbackToast: jest.fn(), planResultExtras: () => ({}),
     };
     stop = callback('stopTimer', b);
     return { stop, b, records, timersRef, alert, toast };
   };
-
-  test('P1-1 실제 stopTimer: 묻기 전에는 기록도 종료도 하지 않는다', () => {
-    const h = stopHarness();
+  // 창을 띄운 뒤 시간이 흐르고 틱이 돈 것처럼 — 달리는 타이머만 경과를 올린다 (재검토 7: 시계만 돌리면 놓쳤다)
+  const tickTo = (h, at) => {
+    h.timersRef.current = h.timersRef.current.map(t => (t.status === 'running' ? settleElapsed(t, at) : t));
+  };
+  const askThen = (h, wait, pick) => {
     const now = jest.spyOn(Date, 'now').mockReturnValue(askAt);
     h.stop('p');
+    now.mockReturnValue(askAt + wait);
+    tickTo(h, askAt + wait);
+    if (pick != null) h.alert.mock.calls[0][2][pick].onPress();
     now.mockRestore();
+  };
+
+  test('P1-1 실제 stopTimer: 묻는 동안 멈춰 두고, 기록도 종료도 하지 않는다', () => {
+    const h = stopHarness();
+    askThen(h, 60 * S, null);
     expect(h.alert).toHaveBeenCalledTimes(1);
     expect(h.alert.mock.calls[0][1]).toContain('17분');
     expect(h.records).toEqual([]);
-    expect(h.timersRef.current[0].status).toBe('running');
+    const t = h.timersRef.current[0];
+    expect(t.status).toBe('paused');
+    expect(t.elapsedSec).toBe(1020); // 창을 보는 1분은 더하지 않는다 (재검토 7 P1-1)
+    expect(t.pausedAt).toBe(askAt);
+    expect(t.pauseCount).toBe(0); // 사용자가 누른 일시정지가 아니다
+    expect(h.b.cancelTimerNotif).toHaveBeenCalledWith('p');
     expect(h.b.lounge.endWork).not.toHaveBeenCalled();
   });
 
   test('P1-1 「기록 안 함」: 기록 없이 끝내고 그렇게 알린다', () => {
     const h = stopHarness();
-    const now = jest.spyOn(Date, 'now').mockReturnValue(askAt);
-    h.stop('p');
-    now.mockReturnValue(askAt + 60 * S);
-    h.alert.mock.calls[0][2][0].onPress();
-    now.mockRestore();
+    askThen(h, 60 * S, 0);
     expect(h.records).toEqual([]);
     expect(h.timersRef.current[0].status).toBe('completed');
     expect(h.b.stopFeedbackToast).not.toHaveBeenCalled();
@@ -620,18 +632,54 @@ describe('아스트라 재검토 6 반영 (점검 묶음 2)', () => {
     expect(h.b.lounge.endWork).toHaveBeenCalledTimes(1);
   });
 
-  test('P1-1 「기록하기」: 물은 시각까지만 센다 (창을 보는 동안은 더하지 않는다)', () => {
+  test('재검토 7 P1-1 「기록하기」: 창을 1분 띄워 두고 틱이 돌아도 물은 17분만 기록한다', () => {
     const h = stopHarness();
-    const now = jest.spyOn(Date, 'now').mockReturnValue(askAt);
-    h.stop('p');
-    now.mockReturnValue(askAt + 60 * S);
-    h.alert.mock.calls[0][2][1].onPress();
-    now.mockRestore();
+    askThen(h, 60 * S, 1);
     expect(h.alert).toHaveBeenCalledTimes(1); // 다시 묻지 않는다
     expect(h.records).toHaveLength(1);
     expect(h.records[0].durationSec).toBe(1020);
     expect(h.timersRef.current[0].status).toBe('completed');
     expect(h.b.stopFeedbackToast).toHaveBeenCalledTimes(1);
+  });
+
+  test('재검토 7 P1-2 창을 띄운 사이 다음 페이즈로 넘어갔으면 다른 세트를 기록하지 않는다', () => {
+    const h = stopHarness();
+    const now = jest.spyOn(Date, 'now').mockReturnValue(askAt);
+    h.stop('p');
+    // 멈춤이 걸리기 전에 다른 길(전환)이 세트를 바꿨다고 치자
+    h.timersRef.current = h.timersRef.current.map(t => ({ ...t, status: 'running', pomoPhase: 'break', resumedAt: askAt, elapsedSecAtResume: 0, elapsedSec: 0 }));
+    now.mockReturnValue(askAt + 320 * S);
+    h.alert.mock.calls[0][2][1].onPress();
+    now.mockRestore();
+    expect(h.records).toEqual([]);
+    expect(h.timersRef.current[0].status).toBe('running');
+    expect(h.toast.mock.calls[0][0]).toContain('다시 눌러');
+  });
+
+  test('재검토 7 그사이 다른 길로 끝났으면 답해도 아무것도 하지 않는다 (「기록 안 함」 안내도 없다)', () => {
+    for (const pick of [0, 1]) {
+      const h = stopHarness();
+      const now = jest.spyOn(Date, 'now').mockReturnValue(askAt);
+      h.stop('p');
+      h.timersRef.current = h.timersRef.current.map(t => ({ ...t, status: 'completed' }));
+      h.alert.mock.calls[0][2][pick].onPress();
+      now.mockRestore();
+      expect(h.records).toEqual([]);
+      expect(h.toast).not.toHaveBeenCalled();
+      expect(h.b.lounge.endWork).not.toHaveBeenCalled();
+    }
+  });
+
+  test('재검토 7 이미 멈춰 둔 타이머를 끝낼 때도 묻고, 답하면 멈춘 그대로 기록한다', () => {
+    const h = stopHarness();
+    h.timersRef.current = [{ ...revived(), status: 'paused', resumedAt: null, elapsedSecAtResume: 1020, pausedAt: askAt, pauseCount: 1 }];
+    const now = jest.spyOn(Date, 'now').mockReturnValue(askAt + 600 * S);
+    h.stop('p');
+    expect(h.b.cancelTimerNotif).not.toHaveBeenCalled(); // 이미 멈춰 있다
+    h.alert.mock.calls[0][2][1].onPress();
+    now.mockRestore();
+    expect(h.records).toHaveLength(1);
+    expect(h.records[0].durationSec).toBe(1020);
   });
 
   test('P2-1 통계 화면의 끝 시각은 직접 입력이 막는 끝과 같다 (sessionSpanEnd)', () => {
