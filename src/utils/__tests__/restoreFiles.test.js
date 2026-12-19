@@ -31,5 +31,16 @@ test('복사가 실패한 사진은 원래 사진을 그대로 두고 센 수에
   expect(done).toBe(1);
   expect(mockFiles[dest('a.jpg')]).toBe('NEW-A');
   expect(mockFiles[dest('b.jpg')]).toBe('OLD-B'); // 지워지지 않았다
-  expect(Object.keys(mockFiles).some(k => k.endsWith('.part'))).toBe(false);
+  expect(Object.keys(mockFiles).some(k => k.includes('.restoring/'))).toBe(false);
+});
+
+test('「a.jpg.part」 같은 이름의 사진이 있어도 서로 지우지 않는다 (확인 4)', async () => {
+  const root = 'cache/stage/';
+  const dest = (f) => `doc/${ATTACH_SUBDIR}${f}`;
+  const src = (f) => `${root}${ARCHIVE_DIR}${f}`;
+  mockFiles[src('a.jpg.part')] = 'P';
+  mockFiles[src('a.jpg')] = 'A';
+  expect(await restoreFiles(root, ['a.jpg.part', 'a.jpg'])).toBe(2);
+  expect(mockFiles[dest('a.jpg.part')]).toBe('P');
+  expect(mockFiles[dest('a.jpg')]).toBe('A');
 });

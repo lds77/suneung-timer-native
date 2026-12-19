@@ -115,17 +115,39 @@ const findRoot = async (stage) => {
 
 // zip 백업을 풀어 내용을 돌려준다. 실제 복원(스토리지 쓰기)은 호출부 몫.
 // stage는 호출부가 finishRestore로 정리한다 — 파일 복사가 끝나기 전에 지우면 안 되므로.
+const STAGE_PREFIX = 'restore_stage_';
+const STAGE_MAX_AGE_MS = 24 * 3600 * 1000;
+
+// 앱이 죽어 정리하지 못한 하루 넘은 임시 폴더를 걷는다 — 지금 진행 중인 다른 복원의 폴더는 건드리지 않는다
+const sweepOldStages = async () => {
+  const fs = FS();
+  try {
+    for (const name of await fs.readDirectoryAsync(fs.cacheDirectory)) {
+      if (!name.startsWith(STAGE_PREFIX)) continue;
+      const at = Number(name.slice(STAGE_PREFIX.length).split('_')[0]);
+      if (Number.isFinite(at) && Date.now() - at > STAGE_MAX_AGE_MS) await rmrf(`${fs.cacheDirectory}${name}/`);
+    }
+  } catch {}
+};
+
 export const openArchive = async (uri) => {
   const fs = FS();
+  await sweepOldStages();
   // 복원마다 따로 푼다 — 같은 자리를 쓰면 두 번째 파일을 여는 순간 첫 복원의 사진이 지워졌다 (재검토 3 P2-3)
-  const stage = `${fs.cacheDirectory}restore_stage_${Date.now()}_${Math.random().toString(36).slice(2, 8)}/`;
-  await rmrf(stage);
-  await fs.makeDirectoryAsync(stage, { intermediates: true });
-  await Zip().unzip(toPath(uri), toPath(stage));
-
-  const root = await findRoot(stage);
-  const raw = await fs.readAsStringAsync(root + ARCHIVE_JSON, { encoding: fs.EncodingType.UTF8 });
-  const data = JSON.parse(raw);
+  const stage = `${fs.cacheDirectory}${STAGE_PREFIX}${Date.now()}_${Math.random().toString(36).slice(2, 8)}/`;
+  let root;
+  let data;
+  try {
+    await fs.makeDirectoryAsync(stage, { intermediates: true });
+    await Zip().unzip(toPath(uri), toPath(stage));
+    root = await findRoot(stage);
+    const raw = await fs.readAsStringAsync(root + ARCHIVE_JSON, { encoding: fs.EncodingType.UTF8 });
+    data = JSON.parse(raw);
+  } catch (e) {
+    // 풀다 실패하면 이 폴더는 호출부가 모른다 — 여기서 치운다 (확인 4)
+    await rmrf(stage);
+    throw e;
+  }
 
   let archiveFiles = [];
   try { archiveFiles = await fs.readDirectoryAsync(root + ARCHIVE_DIR); } catch {}
@@ -138,13 +160,16 @@ export const restoreFiles = async (root, files) => {
   const fs = FS();
   const destDir = fs.documentDirectory + ATTACH_SUBDIR;
   try { await fs.makeDirectoryAsync(destDir, { intermediates: true }); } catch {}
+  // 먼저 복사해 둘 자리 — 사진 폴더 안의 하위 폴더라 사진 이름(a.jpg.part 같은)과 겹치지 않는다 (확인 4)
+  const partDir = `${destDir}.restoring/`;
+  try { await fs.deleteAsync(partDir, { idempotent: true }); } catch {}
+  try { await fs.makeDirectoryAsync(partDir, { intermediates: true }); } catch {}
   let restored = 0;
   for (const f of files) {
     const dest = destDir + f;
-    const part = `${dest}.part`;
+    const part = partDir + f;
     try {
       // ★옆에 먼저 복사하고 성공한 뒤에만 원래 사진을 바꾼다 — 복사가 실패하면 원래 사진이 남는다 (재검토 3 P2-3)
-      await fs.deleteAsync(part, { idempotent: true });
       await fs.copyAsync({ from: root + ARCHIVE_DIR + f, to: part });
       await fs.deleteAsync(dest, { idempotent: true });
       await fs.moveAsync({ from: part, to: dest });
@@ -153,6 +178,7 @@ export const restoreFiles = async (root, files) => {
       try { await fs.deleteAsync(part, { idempotent: true }); } catch {}
     }
   }
+  try { await fs.deleteAsync(partDir, { idempotent: true }); } catch {}
   return restored;
 };
 
