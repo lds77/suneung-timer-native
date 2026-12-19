@@ -22,6 +22,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { exportBackupData, importBackupData, isUnreadable } from '../utils/storage';
+import { cleanBackupSessions } from '../utils/backupCheck';
 import { notifPermView } from '../utils/notifAsk';
 import { getToday } from '../utils/format';
 import { TODO_DAY_START_HOURS, DEFAULT_TODO_DAY_START_HOUR, todoDayStartHourOf, todoDayStartLabel } from '../utils/todoUtils';
@@ -1064,12 +1065,24 @@ export default function SettingsScreen() {
                 Alert.alert('복원 실패', '열공메이트 백업 파일이 아닙니다.');
                 return;
               }
+              // ★덮어쓰기 전에 공부 기록을 미리 골라 본다 (재검토 P1-2) — 성한 기록이 하나도 없으면 멈추고,
+              //   빼고 들어갈 것이 있으면 확인 창에서 먼저 말한다
+              const sessCheck = Array.isArray(data.SESSIONS) ? cleanBackupSessions(data.SESSIONS) : null;
+              if (sessCheck && data.SESSIONS.length > 0 && sessCheck.sessions.length === 0) {
+                if (stage) await finishRestore(stage);
+                Alert.alert('복원 실패', '백업 속 공부 기록을 하나도 읽을 수 없어요. 지금 기록은 그대로 두었어요.');
+                return;
+              }
+              const leftOut = sessCheck ? sessCheck.dropped + sessCheck.duplicates : 0;
+              const leftOutNote = leftOut > 0
+                ? `\n공부 기록 ${data.SESSIONS.length}건 중 ${leftOut}건(읽을 수 없거나 겹친 기록)은 빼고 복원해요.`
+                : '';
               const photoN = zipped
                 ? filesToRestore(archiveFiles, data.REVIEW_NOTES || []).length
                 : 0;
               Alert.alert(
                 '데이터 복원',
-                `${data._meta.exportedAt?.slice(0, 10) || ''} 백업을 복원하면 현재 데이터가 덮어씌워집니다.${photoN > 0 ? `\n오답노트 사진 ${photoN}장도 함께 복원돼요.` : ''} 계속할까요?`,
+                `${data._meta.exportedAt?.slice(0, 10) || ''} 백업을 복원하면 현재 데이터가 덮어씌워집니다.${photoN > 0 ? `\n오답노트 사진 ${photoN}장도 함께 복원돼요.` : ''}${leftOutNote} 계속할까요?`,
                 [
                   { text: '취소', style: 'cancel', onPress: () => { if (stage) finishRestore(stage); } },
                   { text: '복원', style: 'destructive', onPress: async () => {
@@ -1095,8 +1108,15 @@ export default function SettingsScreen() {
                         ? `데이터와 사진 ${photoN}장을 복원했어요.`
                         : '데이터가 성공적으로 복원되었습니다.')
                         + (skipped ? `\n\n${skipped}은 빼고 복원했어요.` : ''));
-                    } catch {
-                      Alert.alert('복원 실패', '데이터를 복원하는 중 오류가 발생했습니다.');
+                    } catch (e) {
+                      // 되돌리지 못했으면 「일부만 바뀌었다」고 말한다 — 「실패」라고만 하면 아무것도 안 바뀐 줄 안다 (재검토 P1-3)
+                      if (e?.message === 'restore_partial') {
+                        Alert.alert('일부만 복원됨', '공부 기록은 백업으로 바뀌었지만 다른 데이터 일부를 원래대로 되돌리지 못했어요. 같은 백업을 한 번 더 복원해 주세요.');
+                      } else if (e?.message === 'restore_no_valid_sessions') {
+                        Alert.alert('복원 실패', '백업 속 공부 기록을 하나도 읽을 수 없어요. 지금 기록은 그대로 두었어요.');
+                      } else {
+                        Alert.alert('복원 실패', '데이터를 복원하는 중 오류가 발생했습니다.');
+                      }
                     } finally {
                       app.finishBackupRestore();
                       if (stage) await finishRestore(stage);

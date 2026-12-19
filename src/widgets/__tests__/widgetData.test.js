@@ -279,31 +279,44 @@ describe('실행 중 타이머 (집중 중 표시)', () => {
   });
 });
 
-// 점검 4-1 — 앱이 꺼진 채 끝난 카운트다운의 잠정 가산이, 이미 저장된 같은 실행을 한 번 더 셌다
-describe('getWidgetData 끝난 카운트다운 잠정 가산', () => {
-  const today = todayStr();
-  const start = Date.now() - 650 * 1000;
-  const sameDay = new Date(start).getDate() === new Date().getDate(); // 자정 직후 11분은 건너뛴다
-  const snap = (extra = {}) => ({ savedAt: start, timers: [{ id: 'cd', type: 'countdown', status: 'running',
-    startedAt: start, resumedAt: start, elapsedSecAtResume: 0, elapsedSec: 0, totalSec: 600, ...extra }] });
+// 점검 4-1 · 재검토 P2-3·P3-2 — 앱이 꺼진 채 끝난 카운트다운의 잠정 가산과 「집중 중」 시간이,
+// 이미 저장된 같은 실행을 한 번 더 셌다. 시각을 고정해 자정 근처에서도 검사가 비지 않게 한다
+describe('getWidgetData 끝난 실행은 한 번만', () => {
+  const NOW = new Date(2026, 11, 19, 12, 0, 0).getTime();
+  const today = '2026-12-19';
+  beforeEach(() => { jest.useFakeTimers(); jest.setSystemTime(NOW); });
+  afterEach(() => { jest.useRealTimers(); });
+  const cd = (extra = {}) => ({ id: 'cd', type: 'countdown', status: 'running', startedAt: NOW - 1500 * 1000,
+    resumedAt: NOW - 1500 * 1000, elapsedSecAtResume: 0, elapsedSec: 0, totalSec: 600, ...extra });
+  const snap = (t) => ({ savedAt: NOW - 1500 * 1000, timers: [t] });
 
   test('저장된 10분 세션과 같은 실행 스냅샷이 남아 있어도 위젯은 10분이다', async () => {
-    if (!sameDay) return;
-    seed({ sessions: [{ id: 's', date: today, durationSec: 600, dedupeKey: `complete|cd|${start}` }], timerSnap: snap() });
+    const t = cd();
+    seed({ sessions: [{ id: 's', date: today, durationSec: 600, dedupeKey: `complete|cd|${t.startedAt}` }], timerSnap: snap(t) });
     expect((await getWidgetData()).totalSec).toBe(600);
   });
 
   test('아직 저장되지 않은 완료 타이머는 한 번만 잠정 가산한다', async () => {
-    if (!sameDay) return;
-    seed({ timerSnap: snap() });
+    seed({ timerSnap: snap(cd()) });
     expect((await getWidgetData()).totalSec).toBe(600);
   });
 
-  test('할 일에 이은 타이머는 계획처럼 30초부터 센다', async () => {
-    if (!sameDay) return;
-    seed({ timerSnap: snap({ totalSec: 60, todoId: 'todo' }) });
-    expect((await getWidgetData()).totalSec).toBe(60);
-    seed({ timerSnap: snap({ totalSec: 60 }) });
+  test('할 일에 이은 타이머는 30초부터, 29초는 빼고 — 할 일이 없으면 5분 기준', async () => {
+    seed({ timerSnap: snap(cd({ totalSec: 30, todoId: 'todo' })) });
+    expect((await getWidgetData()).totalSec).toBe(30);
+    seed({ timerSnap: snap(cd({ totalSec: 29, todoId: 'todo' })) });
     expect((await getWidgetData()).totalSec).toBe(0);
+    seed({ timerSnap: snap(cd({ totalSec: 60 })) });
+    expect((await getWidgetData()).totalSec).toBe(0);
+  });
+
+  test('10분에 손으로 끝낸 25분 카운트다운의 남은 스냅샷은 「집중 중」으로 더하지 않는다', async () => {
+    const t = cd({ totalSec: 1500, startedAt: NOW - 600 * 1000, resumedAt: NOW - 600 * 1000 });
+    seed({ sessions: [{ id: 's', date: today, durationSec: 600, dedupeKey: `complete|cd|${t.startedAt}` }], timerSnap: snap(t) });
+    const d = await getWidgetData();
+    expect(d.totalSec).toBe(600);
+    expect(d.runningSec).toBe(0);
+    seed({ timerSnap: snap(t) }); // 아직 안 끝낸 실행이면 집중 중으로 보인다
+    expect((await getWidgetData()).runningSec).toBe(600);
   });
 });

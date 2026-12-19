@@ -302,12 +302,13 @@ export const loadTimerSnapshot = async () => {
   }
   return null;
 };
+// 돌려주는 값: 지웠거나 일부러 남겼으면 true, 기록 쓰기 실패·더 새 요청·삭제 실패로 못 했으면 false
 export const clearTimerSnapshot = async () => {
   const op = ++snapshotOp;
-  if (await sessionWrite === false) return; // 기록 저장 실패 시 복구에 필요한 스냅샷 보존
-  if (op !== snapshotOp) return; // 기다리는 사이 새 타이머의 스냅샷 저장이 왔다
-  if (snapshotHeld || unreadable.has(KEYS.SESSIONS)) return;
-  try { await AsyncStorage.removeItem(KEYS.TIMER_SNAPSHOT); } catch {}
+  if (await sessionWrite === false) return false; // 기록 저장 실패 시 복구에 필요한 스냅샷 보존
+  if (op !== snapshotOp) return false; // 기다리는 사이 새 타이머의 스냅샷 저장이 왔다
+  if (snapshotHeld || unreadable.has(KEYS.SESSIONS)) return true; // 못 읽은 스냅샷은 일부러 남긴다
+  try { await AsyncStorage.removeItem(KEYS.TIMER_SNAPSHOT); return true; } catch { return false; }
 };
 
 // ── 주간 스케줄 ──
@@ -376,15 +377,21 @@ export const importBackupData = async (data) => {
   // ★쓰기 전에 먼저 고른다 (점검 1-8) — 빈 항목(null)은 기록 목록을 도는 곳에서 앱을 죽이고,
   //   같은 기록이 두 번 들어 있으면 합계가 부푼다. 옛 기록을 새 기준으로 지우지는 않는다(backupCheck)
   const checked = keys.includes('SESSIONS') ? cleanBackupSessions(data.SESSIONS) : null;
+  // ★기록이 한 건 이상 있는 백업인데 성한 것이 하나도 없으면 멈춘다 — 빈 목록으로 지금 기록을 지우지 않는다 (재검토 P1-2)
+  if (checked && data.SESSIONS.length > 0 && checked.sessions.length === 0) throw new Error('restore_no_valid_sessions');
   // 되돌릴 값 — 기록 다음 키를 쓰다 실패하면, 이미 쓴 키를 복원 전 값으로 돌린다.
-  // 못 읽은 키는 되돌리지 못한다(undefined) — 원래도 그 키는 화면이 쓰지 못하던 값이다
+  // 잠깐의 읽기 실패일 수 있어 한 번 더 읽는다. 끝내 못 읽은 키(undefined)는 되돌리지 못하고, 그때는
+  // 실패를 「일부만 복원됨」으로 알린다(재검토 P1-3). 못 읽던 저장소를 백업으로 바로잡는 복원 자체는 막지 않는다
+  const readTwice = async (read) => {
+    try { return await read(); } catch {}
+    try { return await read(); } catch { return undefined; }
+  };
   const before = {};
   for (const k of keys) {
     if (k === 'SESSIONS') continue;
-    try { before[k] = await AsyncStorage.getItem(KEYS[k]); } catch { before[k] = undefined; }
+    before[k] = await readTwice(() => AsyncStorage.getItem(KEYS[k]));
   }
-  let beforeSessions;
-  if (checked) { try { beforeSessions = await readSessions(); } catch { beforeSessions = undefined; } }
+  const beforeSessions = checked ? await readTwice(readSessions) : undefined;
   // 복원은 덮어쓰겠다는 선택이라 못 읽던 키에도 쓴다. 보호는 여기서 풀지 않는다 — 복원이 중간에
   // 실패하면 화면의 빈 목록이 남은 기록을 덮는다. 성공하면 reloadAllData가 다시 읽으며 푼다.
   // ★기록부터 쓴다 — 가장 크고 실패하기 쉬운 쓰기라, 여기서 실패하면 아무것도 바뀌지 않은 채 멈춘다
@@ -397,14 +404,19 @@ export const importBackupData = async (data) => {
       written.push(k);
     }
   } catch {
+    let undone = true;
     for (const k of written) {
       try {
         if (before[k] === null) await AsyncStorage.removeItem(KEYS[k]);
         else if (before[k] !== undefined) await AsyncStorage.setItem(KEYS[k], before[k]);
-      } catch {}
+        else undone = false;
+      } catch { undone = false; }
     }
-    if (checked && beforeSessions !== undefined) await saveSessions(beforeSessions ?? [], { force: true });
-    throw new Error('restore_failed');
+    if (checked) {
+      if (beforeSessions === undefined) undone = false;
+      else if (!(await saveSessions(beforeSessions ?? [], { force: true }))) undone = false;
+    }
+    throw new Error(undone ? 'restore_failed' : 'restore_partial');
   }
-  return { dropped: checked?.dropped || 0, duplicates: checked?.duplicates || 0 };
+  return { dropped: checked?.dropped || 0, duplicates: checked?.duplicates || 0, repaired: checked?.repaired || 0 };
 };

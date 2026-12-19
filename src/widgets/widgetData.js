@@ -250,7 +250,8 @@ export const getWidgetData = async () => {
 
   // 실행 중 타이머 (강제종료 대비 스냅샷 기반 — 앱이 꺼진 헤드리스 갱신에서도 '집중 중' 표시).
   // 앱에서 직접 호출할 땐 updateAllWidgets가 메모리 타이머로 이 값을 덮어쓴다(스냅샷은 5초 스로틀).
-  const runInfo = activeRunningInfo(snapTimers.find(t => t && t.type !== 'lap' && t.status === 'running'));
+  // 이미 끝내 기록한 실행은 빼고 고른다 — 남은 스냅샷이 「집중 중 10분」을 오늘 합계에 한 번 더 얹었다 (재검토 P2-3)
+  const runInfo = activeRunningInfo(snapTimers.find(t => t && t.type !== 'lap' && t.status === 'running' && !runAlreadyEnded(t, sessArr)));
   const runningSec = runInfo ? runInfo.sec : 0;
   const runningLabel = runInfo ? runInfo.label : '';
 

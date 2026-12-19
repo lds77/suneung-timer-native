@@ -382,11 +382,21 @@ export const restoreTimerCore = (timer, gapSec, nowMs = Date.now()) => {
 // 한 번의 실행(타이머 id + 시작 시각)이 끝나며 남기는 기록의 열쇠. 수동 종료·카운트다운 완주·5시간 상한이 같은 열쇠를 쓴다.
 export const runEndKey = (t) => `complete|${t.id}|${t.startedAt}`;
 
-// 이 실행이 이미 끝나 기록됐는가 — 스냅샷이 그보다 뒤처져 있으면 복원·위젯이 같은 공부를 한 번 더 센다 (점검 3-2·4-1)
+// 이 실행(또는 같은 타이머의 더 나중 실행)이 이미 끝나 기록됐는가 — 스냅샷이 그보다 뒤처져 있으면
+// 복원·위젯이 같은 공부를 한 번 더 센다 (점검 3-2·4-1).
+// ★「더 나중」까지 보는 이유: 연속모드는 항목마다 시작 시각이 바뀐다. A 항목 때의 스냅샷이 남은 채
+//   B 항목에서 끝냈으면 끝난 열쇠는 B의 시작 시각을 단다 — A의 시각만 찾으면 못 알아보고 B를 다시 기록한다.
+//   다시 시작한 타이머는 시작 시각이 새로 찍히므로, 옛 실행의 종료가 새 실행을 지우지는 않는다
 export const runAlreadyEnded = (t, sessions) => {
-  if (!t || !Array.isArray(sessions)) return false;
-  const key = runEndKey(t);
-  return sessions.some(s => s && s.dedupeKey === key);
+  if (!t || t.id == null || !Array.isArray(sessions)) return false;
+  const prefix = `complete|${t.id}|`;
+  const from = Number(t.startedAt);
+  return sessions.some(s => {
+    const key = s && s.dedupeKey;
+    if (typeof key !== 'string' || !key.startsWith(prefix)) return false;
+    const at = Number(key.slice(prefix.length));
+    return Number.isFinite(at) && (!Number.isFinite(from) || at >= from);
+  });
 };
 
 // 스냅샷을 바로 저장해야 하는 변화인가를 가르는 모양. 달리는 타이머의 elapsedSec(1초 틱)만 빼고 본다 —

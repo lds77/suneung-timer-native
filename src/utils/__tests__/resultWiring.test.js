@@ -591,41 +591,51 @@ describe('오래 안 본 뽀모도로 세트는 묻고 기록한다', () => {
     const save = jest.fn();
     const bindings = { loading: false, timers: reopen(13).timersRef.current,
       lastSnapshotShapeRef: { current: '[]' }, lastSnapshotSaveRef: { current: now }, snapshotShape,
-      saveTimerSnapshot: save, clearTimerSnapshot: jest.fn(), focusModeRef: { current: null } };
+      saveQueue: { requestSnapshot: save }, focusMode: null, focusModeRef: { current: null } };
     effectWith('lastSnapshotShapeRef', bindings)();
     expect(save).toHaveBeenCalledTimes(1);
-    expect(save.mock.calls[0][0].timers[0].heldSets).toHaveLength(24);
+    expect(save.mock.calls[0][0].snapshot.timers[0].heldSets).toHaveLength(24);
   });
 
   // 점검 3-1 — 일시정지 직후 5초 안에 앱이 죽으면 달리던 스냅샷이 남아 멈춘 동안이 공부로 더해졌다
   describe('스냅샷은 틱이 아닌 변화를 바로 남긴다', () => {
     const running = { id: 'a', type: 'free', status: 'running', startedAt: 1, resumedAt: 1000, elapsedSecAtResume: 0, elapsedSec: 40 };
-    const runEffect = (timers, lastShape, lastSave) => {
+    const runEffect = (timers, lastShape, lastSave, focusMode = null) => {
       const save = jest.fn();
-      effectWith('lastSnapshotShapeRef', { loading: false, timers, snapshotShape,
+      effectWith('lastSnapshotShapeRef', { loading: false, timers, snapshotShape, focusMode,
         lastSnapshotShapeRef: { current: lastShape }, lastSnapshotSaveRef: { current: lastSave },
-        saveTimerSnapshot: save, clearTimerSnapshot: jest.fn(), focusModeRef: { current: null } })();
+        saveQueue: { requestSnapshot: save }, focusModeRef: { current: focusMode } })();
       return save;
     };
+    const shapeOf = (timers, focusMode = null) => `${snapshotShape(timers)}|${focusMode || ''}`;
     test('마지막 저장 1초 뒤 일시정지해도 바로 저장한다', () => {
       const paused = { ...running, status: 'paused', resumedAt: null, elapsedSecAtResume: 41, elapsedSec: 41 };
-      const save = runEffect([paused], snapshotShape([running]), Date.now() - 1000);
+      const save = runEffect([paused], shapeOf([running]), Date.now() - 1000);
       expect(save).toHaveBeenCalledTimes(1);
-      expect(save.mock.calls[0][0].timers[0].status).toBe('paused');
+      expect(save.mock.calls[0][0].snapshot.timers[0].status).toBe('paused');
     });
     test('틱만 바뀐 것은 5초 제한을 지킨다', () => {
-      const save = runEffect([{ ...running, elapsedSec: 41 }], snapshotShape([running]), Date.now() - 1000);
+      const save = runEffect([{ ...running, elapsedSec: 41 }], shapeOf([running]), Date.now() - 1000);
       expect(save).not.toHaveBeenCalled();
     });
     test('틱도 5초가 지나면 저장한다', () => {
-      const save = runEffect([{ ...running, elapsedSec: 46 }], snapshotShape([running]), Date.now() - 6000);
+      const save = runEffect([{ ...running, elapsedSec: 46 }], shapeOf([running]), Date.now() - 6000);
       expect(save).toHaveBeenCalledTimes(1);
     });
     test('타이머를 지우면 모양이 바뀌어 바로 반영한다', () => {
       const other = { ...running, id: 'b', status: 'paused', resumedAt: null };
-      const save = runEffect([other], snapshotShape([running, other]), Date.now() - 1000);
+      const save = runEffect([other], shapeOf([running, other]), Date.now() - 1000);
       expect(save).toHaveBeenCalledTimes(1);
-      expect(save.mock.calls[0][0].timers.map(t => t.id)).toEqual(['b']);
+      expect(save.mock.calls[0][0].snapshot.timers.map(t => t.id)).toEqual(['b']);
+    });
+    test('집중 모드만 바뀌어도 바로 저장한다', () => {
+      const save = runEffect([{ ...running, elapsedSec: 41 }], shapeOf([running]), Date.now() - 1000, 'screen_on');
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(save.mock.calls[0][0].snapshot.focusMode).toBe('screen_on');
+    });
+    test('달리는 타이머가 없으면 정리를 맡긴다', () => {
+      const save = runEffect([], shapeOf([running]), Date.now() - 1000);
+      expect(save).toHaveBeenCalledWith({ clear: true });
     });
   });
 

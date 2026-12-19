@@ -199,14 +199,14 @@ describe('백업 복원은 먼저 고르고, 중간에 실패하면 되돌린다
       ok, null, { ...ok, id: 'b', durationSec: 'x' }, { ...ok, id: 'c', date: '2026-02-30' },
       { ...ok }, { ...ok, id: 'd' }, { id: 'old', durationSec: 300 },
     ] });
-    expect(report).toEqual({ dropped: 3, duplicates: 2 });
+    expect(report).toEqual({ dropped: 3, duplicates: 2, repaired: 0 });
     expect((await loadSessions()).map(s => s.id)).toEqual(['a', 'old']);
   });
 
   test('정상 옛 백업과 직접 입력 기록은 그대로 복원된다', async () => {
     const manual = { id: 'm', date: '2026-12-02', durationSec: 1800, manual: true };
     const report = await importBackupData({ _meta: { app: 'yeolgong' }, SESSIONS: [ok, manual, { id: 'z', durationSec: 0 }] });
-    expect(report).toEqual({ dropped: 0, duplicates: 0 });
+    expect(report).toEqual({ dropped: 0, duplicates: 0, repaired: 0 });
     expect(await loadSessions()).toHaveLength(3);
   });
 
@@ -224,5 +224,60 @@ describe('백업 복원은 먼저 고르고, 중간에 실패하면 되돌린다
     }
     expect(JSON.parse(mockStore['@yeolgong/settings'])).toEqual({ theme: 'mine' });
     expect((await loadSessions()).map(s => s.id)).toEqual(['mine']);
+  });
+});
+
+describe('백업 복원 — 아스트라 재검토 P1-2·P1-3', () => {
+  const storage = () => require('@react-native-async-storage/async-storage').default;
+  const mine = [{ id: 'mine', date: '2026-12-03', durationSec: 900 }];
+
+  test('기록이 있는 백업인데 성한 것이 하나도 없으면 멈추고 지금 기록을 지우지 않는다', async () => {
+    await saveSessions(mine);
+    await expect(importBackupData({ _meta: { app: 'yeolgong' }, SESSIONS: [null] }))
+      .rejects.toThrow('restore_no_valid_sessions');
+    expect((await loadSessions()).map(s => s.id)).toEqual(['mine']);
+  });
+
+  test('빈 기록으로 만든 정상 백업은 그대로 복원된다(멈추지 않는다)', async () => {
+    await saveSessions(mine);
+    await importBackupData({ _meta: { app: 'yeolgong' }, SESSIONS: [] });
+    expect(await loadSessions()).toEqual([]);
+  });
+
+  test('되돌릴 원래 값을 못 읽은 채 실패하면 「일부만」이라고 알린다', async () => {
+    await saveSessions(mine);
+    mockStore['@yeolgong/settings'] = JSON.stringify({ theme: 'mine' });
+    const realGet = storage().getItem.getMockImplementation();
+    const realSet = storage().setItem.getMockImplementation();
+    storage().getItem.mockImplementation((k) => k === '@yeolgong/settings'
+      ? Promise.reject(new Error('read')) : realGet(k));
+    storage().setItem.mockImplementation((k, v) => k === '@yeolgong/subjects'
+      ? Promise.reject(new Error('full')) : realSet(k, v));
+    try {
+      await expect(importBackupData({ _meta: { app: 'yeolgong' }, SETTINGS: { theme: 'backup' },
+        SUBJECTS: [{ id: 's' }], SESSIONS: [{ id: 'b', date: '2026-12-04', durationSec: 60 }] }))
+        .rejects.toThrow('restore_partial');
+    } finally {
+      storage().getItem.mockImplementation(realGet);
+      storage().setItem.mockImplementation(realSet);
+    }
+    // 기록은 원래대로 되돌렸다 — 못 되돌린 것은 설정 하나뿐이다
+    expect((await loadSessions()).map(s => s.id)).toEqual(['mine']);
+  });
+
+  test('잠깐 한 번 못 읽은 원래 값은 다시 읽어 되돌린다', async () => {
+    await saveSessions(mine);
+    mockStore['@yeolgong/settings'] = JSON.stringify({ theme: 'mine' });
+    const realSet = storage().setItem.getMockImplementation();
+    storage().getItem.mockRejectedValueOnce(new Error('blip'));
+    storage().setItem.mockImplementation((k, v) => k === '@yeolgong/subjects'
+      ? Promise.reject(new Error('full')) : realSet(k, v));
+    try {
+      await expect(importBackupData({ _meta: { app: 'yeolgong' }, SETTINGS: { theme: 'backup' },
+        SUBJECTS: [{ id: 's' }], SESSIONS: mine })).rejects.toThrow('restore_failed');
+    } finally {
+      storage().setItem.mockImplementation(realSet);
+    }
+    expect(JSON.parse(mockStore['@yeolgong/settings'])).toEqual({ theme: 'mine' });
   });
 });

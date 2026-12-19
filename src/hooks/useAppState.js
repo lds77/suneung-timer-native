@@ -28,6 +28,7 @@ import { syncOngoingNotif } from '../utils/ongoingNotif';
 import { pinScreen, unpinScreen, isScreenPinned, scheduleLockAlarm, cancelLockAlarm, scheduleWidgetRefresh, cancelWidgetRefresh, isScreenOff, awayMsSinceScreenOn, screenWentOffAround, screenStateSupported, armAwayWatch, disarmAwayWatch, isInCall, msSinceCall } from '../utils/screenPin';
 import { isRealAwayAfterScreenOn, awayMinMs, IOS_AWAY_NOTIF_DELAY_SEC, ANDROID_AWAY_NOTIF_DELAY_SEC, AWAY_NOW_ID, AWAY_NOTIF_IDS, wasIdleBeforeBackground, awayMsAfterCall, awayMsAfterBreak, iosAwayBeforeLockMs } from '../utils/focusAway';
 import { setShield, shieldSupported, setLockWatch, consumeScreenLock, lockDetectSupported, callDetectSupported, isInCallIOS, msSinceCallIOS, consumeCallHeldIOS } from '../utils/focusShield';
+import { createSaveQueue } from '../utils/saveQueue';
 import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, breakEndsAtMs, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, runAlreadyEnded, snapshotShape } from '../utils/timerCore';
 import { syncPresence as syncStudyRoomPresence, forcePresenceResync, heartbeatPresence, subscribeRoomStatus as subscribeStudyRoomStatus, subscribeFocusSession as subscribeStudyFocusSession, subscribeMyCheers as subscribeStudyMyCheers, reconcileMembership as reconcileStudyRoomMembership, getMyUid as getMyStudyRoomUid, getCachedRoomId as getCachedStudyRoomId, saveMyEnded as saveStudyEnded, loadMyEnded as loadStudyEnded } from '../utils/studyRoom';
 import { buildPresence as buildStudyPresence, todayStudySec as studyRoomTodaySec, trackPresence as trackStudyPresence, EMPTY_PRESENCE_TRACK as EMPTY_STUDY_PRESENCE_TRACK, focusSessionView as studyFocusSessionView, cheerView as studyCheerView, isLoungeCode as isStudyLoungeCode } from '../utils/studyRoomCore';
@@ -183,6 +184,8 @@ export function AppProvider({ children }) {
   // 복원에 그걸 쓰면 네비게이션이 통째로 언마운트돼 보고 있던 탭이 초기화된다.
   // (같은 이유로 폰트 로딩도 MainApp을 언마운트하지 않고 오버레이만 씌운다 — App.js 주석)
   const [restoring, setRestoring] = useState(false);
+  const restoringRef = useRef(false);
+  restoringRef.current = restoring;
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [subjects, setSubjects] = useState([]);
   const [sessions, setSessions] = useState([]);
@@ -473,6 +476,10 @@ export function AppProvider({ children }) {
   const sessionsRef = useRef([]);
   weeklyScheduleRef.current = weeklySchedule;
   sessionsRef.current = sessions;
+  // 기록 쓰기와 타이머 스냅샷 쓰기를 한 줄로 (utils/saveQueue — 점검 3-3·재검토 P1-1·P2-1)
+  const saveQueueRef = useRef(null);
+  if (!saveQueueRef.current) saveQueueRef.current = createSaveQueue({ saveSessions, saveTimerSnapshot, clearTimerSnapshot });
+  const saveQueue = saveQueueRef.current;
   // 직접 입력이 과목 이름을 레코드에 남길 때 최신 목록을 보려고 (addManualSession)
   const subjectsRef = useRef([]);
   subjectsRef.current = subjects;
@@ -751,10 +758,13 @@ export function AppProvider({ children }) {
         bgTime.current = Date.now();
 
         // 백그라운드 진입 시 타이머 스냅샷 즉시 저장 (앱 종료 대비)
+        // ★기록 effect보다 먼저 온 백그라운드면 화면이 든 기록부터 쓰기에 맡긴다 — 스냅샷은 그 쓰기가
+        //   성공해야 앞으로 간다. 지난 쓰기가 실패한 채 남은 것도 여기서 다시 맡긴다 (재검토 P1-1·P2-1)
+        if (!restoringRef.current) saveQueue.persistIfBehind(sessionsRef.current);
         const activeTimers = timersRef.current.filter(t => t.status === 'running' || t.status === 'paused');
         if (activeTimers.length > 0) {
           lastSnapshotSaveRef.current = Date.now();
-          saveTimerSnapshot({ savedAt: Date.now(), timers: timersRef.current, focusMode: focusModeRef.current });
+          saveQueue.requestSnapshot({ snapshot: { savedAt: Date.now(), timers: timersRef.current, focusMode: focusModeRef.current } });
         }
 
         // 🔥모드에서만 이탈 감지 (background = 다른 앱으로 나갔거나 화면이 꺼진 것 — 아래에서 가른다)
@@ -861,6 +871,8 @@ export function AppProvider({ children }) {
         if (laTimerBg) syncOngoingNotif(laTimerBg, { enabled: ongoingNotifEnabled() });
       }
       else if (state === 'active') {
+        // 재시도를 다 쓰고도 실패한 기록 쓰기가 남았으면 돌아올 때 다시 맡긴다 (재검토 P1-1)
+        if (!restoringRef.current) saveQueue.persistIfBehind(sessionsRef.current);
         // 네이티브 이탈 감시 해제 — 예약된 확인·넛지 알람과 이미 뜬 알림을 함께 정리
         if (Platform.OS === 'android') disarmAwayWatch();
         const gap = bgTime.current ? Math.floor((Date.now() - bgTime.current) / 1000) : 0;
@@ -2550,7 +2562,8 @@ export function AppProvider({ children }) {
     let cancelled = false;
     let retry = null;
     const attempt = async (n) => {
-      const ok = await saveSessions(sessions);
+      // 성공하면 그동안 못 쓴 최신 스냅샷(일시정지 등)도 이어서 쓴다(saveQueue.persistSessions)
+      const ok = await saveQueue.persistSessions(sessions);
       if (ok || cancelled || n >= SESSION_SAVE_RETRY_MS.length) return;
       retry = setTimeout(() => attempt(n + 1), SESSION_SAVE_RETRY_MS[n]);
     };
@@ -2883,7 +2896,8 @@ export function AppProvider({ children }) {
   const lastSnapshotShapeRef = useRef('[]');
   useEffect(() => {
     if (loading) return;
-    const shape = snapshotShape(timers);
+    // 집중 모드만 바뀐 것도 바로 남긴다 — 복원이 「집중 모드였는데 일반으로 이어짐」을 알리는 근거다 (재검토 P3-1)
+    const shape = `${snapshotShape(timers)}|${focusMode || ''}`;
     const pendingChanged = shape !== lastSnapshotShapeRef.current;
     lastSnapshotShapeRef.current = shape;
     const hasActive = timers.some(t => t.status === 'running' || t.status === 'paused' || t.pendingResult);
@@ -2892,12 +2906,12 @@ export function AppProvider({ children }) {
       if (pendingChanged || now - lastSnapshotSaveRef.current >= 5000) {
         lastSnapshotSaveRef.current = now;
         // focusMode: 복원 때 「집중·울트라였는데 일반으로 이어짐」을 알리려고 같이 남긴다(모드 자체는 복원하지 않는다)
-        saveTimerSnapshot({ savedAt: now, timers, focusMode: focusModeRef.current });
+        saveQueue.requestSnapshot({ snapshot: { savedAt: now, timers, focusMode: focusModeRef.current } });
       }
     } else {
-      clearTimerSnapshot();
+      saveQueue.requestSnapshot({ clear: true });
     }
-  }, [timers, loading]);
+  }, [timers, loading, focusMode]);
 
   // 정확한 알람 권한 안내 (Android 12+/API 31+, 최초 1회)
   // 삼성 등 일부 기기는 Android 13+에서도 정확 알람 권한이 꺼져 있을 수 있어 13+도 노출

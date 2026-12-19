@@ -6,10 +6,28 @@
 //   - 객체가 아닌 항목(null 등) — 기록 목록을 도는 곳(s.date)에서 앱이 죽는다
 //   - 공부 시간이 숫자가 아니거나 음수 — 합계가 NaN이 된다
 //   - 날짜 칸이 있는데 실제 날짜가 아님 — 날짜별 묶음이 깨진다
+//   - id가 문자열·숫자가 아님 — 지우기·고치기가 그 기록을 찾지 못한다
 //   - 같은 id가 다시 나옴 — 같은 기록이 두 번 합산된다(첫 것만 남김)
-//   - 같은 실행 열쇠(dedupeKey)·같은 시작 시각·같은 시간의 다른 id — 한 번의 공부가 두 번 기록된 것
+//   - 앱이 만든 실행 열쇠(complete|·pomo|·seq|)가 다시 나옴 — 앱도 평소에 열쇠 하나로 겹침을 막는다.
+//     모르는 모양의 열쇠는 열쇠·시작 시각·시간이 모두 같을 때만 겹침으로 본다
+// 기록은 살리고 칸만 걷는 것: 평가 대기(pendingResult)·메모·이름의 모양이 틀린 경우 — 그 칸이
+// 평가 화면·통계에서 앱을 죽인다(재검토 P1-4). 걷으면 그 기록의 평가 창만 안 뜬다
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const APP_RUN_KEY = /^(complete|pomo|seq)\|/;
+
+const isPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const optString = (v) => v === undefined || v === null || typeof v === 'string';
+
+// 평가 대기 정보가 소비 경로(pendingResults.resultSessionId 등)가 전제하는 모양인가
+export const validPendingResult = (p) => {
+  if (!isPlainObject(p)) return false;
+  if (!optString(p.sessionId) || !optString(p.resultId) || !optString(p.label)) return false;
+  if (p.seqSessionIds !== undefined && p.seqSessionIds !== null
+    && !(Array.isArray(p.seqSessionIds) && p.seqSessionIds.every(x => typeof x === 'string'))) return false;
+  if (p.result !== undefined && p.result !== null && !isPlainObject(p.result)) return false;
+  return true;
+};
 
 export const isRealDateStr = (v) => {
   if (typeof v !== 'string') return false;
@@ -28,20 +46,32 @@ export const cleanBackupSessions = (list) => {
   const runs = new Set();
   let dropped = 0;
   let duplicates = 0;
+  let repaired = 0;
   for (const s of Array.isArray(list) ? list : []) {
-    if (!s || typeof s !== 'object' || Array.isArray(s)) { dropped++; continue; }
+    if (!isPlainObject(s)) { dropped++; continue; }
     if (typeof s.durationSec !== 'number' || !Number.isFinite(s.durationSec) || s.durationSec < 0) { dropped++; continue; }
     if (s.date !== undefined && !isRealDateStr(s.date)) { dropped++; continue; }
+    if (s.id != null && typeof s.id !== 'string' && typeof s.id !== 'number') { dropped++; continue; }
     if (s.id != null) {
       if (ids.has(s.id)) { duplicates++; continue; }
-      ids.add(s.id);
     }
     if (s.dedupeKey) {
-      const run = `${s.dedupeKey}|${s.startedAt}|${s.durationSec}`;
+      const key = String(s.dedupeKey);
+      const run = APP_RUN_KEY.test(key) ? key : `${key}|${s.startedAt}|${s.durationSec}`;
       if (runs.has(run)) { duplicates++; continue; }
       runs.add(run);
     }
-    sessions.push(s);
+    if (s.id != null) ids.add(s.id);
+    let rec = s;
+    const drop = (field) => {
+      if (rec === s) rec = { ...s };
+      delete rec[field];
+      repaired++;
+    };
+    if (rec.pendingResult !== undefined && rec.pendingResult !== null && !validPendingResult(rec.pendingResult)) drop('pendingResult');
+    if (!optString(rec.memo)) drop('memo');
+    if (!optString(rec.label)) drop('label');
+    sessions.push(rec);
   }
-  return { sessions, dropped, duplicates };
+  return { sessions, dropped, duplicates, repaired };
 };
