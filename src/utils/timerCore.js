@@ -78,6 +78,12 @@ export const pauseCarrySec = (t, nowMs = Date.now()) => {
   if ((hasTarget(target) && exact >= target) || Math.floor(exact) !== e) return e;
   return exact;
 };
+
+// 복귀 때 지난 페이즈를 모두 처리한 뒤 남은 페이즈만 실제 이탈 시각에 멈춘다.
+export const pauseForUltra = (t, at) => t.status !== 'running' ? t : {
+  ...t, status: 'paused', pausedByUltra: true, pausedAt: at, pauseCount: (t.pauseCount || 0) + 1,
+  elapsedSecAtResume: pauseCarrySec(t, at), resumedAt: null,
+};
 // 달리는 타이머가 지금 페이즈 목표에 닿았는가 — 그 순간의 일시정지는 멈추지 않고 틱이 완료·전환을 처리하게 둔다
 export const reachedPhaseTarget = (t, nowMs = Date.now()) => {
   if (!t || t.status !== 'running' || !t.resumedAt) return false;
@@ -91,7 +97,7 @@ export const reachedPhaseTarget = (t, nowMs = Date.now()) => {
 //   (liveStudySpans와 같은 판단. 재검토 2 P1-1·P1-2: 마지막 구간만 따로 막던 방식은 그 사이 공부를 놓쳤다)
 export const spanEndFields = (endMs) => (Number.isFinite(endMs) ? { spanEndAt: endMs } : {});
 // 공부가 실제로 끝난 때 — 멈춘 타이머는 멈춘 때(pausedAt), 그 밖은 지금. 멈춰 둔 채 몇 시간 뒤 끝내도
-// 그 사이 따로 공부한 시간을 직접 입력할 수 있게 (재검토 3 P2-1). 멈춘 때를 모르면(옛 스냅샷·울트라 이탈 정지) 지금
+// 그 사이 따로 공부한 시간을 직접 입력할 수 있게 (재검토 3 P2-1). 멈춘 때를 모르면(옛 스냅샷) 지금
 export const studyEndAt = (t, nowMs = Date.now()) =>
   (t && t.status === 'paused' && Number.isFinite(t.pausedAt) && t.pausedAt <= nowMs ? t.pausedAt : nowMs);
 // 모아 둔 세트 중 아직 기록되지 않은 것 — 뒤처진 스냅샷을 전진하면 이미 저장한 세트가 섞여 들어온다.
@@ -344,7 +350,7 @@ export const buildPhaseNotifSpecs = (timer, nowMs = Date.now()) => {
 
 // 연속모드 페이즈 전환 — 순수 계산부.
 // 반환: {
-//   kind: 'completed' | 'toBreak' | 'toWork'
+//   kind: 'completed' | 'toBreak' | 'toWork' | 'nextItem' (사이 휴식 0초)
 //   endedPhase: 'work' | 'break'    (completed일 때 result 계산 기준: work 완주=totalSec, break 안전장치=0)
 //   session: 세션 스펙 | null        (work 종료 시 기록 — focusMode/exitCount/densityOverride는 호출부가 채움)
 //   notif: { title, body } | null   (즉시 발송할 알림 — 발송 여부/조건은 호출부 담당)
@@ -400,7 +406,7 @@ export const seqFlipCore = (t, nowMs = Date.now()) => {
       };
     }
     const nextItem = t.seqItems[t.seqIndex + 1];
-    return {
+    const transition = {
       kind: 'toBreak', endedPhase: 'work', session,
       notif: nextItem ? {
         title: `${t.label} 완료!`,
@@ -411,6 +417,11 @@ export const seqFlipCore = (t, nowMs = Date.now()) => {
         resumedAt: phaseEndAtMs(t, t.totalSec, nowMs), elapsedSecAtResume: 0,
       },
     };
+    // 0초짜리 사이 휴식만 같은 틱에 통과한다. isBreak 항목도 일반 항목처럼 자기 시간을 갖는다.
+    if (t.seqBreakSec === 0 && nextItem) {
+      return { ...transition, kind: 'nextItem', next: seqFlipCore(transition.next, nowMs).next };
+    }
+    return transition;
   }
   // 쉬는시간 끝 → 다음 항목 시작
   const nextItem = (t.seqItems || [])[t.seqIndex + 1];
@@ -433,6 +444,19 @@ export const seqFlipCore = (t, nowMs = Date.now()) => {
       resumedAt: breakPhaseEndAt, elapsedSecAtResume: 0,
     },
   };
+};
+
+// 이탈 전에 이미 끝났으면 챌린지·예약 취소 대상이 아니다. 연속모드는 마지막 항목까지 본다.
+export const runningAt = (timer, at) => {
+  if (timer.status !== 'running') return false;
+  if (timer.type === 'pomodoro') return true;
+  let t = timer;
+  while (reachedPhaseTarget(t, at)) {
+    if (t.type !== 'sequence') return false;
+    t = seqFlipCore(t, at).next;
+    if (t.status === 'completed') return false;
+  }
+  return true;
 };
 
 // ─── 콜드스타트 스냅샷 복원 (불변식 8·9의 복원 경로) ───

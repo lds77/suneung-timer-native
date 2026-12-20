@@ -33,7 +33,7 @@ test('아이폰 배경일 때만 쉰다', () => {
 test('타이머 틱은 아이폰 배경에서 시간을 올리지 않고, 돌아오면 다시 돈다', () => {
   const appState = { currentState: 'background' };
   const setTimers = jest.fn();
-  const stop = effect('hasRunningTimer', { hasRunningTimer: true, setTimers,
+  const stop = effect('hasRunningTimer', { hasRunningTimer: true, setTimers, bgTime: { current: null },
     iosInBackground: gate('ios', appState), setInterval, clearInterval })();
   jest.advanceTimersByTime(60 * 1000);
   expect(setTimers).not.toHaveBeenCalled();

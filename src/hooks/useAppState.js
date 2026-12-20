@@ -13,7 +13,8 @@ import { readRoomStatus, subscribeRoomConnection, subscribeRoomLayout } from '..
 import { DEFAULT_MIX, migrateSoundSettings } from '../constants/focusMixes';
 import { createFocusMixPlayer } from '../utils/focusMixPlayer';
 import { saveSettings, loadSettings, saveSubjects, loadSubjects, saveSessions, loadSessions, saveDDays, loadDDays, saveTodos, loadTodos, saveTodoLog, loadTodoLog, saveTodoMissed, loadTodoMissed, saveCountupFavs, loadCountupFavs, saveFavs, loadFavs, saveWeeklySchedule, loadWeeklySchedule, saveTimerSnapshot, loadTimerSnapshot, clearTimerSnapshot, consumeWidgetTodoDirty, saveReviewNotes, loadReviewNotes, getUnreadableKeys, isUnreadable, resetReadState, reloadWidgetTodos, holdTimerSnapshot } from '../utils/storage';
-import { getToday, getYesterday, toDateStr, getWeekStartStr, generateId, formatDuration, formatRecordedDuration } from '../utils/format';
+import { getToday, toDateStr, getWeekStartStr, generateId, formatDuration, formatRecordedDuration } from '../utils/format';
+import { reportDayKey, streakAfterSession } from '../utils/studyDayCore';
 import { isTodayVisible, applyReorder, applyDailyTodoReset, sweepOrphanExamTodos, editTodoInPlace, normalizeSubtasks, toggleTodoSubtask, currentTodoDay, todoDayStartHourOf, DEFAULT_TODO_DAY_START_HOUR, recordTodoLog, mergeTodoMissed } from '../utils/todoUtils';
 import { makeNoteFromTodo } from '../utils/reviewNotes';
 import { deleteFiles as deleteAttachmentFiles } from '../utils/attachments';
@@ -29,7 +30,7 @@ import { pinScreen, unpinScreen, isScreenPinned, scheduleLockAlarm, cancelLockAl
 import { isRealAwayAfterScreenOn, awayMinMs, IOS_AWAY_NOTIF_DELAY_SEC, ANDROID_AWAY_NOTIF_DELAY_SEC, AWAY_NOW_ID, AWAY_NOTIF_IDS, wasIdleBeforeBackground, awayMsAfterCall, awayMsAfterBreak, iosAwayBeforeLockMs } from '../utils/focusAway';
 import { setShield, shieldSupported, setLockWatch, consumeScreenLock, lockDetectSupported, callDetectSupported, isInCallIOS, msSinceCallIOS, consumeCallHeldIOS } from '../utils/focusShield';
 import { createSaveQueue } from '../utils/saveQueue';
-import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, settleElapsed, pauseCarrySec, preciseElapsedSec, reachedPhaseTarget, phaseEndAtMs, spanEndFields, studyEndAt, freshHeldSets, staleHeldStop, breakEndsAtMs, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, runAlreadyEnded, snapshotShape } from '../utils/timerCore';
+import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, settleElapsed, pauseCarrySec, pauseForUltra, runningAt, preciseElapsedSec, reachedPhaseTarget, phaseEndAtMs, spanEndFields, studyEndAt, freshHeldSets, staleHeldStop, breakEndsAtMs, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, runAlreadyEnded, snapshotShape } from '../utils/timerCore';
 import { syncPresence as syncStudyRoomPresence, forcePresenceResync, heartbeatPresence, subscribeRoomStatus as subscribeStudyRoomStatus, subscribeFocusSession as subscribeStudyFocusSession, subscribeMyCheers as subscribeStudyMyCheers, reconcileMembership as reconcileStudyRoomMembership, getMyUid as getMyStudyRoomUid, getCachedRoomId as getCachedStudyRoomId, saveMyEnded as saveStudyEnded, loadMyEnded as loadStudyEnded } from '../utils/studyRoom';
 import { buildPresence as buildStudyPresence, todayStudySec as studyRoomTodaySec, trackPresence as trackStudyPresence, EMPTY_PRESENCE_TRACK as EMPTY_STUDY_PRESENCE_TRACK, focusSessionView as studyFocusSessionView, cheerView as studyCheerView, isLoungeCode as isStudyLoungeCode } from '../utils/studyRoomCore';
 import { getRandomMessage } from '../constants/characters';
@@ -267,7 +268,9 @@ export function AppProvider({ children }) {
   useEffect(() => {
     if (!hasRunningTimer) return undefined;
     const id = setInterval(() => {
-      if (iosInBackground()) return;
+      // 화면 잠금 뒤 첫 틱이 active보다 앞서면 아직 이탈 시작을 모른다. 먼저 완료해 버리지 않는다.
+      if (iosInBackground() || bgTime.current != null) return;
+      const tickNow = Date.now();
       // 일반 타이머 틱
       setTimers(prev => {
         if (!prev.some(t => t.status === 'running')) return prev;
@@ -279,7 +282,6 @@ export function AppProvider({ children }) {
             return { ...t, resumedAt: Date.now(), elapsedSecAtResume: t.elapsedSec };
           }
           // 누적(소수 포함)과 이번 구간을 더한 뒤 한 번만 내린다 (점검 1-6, timerCore.wallElapsedSec)
-          const tickNow = Date.now();
           const newElapsed = wallElapsedSec(t, tickNow);
           // elapsedSec 변화 없으면 스킵 (불필요한 리렌더 방지) — 단 목표에 닿아 있으면 완료·전환까지 간다
           if (newElapsed === t.elapsedSec && !reachedPhaseTarget(t, tickNow)) return t;
@@ -880,9 +882,10 @@ export function AppProvider({ children }) {
         if (!restoringRef.current) saveQueue.persistIfBehind(sessionsRef.current);
         // 네이티브 이탈 감시 해제 — 예약된 확인·넛지 알람과 이미 뜬 알림을 함께 정리
         if (Platform.OS === 'android') disarmAwayWatch();
-        const gap = bgTime.current ? Math.floor((Date.now() - bgTime.current) / 1000) : 0;
+        const returnedAt = Date.now();
         const bgAt = bgTime.current;
-        let awayMs = bgTime.current ? Date.now() - bgTime.current : 0;
+        let awayMs = bgAt ? returnedAt - bgAt : 0;
+        const gap = Math.floor(awayMs / 1000);
         bgTime.current = null;
         let wasAway = ultraRef.current.isAway;
 
@@ -915,7 +918,7 @@ export function AppProvider({ children }) {
         const wasScreenOffBg = screenOffBg.current || (wasAway && screenWentOffAround(bgAt));
         screenOffBg.current = false;
         if (wasScreenOffBg) {
-          const sinceOn = awayMsSinceScreenOn(bgAt);
+          const sinceOn = awayMsSinceScreenOn(bgAt, returnedAt);
           if (isRealAwayAfterScreenOn(sinceOn)) {
             awayMs = sinceOn;
             wasAway = true;
@@ -959,8 +962,10 @@ export function AppProvider({ children }) {
         // 세션 기록이 이미 하고 있는 양보(불변식 5)를 이탈 카운트에도 맞춘 것.
         // ※알림·넛지는 그대로 둔다 — 넛지 예약은 세대 가드가 얽혀 있어 함께 손대면 위험하다.
         //   여기서 고치는 건 **영구히 기록되는 exitCount(=밀도 점수)** 쪽이다(체크리스트 4.12절)
+        // iOS는 잠그기 전 이탈을 잰다. 이때 이탈 구간의 끝은 복귀 시각이 아니라 잠금 시각이다.
+        const awayEnd = iosAwayBeforeLock >= AWAY_MIN_MS ? bgAt + iosAwayBeforeLock : returnedAt;
         if (wasAway && breakEndsAtBg.current) {
-          const adjusted = awayMsAfterBreak(awayMs, Date.now() - breakEndsAtBg.current);
+          const adjusted = awayMsAfterBreak(awayMs, awayEnd - breakEndsAtBg.current);
           if (adjusted < AWAY_MIN_MS) {
             setUltraFocus(prev => ({ ...prev, isAway: false, awayAt: null }));
             if (screenLockedRef.current) applyFocusBrightness();
@@ -970,6 +975,9 @@ export function AppProvider({ children }) {
           }
         }
         breakEndsAtBg.current = null;
+        const awayStart = Math.max(bgAt, awayEnd - awayMs);
+        const pauseCandidates = isStrict && wasAway && awayMs >= AWAY_MIN_MS
+          ? timersRef.current.filter(t => runningAt(t, awayStart)) : null;
 
         // 이탈 넛지/상태 알림 정리 + Live Activity '이탈 중' 해제 (laTimerFg 동기화/틱에서 원래 부제로 복원)
         cancelAwayNudges();
@@ -984,6 +992,7 @@ export function AppProvider({ children }) {
             && (settingsRef.current.ultraFocusLevel || 'normal') === 'exam'
             && focusModeRef.current === 'screen_on'
             && !ultraRef.current.gaveUp
+            && (!pauseCandidates || pauseCandidates.length > 0)
             && timersRef.current.some(t => t.status === 'running' || t.status === 'paused')
             && !isScreenPinned()) {
           pinScreen();
@@ -1014,6 +1023,30 @@ export function AppProvider({ children }) {
         // 홈 화면 위젯 갱신 (외부에서 자정 넘김/데이터 변동 반영, iOS는 실행 중 앵커 포함)
         updateAllWidgets(timersRef.current.find(t => t.type !== 'lap' && t.status === 'running') || null);
 
+        // 이탈로 멈추는 경우 이탈 횟수를 올리기 전에 그 시각까지 끝난 세트부터 기록한다.
+        const advanceTo = (until, pause) => {
+          setTimers(prev => prev.map(t => {
+            if (t.status !== 'running') return t;
+            // wall clock 기반으로 실제 경과 시간 계산 (resumedAt 없으면 gap 방식 폴백)
+            const e = t.resumedAt
+              ? wallElapsedSec(t, until)
+              : t.elapsedSec + Math.floor((until - bgAt) / 1000);
+            if (t.type === 'countdown' && e >= t.totalSec) {
+              const completedT = { ...t, elapsedSec: t.totalSec };
+              const sessId = fireComplete(completedT, true);
+              return { ...completedT, status: 'completed', result: calcResult(completedT, t.totalSec), ...(sessId ? { memoSessionId: sessId } : {}) };
+            }
+            // 카운트업 상한(5시간): bg 중 도달 → 자유는 세션 기록(OS 알림은 상한 시각에 이미 발송), 랩은 조용히 종료
+            if ((t.type === 'free' || t.type === 'lap') && e >= COUNTUP_MAX_SEC) {
+              const capped = { ...t, elapsedSec: COUNTUP_MAX_SEC };
+              const sessId = t.type === 'free' ? fireComplete(capped, true) : null;
+              return { ...capped, status: 'completed', result: calcResult(capped, COUNTUP_MAX_SEC), ...(sessId ? { memoSessionId: sessId } : {}) };
+            }
+            const advanced = fastForwardPhases({ ...t, elapsedSec: e });
+            return pause ? pauseForUltra(advanced, until) : advanced;
+          }));
+        };
+
         // 🔥모드 복귀 처리
         let pausedOnReturn = false; // 이번 복귀에서 이탈로 타이머를 멈췄는가 (아래 알림 재예약이 본다)
         if (mode === 'screen_on' && wasAway && !ultraRef.current.gaveUp) {
@@ -1021,12 +1054,17 @@ export function AppProvider({ children }) {
           // ※예전엔 여기에 10000이 하드코딩돼 있어 화면 끄기 경로와 따로 놀았다.
           //   이탈 기준은 위 모듈 상수 AWAY_MIN_MS 하나뿐이고, 그건 **첫 알림에서 파생**된다
           //   (focusAway.awayMinMs — 안드 5+10=15초 / iOS 20+10=30초). 다시 숫자를 박지 말 것
-          if (awayMs < AWAY_MIN_MS) {
+          if (awayMs < AWAY_MIN_MS || pauseCandidates?.length === 0) {
             setUltraFocus(prev => ({ ...prev, isAway: false, awayAt: null }));
             // 잠금화면이 표시 중일 때만 밝기/다크 재적용 (해제 상태에서는 집중탭 그대로 유지)
             if (screenLockedRef.current) applyFocusBrightness();
           } else {
             // 기준 시간 이상 → 진짜 이탈
+            if (isStrict) {
+              pausedOnReturn = true;
+              advanceTo(awayStart, true);
+              pauseCandidates.forEach(t => cancelTimerNotif(t.id));
+            }
             const challenge = needsChallenge(level, awayMs);
             setUltraFocus(prev => ({
               ...prev, isAway: false, awayAt: null,
@@ -1036,14 +1074,6 @@ export function AppProvider({ children }) {
             }));
             if (!challenge) setTimeout(() => setUltraFocus(prev => ({ ...prev, showWarning: false })), 4000);
 
-            if (isStrict) {
-              pausedOnReturn = true;
-              // 예약 알림 취소 (타이머가 멈추니까)
-              timersRef.current.filter(t => t.status === 'running').forEach(t => cancelTimerNotif(t.id));
-              setTimers(prev => prev.map(t =>
-                t.status === 'running' ? { ...t, status: 'paused', pauseCount: (t.pauseCount || 0) + 1, pausedByUltra: true } : t
-              ));
-            }
             if (!challenge) {
               if (isStrict) showToastCustom('이탈 감지! 타이머가 멈췄어요', 'paengi');
               else { const m = Math.floor(awayMs / 60000); showToastCustom(m >= 1 ? `${m}분 이탈! 집중하자~` : '돌아왔구나! 집중하자~', 'toru'); }
@@ -1069,32 +1099,7 @@ export function AppProvider({ children }) {
             if (remain > 0) scheduleTimerNotif(t.id, t.label, remain);
           });
           timersRef.current.filter(t => t.status === 'running' && t.type === 'free').forEach(t => scheduleCapNotif(t));
-        }
-
-        // 백그라운드 시간 보정 (모드 상관없이)
-        if (gap > 1) {
-          setTimers(prev => prev.map(t => {
-            if (t.status !== 'running') return t;
-            // wall clock 기반으로 실제 경과 시간 계산 (resumedAt 없으면 gap 방식 폴백)
-            const e = t.resumedAt
-              ? wallElapsedSec(t, Date.now())
-              : t.elapsedSec + gap;
-            if (t.type === 'countdown' && e >= t.totalSec) {
-              const completedT = { ...t, elapsedSec: t.totalSec };
-              const sessId = fireComplete(completedT, true);
-              return { ...completedT, status: 'completed', result: calcResult(completedT, t.totalSec), ...(sessId ? { memoSessionId: sessId } : {}) };
-            }
-            if (t.type === 'pomodoro' || t.type === 'sequence') {
-              return fastForwardPhases({ ...t, elapsedSec: e });
-            }
-            // 카운트업 상한(5시간): bg 중 도달 → 자유는 세션 기록(OS 알림은 상한 시각에 이미 발송), 랩은 조용히 종료
-            if ((t.type === 'free' || t.type === 'lap') && e >= COUNTUP_MAX_SEC) {
-              const capped = { ...t, elapsedSec: COUNTUP_MAX_SEC };
-              const sessId = t.type === 'free' ? fireComplete(capped, true) : null;
-              return { ...capped, status: 'completed', result: calcResult(capped, COUNTUP_MAX_SEC), ...(sessId ? { memoSessionId: sessId } : {}) };
-            }
-            return { ...t, elapsedSec: e };
-          }));
+          advanceTo(returnedAt, false);
         }
 
         // iOS Live Activity: 포그라운드 복귀 즉시 항목별 표시로 복원
@@ -1106,8 +1111,7 @@ export function AppProvider({ children }) {
         if (laTimerFg) syncOngoingNotif(laTimerFg, { enabled: ongoingNotifEnabled(), force: true });
 
         // 포그라운드 복귀 시 리포트 알림 재예약 (최신 공부 데이터 반영)
-        scheduleWeeklyReport();
-        scheduleMonthlyReport();
+        scheduleReports();
 
         // 스터디룸: bg 진입 시 onDisconnect가 서버에 'bg'(자리비움 가능)를 남김 —
         // 복귀 즉시 시그니처 캐시를 비우고 현재 상태를 재전송해 표시를 되돌린다
@@ -1165,7 +1169,9 @@ export function AppProvider({ children }) {
       // 재개 시각을 먼저 정하고 그 모양으로 알림을 예약한다 — 멈춰 있던 객체로 예약하면 시작 시각이 옛것이라
       // 나가 있던 시간만큼 알림이 일찍 울렸다
       const resumedAt = Date.now();
-      const resume = t => ({ ...t, status: 'running', pausedByUltra: false, resumedAt, elapsedSecAtResume: t.elapsedSec });
+      const resume = t => ({ ...t, status: 'running', pausedByUltra: false, pausedAt: null,
+        resumedAt, elapsedSecAtResume: preciseElapsedSec(t, resumedAt),
+        ...(restartsFresh(t) ? freshStartPatch(t, resumedAt) : {}) });
       timersRef.current.filter(t => t.pausedByUltra && t.status === 'paused').map(resume).forEach(t => {
         if (t.type === 'countdown') {
           scheduleTimerNotif(t.id, t.label, getRealRemainingSec(t));
@@ -1319,19 +1325,23 @@ export function AppProvider({ children }) {
         ...(!updatedSeqSessionIds.length ? { pendingResult: data } : {}) };
     }
 
-    if (core.kind === 'toBreak') {
+    if (core.kind === 'toBreak' || core.kind === 'nextItem') {
       if (!skipNotif && settingsRef.current.notifEnabled) {
         Vibration.vibrate([0, 200, 100, 200]);
         // 포그라운드: 기존 예약 phase 알림 취소 후 즉시 알림 발송 (예약 알림 취소 race condition 방지)
-        const oldPhaseIds = phaseNotifMap.current.get(t.id) || [];
-        phaseNotifMap.current.delete(t.id);
-        oldPhaseIds.forEach(pid => Notifications.cancelScheduledNotificationAsync(pid).catch(() => {}));
+        // 0초 휴식은 예약 큐에서 기존 알림 취소까지 기다린다. 뒤늦은 취소가 같은 ID의 새 예약을 지우지 않게 한다.
+        if (core.kind === 'toBreak') {
+          const oldPhaseIds = phaseNotifMap.current.get(t.id) || [];
+          phaseNotifMap.current.delete(t.id);
+          oldPhaseIds.forEach(pid => Notifications.cancelScheduledNotificationAsync(pid).catch(() => {}));
+        }
         // 경계 시각(next.resumedAt) identifier — 같은 경계의 예약 알림이 이미 발화했어도 교체돼 1장만 남음
         if (core.notif) fireNotif(core.notif.title, core.notif.body, `phase-${t.id}-${core.next.resumedAt}`);
       }
-      const newBreakTimer = { ...core.next, seqSessionIds: updatedSeqSessionIds };
-      seqRescheduleQueue.current.push(newBreakTimer);
-      return newBreakTimer;
+      const next = { ...core.next, seqSessionIds: updatedSeqSessionIds };
+      if (core.kind === 'nextItem') lounge.beginPhase(next);
+      seqRescheduleQueue.current.push(next);
+      return next;
     }
 
     // toWork (쉬는시간 끝 → 다음 항목 시작)
@@ -3099,7 +3109,7 @@ export function AppProvider({ children }) {
   // 세션 기록 — 레코드 생성(밀도/날짜/verified 규칙)은 timerCore.buildSessionRecord,
   // 여기서는 멱등 가드(dedupeKey)와 상태 반영(sessions/subjects/스트릭)만 담당
   const recordSessionInternal = useCallback((spec) => {
-    const { dedupeKey = null, subjectId = null, durationSec, focusMode: fm = 'screen_off' } = spec;
+    const { dedupeKey = null, subjectId = null, durationSec } = spec;
     if (dedupeKey) {
       const cached = sessionDedupeRef.current.get(dedupeKey);
       if (cached) return cached;
@@ -3126,10 +3136,8 @@ export function AppProvider({ children }) {
     lounge.recorded(key, newSess.id);
     setSessions(prev => [...prev, newSess]);
     if (subjectId) setSubjects(prev => prev.map(s => s.id === subjectId ? { ...s, totalElapsedSec: (s.totalElapsedSec || 0) + durationSec } : s));
-    updateStreak();
+    updateStreak(newSess);
     // 위젯 갱신은 아래 데이터 변경 감지 effect(디바운스)가 일괄 처리 — 여기선 호출 불필요
-    // 울트라모드 스트릭 갱신
-    if (ultraLevel === 'exam' && fm === 'screen_on') updateUltraStreak();
     if (dedupeKey) {
       const m = sessionDedupeRef.current;
       m.set(dedupeKey, newSess.id);
@@ -3181,7 +3189,7 @@ export function AppProvider({ children }) {
   // 공부 시간 직접 입력 (타이머 없이 공부한 시간, 통계 탭 날짜 상세에서 넣는다 — utils/manualSession.js)
   // 검사는 여기서 다시 한다(화면이 넘긴 값을 믿지 않음). 성공하면 { ok:true, id }.
   // 합계·과목 시간·목표·잔디에는 들어가고, 밀도 평균·라운지 시간·울트라 스트릭에는 안 들어간다.
-  // 연속 공부(streak)는 오늘 날짜로 넣을 때만 갱신한다 — updateStreak가 '오늘 공부함'으로 처리하기 때문.
+  // 직접 입력은 기존대로 오늘 날짜로 넣을 때만 연속 공부에 반영한다.
   // 세션 기록을 못 읽은 상태면 넣지 않는다 — 세션 저장은 실패하는데 과목 누적만 남고 성공으로 보였다
   // (타이머 시작과 같은 막음, 2026-12-16 아스트라 검토 P2). 돌고 있는 타이머 구간과의 겹침도 본다(P1-2)
   const addManualSession = useCallback(({ date, start, end, subjectId = null }) => {
@@ -3197,7 +3205,7 @@ export function AppProvider({ children }) {
     sessionsRef.current = [...sessionsRef.current, rec]; // 같은 이벤트에서 연달아 넣어도 겹침 검사가 보게
     setSessions(prev => [...prev, rec]);
     if (rec.subjectId) setSubjects(prev => prev.map(x => x.id === rec.subjectId ? { ...x, totalElapsedSec: (x.totalElapsedSec || 0) + rec.durationSec } : x));
-    if (rec.date === getToday()) updateStreak();
+    if (rec.date === getToday()) updateStreak(rec);
     return { ok: true, id: rec.id };
   }, []);
 
@@ -3245,21 +3253,17 @@ export function AppProvider({ children }) {
     return true;
   }, []);
 
-  const updateStreak = useCallback(() => {
-    setSettings(prev => {
-      const today = getToday(); if (prev.lastStudyDate === today) return prev;
-      return { ...prev, streak: (prev.lastStudyDate === getYesterday() || !prev.lastStudyDate) ? prev.streak + 1 : 1, lastStudyDate: today };
-    });
-  }, []);
-
-  // 울트라모드 스트릭 갱신
-  const updateUltraStreak = useCallback(() => {
-    setSettings(prev => {
-      const today = getToday();
-      if (prev.ultraStreakDate === today) return prev; // 오늘 이미 갱신됨
-      const newStreak = (prev.ultraStreakDate === getYesterday() || !prev.ultraStreakDate) ? (prev.ultraStreak || 0) + 1 : 1;
-      return { ...prev, ultraStreak: newStreak, ultraStreakBest: Math.max(newStreak, prev.ultraStreakBest || 0), ultraStreakDate: today };
-    });
+  // 복원 중 한 렌더 전에 여러 세트가 들어온다. 저장용 sessionsRef를 앞당기지 않고 함께 센다.
+  const streakBatchRef = useRef([]);
+  streakBatchRef.current = [];
+  const updateStreak = useCallback((added) => {
+    const history = sessionsRef.current;
+    const pending = streakBatchRef.current;
+    if (pending.some(s => s.date === added.date && s.focusMode === added.focusMode
+      && s.ultraFocusLevel === added.ultraFocusLevel)) return;
+    const batch = [...pending, added];
+    streakBatchRef.current = batch;
+    setSettings(prev => streakAfterSession(prev, history.concat(batch), added));
   }, []);
 
   const addSubject = useCallback((s) => { const n = { id: generateId('subj_'), totalElapsedSec: 0, isFavorite: false, createdAt: new Date().toISOString(), ...s }; setSubjects(prev => [...prev, n]); return n; }, []);
@@ -3497,17 +3501,19 @@ export function AppProvider({ children }) {
     return () => clearTimeout(studyReminderDebounceRef.current);
   }, [sessions.length, settings.dailyReminderEnabled, settings.dailyReminderHour, settings.dailyReminderMin, settings.streakReminderEnabled, settings.streak, settings.notifEnabled, loading]);
 
-  // 리포트 알림: 앱 시작 + 세션/리포트 설정 변경 시 재예약
+  // 복귀와 편집이 겹쳐도 같은 리포트의 취소·예약은 요청 순서대로 끝낸다.
+  const scheduleReports = () => {
+    queueNotifOp('report-weekly', scheduleWeeklyReport);
+    queueNotifOp('report-monthly', scheduleMonthlyReport);
+  };
+  const reportKey = useMemo(() => reportDayKey(sessions), [sessions]);
   const reportDebounceRef = useRef(null);
   useEffect(() => {
     if (loading) return;
     clearTimeout(reportDebounceRef.current);
-    reportDebounceRef.current = setTimeout(() => {
-      scheduleWeeklyReport();
-      scheduleMonthlyReport();
-    }, 2500);
+    reportDebounceRef.current = setTimeout(scheduleReports, 2500);
     return () => clearTimeout(reportDebounceRef.current);
-  }, [sessions.length, settings.weeklyReportEnabled, settings.monthlyReportEnabled, settings.notifEnabled, loading]);
+  }, [reportKey, settings.weeklyReportEnabled, settings.monthlyReportEnabled, settings.notifEnabled, loading]);
 
   // 즐겨찾기 추가/제거
   const addFav = useCallback((fav) => {

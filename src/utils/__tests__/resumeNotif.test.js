@@ -17,7 +17,7 @@ const effect = (marker, bindings) => {
     && source.slice(n.start, n.end).includes(marker));
   return evaluate(node.expression.arguments[0], bindings);
 };
-const { realRemainingSec, buildPhaseNotifSpecs } = require('../timerCore');
+const { realRemainingSec, buildPhaseNotifSpecs, preciseElapsedSec, restartsFresh, freshStartPatch } = require('../timerCore');
 
 afterEach(() => jest.useRealTimers());
 
@@ -32,7 +32,7 @@ test('시험 강도에서 챌린지를 풀면 알림은 재개한 시각부터 �
   const scheduled = [];
   const dismiss = callback('dismissChallenge', {
     setUltraFocus: jest.fn(), settingsRef: { current: { ultraFocusLevel: 'exam' } }, timersRef,
-    getRealRemainingSec: t => realRemainingSec(t),
+    getRealRemainingSec: t => realRemainingSec(t), preciseElapsedSec, restartsFresh, freshStartPatch,
     scheduleTimerNotif: (id, label, sec) => scheduled.push(sec),
     scheduleAllPhaseNotifs: jest.fn(), scheduleCapNotif: jest.fn(),
     setTimers: update => { timersRef.current = update(timersRef.current); },

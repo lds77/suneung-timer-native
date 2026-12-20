@@ -774,7 +774,6 @@ function MainApp() {
   const insets = useSafeAreaInsets();
   const T = getTheme(app.settings.darkMode, app.settings.accentColor, app.settings.fontScale);
 
-  // 위젯 딥링크 처리 (콜드스타트 + 실행 중 수신)
   const appRef = useRef(app);
   appRef.current = app;
 
@@ -819,53 +818,6 @@ function MainApp() {
     // '다음부터 묻지 않기'는 실제로 시작한 경우에만 저장한다 (물러섰는데 굳어버리면 안 됨)
     if (rememberModeRef.current) a.updateSettings({ modeAutoStart: true });
     a.resolveModeSelect(id);
-  }, []);
-  useEffect(() => {
-    const handleUrl = (url) => {
-      const link = parseDeepLink(url);
-      if (!link) return;
-      const a = appRef.current;
-      let go = null;
-      if (link.action === 'start') {
-        const subj = (a.subjects || []).find(s => s.id === link.subjectId);
-        if (!subj) return;
-        go = () => {
-          if (navigationRef.isReady()) navigationRef.navigate('Focus');
-          a.addTimer({ type: 'free', subjectId: subj.id, label: subj.name, color: subj.color });
-        };
-      } else if (link.action === 'startPlan') {
-        // 오늘 계획 위젯 탭 → 해당 계획으로 시작 (남은 시간 카운트다운, 달성 시 토스트는 startFromPlan이 처리)
-        const plan = (a.getTodaySchedule?.()?.plans || []).find(p => p.id === link.planId);
-        if (!plan) return;
-        go = () => {
-          if (navigationRef.isReady()) navigationRef.navigate('Focus');
-          a.startFromPlan?.(plan);
-        };
-      } else if (link.action === 'open') {
-        // 위젯 탭 → 특정 탭/카드로 이동 (타이머 시작 없음)
-        go = () => {
-          if (!navigationRef.isReady()) return;
-          if (link.tab === 'planner') {
-            navigationRef.navigate('Planner', link.view ? { tab: link.view } : undefined);
-          } else if (link.tab === 'focus') {
-            navigationRef.navigate('Focus', link.section ? { section: link.section } : undefined);
-          }
-        };
-      } else if (link.action === 'joinRoom') {
-        // 스터디룸 초대 링크: 통계탭으로 이동 후 코드를 전역 신호로 전달 →
-        // StatsScreen이 모달을 열고 StudyRoomScreen이 입장 제안 (클립보드 감지와 같은 경로)
-        go = () => {
-          if (navigationRef.isReady()) navigationRef.navigate('Stats');
-          a.setPendingStudyRoomCode?.(link.code);
-        };
-      }
-      if (!go) return;
-      // 네비게이터가 아직 준비 전일 수 있어 약간 지연
-      setTimeout(go, navigationRef.isReady() ? 0 : 300);
-    };
-    Linking.getInitialURL().then((url) => { if (url) handleUrl(url); }).catch(() => {});
-    const sub = Linking.addEventListener('url', (e) => handleUrl(e.url));
-    return () => sub.remove();
   }, []);
 
   return (
@@ -1008,6 +960,63 @@ function MainApp() {
 
 function Root() {
   const app = useApp();
+  // 폰트가 바뀌어 MainApp이 다시 만들어져도 최초 요청과 실행 중 URL 구독은 유지한다.
+  const appRef = useRef(app);
+  appRef.current = app;
+  const initialUrlRead = useRef(false);
+  const linksReady = !app.loading && app.settings.onboardingDone;
+  useEffect(() => {
+    if (!linksReady) return;
+    const handleUrl = (url) => {
+      const link = parseDeepLink(url);
+      if (!link) return;
+      const a = appRef.current;
+      let go = null;
+      if (link.action === 'start') {
+        const subj = (a.subjects || []).find(s => s.id === link.subjectId);
+        if (!subj) return;
+        go = () => {
+          if (navigationRef.isReady()) navigationRef.navigate('Focus');
+          a.addTimer({ type: 'free', subjectId: subj.id, label: subj.name, color: subj.color });
+        };
+      } else if (link.action === 'startPlan') {
+        // 오늘 계획 위젯 탭 → 해당 계획으로 시작 (남은 시간 카운트다운, 달성 시 토스트는 startFromPlan이 처리)
+        const plan = (a.getTodaySchedule?.()?.plans || []).find(p => p.id === link.planId);
+        if (!plan) return;
+        go = () => {
+          if (navigationRef.isReady()) navigationRef.navigate('Focus');
+          a.startFromPlan?.(plan);
+        };
+      } else if (link.action === 'open') {
+        // 위젯 탭 → 특정 탭/카드로 이동 (타이머 시작 없음)
+        go = () => {
+          if (!navigationRef.isReady()) return;
+          if (link.tab === 'planner') {
+            navigationRef.navigate('Planner', link.view ? { tab: link.view } : undefined);
+          } else if (link.tab === 'focus') {
+            navigationRef.navigate('Focus', link.section ? { section: link.section } : undefined);
+          }
+        };
+      } else if (link.action === 'joinRoom') {
+        // 스터디룸 초대 링크: 통계탭으로 이동 후 코드를 전역 신호로 전달 →
+        // StatsScreen이 모달을 열고 StudyRoomScreen이 입장 제안 (클립보드 감지와 같은 경로)
+        go = () => {
+          if (navigationRef.isReady()) navigationRef.navigate('Stats');
+          a.setPendingStudyRoomCode?.(link.code);
+        };
+      }
+      if (!go) return;
+      // 네비게이터가 아직 준비 전일 수 있어 약간 지연
+      setTimeout(go, navigationRef.isReady() ? 0 : 300);
+    };
+    if (!initialUrlRead.current) {
+      initialUrlRead.current = true;
+      Linking.getInitialURL().then((url) => { if (url) handleUrl(url); }).catch(() => {});
+    }
+    const sub = Linking.addEventListener('url', (e) => handleUrl(e.url));
+    return () => sub.remove();
+  }, [linksReady]);
+
   // 폰트 로딩
   const [fontsLoaded, setFontsLoaded] = useState(false);
   const [loadedFont, setLoadedFont] = useState('default');
