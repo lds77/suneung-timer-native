@@ -259,7 +259,7 @@ export const buildSessionRecord = (spec, ctx = {}) => {
     schoolLevel,
     ultraFocusLevel: fm === 'screen_on' ? ultraFocusLevel : 'normal',
   });
-  const sessStart = Number.isFinite(startedAt) ? startedAt : nowMs - durationSec * 1000;
+  const sessStart = startedAt ?? nowMs - durationSec * 1000;
   return {
     id: generateId('sess_'), date: toDateStr(new Date(sessStart)), subjectId, label: label.trim(),
     startedAt: sessStart, endedAt: sessStart + durationSec * 1000,
@@ -382,7 +382,7 @@ export const freshStartPatch = (t, nowMs) =>
   (t && t.type === 'pomodoro' && t.pomoSet > 0) ? { setStartedAt: nowMs } : { startedAt: nowMs };
 // 세션은 5분(300초) 이상 + 쉬는시간 항목(isBreak)이 아닐 때만 (불변식 5·7).
 // 연속모드 세션은 timerType 'countdown'으로 기록 (불변식 6).
-export const seqFlipCore = (t, nowMs = Date.now(), isActive = false) => {
+export const seqFlipCore = (t, nowMs = Date.now(), skipZeroBreak = false) => {
   if (t.seqPhase === 'work') {
     const currentItem = (t.seqItems || [])[t.seqIndex];
     const isLastItem = t.seqIndex + 1 >= t.seqTotal;
@@ -411,8 +411,7 @@ export const seqFlipCore = (t, nowMs = Date.now(), isActive = false) => {
         resumedAt: phaseEndAtMs(t, t.totalSec, nowMs), elapsedSecAtResume: 0,
       },
     };
-    // 배경 틱은 복귀 시 이탈 판정 전에 다음 과목까지 완주하지 않도록 기존처럼 한 단계만 넘긴다.
-    if (isActive && t.seqBreakSec === 0 && nextItem) {
+    if (skipZeroBreak && t.seqBreakSec === 0 && nextItem) {
       return { ...transition, kind: 'nextItem', next: seqFlipCore(transition.next, nowMs).next };
     }
     return transition;

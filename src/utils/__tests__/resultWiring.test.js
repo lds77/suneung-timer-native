@@ -220,14 +220,13 @@ test('실제 복원 시작/종료 콜백: 화면이 아니라 복원 플래그�
 });
 
 test('실제 reloadAllData: 복원 전 dedupe id를 폐기하고 복원 세션을 ref에도 반영한다', async () => {
-  const restored = [{ id: 'restored', date: '2026-12-19', startedAt: { toString: 0 }, durationSec: 600 }];
-  const saved = { focusMixId: 'night-train', soundVolume: 40, lastStudyDate: '2026-12-20', streak: 2 };
+  const restored = [{ id: 'restored' }];
   const sessionDedupeRef = { current: new Map([['key', 'old-session']]) };
   const sessionsRef = { current: [{ id: 'old-session' }] };
   const bindings = {
-    sessionDedupeRef, sessionsRef, DEFAULT_SETTINGS: {}, isUnreadable: () => false, ...require('../studyDayCore'),
+    sessionDedupeRef, sessionsRef, DEFAULT_SETTINGS: {},
     lounge: { reset: jest.fn() }, soundPlayer: { pause: jest.fn() },
-    migrateSoundSettings: jest.fn(() => saved),
+    migrateSoundSettings: jest.fn(() => ({ focusMixId: 'night-train', soundVolume: 40 })),
     resetReadState: jest.fn(), warnUnreadable: jest.fn(),
   };
   for (const name of ['Settings', 'Subjects', 'Sessions', 'DDays', 'Todos', 'CountupFavs', 'Favs',
@@ -240,7 +239,7 @@ test('실제 reloadAllData: 복원 전 dedupe id를 폐기하고 복원 세션�
   await callback('reloadAllData', bindings)();
   expect(bindings.soundPlayer.pause).toHaveBeenCalledTimes(1);
   expect(bindings.migrateSoundSettings).toHaveBeenCalledWith({ soundId: 'train', soundVolume: 40 });
-  expect(bindings.setSettings).toHaveBeenCalledWith(saved);
+  expect(bindings.setSettings).toHaveBeenCalledWith({ focusMixId: 'night-train', soundVolume: 40 });
   expect(sessionDedupeRef.current.size).toBe(0);
   expect(sessionsRef.current).toBe(restored);
   expect(bindings.setSessions).toHaveBeenCalledWith(restored);
@@ -271,7 +270,7 @@ test('실제 리마인더 effect: 전체 알림 OFF→ON만 변경해도 예약�
     const settingsRef = { current: settings };
     const Notifications = { cancelScheduledNotificationAsync: jest.fn(async () => {}),
       scheduleNotificationAsync: jest.fn(async () => {}), SchedulableTriggerInputTypes: { DATE: 'date' } };
-    const scheduleStudyReminders = callback('scheduleStudyReminders', { settingsRef, ...require('../studyDayCore'),
+    const scheduleStudyReminders = callback('scheduleStudyReminders', { settingsRef,
       sessionsRef: { current: [] }, Notifications, getToday, toDateStr, Platform: { OS: 'android' } });
     const node = provider.body.body.find(n => n.type === 'ExpressionStatement'
       && n.expression.callee?.name === 'useEffect'

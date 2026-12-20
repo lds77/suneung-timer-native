@@ -3,12 +3,10 @@ const fs = require('fs');
 const path = require('path');
 const parser = require('@babel/parser');
 const timers = require('../timerCore');
-const days = require('../studyDayCore');
 const format = require('../format');
 const away = require('../focusAway');
 const { pomoPhaseTargetSec } = require('../pomo');
 const { sequenceResultData } = require('../pendingResults');
-const { durationEditClash } = require('../manualSession');
 const mockDisk = new Map();
 jest.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 const mockPin = {};
@@ -38,10 +36,11 @@ function read(file) {
     const statements = source.slice(decl('saveQueueRef').start, decl('saveQueue').end);
     return new Function(...Object.keys(deps), statements + '\nreturn saveQueue;')(...Object.values(deps));
   };
-  const contextSettings = deps => {
+  const contextActions = deps => {
     const value = provider.find(n => n.type === 'ReturnStatement').argument.openingElement.attributes
       .find(a => a.name.name === 'value').value.expression;
-    return evaluate(value.properties.find(p => p.key?.name === 'settings').value, deps);
+    return Object.fromEntries(value.properties.filter(p => Object.hasOwn(deps, p.key?.name))
+      .map(p => [p.key.name, evaluate(p.value, deps)]));
   };
   const callback = (name, deps) => {
     const n = init(name);
@@ -53,7 +52,7 @@ function read(file) {
     const update = fn(owner).body.body.find(n => n.expression?.left && code(n.expression.left) === 'appRef.current');
     if (update) evaluate(update.expression, deps);
   };
-  return { fn, evaluate, effect, init, callback, queue, contextSettings, renderAppRef };
+  return { fn, evaluate, effect, init, callback, queue, contextActions, renderAppRef };
 }
 const hook = read('../../hooks/useAppState.js');
 const app = read('../../../App.js');
@@ -104,7 +103,7 @@ function clock(timer, strict = true, overrides = {}) {
     setLiveActivityAway: noop, restoreBrightness: noop, applyFocusBrightness: noop,
     syncLiveActivity: noop, syncOngoingNotif: noop, ongoingNotifEnabled: noop,
     consumeWidgetTodoDirty: async () => false, rolloverTodoDay: noop, updateAllWidgets: noop,
-    scheduleWeeklyReport: noop, scheduleMonthlyReport: noop, scheduleReports: noop, reportRequest: ref(null),
+    scheduleWeeklyReport: noop, scheduleMonthlyReport: noop,
     scheduleCapNotif: jest.fn(), scheduleTimerNotif: jest.fn(), cancelTimerNotif: jest.fn(),
     getRealRemainingSec: timers.realRemainingSec, scheduleAllPhaseNotifs: jest.fn(),
     lounge: { beginPhase: jest.fn() }, phaseNotifMap: ref(new Map()), seqRescheduleQueue: ref([]),
@@ -197,14 +196,22 @@ describe('울트라 복귀 대조 (65e3815)', () => {
     expect(timer().pausedAt).toBeUndefined();
   });
 
-  test('위젯 배경 틱 두 번 뒤 복귀·재실행해도 첫 과목 600초만 기록하고 둘째는 0초 정지다', async () => {
+  test.each([
+    [120, 1202, 1202.1],    // 재검토 3: 두 틱 모두 배경
+    [600.07, 600.01, 1202], // 재검토 4: 첫 과목 완료 직후 화면 끄기
+  ])('%s초에 화면을 끄면 위젯 틱·복귀·재실행 뒤 첫 과목 600초만 기록하고 둘째는 0초 정지다', async (off, first, second) => {
     mockDisk.clear();
     const h = diskClock(sequence(2), [], require('../storage'));
-    at(120); h.deps.tick(); h.deps.change('background');
+    at(120); h.deps.tick();
+    if (off < first) {
+      at(off); h.deps.change('background');
+      await h.save();
+    }
+    at(first); h.deps.tick();
+    expect(h.timer()).toMatchObject({ seqPhase: 'break', seqIndex: 0 });
+    if (off > first) { at(off); h.deps.change('background'); }
     await h.save();
-    at(1202); h.deps.tick();
-    await h.save();
-    at(1202.1); h.deps.tick();
+    at(second); h.deps.tick();
     await h.save();
     at(1220); h.deps.change('active');
     await h.save();
@@ -219,8 +226,8 @@ describe('울트라 복귀 대조 (65e3815)', () => {
     expect((await storage.loadSessions()).map(s => s.durationSec)).toEqual([600]);
   });
 
-  test.each(['inactive', null])('앱 상태 %s에서는 첫 틱에 0초 휴식까지만 진행한다', state => {
-    const h = clock(sequence(2));
+  test.each(['background', 'inactive', null])('일반 모드도 앱 상태 %s에서는 첫 틱에 0초 휴식까지만 진행한다', state => {
+    const h = clock(sequence(2), false);
     h.deps.AppState.currentState = state;
     at(600); h.deps.tick();
     expect(h.timer()).toMatchObject({ seqPhase: 'break', seqIndex: 0 });
@@ -265,10 +272,11 @@ function diskClock(timer, sessions, storage) {
   const settingsRef = ref({ ultraFocusLevel: 'exam' });
   const lounge = { hydrate: jest.fn(), beginPhase: jest.fn(), endWork: jest.fn(),
     ledger: { seconds: () => 0, participated: () => false }, recorded: jest.fn() };
-  const state = { ...days, ...format, ...timers, settingsRef, lounge, sessionsRef,
+  const state = { ...format, ...timers, settingsRef, lounge, sessionsRef,
     sessionDedupeRef: ref(new Map()), setSessions: setter(sessionsRef), setSettings: setter(settingsRef) };
   const recordSessionInternal = callback('recordSessionInternal', {
     ...state, timersRef: ref([]), updateStreak: callback('updateStreak', state),
+    updateUltraStreak: callback('updateUltraStreak', state),
   });
   const h = clock(timer, true, { ...state, saveQueue, recordSessionInternal });
   const persist = renderer(hook, hook.effect('AppProvider', 'saveQueue.persistSessions(sessions)'));
@@ -294,19 +302,8 @@ function diskClock(timer, sessions, storage) {
     })();
     return h.deps.timersRef.current;
   };
-  const visible = () => {
-    const deps = { ...days, useMemo: fn => fn(), settings: settingsRef.current, studyDate: format.getToday() };
-    return hook.contextSettings({ ...deps, visibleSettings: hook.evaluate(hook.init('visibleSettings'), deps) });
-  };
-  return { ...h, save, load, visible };
+  return { ...h, save, load };
 }
-
-test('위젯도 이미 끊긴 연속일은 표시하지 않는다', async () => {
-  const { getWidgetData } = require('../../widgets/widgetData');
-  mockDisk.clear();
-  mockDisk.set('@yeolgong/settings', JSON.stringify({ lastStudyDate: '2026-12-14', streak: 5 }));
-  expect((await getWidgetData()).streak).toBe(0);
-});
 
 function linkRoot(url, state, native = false) {
   const getInitialURL = jest.fn(async () => url);
@@ -351,10 +348,10 @@ async function widget(native = false, plan = false) {
     isUnreadable: () => false, askNotifThen: action => action(), showToast: jest.fn(),
     scheduleTimerNotif: jest.fn(), scheduleCapNotif: jest.fn(),
   }));
-  state.addTimer = addTimer;
-  state.startFromPlan = callback('startFromPlan', { ...format, sessionsRef: ref([]), addTimer });
-  state.resolveModeSelect = callback('resolveModeSelect', { setPendingModeAction,
+  const startFromPlan = callback('startFromPlan', { ...format, sessionsRef: ref([]), addTimer });
+  const resolveModeSelect = callback('resolveModeSelect', { setPendingModeAction,
     updateSettings: jest.fn(), activateScreenOnMode: jest.fn(), activateScreenOffMode: jest.fn() });
+  Object.assign(state, hook.contextActions({ addTimer, startFromPlan, resolveModeSelect }));
   const mode = renderer(app, app.effect('MainApp', 'a.settings.modeAutoStart'));
   const modeDeps = { useRef: ref };
   const renderMode = (mount = false) => {
@@ -456,8 +453,8 @@ describe('3-5 위젯', () => {
     await remount(true);
     expect(started).toHaveBeenCalledTimes(2);
   });
-  test('새 네이티브는 기존 Intent만 거르고 새 탭은 실행한다', async () => {
-    const { remount, started, tap, autoStart } = await widget(true);
+  test.each([false, true])('새 네이티브는 기존 Intent만 거르고 새 탭은 실행한다 (계획 %s)', async plan => {
+    const { remount, started, tap, autoStart } = await widget(true, plan);
     await remount();
     expect(started).toHaveBeenCalledTimes(1);
     tap();
@@ -465,350 +462,6 @@ describe('3-5 위젯', () => {
     expect(started).toHaveBeenCalledTimes(2);
     await remount(true);
     expect(started).toHaveBeenCalledTimes(3);
-  });
-});
-
-function streak(history = [], prev = {}) {
-  const settingsRef = ref({ streak: 0, ultraStreak: 0, ultraFocusLevel: 'exam', ...prev });
-  const sessionsRef = ref(history);
-  const deps = { ...days, ...format, settingsRef, sessionsRef, timersRef: ref([]),
-    // 복원 중 여러 건이 한 렌더 안에서 들어온다. 아직 sessionsRef에는 이전 목록만 있다.
-    setSessions: jest.fn(), setSettings: setter(settingsRef), buildSessionRecord: timers.buildSessionRecord,
-    lounge: { ledger: { seconds: () => 0, participated: () => false }, recorded: jest.fn() } };
-  deps.updateStreak = callback('updateStreak', deps);
-  if (hook.init('updateUltraStreak')) deps.updateUltraStreak = callback('updateUltraStreak', deps);
-  const record = callback('recordSessionInternal', deps);
-  return (day, ultra = false) => {
-    record({ startedAt: new Date(2026, 11, day, 23, 50).getTime(), durationSec: 1200,
-      focusMode: ultra ? 'screen_on' : 'screen_off' });
-    return settingsRef.current;
-  };
-}
-
-describe('2-7 연속 공부일', () => {
-  beforeEach(() => jest.setSystemTime(new Date(2026, 11, 20, 0, 10)));
-  test('토요일 23시 50분부터 일요일 00시 10분까지는 토요일 하루다', () => {
-    expect(streak()(19, true)).toMatchObject({ lastStudyDate: '2026-12-19', ultraStreakDate: '2026-12-19' });
-  });
-  test('며칠 전 복원은 오늘을 추가하지 않고 최신 날짜도 되돌리지 않는다', () => {
-    const add = streak([], { lastStudyDate: '2026-12-19', streak: 2 });
-    expect(add(12)).toMatchObject({ streak: 2, lastStudyDate: '2026-12-19' });
-  });
-  const ultraDay = (day, durationSec = 300) => timers.buildSessionRecord({
-    startedAt: new Date(2026, 11, day, 23, 50).getTime(), durationSec, focusMode: 'screen_on',
-  }, { ultraFocusLevel: 'exam' });
-  const saved = (date, count) => ({ lastStudyDate: date, streak: count, ultraStreakDate: date,
-    ultraStreak: count, ultraStreakBest: count });
-
-  test('같은 날과 뒤늦은 과거 기록은 이미 끊긴 구간을 잇지 않는다', () => {
-    const add = streak();
-    add(17, true);
-    const latest = add(19, true);
-    expect(latest).toMatchObject(saved('2026-12-19', 1));
-    expect(add(19, true)).toBe(latest);
-    expect(add(18, true)).toBe(latest);
-  });
-
-  test('일반과 울트라는 각자의 마지막 날짜와 비교하고 최장 기록은 유지한다', () => {
-    const add = streak([], saved('2026-12-17', 5));
-    expect(add(18)).toMatchObject({ streak: 6, ultraStreak: 5, ultraStreakDate: '2026-12-17' });
-    expect(add(19, true)).toMatchObject({ ...saved('2026-12-19', 1), streak: 7, ultraStreakBest: 5 });
-  });
-
-  test('직접 입력은 오늘만 일반 연속일을 올리고 같은 날 추가해도 한 번만 센다', () => {
-    const settingsRef = ref(saved('2026-12-19', 2));
-    const deps = { ...days, ...format, ...require('../manualSession'), settingsRef, sessionsRef: ref([]),
-      timersRef: ref([]), isUnreadable: () => false, setSettings: setter(settingsRef), setSessions: jest.fn() };
-    const add = callback('addManualSession', { ...deps, updateStreak: callback('updateStreak', deps) });
-    const input = (date, start, end) => expect(add({ date, start, end }).ok).toBe(true);
-    input('2026-12-18', '10:00', '10:05');
-    expect(settingsRef.current).toEqual(saved('2026-12-19', 2));
-    input('2026-12-20', '00:00', '00:05');
-    input('2026-12-20', '00:05', '00:10');
-    expect(settingsRef.current).toMatchObject({ ...saved('2026-12-19', 2), streak: 3, lastStudyDate: '2026-12-20' });
-  });
-
-  test('구버전 자정 넘김을 소급 보정하지 않고 저장된 20일 다음에 21일을 더한다', () => {
-    jest.setSystemTime(new Date(2026, 11, 21, 23, 59));
-    const prev = saved('2026-12-20', 1);
-    for (const history of [[ultraDay(19, 1200)], [ultraDay(19, 1200), ultraDay(20)]]) {
-      expect(streak(history, prev)(21, true)).toMatchObject(saved('2026-12-21', 2));
-    }
-  });
-
-  test('백업 검사를 통과한 숫자가 아닌 startedAt도 초기 로드와 새 기록을 막지 않는다', async () => {
-    mockDisk.clear();
-    const bad = { id: 'old', date: '2026-12-19', startedAt: { toString: 0 }, durationSec: 600 };
-    const { sessions } = require('../backupCheck').cleanBackupSessions([bad]);
-    expect(sessions).toEqual([bad]);
-    const prev = { ...saved('2026-12-20', 2), ultraFocusLevel: 'exam' };
-    mockDisk.set('@yeolgong/settings', JSON.stringify(prev));
-    mockDisk.set('@yeolgong/sessions', JSON.stringify(sessions));
-    const h = diskClock({}, [], require('../storage'));
-    await h.load();
-    expect(h.visible()).toMatchObject(prev);
-    expect(h.deps.sessionsRef.current).toEqual([bad]);
-    jest.setSystemTime(new Date(2026, 11, 21, 23, 59));
-    expect(streak(sessions, h.deps.settingsRef.current)(21, true)).toMatchObject(saved('2026-12-21', 3));
-  });
-
-  test('새 세션의 시작 시각이 숫자가 아니면 시작 시각 누락과 같은 규칙으로 기록한다', () => {
-    const h = diskClock({}, [], require('../storage'));
-    h.deps.recordSessionInternal({ startedAt: { toString: 0 }, durationSec: 1200 });
-    expect(h.deps.sessionsRef.current).toMatchObject([{ date: '2026-12-19', startedAt: Date.now() - 1200000 }]);
-    expect(h.visible()).toMatchObject({ lastStudyDate: '2026-12-19', streak: 1 });
-  });
-
-  test('손상된 날짜·일수는 문자열이나 숫자로 강제 변환하지 않는다', async () => {
-    mockDisk.clear();
-    const bad = { toString: 0 };
-    const prev = { ...saved(bad, bad), ultraFocusLevel: 'exam' };
-    const history = [{ date: bad, durationSec: 600 }];
-    mockDisk.set('@yeolgong/settings', JSON.stringify(prev));
-    mockDisk.set('@yeolgong/sessions', JSON.stringify(history));
-    const h = diskClock({}, [], require('../storage'));
-    await h.load();
-    expect(h.visible()).toMatchObject({ streak: 0, ultraStreak: 0, ultraStreakBest: 0 });
-    expect(streak(history, prev)(19, true)).toMatchObject(saved('2026-12-19', 1));
-  });
-
-  test('0초·미래 날짜인 새 기록은 건너뛰고 저장된 미래 날짜도 되돌리지 않는다', () => {
-    const settingsRef = ref(saved('2026-12-18', 2));
-    const update = callback('updateStreak', { ...format, ...days, setSettings: setter(settingsRef), sessionsRef: ref([]) });
-    update(ultraDay(19, 0));
-    update(ultraDay(25));
-    update({ date: { toString: 0 }, durationSec: 600 });
-    expect(settingsRef.current).toEqual(saved('2026-12-18', 2));
-    const prev = saved('2026-12-25', 1);
-    expect(streak([ultraDay(19), ultraDay(25)], prev)(20, true)).toMatchObject(prev);
-  });
-
-  const reminders = async settings => {
-    const schedule = jest.fn();
-    await callback('scheduleStudyReminders', {
-      ...days, ...format, settingsRef: ref({ ...settings, notifEnabled: true, streakReminderEnabled: true,
-        dailyReminderEnabled: true, dailyReminderHour: 20, dailyReminderMin: 0 }),
-      sessionsRef: ref([]), Platform: { OS: 'android' },
-      Notifications: { cancelScheduledNotificationAsync: async () => {}, scheduleNotificationAsync: schedule,
-        SchedulableTriggerInputTypes: { DATE: 'date' } },
-    })();
-    return schedule.mock.calls.map(([r]) => r.content.body);
-  };
-
-  test('구버전 지연 복귀와 과거 직접 입력이 겹쳐도 저장된 1일을 늘리지 않는다', async () => {
-    mockDisk.clear();
-    jest.setSystemTime(new Date(2026, 11, 21, 10));
-    const history = [15, 16, 17, 18, 19].map(day => ultraDay(day));
-    history.push({ date: '2026-12-20', durationSec: 600, manual: true });
-    const prev = { ...saved('2026-12-20', 1), ultraStreakBest: 4, ultraFocusLevel: 'exam' };
-    mockDisk.set('@yeolgong/settings', JSON.stringify(prev));
-    mockDisk.set('@yeolgong/sessions', JSON.stringify(history));
-    const h = diskClock({}, [], require('../storage'));
-    await h.load();
-    expect(h.visible()).toMatchObject(prev);
-    expect(await reminders(h.deps.settingsRef.current)).toHaveLength(1);
-    expect(streak(history, h.deps.settingsRef.current)(21, true))
-      .toMatchObject({ ...saved('2026-12-21', 2), ultraStreakBest: 4 });
-  });
-
-  test('수정한 날과 삭제한 날이 있어도 구버전에서 인정한 5일과 위기 알림을 유지한다', async () => {
-    mockDisk.clear();
-    jest.setSystemTime(new Date(2026, 11, 21, 10));
-    const history = [{ ...ultraDay(16), edited: true }, ultraDay(17), ultraDay(18), ultraDay(20)];
-    const prev = { ...saved('2026-12-20', 5), ultraFocusLevel: 'exam' };
-    mockDisk.set('@yeolgong/settings', JSON.stringify(prev));
-    mockDisk.set('@yeolgong/sessions', JSON.stringify(history));
-    const h = diskClock({}, [], require('../storage'));
-    await h.load();
-    expect(h.visible()).toMatchObject(prev);
-    expect(await reminders(h.deps.settingsRef.current)).toContain('5일 연속이 오늘 끊겨요! 잠깐이라도 공부하자!');
-    expect(streak(history, h.deps.settingsRef.current)(21, true)).toMatchObject(saved('2026-12-21', 6));
-  });
-
-  test('며칠 전 복원으로 끝난 5일은 화면에서 최장 기록에만 남는다', async () => {
-    const add = streak([10, 11, 12, 13].map(day => ultraDay(day)), saved('2026-12-13', 4));
-    const restored = add(14, true);
-    const h = diskClock({}, [], require('../storage'));
-    h.deps.settingsRef.current = restored;
-    expect(h.visible()).toMatchObject({ streak: 0, lastStudyDate: '2026-12-14', ultraStreak: 0, ultraStreakBest: 5 });
-    expect(await reminders(restored)).toEqual(['잠깐이라도 좋으니 시작해봐!']);
-  });
-
-  test.each([false, true])('당일 직접 입력 뒤 어제 타이머를 복원하면 5일과 위기 알림이 유지된다 (입력 삭제 %s)', async deleted => {
-    mockDisk.clear();
-    jest.setSystemTime(new Date(2026, 11, 21, 10));
-    const history = [16, 17, 18].map(day => ultraDay(day));
-    if (!deleted) history.push({ date: '2026-12-19', durationSec: 600, manual: true });
-    const startedAt = new Date(2026, 11, 20, 10).getTime();
-    mockDisk.set('@yeolgong/settings', JSON.stringify({ streak: 4, lastStudyDate: '2026-12-19' }));
-    mockDisk.set('@yeolgong/sessions', JSON.stringify(history));
-    mockDisk.set('@yeolgong/timerSnapshot', JSON.stringify({ savedAt: startedAt, timers: [
-      { type: 'countdown', id: 't', status: 'running', startedAt, resumedAt: startedAt, totalSec: 600, elapsedSec: 0 },
-    ] }));
-    const h = diskClock({}, [], require('../storage'));
-    await h.load();
-    expect(h.visible()).toMatchObject({ streak: 5, lastStudyDate: '2026-12-20', ultraStreak: 0 });
-    expect(await reminders(h.deps.settingsRef.current)).toContain('5일 연속이 오늘 끊겨요! 잠깐이라도 공부하자!');
-  });
-
-  test('알림 실행 때도 날짜를 검사해 어제까지 이어진 연속일만 알린다', async () => {
-    expect(await reminders(saved('2026-12-19', 5))).toContain('5일 연속이 오늘 끊겨요! 잠깐이라도 공부하자!');
-    expect(await reminders(saved('2026-12-14', 5))).toEqual(['잠깐이라도 좋으니 시작해봐!']);
-  });
-});
-
-function reports(schedule = jest.fn(async () => {})) {
-  const settings = { notifEnabled: true, weeklyReportEnabled: true, monthlyReportEnabled: true };
-  const sessions = ref([{ id: 'a', date: format.getToday(), startedAt: start - 3600000, durationSec: 3600 }]);
-  const sessionsRef = ref(sessions.current);
-  const deps = { ...days, ...format, settings, settingsRef: ref(settings), sessionsRef, loading: false,
-    notifCancelRef: ref(Promise.resolve()), prevNotifEnabledRef: ref(null), notifGenRef: ref(0),
-    phaseNotifRunId: ref(new Map()), notifIdMap: ref(new Map()), timersRef: ref([]),
-    setSessions: setter(sessions), durationEditClash, reportRequest: ref(null), reportDebounceRef: ref(null), Platform: { OS: 'android' },
-    useMemo: fn => fn(), notifOpChain: ref(new Map()), NOTIF_OP_TIMEOUT_MS: 15000,
-    Notifications: { dismissNotificationAsync: async () => {}, cancelScheduledNotificationAsync: async () => {}, scheduleNotificationAsync: schedule,
-      SchedulableTriggerInputTypes: { DATE: 'date' } } };
-  for (const name of ['queueNotifOp', 'scheduleWeeklyReport', 'scheduleMonthlyReport', 'scheduleReports']) {
-    if (hook.init(name)) deps[name] = callback(name, deps);
-  }
-  const toggle = renderer(hook, hook.effect('AppProvider', 'prevNotifEnabledRef.current = settings.notifEnabled'));
-  const report = renderer(hook, hook.effect('AppProvider', '[reportKey,'));
-  const render = async (wait = 2600) => {
-    deps.sessions = sessions.current;
-    sessionsRef.current = sessions.current;
-    deps.reportKey = hook.evaluate(hook.init('reportKey'), deps);
-    toggle(deps);
-    report(deps);
-    await jest.advanceTimersByTimeAsync(wait);
-  };
-  const background = () => clock({ status: 'paused' }, false, deps).deps.change('background');
-  return { render, sessions, schedule, background, settings, notify: deps.Notifications,
-    edit: callback('updateSessionDuration', deps), remove: callback('deleteSessions', deps) };
-}
-
-describe('2-8 리포트', () => {
-  test.each([
-    ['주간 OFF', 'report-weekly', 19, 'weeklyReportEnabled'],
-    ['월간 OFF', 'report-monthly', 31, 'monthlyReportEnabled'],
-    ['기록 삭제', 'report-weekly', 19, null],
-    ['기록 삭제', 'report-monthly', 31, null],
-  ])('%s 직후 23시 전과 12초 지연 응답 뒤 모두 %s 예약이 없다', async (_, id, date, flag) => {
-    jest.setSystemTime(new Date(2026, 11, date, 22, 59, 50));
-    const posted = new Map();
-    const { render, settings, notify, remove } = reports(async r => {
-      posted.set(r.identifier, r.content.body);
-      await new Promise(resolve => setTimeout(resolve, 12000));
-    });
-    notify.cancelScheduledNotificationAsync = async key => { posted.delete(key); };
-    await render(4000);
-    expect(posted.get(id)).toBe('총 1시간 0분 · 1일 공부');
-    if (flag) settings[flag] = false;
-    else remove('a');
-    await render(5999);
-    expect(posted.has(id)).toBe(false);
-    await jest.advanceTimersByTimeAsync(3000);
-    expect(posted.has(id)).toBe(false);
-    if (!flag) expect(posted.size).toBe(0);
-    else expect(posted.size).toBe(1);
-  });
-
-  test.each(['리포트 OFF', '전체 OFF', '기록 삭제'])('%s 뒤 OS가 이전 예약을 뒤늦게 반영해도 모두 취소한다', async action => {
-    const posted = new Set();
-    const { render, settings, notify, remove } = reports(async r => {
-      await new Promise(resolve => setTimeout(resolve, 16000));
-      posted.add(r.identifier);
-    });
-    notify.cancelScheduledNotificationAsync = async id => { posted.delete(id); };
-    notify.cancelAllScheduledNotificationsAsync = async () => posted.clear();
-    await render(1);
-    if (action === '기록 삭제') remove('a');
-    else if (action === '전체 OFF') settings.notifEnabled = false;
-    else settings.weeklyReportEnabled = settings.monthlyReportEnabled = false;
-    await render(16000);
-    expect(posted.size).toBe(0);
-  });
-
-  test('전체 알림을 250ms 뒤 켜면 500ms 뒤 전체 취소가 끝나도 주·월 리포트가 남는다', async () => {
-    const posted = new Set();
-    const { settings, notify, render } = reports(async r => { posted.add(r.identifier); });
-    notify.cancelAllScheduledNotificationsAsync = async () => {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      posted.clear();
-    };
-    notify.cancelScheduledNotificationAsync = async id => { posted.delete(id); };
-    await render(1);
-    settings.notifEnabled = false;
-    await render(250);
-    settings.notifEnabled = true;
-    await render(251);
-    expect([...posted].sort()).toEqual(['report-monthly', 'report-weekly']);
-  });
-  test('한 건을 60분에서 10분으로 줄이면 주·월 예약 본문도 10분이다', async () => {
-    const { render, edit, schedule } = reports();
-    await render();
-    expect(schedule).toHaveBeenCalledTimes(2);
-    schedule.mockClear();
-    expect(edit('a', 600)).toBe(true);
-    await render();
-    expect(schedule.mock.calls.map(([r]) => [r.identifier, r.content.body]).sort()).toEqual([
-      ['report-monthly', '총 10분 · 1일 공부'], ['report-weekly', '총 10분 · 1일 공부'] ]);
-  });
-  test('메모만 바꾸면 유지하고 날짜가 바뀌면 다시 예약한다', async () => {
-    const { render, sessions, schedule } = reports();
-    await render();
-    sessions.current = [{ ...sessions.current[0], memo: 'm' }];
-    await render();
-    expect(schedule).toHaveBeenCalledTimes(2);
-    sessions.current = [{ ...sessions.current[0], date: '2026-12-18' }];
-    await render();
-    expect(schedule).toHaveBeenCalledTimes(4);
-  });
-  test('이전 예약이 늦게 끝나도 연속 수정의 최신 합계만 남는다', async () => {
-    let release;
-    const wait = new Promise(resolve => { release = resolve; });
-    const posted = new Map();
-    const { render, sessions } = reports(async r => {
-      if (r.content.body.includes('1시간')) await wait;
-      posted.set(r.identifier, r.content.body);
-    });
-    await render();
-    for (const durationSec of [1200, 600]) {
-      sessions.current = [{ ...sessions.current[0], durationSec }];
-      await render();
-    }
-    release();
-    await jest.advanceTimersByTimeAsync(1);
-    expect([...posted.values()]).toEqual(['총 10분 · 1일 공부', '총 10분 · 1일 공부']);
-  });
-
-  test.each([false, true])('23시 1초 전 수정하고 즉시 배경 전환 (렌더 완료 %s)', async rendered => {
-    const { render, edit, schedule, background } = reports();
-    await render();
-    jest.setSystemTime(new Date(2026, 11, 19, 22, 59, 59));
-    schedule.mockClear();
-    expect(edit('a', 600)).toBe(true);
-    if (rendered) await render(0);
-    background();
-    await jest.advanceTimersByTimeAsync(1);
-    expect(schedule.mock.calls.map(([r]) => r.content.body)).toEqual(['총 10분 · 1일 공부', '총 10분 · 1일 공부']);
-  });
-
-  test('15초 넘은 옛 예약의 완료 뒤에도 주·월 모두 수정한 시간이 남는다', async () => {
-    let release;
-    const wait = new Promise(resolve => { release = resolve; });
-    const posted = new Map();
-    const { render, edit } = reports(async r => {
-      if (r.content.body.includes('1시간')) await wait;
-      posted.set(r.identifier, r.content.body);
-    });
-    await render();
-    expect(edit('a', 600)).toBe(true);
-    await render(16000);
-    const latest = ['총 10분 · 1일 공부', '총 10분 · 1일 공부'];
-    expect([...posted.values()]).toEqual(latest);
-    release();
-    await jest.advanceTimersByTimeAsync(1);
-    expect([...posted.values()]).toEqual(latest);
   });
 });
 
@@ -852,6 +505,17 @@ async function phaseClock(seq) {
 }
 
 describe('2-9 연속모드 포그라운드 틱', () => {
+  test.each(['normal', 'focus'])('%s에서 0초 휴식 전환 즉시 알림과 다음 라운지 페이즈를 한 번씩 시작한다', level => {
+    const { deps, timer } = clock(sequence(2), false);
+    deps.settingsRef.current.ultraFocusLevel = level;
+    deps.focusModeRef.current = level === 'focus' ? 'screen_on' : 'screen_off';
+    at(600.1); deps.tick();
+    expect(timer()).toMatchObject({ seqPhase: 'work', seqIndex: 1, startedAt: start + 600000 });
+    at(600.2); deps.tick();
+    expect(deps.fireNotif.mock.calls).toEqual([['A 완료!', '다음: 1', 'phase-t-' + (start + 600000)]]);
+    expect(deps.lounge.beginPhase.mock.calls).toEqual([[timer()]]);
+  });
+
   test.each([2, 3])('%i과목의 각 전환 직후 마지막 완료 예약은 한 개다', async n => {
     const { deps, timer, records, last, reschedule } = await phaseClock(sequence(n));
     for (let i = 1; i < n; i++) {
