@@ -20,7 +20,8 @@ test.each([true, false])('실제 seqFlip: 짧은 항목 완료 결과 보존 (sk
   const enqueue = jest.fn();
   const vibrate = jest.fn();
   const flip = callback('seqFlip', {
-    seqFlipCore, sequenceResultData, focusModeRef: { current: 'screen_off' }, ultraRef: { current: {} },
+    seqFlipCore, sequenceResultData, AppState: { currentState: 'active' },
+    focusModeRef: { current: 'screen_off' }, ultraRef: { current: {} },
     calcResult: calcTimerResult, recordSessionInternal: record, setCompletedResultData: enqueue,
     phaseNotifMap: { current: new Map() },
     settingsRef: { current: { notifEnabled: true } }, Vibration: { vibrate },
@@ -219,13 +220,14 @@ test('실제 복원 시작/종료 콜백: 화면이 아니라 복원 플래그�
 });
 
 test('실제 reloadAllData: 복원 전 dedupe id를 폐기하고 복원 세션을 ref에도 반영한다', async () => {
-  const restored = [{ id: 'restored' }];
+  const restored = [{ id: 'restored', date: '2026-12-19', startedAt: { toString: 0 }, durationSec: 600 }];
+  const saved = { focusMixId: 'night-train', soundVolume: 40, lastStudyDate: '2026-12-20', streak: 2 };
   const sessionDedupeRef = { current: new Map([['key', 'old-session']]) };
   const sessionsRef = { current: [{ id: 'old-session' }] };
   const bindings = {
     sessionDedupeRef, sessionsRef, DEFAULT_SETTINGS: {}, isUnreadable: () => false, ...require('../studyDayCore'),
     lounge: { reset: jest.fn() }, soundPlayer: { pause: jest.fn() },
-    migrateSoundSettings: jest.fn(() => ({ focusMixId: 'night-train', soundVolume: 40 })),
+    migrateSoundSettings: jest.fn(() => saved),
     resetReadState: jest.fn(), warnUnreadable: jest.fn(),
   };
   for (const name of ['Settings', 'Subjects', 'Sessions', 'DDays', 'Todos', 'CountupFavs', 'Favs',
@@ -238,8 +240,7 @@ test('실제 reloadAllData: 복원 전 dedupe id를 폐기하고 복원 세션�
   await callback('reloadAllData', bindings)();
   expect(bindings.soundPlayer.pause).toHaveBeenCalledTimes(1);
   expect(bindings.migrateSoundSettings).toHaveBeenCalledWith({ soundId: 'train', soundVolume: 40 });
-  expect(bindings.setSettings).toHaveBeenCalledWith({ focusMixId: 'night-train', soundVolume: 40,
-    streakByStart: true, streak: 0, ultraStreak: 0, ultraStreakBest: 0, lastStudyDate: '', ultraStreakDate: '' });
+  expect(bindings.setSettings).toHaveBeenCalledWith(saved);
   expect(sessionDedupeRef.current.size).toBe(0);
   expect(sessionsRef.current).toBe(restored);
   expect(bindings.setSessions).toHaveBeenCalledWith(restored);
@@ -366,7 +367,7 @@ describe('12/9 라운지 세션', () => {
     const deps = { ...bindings, lounge, sessionsRef, setSessions, buildSessionRecord, workKey,
       sessionDedupeRef: { current: new Map() }, settingsRef: { current: {} }, updateStreak: jest.fn(),
       getCachedStudyRoomId: () => 'STUDY2', isStudyLoungeCode: isLoungeCode,
-      pomoFlipCore, seqFlipCore, sequenceResultData, pomoPhaseTargetSec, shouldHoldPomoSet,
+      pomoFlipCore, seqFlipCore, AppState: { currentState: 'active' }, sequenceResultData, pomoPhaseTargetSec, shouldHoldPomoSet,
       phaseNotifMap: { current: new Map() }, seqRescheduleQueue: { current: [] } };
     deps.recordSessionInternal = callback('recordSessionInternal', deps);
     deps.recordPomoSet = callback('recordPomoSet', deps);
