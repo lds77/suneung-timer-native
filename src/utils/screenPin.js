@@ -11,6 +11,17 @@ if (Platform.OS === 'android') {
   try { mod = require('../../modules/screen-pin').default; } catch { mod = null; }
 }
 
+// 구빌드에서는 JS 실행 중 마지막 최초 URL만 기억한다. 실행 중 새 탭 이벤트에는 적용하지 않는다.
+let lastInitialWidgetUrl = null;
+export const consumeInitialWidgetIntent = url => {
+  if (Platform.OS !== 'android') return true;
+  let fresh;
+  try { fresh = mod?.consumeInitialWidgetIntent?.(url); } catch {}
+  const accept = fresh ?? (url !== lastInitialWidgetUrl);
+  lastInitialWidgetUrl = url;
+  return accept;
+};
+
 // 고정 요청 디바운스 — 시작 직후 activateScreenOnMode와 잠금화면 점등(setScreenLocked)이
 // 연달아 pin을 호출할 수 있는데, OS 확인 다이얼로그가 떠 있는 동안 isPinned()는 false라
 // 중복 요청을 못 거른다 → 짧은 간격의 재요청은 무시

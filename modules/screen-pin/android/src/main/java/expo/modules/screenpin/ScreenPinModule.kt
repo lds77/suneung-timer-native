@@ -30,6 +30,9 @@ class ScreenPinModule : Module() {
     // 잠금해제(키가드 해제) 완료 시각. 다른 앱은 잠금을 풀어야 열 수 있으므로, 이탈 시간의
     // 기준점은 '화면을 켠 순간'이 아니라 여기여야 한다 (잠금화면 체류·패턴 입력은 이탈이 아님).
     @Volatile private var lastUnlockAt: Long = 0L
+    // 같은 프로세스에서 Activity가 다시 만들어져도 최초 위젯 Intent는 한 번만 소비한다.
+    // URL이 같은 새 탭은 별개 Intent다. Activity가 버린 Intent를 붙잡지 않는다.
+    private val consumedWidgetIntents = java.util.WeakHashMap<Intent, Boolean>()
   }
 
   private var screenReceiver: BroadcastReceiver? = null
@@ -67,6 +70,15 @@ class ScreenPinModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("ScreenPin")
+
+    Function("consumeInitialWidgetIntent") { url: String ->
+      val intent = appContext.currentActivity?.intent
+      if (intent == null || intent.action != Intent.ACTION_VIEW || intent.dataString != url) {
+        null
+      } else {
+        synchronized(consumedWidgetIntents) { consumedWidgetIntents.put(intent, true) == null }
+      }
+    }
 
     OnCreate {
       val ctx = appContext.reactContext ?: return@OnCreate

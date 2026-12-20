@@ -27,6 +27,7 @@ import * as Notifications from 'expo-notifications';
 import { notifPermView } from './src/utils/notifAsk';
 import { askedHereAsync } from './src/utils/notifAskMarker';
 import { getToday } from './src/utils/format';
+import { consumeInitialWidgetIntent } from './src/utils/screenPin';
 import { nextSuneung } from './src/utils/suneungDate';
 import { FONT_MAP, FONT_FAMILY_MAP } from './src/constants/fonts';
 import CharacterAvatar from './src/components/CharacterAvatar';
@@ -967,9 +968,10 @@ function Root() {
   const linksReady = !app.loading && app.settings.onboardingDone;
   useEffect(() => {
     if (!linksReady) return;
-    const handleUrl = (url) => {
+    const handleUrl = (url, initial = false) => {
       const link = parseDeepLink(url);
       if (!link) return;
+      if (initial && (link.action === 'start' || link.action === 'startPlan') && !consumeInitialWidgetIntent(url)) return;
       const a = appRef.current;
       let go = null;
       if (link.action === 'start') {
@@ -1011,7 +1013,7 @@ function Root() {
     };
     if (!initialUrlRead.current) {
       initialUrlRead.current = true;
-      Linking.getInitialURL().then((url) => { if (url) handleUrl(url); }).catch(() => {});
+      Linking.getInitialURL().then((url) => { if (url) handleUrl(url, true); }).catch(() => {});
     }
     const sub = Linking.addEventListener('url', (e) => handleUrl(e.url));
     return () => sub.remove();

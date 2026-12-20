@@ -75,6 +75,9 @@ test('기록 effect보다 먼저 온 백그라운드 저장은 그 기록이 실
   expect(queue.persistIfBehind(withSet)).toBe(true);
   expect(await queue.requestSnapshot({ snapshot: paused })).toBe(false);
   expect(disk()).toEqual(running);
+  // 재시도가 성공하면 대기하던 정지 상태를 쓰고 예약된 재시도 타이머도 정리한다.
+  expect(await queue.persistSessions(withSet)).toBe(true);
+  expect(disk()).toEqual(paused);
 });
 
 test('로딩 전(한 번도 맡긴 적 없음)에는 백그라운드가 기록을 쓰지 않는다', () => {

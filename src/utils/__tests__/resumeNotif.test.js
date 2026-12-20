@@ -74,5 +74,6 @@ test('이번 복귀에서 멈춘 타이머의 알림은 다시 걸지 않는다'
   expect(strict).toBeGreaterThan(0);
   expect(paused - strict).toBeLessThan(80);
   expect(guard).toBeGreaterThan(paused);
+  expect(reschedule).toBeGreaterThan(guard);
   expect(reschedule - guard).toBeLessThan(300);
 });

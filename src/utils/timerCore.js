@@ -446,17 +446,52 @@ export const seqFlipCore = (t, nowMs = Date.now()) => {
   };
 };
 
-// 이탈 전에 이미 끝났으면 챌린지·예약 취소 대상이 아니다. 연속모드는 마지막 항목까지 본다.
-export const runningAt = (timer, at) => {
-  if (timer.status !== 'running') return false;
-  if (timer.type === 'pomodoro') return true;
+// 화면을 끈 뒤 실제 이탈까지 지난 경계만 따라간다. 기록은 복귀 정산이 한 번만 한다.
+const phaseAt = (timer, at) => {
+  if (timer.status !== 'running') return null;
   let t = timer;
   while (reachedPhaseTarget(t, at)) {
-    if (t.type !== 'sequence') return false;
-    t = seqFlipCore(t, at).next;
-    if (t.status === 'completed') return false;
+    if (t.type === 'pomodoro') t = pomoFlipCore(t, at).next;
+    else if (t.type === 'sequence') t = seqFlipCore(t, at).next;
+    else return null;
+    if (t.status === 'completed') return null;
   }
-  return true;
+  return t;
+};
+
+export const runningAt = (timer, at) => !!phaseAt(timer, at);
+
+// 사이 휴식과 명시적 휴식 항목이 붙어 있을 수도 있다.
+export const breakEndAt = (timer, at) => {
+  if (!timer) return null;
+  let phase = phaseAt(timer, at);
+  let end = breakEndsAtMs(phase, at);
+  while (end && phase.type === 'sequence') {
+    phase = seqFlipCore(phase, end).next;
+    if (phase.status === 'completed') break;
+    const nextEnd = breakEndsAtMs(phase, end);
+    if (!nextEnd) break;
+    end = nextEnd;
+  }
+  return end;
+};
+
+// 기록 쓰기가 막혀도 이전 페이즈(재기록 근거)에 정산 상한만 덧붙일 수 있다.
+// 연속모드는 항목마다 startedAt이 바뀌므로 이탈 시점까지 따라간 뒤 같은 실행인지 확인한다.
+export const withUltraStops = (previous, paused) => {
+  if (!Array.isArray(previous?.timers)) return null;
+  let changed = false;
+  const timers = previous.timers.map(t => {
+    if (t?.status !== 'running' || !t.resumedAt || t.ultraStopAt != null) return t;
+    const stop = paused.find(p => p.id === t.id && p.type === t.type && p.pausedAt >= t.resumedAt);
+    if (!stop) return t;
+    const phase = phaseAt(t, stop.pausedAt);
+    if (!phase || phase.startedAt !== stop.startedAt || phase.seqIndex !== stop.seqIndex
+      || phase.pomoSet !== stop.pomoSet) return t;
+    changed = true;
+    return { ...t, ultraStopAt: stop.pausedAt };
+  });
+  return changed ? { ...previous, timers } : null;
 };
 
 // ─── 콜드스타트 스냅샷 복원 (불변식 8·9의 복원 경로) ───
@@ -472,6 +507,14 @@ export const runningAt = (timer, at) => {
 //   'resume'      running 유지 — resumedAt을 지금으로 재앵커한 timer 반환
 //   'pause'       paused 유지 — resumedAt null로 정리한 timer 반환
 export const restoreTimerCore = (timer, gapSec, nowMs = Date.now()) => {
+  // 이탈 전에 끝난 세트는 원래 실행에서 재생하고 마지막 페이즈만 멈춘다.
+  if (timer.status === 'running' && Number.isFinite(timer.ultraStopAt) && timer.ultraStopAt >= timer.resumedAt) {
+    const { ultraStopAt, ...original } = timer;
+    const plan = restoreTimerCore(original, gapSec, ultraStopAt);
+    if (plan.kind === 'fastforward') return { ...plan, pauseAt: ultraStopAt };
+    if (plan.kind === 'resume') return { kind: 'pause', timer: pauseForUltra(plan.timer, ultraStopAt) };
+    return plan;
+  }
   // 업데이트 전에 시작한 연속모드는 앱이 만든 휴식 항목에 표시가 없다 — 그대로 전진시키면 휴식이 공부로 남는다
   let t = timer.type === 'sequence' && timer.seqItems?.some(it => !it.isBreak && isRestItem(it))
     ? { ...timer, seqItems: timer.seqItems.map(it => isRestItem(it) ? { ...it, isBreak: true } : it) }

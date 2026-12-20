@@ -4,6 +4,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { cleanBackupSessions, tidyPendingResults } from './backupCheck';
+import { withUltraStops } from './timerCore';
 
 const KEYS = {
   SETTINGS: '@yeolgong/settings',
@@ -284,10 +285,22 @@ export const saveTimerSnapshot = async (snapshot) => {
   // ★기록 저장이 끝나고 성공한 뒤에만 스냅샷을 앞으로 보낸다. 뽀모 세트를 기록하는 쓰기가 실패했는데
   //   스냅샷만 다음 휴식으로 넘어가면, 앱이 죽었을 때 그 세트를 다시 기록할 근거가 없어진다 (점검 3-3).
   //   이전 스냅샷을 남기면 복원이 그 세트를 다시 기록하고, 이미 저장된 것은 dedupeKey가 막는다
-  if (await sessionWrite === false) return false;
+  const written = await sessionWrite;
   if (op !== snapshotOp) return false;
   // 기록을 못 읽은 실행에서는 스냅샷도 건드리지 않는다 — 저장 못 한 채 다음 단계로 넘어가면 그 공부가 사라진다
   if (unreadable.has(KEYS.SESSIONS)) return false;
+  if (written === false) {
+    // 정지 시각만 원본에 덧붙인다. 저장 성공으로 알리면 큐가 최신 스냅샷 재시도를 버린다.
+    const paused = snapshot.timers?.filter(t => t.status === 'paused' && t.pausedByUltra && Number.isFinite(t.pausedAt));
+    if (paused?.length && !snapshotHeld) {
+      try {
+        const previous = JSON.parse(await AsyncStorage.getItem(KEYS.TIMER_SNAPSHOT));
+        const marked = withUltraStops(previous, paused);
+        if (marked && op === snapshotOp) await saveJSON(KEYS.TIMER_SNAPSHOT, marked);
+      } catch {} // 원본을 못 읽으면 그대로 둔다
+    }
+    return false;
+  }
   const ok = await saveJSON(KEYS.TIMER_SNAPSHOT, snapshot);
   if (ok) snapshotHeld = false;
   return ok;

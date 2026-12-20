@@ -1,38 +1,60 @@
-import { toDateStr } from './format';
+import { getToday, toDateStr } from './format';
 
 const isUltra = s => s.focusMode === 'screen_on' && s.ultraFocusLevel === 'exam';
 
-function streakThroughLatest(sessions, added, lastDate, count, ultra) {
-  // added는 타이머 세션 또는 오늘 직접 입력한 공부다.
-  const days = new Set([added.date]);
-  let latest = lastDate > added.date ? lastDate : added.date;
+const daysBefore = (date, n = 1) => {
+  const d = new Date(date + 'T12:00:00');
+  d.setDate(d.getDate() - n);
+  return toDateStr(d);
+};
+
+// 오늘 또는 어제까지 이어진 것만 현재 기록이다. 자정과 일광 절약 시간은 로컬 달력으로 처리한다.
+export const currentStreak = (count, date, today) =>
+  date === today || date === daysBefore(today) ? count || 0 : 0;
+
+function streakThroughLatest(sessions, added, lastDate, count, ultra, today) {
+  const days = new Set();
+  const suspect = new Set();
+  // 삭제 전에 인정한 연속 구간은 유지한다. 범위 밖의 기록은 시작일만 알면 된다.
+  const first = lastDate && lastDate <= today && Number.isSafeInteger(count) && count > 0
+    ? daysBefore(lastDate, count - 1) : null;
+  const credited = date => first && date >= first && date <= lastDate;
+  const firstMs = first ? new Date(first + 'T00:00:00').getTime() : Infinity;
+  if (added?.date && added.date <= today && added.durationSec > 0
+    && (!added.manual || (!ultra && added.date === today)) && (!ultra || isUltra(added))) days.add(added.date);
   for (const s of sessions) {
-    // 지난 날짜에 직접 넣은 공부는 연속일에 소급하지 않는다.
-    if (!s.date || s.manual || (ultra && !isUltra(s))) continue;
+    if (!s?.date || s.date > today || (ultra && !isUltra(s))) continue;
+    if (!(s.durationSec > 0)) { suspect.add(s.date); continue; }
+    // 과거 직접 입력은 기존에 인정된 날을 유지할 때만 쓴다.
+    if (s.manual) {
+      if (!ultra && credited(s.date)) days.add(s.date);
+      continue;
+    }
     days.add(s.date);
-    if (s.date > latest) latest = s.date;
+    // 구버전이 자정을 넘긴 한 건을 종료일로 인정했다. 실제 시작 기록이 없는 종료일은 이어 붙이지 않는다.
+    const end = s.spanEndAt ?? s.endedAt ?? (s.startedAt + s.durationSec * 1000);
+    if (Number.isFinite(end) && end >= firstMs && s.date < lastDate) {
+      const endDate = toDateStr(new Date(end));
+      if (endDate > s.date) suspect.add(endDate);
+    }
   }
 
-  // 삭제 때 이미 인정했던 연속일은 유지한다. 늦게 도착한 날짜가 빈칸을 메우면 더 길어질 수 있다.
+  // 실제 시작 기록이 있으면 같은 날짜의 0초·자정 넘김 기록과 무관하게 하루를 인정한다.
+  const studied = date => days.has(date) || (credited(date) && !suspect.has(date));
+  let latest = lastDate;
+  while (credited(latest) && !studied(latest)) latest = daysBefore(latest);
+  if (!credited(latest)) latest = '';
+  for (const date of days) if (date > latest) latest = date;
   let length = 0;
-  const cursor = new Date(latest + 'T00:00:00');
-  while (Number.isFinite(cursor.getTime())) {
-    const day = toDateStr(cursor);
-    // 기존 연속 구간(당일 직접 입력 포함)을 한 번에 지나 그 앞에 이어진 날짜도 확인한다.
-    const step = day === lastDate && count > 0 ? Number(count) : days.has(day) ? 1 : 0;
-    if (!step) break;
-    length += step;
-    cursor.setDate(cursor.getDate() - step);
-  }
+  for (let day = latest; studied(day); day = daysBefore(day)) length++;
   return { date: latest, count: length };
 }
 
-export function streakAfterSession(prev, sessions, added) {
-  const normal = streakThroughLatest(sessions, added, prev.lastStudyDate, prev.streak, false);
-  const next = { ...prev, lastStudyDate: normal.date, streak: normal.count };
-  if (!isUltra(added)) return next;
-  const ultra = streakThroughLatest(sessions, added, prev.ultraStreakDate, prev.ultraStreak, true);
-  return { ...next, ultraStreakDate: ultra.date, ultraStreak: ultra.count,
+export function streakAfterSession(prev, sessions, added, today = getToday()) {
+  const normal = streakThroughLatest(sessions, added, prev.lastStudyDate, prev.streak, false, today);
+  const ultra = streakThroughLatest(sessions, added, prev.ultraStreakDate, prev.ultraStreak, true, today);
+  return { ...prev, lastStudyDate: normal.date, streak: currentStreak(normal.count, normal.date, today),
+    ultraStreakDate: ultra.date, ultraStreak: currentStreak(ultra.count, ultra.date, today),
     ultraStreakBest: Math.max(prev.ultraStreakBest || 0, ultra.count) };
 }
 

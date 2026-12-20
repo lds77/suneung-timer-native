@@ -14,7 +14,7 @@ import { DEFAULT_MIX, migrateSoundSettings } from '../constants/focusMixes';
 import { createFocusMixPlayer } from '../utils/focusMixPlayer';
 import { saveSettings, loadSettings, saveSubjects, loadSubjects, saveSessions, loadSessions, saveDDays, loadDDays, saveTodos, loadTodos, saveTodoLog, loadTodoLog, saveTodoMissed, loadTodoMissed, saveCountupFavs, loadCountupFavs, saveFavs, loadFavs, saveWeeklySchedule, loadWeeklySchedule, saveTimerSnapshot, loadTimerSnapshot, clearTimerSnapshot, consumeWidgetTodoDirty, saveReviewNotes, loadReviewNotes, getUnreadableKeys, isUnreadable, resetReadState, reloadWidgetTodos, holdTimerSnapshot } from '../utils/storage';
 import { getToday, toDateStr, getWeekStartStr, generateId, formatDuration, formatRecordedDuration } from '../utils/format';
-import { reportDayKey, streakAfterSession } from '../utils/studyDayCore';
+import { currentStreak, reportDayKey, streakAfterSession } from '../utils/studyDayCore';
 import { isTodayVisible, applyReorder, applyDailyTodoReset, sweepOrphanExamTodos, editTodoInPlace, normalizeSubtasks, toggleTodoSubtask, currentTodoDay, todoDayStartHourOf, DEFAULT_TODO_DAY_START_HOUR, recordTodoLog, mergeTodoMissed } from '../utils/todoUtils';
 import { makeNoteFromTodo } from '../utils/reviewNotes';
 import { deleteFiles as deleteAttachmentFiles } from '../utils/attachments';
@@ -30,7 +30,7 @@ import { pinScreen, unpinScreen, isScreenPinned, scheduleLockAlarm, cancelLockAl
 import { isRealAwayAfterScreenOn, awayMinMs, IOS_AWAY_NOTIF_DELAY_SEC, ANDROID_AWAY_NOTIF_DELAY_SEC, AWAY_NOW_ID, AWAY_NOTIF_IDS, wasIdleBeforeBackground, awayMsAfterCall, awayMsAfterBreak, iosAwayBeforeLockMs } from '../utils/focusAway';
 import { setShield, shieldSupported, setLockWatch, consumeScreenLock, lockDetectSupported, callDetectSupported, isInCallIOS, msSinceCallIOS, consumeCallHeldIOS } from '../utils/focusShield';
 import { createSaveQueue } from '../utils/saveQueue';
-import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, settleElapsed, pauseCarrySec, pauseForUltra, runningAt, preciseElapsedSec, reachedPhaseTarget, phaseEndAtMs, spanEndFields, studyEndAt, freshHeldSets, staleHeldStop, breakEndsAtMs, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, runAlreadyEnded, snapshotShape } from '../utils/timerCore';
+import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, settleElapsed, pauseCarrySec, pauseForUltra, runningAt, preciseElapsedSec, reachedPhaseTarget, phaseEndAtMs, spanEndFields, studyEndAt, freshHeldSets, staleHeldStop, breakEndAt, breakEndsAtMs, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, runAlreadyEnded, snapshotShape } from '../utils/timerCore';
 import { syncPresence as syncStudyRoomPresence, forcePresenceResync, heartbeatPresence, subscribeRoomStatus as subscribeStudyRoomStatus, subscribeFocusSession as subscribeStudyFocusSession, subscribeMyCheers as subscribeStudyMyCheers, reconcileMembership as reconcileStudyRoomMembership, getMyUid as getMyStudyRoomUid, getCachedRoomId as getCachedStudyRoomId, saveMyEnded as saveStudyEnded, loadMyEnded as loadStudyEnded } from '../utils/studyRoom';
 import { buildPresence as buildStudyPresence, todayStudySec as studyRoomTodaySec, trackPresence as trackStudyPresence, EMPTY_PRESENCE_TRACK as EMPTY_STUDY_PRESENCE_TRACK, focusSessionView as studyFocusSessionView, cheerView as studyCheerView, isLoungeCode as isStudyLoungeCode } from '../utils/studyRoomCore';
 import { getRandomMessage } from '../constants/characters';
@@ -472,8 +472,7 @@ export function AppProvider({ children }) {
   const screenOffBg = useRef(false);
   // iOS: 이탈 판정을 복귀 시점으로 미뤘음 (백그라운드에선 잠금/앱전환 구분이 안 됨)
   const iosDeferAway = useRef(false);
-  // 배경 진입 시점이 뽀모/연속 휴식 페이즈였다면 그 휴식의 종료 시각(ms), 아니면 null.
-  // 복귀 시 '휴식이 끝난 뒤'만 이탈로 센다 (focusAway.awayMsAfterBreak)
+  // 배경 진입 당시 휴식의 종료 시각은 이탈 알림 예약용이다. 복귀 판정은 실제 이탈 시각의 페이즈를 본다.
   const breakEndsAtBg = useRef(null);
   const plannerNotifIds = useRef([]); // 플래너 리마인더 알림 id 목록
   // 공부 리마인더/리포트 알림은 고정 identifier('reminder-*'/'report-*')로 예약·취소 — id 보관 불필요
@@ -763,6 +762,10 @@ export function AppProvider({ children }) {
       }
       else if (state === 'background') {
         bgTime.current = Date.now();
+        // 시간 수정이 ref에 먼저 반영되고 아직 렌더되지 않은 경우도 배경 전환 전에 갱신한다.
+        const lastReport = reportRequest.current;
+        if (lastReport && lastReport.sessions !== sessionsRef.current
+          && lastReport.key !== reportDayKey(sessionsRef.current)) scheduleReports();
 
         // 백그라운드 진입 시 타이머 스냅샷 즉시 저장 (앱 종료 대비)
         // ★기록 effect보다 먼저 온 백그라운드면 화면이 든 기록부터 쓰기에 맡긴다 — 스냅샷은 그 쓰기가
@@ -794,9 +797,7 @@ export function AppProvider({ children }) {
         // iOS는 안드처럼 화면 상태를 물어볼 수단이 없고 네이티브 잠금 감지는 암호 미설정 기기에서
         // 실패하므로, 이 판정이 없으면 화면이 꺼질 때마다 이탈로 잡힌다.
         // 안드는 네이티브 screenState()가 정확하므로 쓰지 않는다(우회 방지 10초 규칙 유지).
-        // 휴식 페이즈였다면 그 종료 시각을 남긴다 — 복귀 시 그 이후만 이탈로 센다.
-        // 여기서 통째로 면제하지 않는 이유: 판정이 배경 진입 시점에만 있어서,
-        // 휴식에 나가 작업 페이즈까지 안 돌아오는 우회가 열린다(awayMsAfterBreak 주석)
+        // 휴식 페이즈였다면 그 종료 시각을 남긴다.
         breakEndsAtBg.current = awayCandidate
           ? breakEndsAtMs(timersRef.current.find(t => t.status === 'running'), Date.now())
           : null;
@@ -964,8 +965,11 @@ export function AppProvider({ children }) {
         //   여기서 고치는 건 **영구히 기록되는 exitCount(=밀도 점수)** 쪽이다(체크리스트 4.12절)
         // iOS는 잠그기 전 이탈을 잰다. 이때 이탈 구간의 끝은 복귀 시각이 아니라 잠금 시각이다.
         const awayEnd = iosAwayBeforeLock >= AWAY_MIN_MS ? bgAt + iosAwayBeforeLock : returnedAt;
-        if (wasAway && breakEndsAtBg.current) {
-          const adjusted = awayMsAfterBreak(awayMs, awayEnd - breakEndsAtBg.current);
+        const breakEnd = wasAway && breakEndAt(
+          timersRef.current.find(t => t.status === 'running'), Math.max(bgAt, awayEnd - awayMs)
+        );
+        if (breakEnd) {
+          const adjusted = awayMsAfterBreak(awayMs, awayEnd - breakEnd);
           if (adjusted < AWAY_MIN_MS) {
             setUltraFocus(prev => ({ ...prev, isAway: false, awayAt: null }));
             if (screenLockedRef.current) applyFocusBrightness();
@@ -1328,13 +1332,7 @@ export function AppProvider({ children }) {
     if (core.kind === 'toBreak' || core.kind === 'nextItem') {
       if (!skipNotif && settingsRef.current.notifEnabled) {
         Vibration.vibrate([0, 200, 100, 200]);
-        // 포그라운드: 기존 예약 phase 알림 취소 후 즉시 알림 발송 (예약 알림 취소 race condition 방지)
-        // 0초 휴식은 예약 큐에서 기존 알림 취소까지 기다린다. 뒤늦은 취소가 같은 ID의 새 예약을 지우지 않게 한다.
-        if (core.kind === 'toBreak') {
-          const oldPhaseIds = phaseNotifMap.current.get(t.id) || [];
-          phaseNotifMap.current.delete(t.id);
-          oldPhaseIds.forEach(pid => Notifications.cancelScheduledNotificationAsync(pid).catch(() => {}));
-        }
+        // 휴식 길이와 관계없이 기존 예약 취소는 아래 재예약 큐에서만 기다린다.
         // 경계 시각(next.resumedAt) identifier — 같은 경계의 예약 알림이 이미 발화했어도 교체돼 1장만 남음
         if (core.notif) fireNotif(core.notif.title, core.notif.body, `phase-${t.id}-${core.next.resumedAt}`);
       }
@@ -1591,11 +1589,16 @@ export function AppProvider({ children }) {
   //   작업 하나가 끝나야 다음이 시작한다. 한 작업이 15초 넘게 안 끝나면 다음 작업을 막지 않고 넘어간다
   const notifOpChain = useRef(new Map()); // timerId → 마지막 작업 Promise
   const NOTIF_OP_TIMEOUT_MS = 15000;
-  const queueNotifOp = (timerId, op) => {
+  const queueNotifOp = (timerId, op, onLate) => {
     const prev = notifOpChain.current.get(timerId) || Promise.resolve();
     const run = () => new Promise((resolve) => {
-      const timer = setTimeout(resolve, NOTIF_OP_TIMEOUT_MS);
-      Promise.resolve().then(op).catch(() => {}).then(() => { clearTimeout(timer); resolve(); });
+      let expired = false;
+      const timer = setTimeout(() => { expired = true; resolve(); }, NOTIF_OP_TIMEOUT_MS);
+      Promise.resolve().then(op).catch(() => {}).then(() => {
+        clearTimeout(timer);
+        if (expired) onLate?.();
+        resolve();
+      });
     });
     const next = prev.then(run);
     notifOpChain.current.set(timerId, next);
@@ -1690,6 +1693,7 @@ export function AppProvider({ children }) {
   // 예약 알림 취소 — 일시정지/중지/삭제 시
   const lockAlarmIds = useRef(new Map()); // timerId -> [네이티브 진동 알람 id]
   const cancelTimerNotifNow = async (timerId) => {
+    phaseNotifRunId.current.delete(timerId);
     try {
       // 위젯 강제 갱신 알람 취소 — 일시정지/중지/앱 내 완료 시 (앱이 살아 있으면 위젯 effect가 갱신함)
       cancelWidgetRefresh(`widget-refresh-${timerId}`);
@@ -1716,21 +1720,23 @@ export function AppProvider({ children }) {
 
   // 뽀모도로·연속모드: 모든 미래 페이즈 알림 일괄 예약
   const scheduleAllPhaseNotifsNow = async (timer, stillWanted) => {
+    const specs = buildPhaseNotifSpecs(timer);
     // 안드: 마지막 페이즈 종료 시각(연속모드는 전체 완료 시각)에 위젯 강제 갱신 알람.
     // 같은 id 재예약은 기존 알람 대체 — 페이즈 전환마다 호출돼도 1개만 유지된다.
     if (Platform.OS === 'android') {
-      const allSpecs = buildPhaseNotifSpecs(timer);
-      const lastSpec = allSpecs[allSpecs.length - 1];
+      const lastSpec = specs[specs.length - 1];
       if (lastSpec) scheduleWidgetRefresh(`widget-refresh-${timer.id}`, lastSpec.absMs + 2000);
     }
     if (!settingsRef.current.notifEnabled) return;
     // race condition 방지: 같은 타이머에 거의 동시에 여러 번 호출될 때 최신 호출만 실행
-    const runId = Date.now() + Math.random();
+    // 요청마다 새 Set을 만들어 세대와 이 요청이 소유할 identifier를 함께 구분한다.
+    const runId = new Set(specs.map(s => `phase-${timer.id}-${s.absMs}`));
     phaseNotifRunId.current.set(timer.id, runId);
     // 기존 페이즈 알림 먼저 취소
     const oldIds = phaseNotifMap.current.get(timer.id) || [];
     phaseNotifMap.current.delete(timer.id);
     for (const pid of oldIds) {
+      if (phaseNotifRunId.current.get(timer.id) !== runId) return;
       try { await Notifications.cancelScheduledNotificationAsync(pid); } catch {}
     }
     // 맵에 없는 잔여 예약까지 저장소 스캔으로 청소 — 액티비티 재생성/강제종료 복원 후에는
@@ -1741,10 +1747,7 @@ export function AppProvider({ children }) {
     if (phaseNotifRunId.current.get(timer.id) !== runId) return;
     if (!settingsRef.current.notifEnabled || (stillWanted && !stillWanted())) return;
 
-    // Step 1: 알림 스펙 목록 계산 (순수 — timerCore.buildPhaseNotifSpecs, 기준 시각은 resumedAt)
-    const specs = buildPhaseNotifSpecs(timer);
-
-    // Step 2: 모든 알림을 병렬 예약 (Promise.all)
+    // 모든 알림을 병렬 예약 (Promise.all)
     // — 순차 await 시 scheduleNotificationAsync 호출마다 누적 지연이 발생해
     //   나중 페이즈 알림일수록 secFromNow/Date가 밀리는 문제를 방지
     // — 각 msFromNow/secFromNow를 동시(동기)에 계산하므로 기준 시각이 동일
@@ -1770,17 +1773,16 @@ export function AppProvider({ children }) {
       })
     )).filter(Boolean);
 
-    // Promise.all 완료 후 방금 예약한 알림을 즉시 취소해야 하는 두 경우:
-    // 1) 이 호출보다 더 최신 호출이 들어옴(runId 변경) → 그쪽이 새로 예약하므로 내 것은 중복(유령 알림)
-    //    ※ 앞선 runId 가드(취소 단계)만으로는 부족 — 예약 단계에서 겹친 동시 호출을 여기서 정리
-    // 2) 타이머가 이미 종료/삭제됨(cancelTimerNotif가 Promise.all 진행 중 호출된 레이스)
-    const superseded = phaseNotifRunId.current.get(timer.id) !== runId;
+    // 15초 뒤 큐가 넘어가면 이전 응답이 새 예약보다 늦을 수 있다. 같은 경계의 ID는 새 요청 소유다.
+    const current = phaseNotifRunId.current.get(timer.id);
+    const superseded = current !== runId;
     const timerStillActive = timersRef.current.some(
       t => t.id === timer.id && (t.status === 'running' || t.status === 'paused')
     );
     const notWanted = !settingsRef.current.notifEnabled || (stillWanted && !stillWanted());
     if (superseded || !timerStillActive || notWanted) {
-      ids.forEach(id => Notifications.cancelScheduledNotificationAsync(id).catch(() => {}));
+      const stale = ids.filter(id => !superseded || !current?.has(id));
+      await Promise.all(stale.map(id => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
       return;
     }
 
@@ -1935,7 +1937,8 @@ export function AppProvider({ children }) {
 
     const now = new Date();
     const todayStr = getToday();
-    const hasTodaySession = sessionsRef.current.some(sess => sess.date === todayStr);
+    const hasTodaySession = sessionsRef.current.some(sess => sess.date === todayStr && sess.durationSec > 0);
+    const streak = currentStreak(s.streak, s.lastStudyDate, todayStr);
 
     // 1) 매일 공부 리마인더
     if (s.dailyReminderEnabled) {
@@ -1947,6 +1950,7 @@ export function AppProvider({ children }) {
       if (hasTodaySession && toDateStr(triggerDate) === todayStr) {
         triggerDate.setDate(triggerDate.getDate() + 1);
       }
+      const dailyStreak = currentStreak(s.streak, s.lastStudyDate, toDateStr(triggerDate));
       try {
         const trigger = Platform.OS === 'android'
           ? { type: Notifications.SchedulableTriggerInputTypes.DATE, date: triggerDate, channelId: 'timer-complete' }
@@ -1955,7 +1959,7 @@ export function AppProvider({ children }) {
           identifier: 'reminder-daily',
           content: {
             title: '오늘 공부 시작해볼까?',
-            body: s.streak > 0 ? `${s.streak}일 연속 공부 중! 오늘도 이어가자!` : '잠깐이라도 좋으니 시작해봐!',
+            body: dailyStreak > 0 ? `${dailyStreak}일 연속 공부 중! 오늘도 이어가자!` : '잠깐이라도 좋으니 시작해봐!',
             sound: 'default',
             ...(Platform.OS === 'android' && { channelId: 'timer-complete' }),
           },
@@ -1965,7 +1969,7 @@ export function AppProvider({ children }) {
     }
 
     // 2) 연속 끊김 위기 알림 (streak >= 5일 이상이고, 오늘 아직 공부 안 했을 때)
-    if (s.streakReminderEnabled && s.streak >= 5 && !hasTodaySession) {
+    if (s.streakReminderEnabled && streak >= 5 && s.lastStudyDate !== todayStr && !hasTodaySession) {
       const triggerDate = new Date();
       triggerDate.setHours(21, 30, 0, 0); // 밤 9시 30분 고정
       if (triggerDate.getTime() <= now.getTime()) return; // 이미 지남
@@ -1977,7 +1981,7 @@ export function AppProvider({ children }) {
           identifier: 'reminder-streak',
           content: {
             title: '연속 공부 끊길 위기!',
-            body: `${s.streak}일 연속이 오늘 끊겨요! 잠깐이라도 공부하자!`,
+            body: `${streak}일 연속이 오늘 끊겨요! 잠깐이라도 공부하자!`,
             sound: 'default',
             ...(Platform.OS === 'android' && { channelId: 'timer-complete' }),
           },
@@ -2473,6 +2477,7 @@ export function AppProvider({ children }) {
         s = migrateSoundSettings(s);
         // 할일 시험 탭 기본 라벨 개명: 시험대비 → D-Day (구 기본값 그대로인 경우만 — 직접 바꾼 사용자는 유지)
         if (s.todoLabelExam === '시험대비') s.todoLabelExam = 'D-Day';
+        if (sess && !isUnreadable('SESSIONS')) s = streakAfterSession(s, sess, null);
         setSettings({ ...DEFAULT_SETTINGS, ...s });
       } if (subj) setSubjects(subj);
       if (sess) { sessionsRef.current = sess; setSessions(sess); } if (dd) setDDays(dd);
@@ -2613,7 +2618,10 @@ export function AppProvider({ children }) {
               return null;
             }
             // 뽀모/연속: 죽어 있던 동안 지난 페이즈를 전진 (중간 세트 세션 기록 포함)
-            if (plan.kind === 'fastforward') return fastForwardPhases(plan.timer);
+            if (plan.kind === 'fastforward') {
+              const advanced = fastForwardPhases(plan.timer);
+              return plan.pauseAt != null ? pauseForUltra(advanced, plan.pauseAt) : advanced;
+            }
             return plan.timer; // 'resume' | 'pause'
           }).filter(Boolean);
           setTimers(restored);
@@ -3034,7 +3042,13 @@ export function AppProvider({ children }) {
   }, [loading, settings.onboardingDone, settings.exactAlarmGuideShown]);
 
   // 통계
-  const todaySessions = sessions.filter(s => s.date === getToday());
+  const studyDate = getToday();
+  const todaySessions = sessions.filter(s => s.date === studyDate);
+  const visibleSettings = useMemo(() => ({
+    ...settings,
+    streak: currentStreak(settings.streak, settings.lastStudyDate, studyDate),
+    ultraStreak: currentStreak(settings.ultraStreak, settings.ultraStreakDate, studyDate),
+  }), [settings, studyDate]);
   const todayTotalSec = todaySessions.reduce((sum, s) => sum + (s.durationSec || 0), 0);
   const runningTimers = timers.filter(t => t.status === 'running' && isStudying(t));
   const runningTodaySec = runningTimers.length > 0 ? Math.max(...runningTimers.map(t => t.elapsedSec)) : 0;
@@ -3257,13 +3271,15 @@ export function AppProvider({ children }) {
   const streakBatchRef = useRef([]);
   streakBatchRef.current = [];
   const updateStreak = useCallback((added) => {
+    const today = getToday();
+    if (!(added.durationSec > 0) || added.date > today) return;
     const history = sessionsRef.current;
     const pending = streakBatchRef.current;
     if (pending.some(s => s.date === added.date && s.focusMode === added.focusMode
       && s.ultraFocusLevel === added.ultraFocusLevel)) return;
     const batch = [...pending, added];
     streakBatchRef.current = batch;
-    setSettings(prev => streakAfterSession(prev, history.concat(batch), added));
+    setSettings(prev => streakAfterSession(prev, history.concat(batch), added, today));
   }, []);
 
   const addSubject = useCallback((s) => { const n = { id: generateId('subj_'), totalElapsedSec: 0, isFavorite: false, createdAt: new Date().toISOString(), ...s }; setSubjects(prev => [...prev, n]); return n; }, []);
@@ -3499,20 +3515,26 @@ export function AppProvider({ children }) {
       scheduleStudyReminders();
     }, 2000);
     return () => clearTimeout(studyReminderDebounceRef.current);
-  }, [sessions.length, settings.dailyReminderEnabled, settings.dailyReminderHour, settings.dailyReminderMin, settings.streakReminderEnabled, settings.streak, settings.notifEnabled, loading]);
+  }, [sessions.length, settings.dailyReminderEnabled, settings.dailyReminderHour, settings.dailyReminderMin, settings.streakReminderEnabled, settings.streak, settings.lastStudyDate, settings.notifEnabled, loading]);
 
-  // 복귀와 편집이 겹쳐도 같은 리포트의 취소·예약은 요청 순서대로 끝낸다.
+  // 지연 중에도 새 요청을 막지 않는다. 제한을 넘긴 쓰기가 나중에 끝나면 최신 합계로 다시 맞춘다.
+  const reportRequest = useRef(null);
   const scheduleReports = () => {
-    queueNotifOp('report-weekly', scheduleWeeklyReport);
-    queueNotifOp('report-monthly', scheduleMonthlyReport);
+    const list = sessionsRef.current;
+    reportRequest.current = { sessions: list, key: reportDayKey(list) };
+    const enqueue = (id, schedule) => {
+      const request = reportRequest.current;
+      queueNotifOp(id, schedule, () => {
+        if (reportRequest.current !== request) enqueue(id, schedule);
+      });
+    };
+    enqueue('report-weekly', scheduleWeeklyReport);
+    enqueue('report-monthly', scheduleMonthlyReport);
   };
   const reportKey = useMemo(() => reportDayKey(sessions), [sessions]);
-  const reportDebounceRef = useRef(null);
   useEffect(() => {
     if (loading) return;
-    clearTimeout(reportDebounceRef.current);
-    reportDebounceRef.current = setTimeout(scheduleReports, 2500);
-    return () => clearTimeout(reportDebounceRef.current);
+    scheduleReports();
   }, [reportKey, settings.weeklyReportEnabled, settings.monthlyReportEnabled, settings.notifEnabled, loading]);
 
   // 즐겨찾기 추가/제거
@@ -3626,7 +3648,8 @@ export function AppProvider({ children }) {
     lounge.reset();
     if (s) {
       soundPlayer.pause();
-      setSettings({ ...DEFAULT_SETTINGS, ...migrateSoundSettings(s) });
+      const restored = { ...DEFAULT_SETTINGS, ...migrateSoundSettings(s) };
+      setSettings(Array.isArray(sess) && !isUnreadable('SESSIONS') ? streakAfterSession(restored, sess, null) : restored);
     }
     if (subj) setSubjects(subj);
     if (sess) {
@@ -3652,7 +3675,7 @@ export function AppProvider({ children }) {
 
   return (
     <AppContext.Provider value={{
-      loading, settings, updateSettings,
+      loading, settings: visibleSettings, updateSettings,
       subjects, addSubject, removeSubject, updateSubject, editSubject, reorderSubjects,
       sessions, todaySessions, todayTotalSec, runningTodaySec, recordSession, updateSessionMemo, updateSessionSelfRating, deleteSessions, updateSessionDuration, sessionDurationBlock, addManualSession, deleteManualSession,
       ddays, addDDay, removeDDay, updateDDay, setPrimaryDDay,

@@ -110,7 +110,7 @@ export const plannedEndAtOf = (t, nowMs = Date.now()) => {
 // 5시간(COUNTUP_MAX_SEC)까지만 인정. 자유는 불변식 9의 자동 종료와 같은 기준이고,
 // 뽀모도로는 페이즈 전환에 앱 JS가 필요하므로 5시간 무접촉이면 죽은 스냅샷으로 간주
 export const heartbeatEligible = (t, nowMs = Date.now()) => {
-  if (!t || t.type === 'lap' || t.status !== 'running') return false;
+  if (!t || t.type === 'lap' || t.status !== 'running' || t.ultraStopAt != null) return false;
   // 예정 종료는 '지금'이 아니라 재개 시점 기준으로 계산해야 한다 — nowMs 기준이면 잔여가
   // 0으로 클램프돼 이미 지난 타이머도 '지금 종료 예정'이 되어 좀비 판별이 영원히 안 된다
   const end = plannedEndAtOf(t, t.resumedAt || nowMs);
