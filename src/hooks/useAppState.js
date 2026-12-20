@@ -1170,6 +1170,8 @@ export function AppProvider({ children }) {
   const dismissChallenge = useCallback(() => {
     setUltraFocus(prev => ({ ...prev, showChallenge: false, challengeAwayMs: 0 }));
     if (settingsRef.current.ultraFocusLevel === 'exam') {
+      // 정산 쓰기가 실패했다면 재개할 때 바로 재시도한다. 성공해야 재개 시각도 저장된다.
+      if (!restoringRef.current) saveQueue.persistIfBehind(sessionsRef.current);
       // 재개 시각을 먼저 정하고 그 모양으로 알림을 예약한다 — 멈춰 있던 객체로 예약하면 시작 시각이 옛것이라
       // 나가 있던 시간만큼 알림이 일찍 울렸다
       const resumedAt = Date.now();
@@ -1678,13 +1680,13 @@ export function AppProvider({ children }) {
   // 모듈 스코프 cancelAll도 다시 안 돎)이나 강제종료 후 복원 시 유실되므로,
   // 맵만 믿으면 이전 세션의 예약이 살아남아 같은 알림이 중복 발송된다 (2026-07 실기기 재현).
   // shouldAbort: getAll 이후 취소 직전에 검사 — 더 최신 예약 호출이 방금 만든 세트를 지우는 레이스 방지
-  const cancelTaggedNotifs = async (timerId, kinds, shouldAbort) => {
+  const cancelTaggedNotifs = async (timerId, kinds, shouldAbort, keep) => {
     try {
       const all = await Notifications.getAllScheduledNotificationsAsync();
       if (shouldAbort && shouldAbort()) return;
       const stale = all.filter(r => {
         const d = r?.content?.data;
-        return d && d.timerId === timerId && kinds.includes(d.kind);
+        return d && d.timerId === timerId && kinds.includes(d.kind) && !keep?.has(r.identifier);
       });
       await Promise.all(stale.map(r => Notifications.cancelScheduledNotificationAsync(r.identifier).catch(() => {})));
     } catch {}
@@ -1732,17 +1734,18 @@ export function AppProvider({ children }) {
     // 요청마다 새 Set을 만들어 세대와 이 요청이 소유할 identifier를 함께 구분한다.
     const runId = new Set(specs.map(s => `phase-${timer.id}-${s.absMs}`));
     phaseNotifRunId.current.set(timer.id, runId);
-    // 기존 페이즈 알림 먼저 취소
+    // 같은 경계는 고정 ID로 교체한다. 취소를 보내면 15초가 지나 새 예약 뒤에 지워질 수 있다.
     const oldIds = phaseNotifMap.current.get(timer.id) || [];
     phaseNotifMap.current.delete(timer.id);
     for (const pid of oldIds) {
       if (phaseNotifRunId.current.get(timer.id) !== runId) return;
+      if (runId.has(pid)) continue;
       try { await Notifications.cancelScheduledNotificationAsync(pid); } catch {}
     }
     // 맵에 없는 잔여 예약까지 저장소 스캔으로 청소 — 액티비티 재생성/강제종료 복원 후에는
     // 맵이 비어 있어 이전 세션의 예약 세트가 살아남고, 페이즈 시각은 벽시계 기준 결정적이라
     // 재예약마다 같은 시각의 알림이 한 장씩 쌓여 중복 발송됐다 (shouldAbort로 최신 호출 세트 보호)
-    await cancelTaggedNotifs(timer.id, ['phase'], () => phaseNotifRunId.current.get(timer.id) !== runId);
+    await cancelTaggedNotifs(timer.id, ['phase'], () => phaseNotifRunId.current.get(timer.id) !== runId, runId);
     // 취소하는 동안 더 최신 호출이 들어왔거나 전체 알림이 꺼졌으면 중단 (그쪽이 새로 예약함 / 끄기가 지움)
     if (phaseNotifRunId.current.get(timer.id) !== runId) return;
     if (!settingsRef.current.notifEnabled || (stillWanted && !stillWanted())) return;
@@ -2620,7 +2623,10 @@ export function AppProvider({ children }) {
             // 뽀모/연속: 죽어 있던 동안 지난 페이즈를 전진 (중간 세트 세션 기록 포함)
             if (plan.kind === 'fastforward') {
               const advanced = fastForwardPhases(plan.timer);
-              return plan.pauseAt != null ? pauseForUltra(advanced, plan.pauseAt) : advanced;
+              if (plan.pauseAt == null) return advanced;
+              // 이탈 시각까지 전진한 뒤에야 실제로 멈춘 과목·세트의 기록 열쇠를 알 수 있다.
+              const paused = pauseForUltra(advanced, plan.pauseAt);
+              return runAlreadyEnded(paused, sessionsRef.current) ? null : paused;
             }
             return plan.timer; // 'resume' | 'pause'
           }).filter(Boolean);
@@ -3277,9 +3283,8 @@ export function AppProvider({ children }) {
     const pending = streakBatchRef.current;
     if (pending.some(s => s.date === added.date && s.focusMode === added.focusMode
       && s.ultraFocusLevel === added.ultraFocusLevel)) return;
-    const batch = [...pending, added];
-    streakBatchRef.current = batch;
-    setSettings(prev => streakAfterSession(prev, history.concat(batch), added, today));
+    streakBatchRef.current = [...pending, added];
+    setSettings(prev => streakAfterSession(prev, history.concat(pending), added, today));
   }, []);
 
   const addSubject = useCallback((s) => { const n = { id: generateId('subj_'), totalElapsedSec: 0, isFavorite: false, createdAt: new Date().toISOString(), ...s }; setSubjects(prev => [...prev, n]); return n; }, []);
@@ -3476,7 +3481,8 @@ export function AppProvider({ children }) {
     const gen = ++notifGenRef.current;
     if (!settings.notifEnabled) {
       phaseNotifRunId.current.clear(); // 진행 중인 페이즈 예약은 끝에서 「밀려났다」로 보고 제 것을 지운다
-      notifCancelRef.current = Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
+      notifCancelRef.current = notifCancelRef.current
+        .then(() => Notifications.cancelAllScheduledNotificationsAsync()).catch(() => {});
       notifIdMap.current.clear();
       return;
     }
@@ -3524,7 +3530,11 @@ export function AppProvider({ children }) {
     reportRequest.current = { sessions: list, key: reportDayKey(list) };
     const enqueue = (id, schedule) => {
       const request = reportRequest.current;
-      queueNotifOp(id, schedule, () => {
+      queueNotifOp(id, async () => {
+        // 즉시 갱신도 껐다 켜기 전의 전체 취소가 끝난 뒤 최신 합계로 건다.
+        await notifCancelRef.current;
+        if (reportRequest.current === request) await schedule();
+      }, () => {
         if (reportRequest.current !== request) enqueue(id, schedule);
       });
     };

@@ -11,15 +11,12 @@ if (Platform.OS === 'android') {
   try { mod = require('../../modules/screen-pin').default; } catch { mod = null; }
 }
 
-// 구빌드에서는 JS 실행 중 마지막 최초 URL만 기억한다. 실행 중 새 탭 이벤트에는 적용하지 않는다.
-let lastInitialWidgetUrl = null;
+// 구빌드는 같은 URL의 새 탭과 재생성을 구분할 수 없으므로 Root에서 한 번 읽는 것만 적용한다.
 export const consumeInitialWidgetIntent = url => {
   if (Platform.OS !== 'android') return true;
   let fresh;
   try { fresh = mod?.consumeInitialWidgetIntent?.(url); } catch {}
-  const accept = fresh ?? (url !== lastInitialWidgetUrl);
-  lastInitialWidgetUrl = url;
-  return accept;
+  return fresh ?? true;
 };
 
 // 고정 요청 디바운스 — 시작 직후 activateScreenOnMode와 잠금화면 점등(setScreenLocked)이

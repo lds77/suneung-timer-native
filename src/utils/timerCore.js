@@ -570,7 +570,12 @@ export const runAlreadyEnded = (t, sessions) => {
   // 리셋해 0초로 멈춘 타이머는 다시 시작하면 새 시각을 찍는다 — 옛 실행의 기록이 남아 있어도 끝난 실행이 아니다.
   // ★단 뽀모도로 2세트부터는 다시 시작해도 세트 시작(setStartedAt)만 바뀌고 실행 열쇠(startedAt)는 그대로라
   //   검사를 건너뛰면 되살린 타이머의 새 공부가 이미 끝낸 기록의 열쇠에 흡수됐다 (재검토 3 P1-2)
-  if (restartsFresh(t) && !(t.type === 'pomodoro' && t.pomoSet > 0)) return false;
+  // 울트라 이탈로 새 항목 0초에서 멈춘 것은 리셋이 아니다. 재개하면서 startedAt을
+  // 새로 찍으므로 같은 항목의 더 늦은 완주도 아래의 종료 검사에 포함한다.
+  const fresh = restartsFresh(t);
+  const ultraItem = fresh && t.type === 'sequence' && t.seqPhase === 'work'
+    && t.pausedByUltra && Number.isFinite(t.pausedAt);
+  if (fresh && !ultraItem && !(t.type === 'pomodoro' && t.pomoSet > 0)) return false;
   // ★지금 공부 페이즈(뽀모도로 세트·연속모드 항목)가 이미 기록됐으면 스냅샷이 뒤처진 것이다 — 이어서 종료하면
   //   같은 세트를 complete 열쇠로 한 번 더 남긴다 (아스트라 P1-3)
   //   ★멈춘 스냅샷만 — 달리던 스냅샷은 전진(fastForwardPhases)하며 이미 기록한 페이즈는 열쇠로 건너뛰고 그 뒤 페이즈를
@@ -583,14 +588,15 @@ export const runAlreadyEnded = (t, sessions) => {
     const key = runEndKey(t);
     return sessions.some(s => s && s.dedupeKey === key);
   }
-  const prefix = `complete|${t.id}|`;
   const from = Number(t.startedAt);
-  return sessions.some(s => {
+  const recordedSinceStart = prefix => sessions.some(s => {
     const key = s && s.dedupeKey;
     if (typeof key !== 'string' || !key.startsWith(prefix)) return false;
     const at = Number(key.slice(prefix.length));
     return Number.isFinite(at) && (!Number.isFinite(from) || at >= from);
   });
+  return recordedSinceStart(`complete|${t.id}|`)
+    || (ultraItem && recordedSinceStart(`seq|${t.id}|${t.seqIndex || 0}|`));
 };
 
 // 스냅샷을 바로 저장해야 하는 변화인가를 가르는 모양. 달리는 타이머의 elapsedSec(1초 틱)만 빼고 본다 —

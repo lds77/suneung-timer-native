@@ -31,6 +31,7 @@ test('시험 강도에서 챌린지를 풀면 알림은 재개한 시각부터 �
   const timersRef = { current: [paused] };
   const scheduled = [];
   const dismiss = callback('dismissChallenge', {
+    restoringRef: { current: false }, saveQueue: { persistIfBehind: jest.fn() }, sessionsRef: { current: [] },
     setUltraFocus: jest.fn(), settingsRef: { current: { ultraFocusLevel: 'exam' } }, timersRef,
     getRealRemainingSec: t => realRemainingSec(t), preciseElapsedSec, restartsFresh, freshStartPatch,
     scheduleTimerNotif: (id, label, sec) => scheduled.push(sec),
