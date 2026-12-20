@@ -11,12 +11,13 @@ if (Platform.OS === 'android') {
   try { mod = require('../../modules/screen-pin').default; } catch { mod = null; }
 }
 
-// 구빌드는 같은 URL의 새 탭과 재생성을 구분할 수 없으므로 Root에서 한 번 읽는 것만 적용한다.
-export const consumeInitialWidgetIntent = url => {
-  if (Platform.OS !== 'android') return true;
-  let fresh;
-  try { fresh = mod?.consumeInitialWidgetIntent?.(url); } catch {}
-  return fresh ?? true;
+// 구빌드는 Intent를 구분할 수 없으므로 Root의 중복 방지만 적용한다.
+export const initialWidgetIntentId = url => {
+  try { return mod?.initialWidgetIntentId?.(url); } catch { return null; }
+};
+
+export const consumeInitialWidgetIntent = id => {
+  try { mod?.consumeInitialWidgetIntent?.(id); } catch {}
 };
 
 // 고정 요청 디바운스 — 시작 직후 activateScreenOnMode와 잠금화면 점등(setScreenLocked)이

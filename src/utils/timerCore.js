@@ -344,7 +344,7 @@ export const buildPhaseNotifSpecs = (timer, nowMs = Date.now()) => {
 
 // 연속모드 페이즈 전환 — 순수 계산부.
 // 반환: {
-//   kind: 'completed' | 'toBreak' | 'toWork' | 'nextItem' (사이 휴식 0초)
+//   kind: 'completed' | 'toBreak' | 'toWork'
 //   endedPhase: 'work' | 'break'    (completed일 때 result 계산 기준: work 완주=totalSec, break 안전장치=0)
 //   session: 세션 스펙 | null        (work 종료 시 기록 — focusMode/exitCount/densityOverride는 호출부가 채움)
 //   notif: { title, body } | null   (즉시 발송할 알림 — 발송 여부/조건은 호출부 담당)
@@ -382,7 +382,7 @@ export const freshStartPatch = (t, nowMs) =>
   (t && t.type === 'pomodoro' && t.pomoSet > 0) ? { setStartedAt: nowMs } : { startedAt: nowMs };
 // 세션은 5분(300초) 이상 + 쉬는시간 항목(isBreak)이 아닐 때만 (불변식 5·7).
 // 연속모드 세션은 timerType 'countdown'으로 기록 (불변식 6).
-export const seqFlipCore = (t, nowMs = Date.now(), skipZeroBreak = false) => {
+export const seqFlipCore = (t, nowMs = Date.now()) => {
   if (t.seqPhase === 'work') {
     const currentItem = (t.seqItems || [])[t.seqIndex];
     const isLastItem = t.seqIndex + 1 >= t.seqTotal;
@@ -400,7 +400,7 @@ export const seqFlipCore = (t, nowMs = Date.now(), skipZeroBreak = false) => {
       };
     }
     const nextItem = t.seqItems[t.seqIndex + 1];
-    const transition = {
+    return {
       kind: 'toBreak', endedPhase: 'work', session,
       notif: nextItem ? {
         title: `${t.label} 완료!`,
@@ -411,10 +411,6 @@ export const seqFlipCore = (t, nowMs = Date.now(), skipZeroBreak = false) => {
         resumedAt: phaseEndAtMs(t, t.totalSec, nowMs), elapsedSecAtResume: 0,
       },
     };
-    if (skipZeroBreak && t.seqBreakSec === 0 && nextItem) {
-      return { ...transition, kind: 'nextItem', next: seqFlipCore(transition.next, nowMs).next };
-    }
-    return transition;
   }
   // 쉬는시간 끝 → 다음 항목 시작
   const nextItem = (t.seqItems || [])[t.seqIndex + 1];

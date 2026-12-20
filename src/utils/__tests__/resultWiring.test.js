@@ -20,8 +20,7 @@ test.each([true, false])('실제 seqFlip: 짧은 항목 완료 결과 보존 (sk
   const enqueue = jest.fn();
   const vibrate = jest.fn();
   const flip = callback('seqFlip', {
-    seqFlipCore, sequenceResultData, AppState: { currentState: 'active' },
-    focusModeRef: { current: 'screen_off' }, ultraRef: { current: {} },
+    seqFlipCore, sequenceResultData, focusModeRef: { current: 'screen_off' }, ultraRef: { current: {} },
     calcResult: calcTimerResult, recordSessionInternal: record, setCompletedResultData: enqueue,
     phaseNotifMap: { current: new Map() },
     settingsRef: { current: { notifEnabled: true } }, Vibration: { vibrate },
@@ -366,7 +365,7 @@ describe('12/9 라운지 세션', () => {
     const deps = { ...bindings, lounge, sessionsRef, setSessions, buildSessionRecord, workKey,
       sessionDedupeRef: { current: new Map() }, settingsRef: { current: {} }, updateStreak: jest.fn(),
       getCachedStudyRoomId: () => 'STUDY2', isStudyLoungeCode: isLoungeCode,
-      pomoFlipCore, seqFlipCore, AppState: { currentState: 'active' }, sequenceResultData, pomoPhaseTargetSec, shouldHoldPomoSet,
+      pomoFlipCore, seqFlipCore, sequenceResultData, pomoPhaseTargetSec, shouldHoldPomoSet,
       phaseNotifMap: { current: new Map() }, seqRescheduleQueue: { current: [] } };
     deps.recordSessionInternal = callback('recordSessionInternal', deps);
     deps.recordPomoSet = callback('recordPomoSet', deps);

@@ -118,7 +118,8 @@ function clock(timer, strict = true, overrides = {}) {
     ...overrides,
   };
   if (deps.notifOpChain) {
-    for (const name of ['queueNotifOp', 'cancelTaggedNotifs', 'scheduleAllPhaseNotifsNow', 'scheduleAllPhaseNotifs']) {
+    for (const name of ['queueNotifOp', 'cancelTaggedNotifs', 'cancelTimerNotifNow', 'cancelTimerNotif',
+      'scheduleAllPhaseNotifsNow', 'scheduleAllPhaseNotifs', 'pauseTimer', 'resumeTimer']) {
       deps[name] = callback(name, deps);
     }
   }
@@ -266,10 +267,10 @@ describe('울트라 복귀 대조 (65e3815)', () => {
 });
 
 // 실제 저장 큐, 렌더별 저장 effect, 초기 로드(설정 → 기록 → 타이머 복원)를 연결한다.
-function diskClock(timer, sessions, storage) {
+function diskClock(timer, sessions, storage, strict = true) {
   const saveQueue = hook.queue({ ...storage, ...require('../saveQueue'), useRef: ref });
   const sessionsRef = ref(sessions);
-  const settingsRef = ref({ ultraFocusLevel: 'exam' });
+  const settingsRef = ref({ ultraFocusLevel: strict ? 'exam' : 'normal' });
   const lounge = { hydrate: jest.fn(), beginPhase: jest.fn(), endWork: jest.fn(),
     ledger: { seconds: () => 0, participated: () => false }, recorded: jest.fn() };
   const state = { ...format, ...timers, settingsRef, lounge, sessionsRef,
@@ -278,7 +279,7 @@ function diskClock(timer, sessions, storage) {
     ...state, timersRef: ref([]), updateStreak: callback('updateStreak', state),
     updateUltraStreak: callback('updateUltraStreak', state),
   });
-  const h = clock(timer, true, { ...state, saveQueue, recordSessionInternal });
+  const h = clock(timer, strict, { ...state, saveQueue, recordSessionInternal });
   const persist = renderer(hook, hook.effect('AppProvider', 'saveQueue.persistSessions(sessions)'));
   const snapshot = renderer(hook, hook.effect('AppProvider', 'lastSnapshotShapeRef'));
   const lastSnapshotShapeRef = ref('[]');
@@ -307,18 +308,18 @@ function diskClock(timer, sessions, storage) {
 
 function linkRoot(url, state, native = false) {
   const getInitialURL = jest.fn(async () => url);
-  let intent = {};
-  const consumed = new WeakSet();
+  let intent = 1;
+  const consumed = new Set();
+  delete mockPin.initialWidgetIntentId;
   delete mockPin.consumeInitialWidgetIntent;
-  if (native) mockPin.consumeInitialWidgetIntent = value => {
-    if (value !== url || consumed.has(intent)) return false;
-    consumed.add(intent);
-    return true;
-  };
-  let consumeInitialWidgetIntent;
-  jest.isolateModules(() => { ({ consumeInitialWidgetIntent } = require('../screenPin')); });
+  if (native) {
+    mockPin.initialWidgetIntentId = value => value !== url ? null : consumed.has(intent) ? 0 : intent;
+    mockPin.consumeInitialWidgetIntent = id => consumed.add(id);
+  }
+  let pin;
+  jest.isolateModules(() => { pin = require('../screenPin'); });
   let receive;
-  const deps = { useRef: ref, consumeInitialWidgetIntent, loadedFont: 'default',
+  const deps = { useRef: ref, ...pin, loadedFont: 'default',
     parseDeepLink: app.evaluate(app.fn('parseDeepLink'), require('../studyRoomCore')),
     navigationRef: { isReady: () => true, navigate: jest.fn() },
     Linking: { getInitialURL, addEventListener: (_, fn) => { receive = fn; return { remove: () => { receive = null; } }; } } };
@@ -331,20 +332,22 @@ function linkRoot(url, state, native = false) {
     deps.linksReady = app.evaluate(app.init('linksReady', 'Root'), deps);
     render(deps, newRoot);
   };
-  return { mount, getInitialURL, navigate: deps.navigationRef.navigate, tap: () => receive({ url }),
+  return { mount, getInitialURL, navigationRef: deps.navigationRef, navigate: deps.navigationRef.navigate, tap: () => receive({ url }),
     changeFont: () => { deps.loadedFont = 'custom'; mount(); },
-    newIntent: () => { intent = {}; } };
+    newIntent: () => { intent++; } };
 }
 
-async function widget(native = false, plan = false) {
+async function widget(native = false, plan = false, restartAt) {
   const url = plan ? 'yeolgong://start?planId=p' : 'yeolgong://start?subjectId=m';
   const state = { settings: { onboardingDone: true, modeAutoStart: true, guideAutoStart: true },
     subjects: [{ id: 'm' }], getTodaySchedule: () => ({ plans: [{ id: 'p', targetMin: 30, label: '계획' }] }) };
   const timersRef = ref([]);
   const setPendingModeAction = update => { state.pendingModeAction = update(state.pendingModeAction); };
   const started = jest.fn(setter(timersRef));
+  const pendingWidgetStart = ref(null);
+  const widgetEffect = hook.effect('AppProvider', 'consumeInitialWidgetIntent');
   const addTimer = jest.fn(callback('addTimer', {
-    ...format, timersRef, setTimers: started, setPendingModeAction, focusModeRef: ref(null),
+    ...format, timersRef, pendingWidgetStart, setTimers: started, setPendingModeAction, focusModeRef: ref(null),
     isUnreadable: () => false, askNotifThen: action => action(), showToast: jest.fn(),
     scheduleTimerNotif: jest.fn(), scheduleCapNotif: jest.fn(),
   }));
@@ -365,13 +368,17 @@ async function widget(native = false, plan = false) {
     renderMode();
     await jest.advanceTimersByTimeAsync(50);
     renderMode();
+    if (widgetEffect) hook.evaluate(widgetEffect.arguments[0], {
+      ...require('../screenPin'), timers: timersRef.current, pendingWidgetStart,
+    })();
     if (timersRef.current.length) {
       const expected = plan ? { type: 'countdown', planId: 'p', totalSec: 1800 } : { type: 'free', subjectId: 'm' };
       expect(timersRef.current).toMatchObject([{ ...expected, status: 'running' }]);
       timersRef.current = []; // 종료 후 같은 URL을 다시 받아도 단일 타이머 제약에 걸리지 않게 한다.
     }
   };
-  const { mount, getInitialURL, changeFont, newIntent, tap } = linkRoot(url, state, native);
+  const { mount, getInitialURL, changeFont, newIntent, tap, navigationRef } = linkRoot(url, state, native);
+  if (restartAt) navigationRef.isReady = () => false;
   state.loading = true;
   mount(true);
   expect(getInitialURL).not.toHaveBeenCalled();
@@ -381,6 +388,27 @@ async function widget(native = false, plan = false) {
   expect(getInitialURL).not.toHaveBeenCalled();
   state.settings.onboardingDone = true;
   mount();
+  if (restartAt) {
+    await jest.advanceTimersByTimeAsync(Math.min(restartAt, 300));
+    renderMode();
+    if (restartAt > 300) await jest.advanceTimersByTimeAsync(restartAt - 300);
+    // 350ms에 setTimers를 불렀어도 렌더에 반영되기 전에 JS가 종료될 수 있다.
+    expect(started).toHaveBeenCalledTimes(restartAt >= 350 ? 1 : 0);
+    jest.clearAllTimers(); // JS만 교체하고 같은 네이티브 Intent를 유지한다.
+    started.mockClear();
+    timersRef.current = [];
+    pendingWidgetStart.current = null;
+    state.pendingModeAction = null;
+    renderMode(true);
+    navigationRef.isReady = () => true;
+    mount(true);
+    await autoStart();
+    expect(started).toHaveBeenCalledTimes(1);
+    mount(true);
+    await autoStart();
+    expect(started).toHaveBeenCalledTimes(1);
+    return;
+  }
   await autoStart();
   expect(addTimer).toHaveBeenCalledTimes(1);
   expect(started).toHaveBeenCalledTimes(1);
@@ -403,6 +431,23 @@ async function widget(native = false, plan = false) {
 }
 
 describe('3-5 위젯', () => {
+  test.each([[false, 100], [true, 100], [false, 310], [true, 310], [false, 351], [true, 351]])(
+    '시작 전 JS 재생성 뒤 같은 Intent로 딱 한 번 시작한다 (계획 %s, %ims)', async (plan, ms) => {
+      await widget(true, plan, ms);
+    });
+
+  test('폰트 변경 중 첫 URL 조회가 실패해도 다시 열린 내비게이터에서 목적지를 복구한다', async () => {
+    const state = { settings: { onboardingDone: true } };
+    const { mount, getInitialURL, changeFont, navigate } = linkRoot('yeolgong://open?tab=planner&view=monthly', state);
+    let fail;
+    getInitialURL.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    mount(true);
+    changeFont();
+    fail(new Error('조회 실패'));
+    await jest.advanceTimersByTimeAsync(301);
+    expect(navigate.mock.calls).toEqual([['Planner', { tab: 'monthly' }]]);
+  });
+
   test('Root가 URL을 다시 읽지 않아도 새로 추가한 과목을 탭하면 시작한다', async () => {
     const state = { settings: { onboardingDone: true }, subjects: [], addTimer: jest.fn() };
     const { mount, tap, getInitialURL } = linkRoot('yeolgong://start?subjectId=m', state);
@@ -465,9 +510,10 @@ describe('3-5 위젯', () => {
   });
 });
 
-async function phaseClock(seq) {
-  const { deps, timer, records } = clock(seq, false, {
+async function phaseClock(seq, cancelMs) {
+  const { deps, timer } = clock(seq, false, {
     phaseNotifRunId: ref(new Map()), scheduleWidgetRefresh: jest.fn(),
+    cancelWidgetRefresh: jest.fn(), lockAlarmIds: ref(new Map()), notifIdMap: ref(new Map()),
     notifOpChain: ref(new Map()), NOTIF_OP_TIMEOUT_MS: 15000,
   });
   const pending = new Map();
@@ -476,106 +522,77 @@ async function phaseClock(seq) {
   notify.getAllScheduledNotificationsAsync = async () => [...pending.values()];
   notify.scheduleNotificationAsync = jest.fn(async r => {
     pending.set(r.identifier, r);
-    await notify.wait;
     return r.identifier;
   });
-  const cancelled = new Set();
   notify.cancelScheduledNotificationAsync = async id => {
-    const delay = cancelled.has(id) ? 5 : 45;
-    cancelled.add(id);
-    await new Promise(resolve => setTimeout(resolve, delay));
+    await new Promise(resolve => setTimeout(resolve, cancelMs));
     pending.delete(id);
   };
   await deps.scheduleAllPhaseNotifs(timer());
-  const completions = list => list.filter(r => r.content.title === '연속 실행 완료!').map(r => +r.trigger.date);
-  const last = () => completions([...pending.values()]);
-  expect(last()).toHaveLength(1);
-  // 고정 ID가 처음 예약한 채로 남아 있어도, 실제로 다시 보낸 완료 예약이 있어야 한다.
-  const posted = () => completions(notify.scheduleNotificationAsync.mock.calls.map(([r]) => r));
-  notify.scheduleNotificationAsync.mockClear();
-  const render = renderer(hook, hook.effect('AppProvider', 'seqRescheduleQueue.current.splice'));
-  render({ ...deps, timers: deps.timersRef.current });
-  const reschedule = async () => {
-    notify.scheduleNotificationAsync.mockClear();
-    render({ ...deps, timers: deps.timersRef.current });
-    await jest.advanceTimersByTimeAsync(400);
-    expect(posted()).toEqual(last());
+  const completions = list => list.filter(r => seq.type === 'pomodoro'
+    ? r.content.title.endsWith('집중 완료!') : r.content.title === '연속 실행 완료!').map(r => +r.trigger.date);
+  const deliver = () => {
+    const due = [...pending.values()].filter(r => +r.trigger.date <= Date.now());
+    due.forEach(r => pending.delete(r.identifier));
+    return completions(due);
   };
-  return { deps, timer, records, notify, last, posted, reschedule };
+  return { deps, timer, notify, deliver, scheduled: () => completions([...pending.values()]) };
 }
 
-describe('2-9 연속모드 포그라운드 틱', () => {
-  test.each(['normal', 'focus'])('%s에서 0초 휴식 전환 즉시 알림과 다음 라운지 페이즈를 한 번씩 시작한다', level => {
-    const { deps, timer } = clock(sequence(2), false);
-    deps.settingsRef.current.ultraFocusLevel = level;
-    deps.focusModeRef.current = level === 'focus' ? 'screen_on' : 'screen_off';
-    at(600.1); deps.tick();
-    expect(timer()).toMatchObject({ seqPhase: 'work', seqIndex: 1, startedAt: start + 600000 });
-    at(600.2); deps.tick();
-    expect(deps.fireNotif.mock.calls).toEqual([['A 완료!', '다음: 1', 'phase-t-' + (start + 600000)]]);
-    expect(deps.lounge.beginPhase.mock.calls).toEqual([[timer()]]);
+// 2-9의 전환·예약 변경은 제외했다. 재검토 5의 기록·발송 결과를 부모와 대조한다.
+describe('연속모드 기록과 일시정지 알림 (65e3815)', () => {
+  test('0초 휴식 직후 화면을 끄고 늦은 위젯 틱이 오면 재실행해도 10·4·10분 중 600초 두 건만 남는다', async () => {
+    mockDisk.clear();
+    const seq = sequence(3);
+    seq.seqItems[1].totalSec = 240;
+    const h = diskClock(seq, [], require('../storage'), false);
+    at(600.01); h.deps.tick();
+    at(600.07); h.deps.change('background');
+    await h.save();
+    at(1442); h.deps.tick();
+    await h.save();
+    at(1460); h.deps.change('active');
+    await h.save();
+    jest.resetModules();
+    const storage = require('../storage');
+    const fresh = diskClock({}, [], storage, false);
+    await fresh.load();
+    await fresh.save();
+    expect((await storage.loadSessions()).map(s => [s.startedAt - start, s.durationSec]).sort())
+      .toEqual([[0, 600], [840000, 600]]);
   });
 
-  test.each([2, 3])('%i과목의 각 전환 직후 마지막 완료 예약은 한 개다', async n => {
-    const { deps, timer, records, last, reschedule } = await phaseClock(sequence(n));
-    for (let i = 1; i < n; i++) {
-      at(i * 600 + 0.1);
-      deps.tick();
-      await reschedule();
-      expect(last()).toEqual([start + n * 600000]);
-      expect(timer()).toMatchObject({ seqPhase: 'work', seqIndex: i, startedAt: start + i * 600000 });
-      expect(timer().seqSessionIds).toHaveLength(i);
+  test.each([
+    ['사이 휴식 0분', sequence(2), 1200, 45],
+    ['사이 휴식 0분 · 취소 1초 지연', sequence(2), 1200, 1000],
+    ['사이 휴식 1분', sequence(2, 60), 1260, 45],
+    ['뽀모도로', { type: 'pomodoro', pomoPhase: 'work', pomoSet: 0, pomoWorkMin: 20, pomoBreakMin: 5 }, 1200, 45],
+  ])('%s 예약 조회가 2.5초 걸려도 정지 중 발송 없이 재개 후 한 번만 울린다', async (_, seq, end, cancelMs) => {
+    // 마지막 과목에서 시작해 완료 예약이 실제로 있는 상태로 배경에 들어간다.
+    if (seq.type === 'sequence') {
+      at(end - 600);
+      Object.assign(seq, { seqIndex: 1, startedAt: Date.now(), resumedAt: Date.now() });
     }
-    at(n * 600);
-    deps.tick();
-    expect(timer().status).toBe('completed');
-    expect(records).toHaveLength(n);
-  });
-
-  test('1분 휴식 진입 시 늦은 취소가 마지막 완료 예약을 지우지 않는다', async () => {
-    const { deps, last, timer, reschedule } = await phaseClock(sequence(2, 60));
-    at(600); deps.tick();
-    expect(timer().seqPhase).toBe('break');
-    await reschedule();
-    expect(last()).toEqual([start + 1260000]);
-  });
-
-  test.each([0, 60])('배경에서 보낸 취소가 15초를 넘겨도 마지막 예약은 남는다 (휴식 %i초)', async rest => {
-    const { deps, notify, last, posted, reschedule } = await phaseClock(sequence(2, rest));
-    const end = start + (1200 + rest) * 1000;
-    const cancel = notify.cancelScheduledNotificationAsync;
-    let release;
-    const wait = new Promise(resolve => { release = resolve; });
-    let held = false;
-    notify.cancelScheduledNotificationAsync = async id => {
-      if (!held && id === 'phase-t-' + end) { held = true; await wait; }
-      await cancel(id);
+    const { deps, timer, notify, deliver, scheduled } = await phaseClock(seq, cancelMs);
+    expect(scheduled()[0]).toBe(start + end * 1000);
+    const scan = notify.getAllScheduledNotificationsAsync;
+    notify.getAllScheduledNotificationsAsync = async () => {
+      notify.getAllScheduledNotificationsAsync = scan;
+      await new Promise(resolve => setTimeout(resolve, 2500));
+      return scan();
     };
-    at(580); deps.change('background');
-    await jest.advanceTimersByTimeAsync(20000);
-    expect(posted()).toEqual([end]);
+    at(end - 2); deps.change('background');
+    await jest.advanceTimersByTimeAsync(800);
     deps.change('active');
-    await reschedule();
-    expect(last()).toEqual([end]);
-    release();
-    await jest.advanceTimersByTimeAsync(100);
-    expect(last()).toEqual([end]);
-  });
-
-  test('OS가 반영한 배경 예약의 응답만 15초 넘게 늦어도 같은 경계의 새 예약은 남는다', async () => {
-    const { deps, notify, last, posted, reschedule } = await phaseClock(sequence(2));
-    let release;
-    notify.wait = new Promise(resolve => { release = resolve; });
-    at(580); deps.change('background');
-    await jest.advanceTimersByTimeAsync(20000);
-    expect(posted()).toEqual([start + 1200000]);
-    notify.wait = null;
-    deps.change('active');
-    await reschedule();
-    expect(last()).toEqual([start + 1200000]);
-    release();
-    await jest.advanceTimersByTimeAsync(100);
-    expect(last()).toEqual([start + 1200000]);
+    await jest.advanceTimersByTimeAsync(300);
+    deps.pauseTimer('t');
+    expect(timer().status).toBe('paused');
+    await jest.advanceTimersByTimeAsync(900);
+    const sent = deliver();
+    await jest.advanceTimersByTimeAsync(5000);
+    deps.resumeTimer('t');
+    await jest.advanceTimersByTimeAsync(900);
+    expect([...sent, ...deliver()]).toEqual([start + end * 1000 + 5900]);
   });
 
   test('양수 휴식과 명시적 휴식 항목을 건너뛰거나 기록하지 않는다', () => {

@@ -25,7 +25,7 @@ import { updateAllWidgets } from '../widgets/updateStudyWidget';
 import { pomoPhaseTargetSec } from '../utils/pomo';
 import { initLiveActivity, syncLiveActivity, setLiveActivityAway } from '../utils/liveActivity';
 import { syncOngoingNotif } from '../utils/ongoingNotif';
-import { pinScreen, unpinScreen, isScreenPinned, scheduleLockAlarm, cancelLockAlarm, scheduleWidgetRefresh, cancelWidgetRefresh, isScreenOff, awayMsSinceScreenOn, screenWentOffAround, screenStateSupported, armAwayWatch, disarmAwayWatch, isInCall, msSinceCall } from '../utils/screenPin';
+import { pinScreen, unpinScreen, isScreenPinned, scheduleLockAlarm, cancelLockAlarm, scheduleWidgetRefresh, cancelWidgetRefresh, isScreenOff, awayMsSinceScreenOn, screenWentOffAround, screenStateSupported, armAwayWatch, disarmAwayWatch, isInCall, msSinceCall, consumeInitialWidgetIntent } from '../utils/screenPin';
 import { isRealAwayAfterScreenOn, awayMinMs, IOS_AWAY_NOTIF_DELAY_SEC, ANDROID_AWAY_NOTIF_DELAY_SEC, AWAY_NOW_ID, AWAY_NOTIF_IDS, wasIdleBeforeBackground, awayMsAfterCall, awayMsAfterBreak, iosAwayBeforeLockMs } from '../utils/focusAway';
 import { setShield, shieldSupported, setLockWatch, consumeScreenLock, lockDetectSupported, callDetectSupported, isInCallIOS, msSinceCallIOS, consumeCallHeldIOS } from '../utils/focusShield';
 import { createSaveQueue } from '../utils/saveQueue';
@@ -206,6 +206,15 @@ export function AppProvider({ children }) {
   // ═══ 타이머 ═══
   const [timers, setTimers] = useState([]);
   const timersRef = useRef([]); timersRef.current = timers;
+  // 화면 준비·권한 요청·모드 선택 도중 JS가 재시작돼도 최초 시작을 잃지 않도록
+  // 위젯으로 만든 타이머가 실제 상태에 반영된 뒤에만 해당 Intent를 소비한다.
+  const pendingWidgetStart = useRef(null);
+  useEffect(() => {
+    const pending = pendingWidgetStart.current;
+    if (!pending || !timers.some(t => t.id === pending.timerId)) return;
+    pendingWidgetStart.current = null;
+    consumeInitialWidgetIntent(pending.intentId);
+  }, [timers]);
   const blockedRoomMembers = useBlockedRoomMembers();
   const lounge = useLoungeSeats(timersRef, blockedRoomMembers.uids);
   // ★늦은 확인은 이미 저장한 시간을 보존하되, 수정된 공부 시간 상한은 옛 기록에도 적용한다.
@@ -259,8 +268,10 @@ export function AppProvider({ children }) {
 
   // 100ms 틱 (anyChanged 최적화로 실제 렌더는 ~1000ms마다만 발생, 단 1초 경계 감지가 100ms 이내로 정확해져 연속 이중 렌더 방지)
   // 실행 중 타이머가 있을 때만 인터벌 가동 — 없을 때도 10Hz로 JS를 깨우면 대기 배터리를 소모한다
-  // 배경에서는 보통 멈추지만 안드로이드 위젯의 헤드리스 작업 중에는 틱이 올 수 있다.
-  // 경과 시간은 벽시계로 재고(불변식 1), 배경 이탈 감지는 네이티브에 맡긴다.
+  // ※**백그라운드에서는 이 인터벌이 아예 안 돈다** (RN 안드로이드는 액티비티 onPause에서 JS
+  //   타이머를 멈춘다 — `JavaTimerManager.onHostPause`). 그래서 경과 시간은 틱 누적이 아니라
+  //   벽시계로 재고(불변식 1), 배경에서 시간이 걸린 판단이 필요하면 네이티브로만 가능하다
+  //   (focusAway.js 하단 주석 참조 — JS 폴링으로 시도했다가 실패한 기록)
   const hasRunningTimer = timers.some(t => t.status === 'running');
   useEffect(() => {
     if (!hasRunningTimer) return undefined;
@@ -1284,9 +1295,7 @@ export function AppProvider({ children }) {
   // 연속모드 페이즈 전환 — 순수 계산은 timerCore.seqFlipCore, 여기서는 부수효과만
   // (세션 기록, 완료 result/모달, 진동, 즉시 알림, phase 알림 취소/재예약 큐)
   const seqFlip = (t, skipNotif = false) => {
-    // 울트라는 전환 직후 화면을 끄면 복귀 전 위젯 틱이 다음 과목까지 완주 처리할 수 있다.
-    const skipZeroBreak = AppState.currentState === 'active' && settingsRef.current.ultraFocusLevel !== 'exam';
-    const core = seqFlipCore(t, Date.now(), skipZeroBreak);
+    const core = seqFlipCore(t);
     const mode = focusModeRef.current || 'screen_off';
     const ufState = ultraRef.current;
 
@@ -1319,17 +1328,19 @@ export function AppProvider({ children }) {
         ...(!updatedSeqSessionIds.length ? { pendingResult: data } : {}) };
     }
 
-    if (core.kind === 'toBreak' || core.kind === 'nextItem') {
+    if (core.kind === 'toBreak') {
       if (!skipNotif && settingsRef.current.notifEnabled) {
         Vibration.vibrate([0, 200, 100, 200]);
-        // 휴식 길이와 관계없이 기존 예약 취소는 아래 재예약 큐에서만 기다린다.
+        // 포그라운드: 기존 예약 phase 알림 취소 후 즉시 알림 발송 (예약 알림 취소 race condition 방지)
+        const oldPhaseIds = phaseNotifMap.current.get(t.id) || [];
+        phaseNotifMap.current.delete(t.id);
+        oldPhaseIds.forEach(pid => Notifications.cancelScheduledNotificationAsync(pid).catch(() => {}));
         // 경계 시각(next.resumedAt) identifier — 같은 경계의 예약 알림이 이미 발화했어도 교체돼 1장만 남음
         if (core.notif) fireNotif(core.notif.title, core.notif.body, `phase-${t.id}-${core.next.resumedAt}`);
       }
-      const next = { ...core.next, seqSessionIds: updatedSeqSessionIds };
-      if (core.kind === 'nextItem') lounge.beginPhase(next);
-      seqRescheduleQueue.current.push(next);
-      return next;
+      const newBreakTimer = { ...core.next, seqSessionIds: updatedSeqSessionIds };
+      seqRescheduleQueue.current.push(newBreakTimer);
+      return newBreakTimer;
     }
 
     // toWork (쉬는시간 끝 → 다음 항목 시작)
@@ -1663,13 +1674,13 @@ export function AppProvider({ children }) {
   // 모듈 스코프 cancelAll도 다시 안 돎)이나 강제종료 후 복원 시 유실되므로,
   // 맵만 믿으면 이전 세션의 예약이 살아남아 같은 알림이 중복 발송된다 (2026-07 실기기 재현).
   // shouldAbort: getAll 이후 취소 직전에 검사 — 더 최신 예약 호출이 방금 만든 세트를 지우는 레이스 방지
-  const cancelTaggedNotifs = async (timerId, kinds, shouldAbort, keep) => {
+  const cancelTaggedNotifs = async (timerId, kinds, shouldAbort) => {
     try {
       const all = await Notifications.getAllScheduledNotificationsAsync();
       if (shouldAbort && shouldAbort()) return;
       const stale = all.filter(r => {
         const d = r?.content?.data;
-        return d && d.timerId === timerId && kinds.includes(d.kind) && !keep?.has(r.identifier);
+        return d && d.timerId === timerId && kinds.includes(d.kind);
       });
       await Promise.all(stale.map(r => Notifications.cancelScheduledNotificationAsync(r.identifier).catch(() => {})));
     } catch {}
@@ -1678,7 +1689,6 @@ export function AppProvider({ children }) {
   // 예약 알림 취소 — 일시정지/중지/삭제 시
   const lockAlarmIds = useRef(new Map()); // timerId -> [네이티브 진동 알람 id]
   const cancelTimerNotifNow = async (timerId) => {
-    phaseNotifRunId.current.delete(timerId);
     try {
       // 위젯 강제 갱신 알람 취소 — 일시정지/중지/앱 내 완료 시 (앱이 살아 있으면 위젯 effect가 갱신함)
       cancelWidgetRefresh(`widget-refresh-${timerId}`);
@@ -1705,35 +1715,35 @@ export function AppProvider({ children }) {
 
   // 뽀모도로·연속모드: 모든 미래 페이즈 알림 일괄 예약
   const scheduleAllPhaseNotifsNow = async (timer, stillWanted) => {
-    const specs = buildPhaseNotifSpecs(timer);
     // 안드: 마지막 페이즈 종료 시각(연속모드는 전체 완료 시각)에 위젯 강제 갱신 알람.
     // 같은 id 재예약은 기존 알람 대체 — 페이즈 전환마다 호출돼도 1개만 유지된다.
     if (Platform.OS === 'android') {
-      const lastSpec = specs[specs.length - 1];
+      const allSpecs = buildPhaseNotifSpecs(timer);
+      const lastSpec = allSpecs[allSpecs.length - 1];
       if (lastSpec) scheduleWidgetRefresh(`widget-refresh-${timer.id}`, lastSpec.absMs + 2000);
     }
     if (!settingsRef.current.notifEnabled) return;
     // race condition 방지: 같은 타이머에 거의 동시에 여러 번 호출될 때 최신 호출만 실행
-    // 요청마다 새 Set을 만들어 세대와 이 요청이 소유할 identifier를 함께 구분한다.
-    const runId = new Set(specs.map(s => `phase-${timer.id}-${s.absMs}`));
+    const runId = Date.now() + Math.random();
     phaseNotifRunId.current.set(timer.id, runId);
-    // 같은 경계는 고정 ID로 교체한다. 취소를 보내면 15초가 지나 새 예약 뒤에 지워질 수 있다.
+    // 기존 페이즈 알림 먼저 취소
     const oldIds = phaseNotifMap.current.get(timer.id) || [];
     phaseNotifMap.current.delete(timer.id);
     for (const pid of oldIds) {
-      if (phaseNotifRunId.current.get(timer.id) !== runId) return;
-      if (runId.has(pid)) continue;
       try { await Notifications.cancelScheduledNotificationAsync(pid); } catch {}
     }
     // 맵에 없는 잔여 예약까지 저장소 스캔으로 청소 — 액티비티 재생성/강제종료 복원 후에는
     // 맵이 비어 있어 이전 세션의 예약 세트가 살아남고, 페이즈 시각은 벽시계 기준 결정적이라
     // 재예약마다 같은 시각의 알림이 한 장씩 쌓여 중복 발송됐다 (shouldAbort로 최신 호출 세트 보호)
-    await cancelTaggedNotifs(timer.id, ['phase'], () => phaseNotifRunId.current.get(timer.id) !== runId, runId);
+    await cancelTaggedNotifs(timer.id, ['phase'], () => phaseNotifRunId.current.get(timer.id) !== runId);
     // 취소하는 동안 더 최신 호출이 들어왔거나 전체 알림이 꺼졌으면 중단 (그쪽이 새로 예약함 / 끄기가 지움)
     if (phaseNotifRunId.current.get(timer.id) !== runId) return;
     if (!settingsRef.current.notifEnabled || (stillWanted && !stillWanted())) return;
 
-    // 모든 알림을 병렬 예약 (Promise.all)
+    // Step 1: 알림 스펙 목록 계산 (순수 — timerCore.buildPhaseNotifSpecs, 기준 시각은 resumedAt)
+    const specs = buildPhaseNotifSpecs(timer);
+
+    // Step 2: 모든 알림을 병렬 예약 (Promise.all)
     // — 순차 await 시 scheduleNotificationAsync 호출마다 누적 지연이 발생해
     //   나중 페이즈 알림일수록 secFromNow/Date가 밀리는 문제를 방지
     // — 각 msFromNow/secFromNow를 동시(동기)에 계산하므로 기준 시각이 동일
@@ -1759,16 +1769,17 @@ export function AppProvider({ children }) {
       })
     )).filter(Boolean);
 
-    // 15초 뒤 큐가 넘어가면 이전 응답이 새 예약보다 늦을 수 있다. 같은 경계의 ID는 새 요청 소유다.
-    const current = phaseNotifRunId.current.get(timer.id);
-    const superseded = current !== runId;
+    // Promise.all 완료 후 방금 예약한 알림을 즉시 취소해야 하는 두 경우:
+    // 1) 이 호출보다 더 최신 호출이 들어옴(runId 변경) → 그쪽이 새로 예약하므로 내 것은 중복(유령 알림)
+    //    ※ 앞선 runId 가드(취소 단계)만으로는 부족 — 예약 단계에서 겹친 동시 호출을 여기서 정리
+    // 2) 타이머가 이미 종료/삭제됨(cancelTimerNotif가 Promise.all 진행 중 호출된 레이스)
+    const superseded = phaseNotifRunId.current.get(timer.id) !== runId;
     const timerStillActive = timersRef.current.some(
       t => t.id === timer.id && (t.status === 'running' || t.status === 'paused')
     );
     const notWanted = !settingsRef.current.notifEnabled || (stillWanted && !stillWanted());
     if (superseded || !timerStillActive || notWanted) {
-      const stale = ids.filter(id => !superseded || !current?.has(id));
-      await Promise.all(stale.map(id => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
+      ids.forEach(id => Notifications.cancelScheduledNotificationAsync(id).catch(() => {}));
       return;
     }
 
@@ -2138,6 +2149,7 @@ export function AppProvider({ children }) {
       if (t.type === 'countdown' && t.totalSec > 0) scheduleTimerNotif(t.id, t.label, t.totalSec);
       else if (t.type === 'pomodoro') scheduleAllPhaseNotifs(t);
       else if (t.type === 'free') scheduleCapNotif(t);
+      if (opts.widgetIntentId) pendingWidgetStart.current = { timerId: t.id, intentId: opts.widgetIntentId };
       setTimers(prev => [...prev, t]);
       showToast('start');
     };
@@ -2152,7 +2164,7 @@ export function AppProvider({ children }) {
     });
   }, []);
 
-  const startFromPlan = useCallback((plan) => {
+  const startFromPlan = useCallback((plan, widgetIntentId) => {
     const today = getToday();
     const doneSec = sessionsRef.current
       .filter(s => s.date === today && s.planId === plan.id)
@@ -2170,6 +2182,7 @@ export function AppProvider({ children }) {
       subjectId: plan.subjectId || null,
       totalSec: remainingSec,
       planId: plan.id,
+      widgetIntentId,
     });
   }, [addTimer]);
 

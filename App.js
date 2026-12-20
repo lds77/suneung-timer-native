@@ -27,7 +27,7 @@ import * as Notifications from 'expo-notifications';
 import { notifPermView } from './src/utils/notifAsk';
 import { askedHereAsync } from './src/utils/notifAskMarker';
 import { getToday } from './src/utils/format';
-import { consumeInitialWidgetIntent } from './src/utils/screenPin';
+import { initialWidgetIntentId } from './src/utils/screenPin';
 import { nextSuneung } from './src/utils/suneungDate';
 import { FONT_MAP, FONT_FAMILY_MAP } from './src/constants/fonts';
 import CharacterAvatar from './src/components/CharacterAvatar';
@@ -965,7 +965,7 @@ function Root() {
   const [loadedFont, setLoadedFont] = useState('default');
 
   // loadedFont가 바뀌면 MainApp의 내비게이터도 새로 생겨 이동 링크를 다시 열어야 한다.
-  // 최초 URL을 읽는 동안과 위젯 시작을 처리한 뒤에만 재조회를 막는다.
+  // 조회 중 재마운트되면 다시 읽되, 위젯 시작은 먼저 도착한 응답 한 번만 처리한다.
   const appRef = useRef(app);
   appRef.current = app;
   const initialUrlRead = useRef(false);
@@ -975,9 +975,14 @@ function Root() {
     const handleUrl = (url, initial = false) => {
       const link = parseDeepLink(url);
       const startsTimer = link?.action === 'start' || link?.action === 'startPlan';
-      if (initial) initialUrlRead.current = startsTimer;
       if (!link) return;
-      if (initial && startsTimer && !consumeInitialWidgetIntent(url)) return;
+      let widgetIntentId;
+      if (initial && startsTimer) {
+        if (initialUrlRead.current) return;
+        initialUrlRead.current = true;
+        widgetIntentId = initialWidgetIntentId(url);
+        if (widgetIntentId === 0) return; // 같은 Intent로 이미 시작한 타이머
+      }
       const a = appRef.current;
       let go = null;
       if (link.action === 'start') {
@@ -985,7 +990,7 @@ function Root() {
         if (!subj) return;
         go = () => {
           if (navigationRef.isReady()) navigationRef.navigate('Focus');
-          a.addTimer({ type: 'free', subjectId: subj.id, label: subj.name, color: subj.color });
+          a.addTimer({ type: 'free', subjectId: subj.id, label: subj.name, color: subj.color, widgetIntentId });
         };
       } else if (link.action === 'startPlan') {
         // 오늘 계획 위젯 탭 → 해당 계획으로 시작 (남은 시간 카운트다운, 달성 시 토스트는 startFromPlan이 처리)
@@ -993,7 +998,7 @@ function Root() {
         if (!plan) return;
         go = () => {
           if (navigationRef.isReady()) navigationRef.navigate('Focus');
-          a.startFromPlan?.(plan);
+          a.startFromPlan?.(plan, widgetIntentId);
         };
       } else if (link.action === 'open') {
         // 위젯 탭 → 특정 탭/카드로 이동 (타이머 시작 없음)
@@ -1018,8 +1023,7 @@ function Root() {
       setTimeout(go, navigationRef.isReady() ? 0 : 300);
     };
     if (!initialUrlRead.current) {
-      initialUrlRead.current = true;
-      Linking.getInitialURL().then(url => handleUrl(url, true)).catch(() => { initialUrlRead.current = false; });
+      Linking.getInitialURL().then(url => handleUrl(url, true)).catch(() => {});
     }
     const sub = Linking.addEventListener('url', (e) => handleUrl(e.url));
     return () => sub.remove();
