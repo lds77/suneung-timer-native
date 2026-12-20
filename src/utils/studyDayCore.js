@@ -43,6 +43,9 @@ function streakThroughLatest(sessions, added, lastDate, count, ultra, today, byS
   };
   sessions.forEach(collect);
   collect(added);
+  // 구버전은 목표가 어제 끝나도 복귀한 오늘을 인정할 수 있었다. 저장 구간 직전까지
+  // 실제 기록이 이어지면, 빈 날짜까지 채워 그 둘을 잇지 않고 확인된 공부일만 센다.
+  if (!byStart && days.has(beforeFirst)) keepDeleted = false;
   // 이미 인정한 공부일은 기록을 지워도 유지한다. 0초만 남은 날은 제외한다.
   const kept = date => keepDeleted && credited(date) && !zero.has(date);
   let latest = kept(lastDate) ? lastDate : '';

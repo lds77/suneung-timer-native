@@ -78,12 +78,6 @@ export const pauseCarrySec = (t, nowMs = Date.now()) => {
   if ((hasTarget(target) && exact >= target) || Math.floor(exact) !== e) return e;
   return exact;
 };
-
-// 복귀 때 지난 페이즈를 모두 처리한 뒤 남은 페이즈만 실제 이탈 시각에 멈춘다.
-export const pauseForUltra = (t, at) => t.status !== 'running' ? t : {
-  ...t, status: 'paused', pausedByUltra: true, pausedAt: at, pauseCount: (t.pauseCount || 0) + 1,
-  elapsedSecAtResume: pauseCarrySec(t, at), resumedAt: null,
-};
 // 달리는 타이머가 지금 페이즈 목표에 닿았는가 — 그 순간의 일시정지는 멈추지 않고 틱이 완료·전환을 처리하게 둔다
 export const reachedPhaseTarget = (t, nowMs = Date.now()) => {
   if (!t || t.status !== 'running' || !t.resumedAt) return false;
@@ -97,7 +91,7 @@ export const reachedPhaseTarget = (t, nowMs = Date.now()) => {
 //   (liveStudySpans와 같은 판단. 재검토 2 P1-1·P1-2: 마지막 구간만 따로 막던 방식은 그 사이 공부를 놓쳤다)
 export const spanEndFields = (endMs) => (Number.isFinite(endMs) ? { spanEndAt: endMs } : {});
 // 공부가 실제로 끝난 때 — 멈춘 타이머는 멈춘 때(pausedAt), 그 밖은 지금. 멈춰 둔 채 몇 시간 뒤 끝내도
-// 그 사이 따로 공부한 시간을 직접 입력할 수 있게 (재검토 3 P2-1). 멈춘 때를 모르면(옛 스냅샷) 지금
+// 그 사이 따로 공부한 시간을 직접 입력할 수 있게 (재검토 3 P2-1). 멈춘 때를 모르면(옛 스냅샷·울트라 이탈 정지) 지금
 export const studyEndAt = (t, nowMs = Date.now()) =>
   (t && t.status === 'paused' && Number.isFinite(t.pausedAt) && t.pausedAt <= nowMs ? t.pausedAt : nowMs);
 // 모아 둔 세트 중 아직 기록되지 않은 것 — 뒤처진 스냅샷을 전진하면 이미 저장한 세트가 섞여 들어온다.
@@ -446,54 +440,6 @@ export const seqFlipCore = (t, nowMs = Date.now()) => {
   };
 };
 
-// 화면을 끈 뒤 실제 이탈까지 지난 경계만 따라간다. 기록은 복귀 정산이 한 번만 한다.
-const phaseAt = (timer, at) => {
-  if (timer.status !== 'running') return null;
-  let t = timer;
-  while (reachedPhaseTarget(t, at)) {
-    if (t.type === 'pomodoro') t = pomoFlipCore(t, at).next;
-    else if (t.type === 'sequence') t = seqFlipCore(t, at).next;
-    else return null;
-    if (t.status === 'completed') return null;
-  }
-  return t;
-};
-
-export const runningAt = (timer, at) => !!phaseAt(timer, at);
-
-// 사이 휴식과 명시적 휴식 항목이 붙어 있을 수도 있다.
-export const breakEndAt = (timer, at) => {
-  if (!timer) return null;
-  let phase = phaseAt(timer, at);
-  let end = breakEndsAtMs(phase, at);
-  while (end && phase.type === 'sequence') {
-    phase = seqFlipCore(phase, end).next;
-    if (phase.status === 'completed') break;
-    const nextEnd = breakEndsAtMs(phase, end);
-    if (!nextEnd) break;
-    end = nextEnd;
-  }
-  return end;
-};
-
-// 기록 쓰기가 막혀도 이전 페이즈(재기록 근거)에 정산 상한만 덧붙일 수 있다.
-// 연속모드는 항목마다 startedAt이 바뀌므로 이탈 시점까지 따라간 뒤 같은 실행인지 확인한다.
-export const withUltraStops = (previous, paused) => {
-  if (!Array.isArray(previous?.timers)) return null;
-  let changed = false;
-  const timers = previous.timers.map(t => {
-    if (t?.status !== 'running' || !t.resumedAt || t.ultraStopAt != null) return t;
-    const stop = paused.find(p => p.id === t.id && p.type === t.type && p.pausedAt >= t.resumedAt);
-    if (!stop) return t;
-    const phase = phaseAt(t, stop.pausedAt);
-    if (!phase || phase.startedAt !== stop.startedAt || phase.seqIndex !== stop.seqIndex
-      || phase.pomoSet !== stop.pomoSet) return t;
-    changed = true;
-    return { ...t, ultraStopAt: stop.pausedAt };
-  });
-  return changed ? { ...previous, timers } : null;
-};
-
 // ─── 콜드스타트 스냅샷 복원 (불변식 8·9의 복원 경로) ───
 // 강제종료 후 재실행 시 스냅샷 타이머 하나를 어떻게 살릴지 결정하는 순수 함수.
 // 부수효과 없음 — 호출부(useAppState)가 kind에 따라 세션 기록/토스트/페이즈 전진을 수행한다.
@@ -507,14 +453,6 @@ export const withUltraStops = (previous, paused) => {
 //   'resume'      running 유지 — resumedAt을 지금으로 재앵커한 timer 반환
 //   'pause'       paused 유지 — resumedAt null로 정리한 timer 반환
 export const restoreTimerCore = (timer, gapSec, nowMs = Date.now()) => {
-  // 이탈 전에 끝난 세트는 원래 실행에서 재생하고 마지막 페이즈만 멈춘다.
-  if (timer.status === 'running' && Number.isFinite(timer.ultraStopAt) && timer.ultraStopAt >= timer.resumedAt) {
-    const { ultraStopAt, ...original } = timer;
-    const plan = restoreTimerCore(original, gapSec, ultraStopAt);
-    if (plan.kind === 'fastforward') return { ...plan, pauseAt: ultraStopAt };
-    if (plan.kind === 'resume') return { kind: 'pause', timer: pauseForUltra(plan.timer, ultraStopAt) };
-    return plan;
-  }
   // 업데이트 전에 시작한 연속모드는 앱이 만든 휴식 항목에 표시가 없다 — 그대로 전진시키면 휴식이 공부로 남는다
   let t = timer.type === 'sequence' && timer.seqItems?.some(it => !it.isBreak && isRestItem(it))
     ? { ...timer, seqItems: timer.seqItems.map(it => isRestItem(it) ? { ...it, isBreak: true } : it) }
@@ -570,12 +508,7 @@ export const runAlreadyEnded = (t, sessions) => {
   // 리셋해 0초로 멈춘 타이머는 다시 시작하면 새 시각을 찍는다 — 옛 실행의 기록이 남아 있어도 끝난 실행이 아니다.
   // ★단 뽀모도로 2세트부터는 다시 시작해도 세트 시작(setStartedAt)만 바뀌고 실행 열쇠(startedAt)는 그대로라
   //   검사를 건너뛰면 되살린 타이머의 새 공부가 이미 끝낸 기록의 열쇠에 흡수됐다 (재검토 3 P1-2)
-  // 울트라 이탈로 새 항목 0초에서 멈춘 것은 리셋이 아니다. 재개하면서 startedAt을
-  // 새로 찍으므로 같은 항목의 더 늦은 완주도 아래의 종료 검사에 포함한다.
-  const fresh = restartsFresh(t);
-  const ultraItem = fresh && t.type === 'sequence' && t.seqPhase === 'work'
-    && t.pausedByUltra && Number.isFinite(t.pausedAt);
-  if (fresh && !ultraItem && !(t.type === 'pomodoro' && t.pomoSet > 0)) return false;
+  if (restartsFresh(t) && !(t.type === 'pomodoro' && t.pomoSet > 0)) return false;
   // ★지금 공부 페이즈(뽀모도로 세트·연속모드 항목)가 이미 기록됐으면 스냅샷이 뒤처진 것이다 — 이어서 종료하면
   //   같은 세트를 complete 열쇠로 한 번 더 남긴다 (아스트라 P1-3)
   //   ★멈춘 스냅샷만 — 달리던 스냅샷은 전진(fastForwardPhases)하며 이미 기록한 페이즈는 열쇠로 건너뛰고 그 뒤 페이즈를
@@ -588,15 +521,14 @@ export const runAlreadyEnded = (t, sessions) => {
     const key = runEndKey(t);
     return sessions.some(s => s && s.dedupeKey === key);
   }
+  const prefix = `complete|${t.id}|`;
   const from = Number(t.startedAt);
-  const recordedSinceStart = prefix => sessions.some(s => {
+  return sessions.some(s => {
     const key = s && s.dedupeKey;
     if (typeof key !== 'string' || !key.startsWith(prefix)) return false;
     const at = Number(key.slice(prefix.length));
     return Number.isFinite(at) && (!Number.isFinite(from) || at >= from);
   });
-  return recordedSinceStart(`complete|${t.id}|`)
-    || (ultraItem && recordedSinceStart(`seq|${t.id}|${t.seqIndex || 0}|`));
 };
 
 // 스냅샷을 바로 저장해야 하는 변화인가를 가르는 모양. 달리는 타이머의 elapsedSec(1초 틱)만 빼고 본다 —

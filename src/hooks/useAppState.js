@@ -30,7 +30,7 @@ import { pinScreen, unpinScreen, isScreenPinned, scheduleLockAlarm, cancelLockAl
 import { isRealAwayAfterScreenOn, awayMinMs, IOS_AWAY_NOTIF_DELAY_SEC, ANDROID_AWAY_NOTIF_DELAY_SEC, AWAY_NOW_ID, AWAY_NOTIF_IDS, wasIdleBeforeBackground, awayMsAfterCall, awayMsAfterBreak, iosAwayBeforeLockMs } from '../utils/focusAway';
 import { setShield, shieldSupported, setLockWatch, consumeScreenLock, lockDetectSupported, callDetectSupported, isInCallIOS, msSinceCallIOS, consumeCallHeldIOS } from '../utils/focusShield';
 import { createSaveQueue } from '../utils/saveQueue';
-import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, settleElapsed, pauseCarrySec, pauseForUltra, runningAt, preciseElapsedSec, reachedPhaseTarget, phaseEndAtMs, spanEndFields, studyEndAt, freshHeldSets, staleHeldStop, breakEndAt, breakEndsAtMs, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, runAlreadyEnded, snapshotShape } from '../utils/timerCore';
+import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, settleElapsed, pauseCarrySec, preciseElapsedSec, reachedPhaseTarget, phaseEndAtMs, spanEndFields, studyEndAt, freshHeldSets, staleHeldStop, breakEndsAtMs, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, runAlreadyEnded, snapshotShape } from '../utils/timerCore';
 import { syncPresence as syncStudyRoomPresence, forcePresenceResync, heartbeatPresence, subscribeRoomStatus as subscribeStudyRoomStatus, subscribeFocusSession as subscribeStudyFocusSession, subscribeMyCheers as subscribeStudyMyCheers, reconcileMembership as reconcileStudyRoomMembership, getMyUid as getMyStudyRoomUid, getCachedRoomId as getCachedStudyRoomId, saveMyEnded as saveStudyEnded, loadMyEnded as loadStudyEnded } from '../utils/studyRoom';
 import { buildPresence as buildStudyPresence, todayStudySec as studyRoomTodaySec, trackPresence as trackStudyPresence, EMPTY_PRESENCE_TRACK as EMPTY_STUDY_PRESENCE_TRACK, focusSessionView as studyFocusSessionView, cheerView as studyCheerView, isLoungeCode as isStudyLoungeCode } from '../utils/studyRoomCore';
 import { getRandomMessage } from '../constants/characters';
@@ -268,9 +268,7 @@ export function AppProvider({ children }) {
   useEffect(() => {
     if (!hasRunningTimer) return undefined;
     const id = setInterval(() => {
-      // 화면 잠금 뒤 첫 틱이 active보다 앞서면 아직 이탈 시작을 모른다. 먼저 완료해 버리지 않는다.
-      if (iosInBackground() || bgTime.current != null) return;
-      const tickNow = Date.now();
+      if (iosInBackground()) return;
       // 일반 타이머 틱
       setTimers(prev => {
         if (!prev.some(t => t.status === 'running')) return prev;
@@ -282,6 +280,7 @@ export function AppProvider({ children }) {
             return { ...t, resumedAt: Date.now(), elapsedSecAtResume: t.elapsedSec };
           }
           // 누적(소수 포함)과 이번 구간을 더한 뒤 한 번만 내린다 (점검 1-6, timerCore.wallElapsedSec)
+          const tickNow = Date.now();
           const newElapsed = wallElapsedSec(t, tickNow);
           // elapsedSec 변화 없으면 스킵 (불필요한 리렌더 방지) — 단 목표에 닿아 있으면 완료·전환까지 간다
           if (newElapsed === t.elapsedSec && !reachedPhaseTarget(t, tickNow)) return t;
@@ -472,7 +471,8 @@ export function AppProvider({ children }) {
   const screenOffBg = useRef(false);
   // iOS: 이탈 판정을 복귀 시점으로 미뤘음 (백그라운드에선 잠금/앱전환 구분이 안 됨)
   const iosDeferAway = useRef(false);
-  // 배경 진입 당시 휴식의 종료 시각은 이탈 알림 예약용이다. 복귀 판정은 실제 이탈 시각의 페이즈를 본다.
+  // 배경 진입 시점이 뽀모/연속 휴식 페이즈였다면 그 휴식의 종료 시각(ms), 아니면 null.
+  // 복귀 시 '휴식이 끝난 뒤'만 이탈로 센다 (focusAway.awayMsAfterBreak)
   const breakEndsAtBg = useRef(null);
   const plannerNotifIds = useRef([]); // 플래너 리마인더 알림 id 목록
   // 공부 리마인더/리포트 알림은 고정 identifier('reminder-*'/'report-*')로 예약·취소 — id 보관 불필요
@@ -797,7 +797,9 @@ export function AppProvider({ children }) {
         // iOS는 안드처럼 화면 상태를 물어볼 수단이 없고 네이티브 잠금 감지는 암호 미설정 기기에서
         // 실패하므로, 이 판정이 없으면 화면이 꺼질 때마다 이탈로 잡힌다.
         // 안드는 네이티브 screenState()가 정확하므로 쓰지 않는다(우회 방지 10초 규칙 유지).
-        // 휴식 페이즈였다면 그 종료 시각을 남긴다.
+        // 휴식 페이즈였다면 그 종료 시각을 남긴다 — 복귀 시 그 이후만 이탈로 센다.
+        // 여기서 통째로 면제하지 않는 이유: 판정이 배경 진입 시점에만 있어서,
+        // 휴식에 나가 작업 페이즈까지 안 돌아오는 우회가 열린다(awayMsAfterBreak 주석)
         breakEndsAtBg.current = awayCandidate
           ? breakEndsAtMs(timersRef.current.find(t => t.status === 'running'), Date.now())
           : null;
@@ -883,10 +885,9 @@ export function AppProvider({ children }) {
         if (!restoringRef.current) saveQueue.persistIfBehind(sessionsRef.current);
         // 네이티브 이탈 감시 해제 — 예약된 확인·넛지 알람과 이미 뜬 알림을 함께 정리
         if (Platform.OS === 'android') disarmAwayWatch();
-        const returnedAt = Date.now();
+        const gap = bgTime.current ? Math.floor((Date.now() - bgTime.current) / 1000) : 0;
         const bgAt = bgTime.current;
-        let awayMs = bgAt ? returnedAt - bgAt : 0;
-        const gap = Math.floor(awayMs / 1000);
+        let awayMs = bgTime.current ? Date.now() - bgTime.current : 0;
         bgTime.current = null;
         let wasAway = ultraRef.current.isAway;
 
@@ -919,7 +920,7 @@ export function AppProvider({ children }) {
         const wasScreenOffBg = screenOffBg.current || (wasAway && screenWentOffAround(bgAt));
         screenOffBg.current = false;
         if (wasScreenOffBg) {
-          const sinceOn = awayMsSinceScreenOn(bgAt, returnedAt);
+          const sinceOn = awayMsSinceScreenOn(bgAt);
           if (isRealAwayAfterScreenOn(sinceOn)) {
             awayMs = sinceOn;
             wasAway = true;
@@ -963,13 +964,8 @@ export function AppProvider({ children }) {
         // 세션 기록이 이미 하고 있는 양보(불변식 5)를 이탈 카운트에도 맞춘 것.
         // ※알림·넛지는 그대로 둔다 — 넛지 예약은 세대 가드가 얽혀 있어 함께 손대면 위험하다.
         //   여기서 고치는 건 **영구히 기록되는 exitCount(=밀도 점수)** 쪽이다(체크리스트 4.12절)
-        // iOS는 잠그기 전 이탈을 잰다. 이때 이탈 구간의 끝은 복귀 시각이 아니라 잠금 시각이다.
-        const awayEnd = iosAwayBeforeLock >= AWAY_MIN_MS ? bgAt + iosAwayBeforeLock : returnedAt;
-        const breakEnd = wasAway && breakEndAt(
-          timersRef.current.find(t => t.status === 'running'), Math.max(bgAt, awayEnd - awayMs)
-        );
-        if (breakEnd) {
-          const adjusted = awayMsAfterBreak(awayMs, awayEnd - breakEnd);
+        if (wasAway && breakEndsAtBg.current) {
+          const adjusted = awayMsAfterBreak(awayMs, Date.now() - breakEndsAtBg.current);
           if (adjusted < AWAY_MIN_MS) {
             setUltraFocus(prev => ({ ...prev, isAway: false, awayAt: null }));
             if (screenLockedRef.current) applyFocusBrightness();
@@ -979,9 +975,6 @@ export function AppProvider({ children }) {
           }
         }
         breakEndsAtBg.current = null;
-        const awayStart = Math.max(bgAt, awayEnd - awayMs);
-        const pauseCandidates = isStrict && wasAway && awayMs >= AWAY_MIN_MS
-          ? timersRef.current.filter(t => runningAt(t, awayStart)) : null;
 
         // 이탈 넛지/상태 알림 정리 + Live Activity '이탈 중' 해제 (laTimerFg 동기화/틱에서 원래 부제로 복원)
         cancelAwayNudges();
@@ -996,7 +989,6 @@ export function AppProvider({ children }) {
             && (settingsRef.current.ultraFocusLevel || 'normal') === 'exam'
             && focusModeRef.current === 'screen_on'
             && !ultraRef.current.gaveUp
-            && (!pauseCandidates || pauseCandidates.length > 0)
             && timersRef.current.some(t => t.status === 'running' || t.status === 'paused')
             && !isScreenPinned()) {
           pinScreen();
@@ -1027,30 +1019,6 @@ export function AppProvider({ children }) {
         // 홈 화면 위젯 갱신 (외부에서 자정 넘김/데이터 변동 반영, iOS는 실행 중 앵커 포함)
         updateAllWidgets(timersRef.current.find(t => t.type !== 'lap' && t.status === 'running') || null);
 
-        // 이탈로 멈추는 경우 이탈 횟수를 올리기 전에 그 시각까지 끝난 세트부터 기록한다.
-        const advanceTo = (until, pause) => {
-          setTimers(prev => prev.map(t => {
-            if (t.status !== 'running') return t;
-            // wall clock 기반으로 실제 경과 시간 계산 (resumedAt 없으면 gap 방식 폴백)
-            const e = t.resumedAt
-              ? wallElapsedSec(t, until)
-              : t.elapsedSec + Math.floor((until - bgAt) / 1000);
-            if (t.type === 'countdown' && e >= t.totalSec) {
-              const completedT = { ...t, elapsedSec: t.totalSec };
-              const sessId = fireComplete(completedT, true);
-              return { ...completedT, status: 'completed', result: calcResult(completedT, t.totalSec), ...(sessId ? { memoSessionId: sessId } : {}) };
-            }
-            // 카운트업 상한(5시간): bg 중 도달 → 자유는 세션 기록(OS 알림은 상한 시각에 이미 발송), 랩은 조용히 종료
-            if ((t.type === 'free' || t.type === 'lap') && e >= COUNTUP_MAX_SEC) {
-              const capped = { ...t, elapsedSec: COUNTUP_MAX_SEC };
-              const sessId = t.type === 'free' ? fireComplete(capped, true) : null;
-              return { ...capped, status: 'completed', result: calcResult(capped, COUNTUP_MAX_SEC), ...(sessId ? { memoSessionId: sessId } : {}) };
-            }
-            const advanced = fastForwardPhases({ ...t, elapsedSec: e });
-            return pause ? pauseForUltra(advanced, until) : advanced;
-          }));
-        };
-
         // 🔥모드 복귀 처리
         let pausedOnReturn = false; // 이번 복귀에서 이탈로 타이머를 멈췄는가 (아래 알림 재예약이 본다)
         if (mode === 'screen_on' && wasAway && !ultraRef.current.gaveUp) {
@@ -1058,17 +1026,12 @@ export function AppProvider({ children }) {
           // ※예전엔 여기에 10000이 하드코딩돼 있어 화면 끄기 경로와 따로 놀았다.
           //   이탈 기준은 위 모듈 상수 AWAY_MIN_MS 하나뿐이고, 그건 **첫 알림에서 파생**된다
           //   (focusAway.awayMinMs — 안드 5+10=15초 / iOS 20+10=30초). 다시 숫자를 박지 말 것
-          if (awayMs < AWAY_MIN_MS || pauseCandidates?.length === 0) {
+          if (awayMs < AWAY_MIN_MS) {
             setUltraFocus(prev => ({ ...prev, isAway: false, awayAt: null }));
             // 잠금화면이 표시 중일 때만 밝기/다크 재적용 (해제 상태에서는 집중탭 그대로 유지)
             if (screenLockedRef.current) applyFocusBrightness();
           } else {
             // 기준 시간 이상 → 진짜 이탈
-            if (isStrict) {
-              pausedOnReturn = true;
-              advanceTo(awayStart, true);
-              pauseCandidates.forEach(t => cancelTimerNotif(t.id));
-            }
             const challenge = needsChallenge(level, awayMs);
             setUltraFocus(prev => ({
               ...prev, isAway: false, awayAt: null,
@@ -1078,6 +1041,14 @@ export function AppProvider({ children }) {
             }));
             if (!challenge) setTimeout(() => setUltraFocus(prev => ({ ...prev, showWarning: false })), 4000);
 
+            if (isStrict) {
+              pausedOnReturn = true;
+              // 예약 알림 취소 (타이머가 멈추니까)
+              timersRef.current.filter(t => t.status === 'running').forEach(t => cancelTimerNotif(t.id));
+              setTimers(prev => prev.map(t =>
+                t.status === 'running' ? { ...t, status: 'paused', pauseCount: (t.pauseCount || 0) + 1, pausedByUltra: true } : t
+              ));
+            }
             if (!challenge) {
               if (isStrict) showToastCustom('이탈 감지! 타이머가 멈췄어요', 'paengi');
               else { const m = Math.floor(awayMs / 60000); showToastCustom(m >= 1 ? `${m}분 이탈! 집중하자~` : '돌아왔구나! 집중하자~', 'toru'); }
@@ -1103,7 +1074,32 @@ export function AppProvider({ children }) {
             if (remain > 0) scheduleTimerNotif(t.id, t.label, remain);
           });
           timersRef.current.filter(t => t.status === 'running' && t.type === 'free').forEach(t => scheduleCapNotif(t));
-          advanceTo(returnedAt, false);
+        }
+
+        // 백그라운드 시간 보정 (모드 상관없이)
+        if (gap > 1) {
+          setTimers(prev => prev.map(t => {
+            if (t.status !== 'running') return t;
+            // wall clock 기반으로 실제 경과 시간 계산 (resumedAt 없으면 gap 방식 폴백)
+            const e = t.resumedAt
+              ? wallElapsedSec(t, Date.now())
+              : t.elapsedSec + gap;
+            if (t.type === 'countdown' && e >= t.totalSec) {
+              const completedT = { ...t, elapsedSec: t.totalSec };
+              const sessId = fireComplete(completedT, true);
+              return { ...completedT, status: 'completed', result: calcResult(completedT, t.totalSec), ...(sessId ? { memoSessionId: sessId } : {}) };
+            }
+            if (t.type === 'pomodoro' || t.type === 'sequence') {
+              return fastForwardPhases({ ...t, elapsedSec: e });
+            }
+            // 카운트업 상한(5시간): bg 중 도달 → 자유는 세션 기록(OS 알림은 상한 시각에 이미 발송), 랩은 조용히 종료
+            if ((t.type === 'free' || t.type === 'lap') && e >= COUNTUP_MAX_SEC) {
+              const capped = { ...t, elapsedSec: COUNTUP_MAX_SEC };
+              const sessId = t.type === 'free' ? fireComplete(capped, true) : null;
+              return { ...capped, status: 'completed', result: calcResult(capped, COUNTUP_MAX_SEC), ...(sessId ? { memoSessionId: sessId } : {}) };
+            }
+            return { ...t, elapsedSec: e };
+          }));
         }
 
         // iOS Live Activity: 포그라운드 복귀 즉시 항목별 표시로 복원
@@ -1170,14 +1166,10 @@ export function AppProvider({ children }) {
   const dismissChallenge = useCallback(() => {
     setUltraFocus(prev => ({ ...prev, showChallenge: false, challengeAwayMs: 0 }));
     if (settingsRef.current.ultraFocusLevel === 'exam') {
-      // 정산 쓰기가 실패했다면 재개할 때 바로 재시도한다. 성공해야 재개 시각도 저장된다.
-      if (!restoringRef.current) saveQueue.persistIfBehind(sessionsRef.current);
       // 재개 시각을 먼저 정하고 그 모양으로 알림을 예약한다 — 멈춰 있던 객체로 예약하면 시작 시각이 옛것이라
       // 나가 있던 시간만큼 알림이 일찍 울렸다
       const resumedAt = Date.now();
-      const resume = t => ({ ...t, status: 'running', pausedByUltra: false, pausedAt: null,
-        resumedAt, elapsedSecAtResume: preciseElapsedSec(t, resumedAt),
-        ...(restartsFresh(t) ? freshStartPatch(t, resumedAt) : {}) });
+      const resume = t => ({ ...t, status: 'running', pausedByUltra: false, resumedAt, elapsedSecAtResume: t.elapsedSec });
       timersRef.current.filter(t => t.pausedByUltra && t.status === 'paused').map(resume).forEach(t => {
         if (t.type === 'countdown') {
           scheduleTimerNotif(t.id, t.label, getRealRemainingSec(t));
@@ -2621,13 +2613,7 @@ export function AppProvider({ children }) {
               return null;
             }
             // 뽀모/연속: 죽어 있던 동안 지난 페이즈를 전진 (중간 세트 세션 기록 포함)
-            if (plan.kind === 'fastforward') {
-              const advanced = fastForwardPhases(plan.timer);
-              if (plan.pauseAt == null) return advanced;
-              // 이탈 시각까지 전진한 뒤에야 실제로 멈춘 과목·세트의 기록 열쇠를 알 수 있다.
-              const paused = pauseForUltra(advanced, plan.pauseAt);
-              return runAlreadyEnded(paused, sessionsRef.current) ? null : paused;
-            }
+            if (plan.kind === 'fastforward') return fastForwardPhases(plan.timer);
             return plan.timer; // 'resume' | 'pause'
           }).filter(Boolean);
           setTimers(restored);

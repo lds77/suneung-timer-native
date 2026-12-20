@@ -961,7 +961,11 @@ function MainApp() {
 
 function Root() {
   const app = useApp();
-  // 폰트가 바뀌어 MainApp이 다시 만들어져도 최초 요청과 실행 중 URL 구독은 유지한다.
+  const [fontsLoaded, setFontsLoaded] = useState(false);
+  const [loadedFont, setLoadedFont] = useState('default');
+
+  // loadedFont가 바뀌면 MainApp의 내비게이터도 새로 생겨 이동 링크를 다시 열어야 한다.
+  // 최초 URL을 읽는 동안과 위젯 시작을 처리한 뒤에만 재조회를 막는다.
   const appRef = useRef(app);
   appRef.current = app;
   const initialUrlRead = useRef(false);
@@ -970,8 +974,10 @@ function Root() {
     if (!linksReady) return;
     const handleUrl = (url, initial = false) => {
       const link = parseDeepLink(url);
+      const startsTimer = link?.action === 'start' || link?.action === 'startPlan';
+      if (initial) initialUrlRead.current = startsTimer;
       if (!link) return;
-      if (initial && (link.action === 'start' || link.action === 'startPlan') && !consumeInitialWidgetIntent(url)) return;
+      if (initial && startsTimer && !consumeInitialWidgetIntent(url)) return;
       const a = appRef.current;
       let go = null;
       if (link.action === 'start') {
@@ -1013,16 +1019,13 @@ function Root() {
     };
     if (!initialUrlRead.current) {
       initialUrlRead.current = true;
-      Linking.getInitialURL().then((url) => { if (url) handleUrl(url, true); }).catch(() => {});
+      Linking.getInitialURL().then(url => handleUrl(url, true)).catch(() => { initialUrlRead.current = false; });
     }
     const sub = Linking.addEventListener('url', (e) => handleUrl(e.url));
     return () => sub.remove();
-  }, [linksReady]);
+  }, [linksReady, loadedFont]);
 
   // 폰트 로딩
-  const [fontsLoaded, setFontsLoaded] = useState(false);
-  const [loadedFont, setLoadedFont] = useState('default');
-
   useEffect(() => {
     const loadFont = async () => {
       const fontId = app.settings.fontFamily || 'default';

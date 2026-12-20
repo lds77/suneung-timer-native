@@ -22,7 +22,7 @@ const K = {
 // 실행 중(work 페이즈) 타이머의 현재 경과(초) — 벽시계 기준이라 스냅샷이 오래돼도 정확.
 // 쉬는시간(뽀모/연속 break)·일시정지·랩은 제외 (iOS runningAnchorMs와 동일 규칙).
 export const activeRunningInfo = (t, nowMs = Date.now()) => {
-  if (!t || t.status !== 'running' || t.ultraStopAt != null || t.type === 'lap') return null;
+  if (!t || t.status !== 'running' || t.type === 'lap') return null;
   if (inStudyBreak(t)) return null;
   const resumedAt = t.resumedAt || t.startedAt;
   if (!resumedAt) return null;
@@ -116,7 +116,7 @@ export const getWidgetData = async () => {
   const snapTimers = Array.isArray(timerSnap?.timers) ? timerSnap.timers : [];
   const pendingByPlan = {};
   snapTimers.forEach(t => {
-    if (!t || t.status !== 'running' || t.ultraStopAt != null || t.type !== 'countdown' || !(t.totalSec > 0) || !t.startedAt) return;
+    if (!t || t.status !== 'running' || t.type !== 'countdown' || !(t.totalSec > 0) || !t.startedAt) return;
     const resumedAt = t.resumedAt || t.startedAt;
     if (!resumedAt) return;
     const sec = wallElapsedSec({ ...t, resumedAt }, Date.now());

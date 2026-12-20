@@ -4,7 +4,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { cleanBackupSessions, tidyPendingResults } from './backupCheck';
-import { withUltraStops } from './timerCore';
 
 const KEYS = {
   SETTINGS: '@yeolgong/settings',
@@ -280,42 +279,20 @@ export const holdTimerSnapshot = () => { snapshotHeld = true; };
 // 스냅샷 저장·정리의 차례 번호 — 기다리는 사이 더 새 요청이 오면 옛 요청은 쓰지 않는다.
 // 늦게 끝난 옛 쓰기가 최신 스냅샷을 덮지 않게 (점검 3-3)
 let snapshotOp = 0;
-// 이탈 표시, 정상 저장, 삭제는 같은 키를 건드린다. 디스크 작업만 순서대로 하고
-// 기록 쓰기를 기다리는 시간은 이 줄에 넣지 않는다.
-let snapshotWrite = Promise.resolve();
-const writeSnapshot = task => {
-  snapshotWrite = snapshotWrite.then(task).catch(() => false);
-  return snapshotWrite;
-};
 export const saveTimerSnapshot = async (snapshot) => {
   const op = ++snapshotOp;
-  // 그만하기·재개가 뒤따라도 이탈 시각은 남긴다. 페이즈는 그대로 두고 복원 상한만 낮춘다.
-  const paused = snapshot.timers?.filter(t => t.status === 'paused' && t.pausedByUltra && Number.isFinite(t.pausedAt));
-  if (paused?.length && !snapshotHeld && !unreadable.has(KEYS.SESSIONS)) {
-    await writeSnapshot(async () => {
-      // 정리 요청이 오면 큐에는 재시도할 정지 요청이 남지 않는다. 일시적인 읽기·쓰기 실패는 여기서 다시 시도한다.
-      for (let attempt = 0; attempt < 3; attempt++) {
-        try {
-          const previous = JSON.parse(await AsyncStorage.getItem(KEYS.TIMER_SNAPSHOT));
-          const marked = withUltraStops(previous, paused);
-          if (!marked || await saveJSON(KEYS.TIMER_SNAPSHOT, marked)) return;
-        } catch {}
-      }
-    });
-  }
   // ★기록 저장이 끝나고 성공한 뒤에만 스냅샷을 앞으로 보낸다. 뽀모 세트를 기록하는 쓰기가 실패했는데
   //   스냅샷만 다음 휴식으로 넘어가면, 앱이 죽었을 때 그 세트를 다시 기록할 근거가 없어진다 (점검 3-3).
   //   이전 스냅샷을 남기면 복원이 그 세트를 다시 기록하고, 이미 저장된 것은 dedupeKey가 막는다
   if (await sessionWrite === false) return false;
-  return writeSnapshot(async () => {
-    if (op !== snapshotOp || unreadable.has(KEYS.SESSIONS)) return false;
-    const ok = await saveJSON(KEYS.TIMER_SNAPSHOT, snapshot);
-    if (ok) snapshotHeld = false;
-    return ok;
-  });
+  if (op !== snapshotOp) return false;
+  // 기록을 못 읽은 실행에서는 스냅샷도 건드리지 않는다 — 저장 못 한 채 다음 단계로 넘어가면 그 공부가 사라진다
+  if (unreadable.has(KEYS.SESSIONS)) return false;
+  const ok = await saveJSON(KEYS.TIMER_SNAPSHOT, snapshot);
+  if (ok) snapshotHeld = false;
+  return ok;
 };
 export const loadTimerSnapshot = async () => {
-  await snapshotWrite;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const raw = await AsyncStorage.getItem(KEYS.TIMER_SNAPSHOT);
@@ -332,12 +309,9 @@ export const loadTimerSnapshot = async () => {
 export const clearTimerSnapshot = async () => {
   const op = ++snapshotOp;
   if (await sessionWrite === false) return false; // 기록 저장 실패 시 복구에 필요한 스냅샷 보존
-  return writeSnapshot(async () => {
-    if (op !== snapshotOp) return false;
-    if (snapshotHeld || unreadable.has(KEYS.SESSIONS)) return true;
-    await AsyncStorage.removeItem(KEYS.TIMER_SNAPSHOT);
-    return true;
-  });
+  if (op !== snapshotOp) return false; // 기다리는 사이 새 타이머의 스냅샷 저장이 왔다
+  if (snapshotHeld || unreadable.has(KEYS.SESSIONS)) return true; // 못 읽은 스냅샷은 일부러 남긴다
+  try { await AsyncStorage.removeItem(KEYS.TIMER_SNAPSHOT); return true; } catch { return false; }
 };
 
 // ── 주간 스케줄 ──
