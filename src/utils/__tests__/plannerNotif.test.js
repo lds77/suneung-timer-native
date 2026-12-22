@@ -1,5 +1,5 @@
 // 플래너 알림 목록 — 오늘 무엇을 몇 시에 울릴까 (2026-12-22, 규칙은 useAppState에서 그대로 옮김)
-import { buildPlannerNotifSpecs } from '../plannerNotif';
+import { buildPlannerNotifSpecs, donePlansKey, plannerDayKey, isPlannerNotifId } from '../plannerNotif';
 
 // 2026-12-22는 화요일, 그 주의 시작(일요일)은 12-20
 const at = (h, m = 0, day = 22) => new Date(2026, 11, day, h, m).getTime();
@@ -56,4 +56,37 @@ describe('buildPlannerNotifSpecs', () => {
     expect(build({}, at(9))).toEqual([]);
     expect(build({ tue: {} }, at(9))).toEqual([]);
   });
+});
+
+describe('donePlansKey — 오늘 끝낸 계획이 바뀌었는가', () => {
+  const days = { tue: { plans: [plan(), plan({ id: 'p2' }), plan({ id: 'old', onlyWeek: '2026-12-13' })] }, wed: { plans: [plan({ id: 'w' })] } };
+  const did = (planId, durationSec, date = '2026-12-22') => ({ planId, durationSec, date });
+  const key = (sessions, now = at(20)) => donePlansKey({ weeklySchedule: week(days), sessions, now });
+  it('목표의 80%를 채운 오늘 계획만, 나눠 공부해도 합쳐서 센다', () => {
+    expect(key([])).toBe('');
+    expect(key([did('p1', 1500)])).toBe('');
+    expect(key([did('p1', 1500), did('p1', 1380)])).toBe('p1');
+    expect(key([did('p2', 3600), did('p1', 3600), did('old', 3600), did('w', 3600)])).toBe('p1|p2');
+  });
+  it('날이 바뀌면 어제 끝낸 것은 사라진다', () => {
+    expect(key([did('p1', 3600)], at(0, 0, 23))).toBe('');
+  });
+  it('시간표가 없으면 빈 값', () => {
+    expect(donePlansKey({ weeklySchedule: null, sessions: [] })).toBe('');
+  });
+});
+
+it('plannerDayKey — 같은 날이면 같고, 자정이나 시간대가 바뀌면 다르다', () => {
+  expect(plannerDayKey(at(0, 0))).toBe(plannerDayKey(at(23, 59)));
+  expect(plannerDayKey(at(23, 59))).not.toBe(plannerDayKey(at(0, 0, 23)));
+  const before = plannerDayKey(at(12));
+  const spy = jest.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(12345);
+  expect(plannerDayKey(at(12))).not.toBe(before);
+  spy.mockRestore();
+});
+
+it('만든 알림의 id는 모두 플래너 것으로 알아본다 — 다른 알림은 아니다', () => {
+  const specs = build({ tue: { fixed: [school()], plans: [plan({ start: '17:00' })] } }, at(9));
+  expect(specs.every(s => isPlannerNotifId(s.id))).toBe(true);
+  expect(['complete-tmr_1', 'phase-tmr_1-9', 'reminder-daily', 'report-weekly', 'away-now', undefined].some(isPlannerNotifId)).toBe(false);
 });

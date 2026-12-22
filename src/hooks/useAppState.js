@@ -23,7 +23,7 @@ import { createNotifAsker, turnsOnNotifSetting, shouldAskNotifPermission, notifD
 import { askedHereAsync, markAskedHereAsync, clearAskedHereAsync } from '../utils/notifAskMarker';
 import { updateAllWidgets } from '../widgets/updateStudyWidget';
 import { pomoPhaseTargetSec } from '../utils/pomo';
-import { buildPlannerNotifSpecs, plannerDayKey, isPlannerNotifId } from '../utils/plannerNotif';
+import { buildPlannerNotifSpecs, donePlansKey, plannerDayKey, isPlannerNotifId } from '../utils/plannerNotif';
 import { initLiveActivity, syncLiveActivity, setLiveActivityAway } from '../utils/liveActivity';
 import { syncOngoingNotif } from '../utils/ongoingNotif';
 import { pinScreen, unpinScreen, isScreenPinned, scheduleLockAlarm, cancelLockAlarm, scheduleWidgetRefresh, cancelWidgetRefresh, isScreenOff, awayMsSinceScreenOn, screenWentOffAround, screenStateSupported, armAwayWatch, disarmAwayWatch, isInCall, msSinceCall, consumeInitialWidgetIntent } from '../utils/screenPin';
@@ -3402,6 +3402,8 @@ export function AppProvider({ children }) {
   }, [settings.notifEnabled, loading]);
 
   // 플래너 리마인더: 앱 시작 + weeklySchedule 변경 시 재예약 (1.5초 디바운스 — 편집 중 Android 알림 API 과호출 방지)
+  // + 오늘 계획을 끝내거나(목표 80%) 그 기록을 지웠을 때 — 전에는 끝낸 계획도 「공부 시작!」이 그대로 울렸다
+  const donePlans = useMemo(() => donePlansKey({ weeklySchedule, sessions }), [weeklySchedule, sessions, getToday()]);
   const plannerReminderDebounceRef = useRef(null); // 기다리는 재예약 (없으면 null)
   const resyncPlannerReminders = useCallback(() => {
     clearTimeout(plannerReminderDebounceRef.current);
@@ -3414,7 +3416,7 @@ export function AppProvider({ children }) {
     if (AppState.currentState === 'background') { resyncPlannerReminders(); return undefined; }
     plannerReminderDebounceRef.current = setTimeout(resyncPlannerReminders, 1500);
     return () => { clearTimeout(plannerReminderDebounceRef.current); plannerReminderDebounceRef.current = null; };
-  }, [weeklySchedule, settings.plannerNotifEnabled, settings.notifEnabled, loading, resyncPlannerReminders]);
+  }, [weeklySchedule, donePlans, settings.plannerNotifEnabled, settings.notifEnabled, loading, resyncPlannerReminders]);
 
   // 플래너 리마인더: 날이 바뀌면 그날 것으로 다시 건다. 오늘 것만 예약하는데 다시 거는 곳이 위(앱을 새로 켤 때·
   // 시간표나 설정을 바꿀 때)뿐이라, 앱이 배경에 살아 있거나 켜 둔 채로 날이 바뀌면 다음 날 알림이 하나도 없었다(2026-12-22 점검).

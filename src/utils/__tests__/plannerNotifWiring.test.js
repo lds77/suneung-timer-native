@@ -269,3 +269,42 @@ describe('겹친 재예약과 남은 예약', () => {
     expect(app.pending()).toEqual([...TUE.slice(0, 2), 'planner-pre-국어 12-22 15:50', 'planner-start-국어 12-22 16:00']);
   });
 });
+
+describe('오늘 계획을 끝낸다', () => {
+  const did = (durationSec) => [{ id: 's1', date: '2026-12-22', planId: '수학', durationSec }];
+  const SCHOOL = { ...WS, tue: { fixed: [{ id: 'f', label: '학교', start: '08:20', end: '14:00' }], plans: WS.tue.plans } };
+
+  test('목표를 채우면 그 계획의 시작 알림과 「남은 계획」 알림이 지워지고, 기록을 지우면 다시 걸린다', async () => {
+    const app = mount({ weeklySchedule: SCHOOL });
+    await jest.advanceTimersByTimeAsync(1500);
+    expect(app.pending()).toEqual(['planner-fixedend-f 12-22 14:10', ...TUE]);
+    app.render({ sessions: did(3600) });
+    await jest.advanceTimersByTimeAsync(1500);
+    expect(app.pending()).toEqual([]);
+    app.render({ sessions: [] });
+    await jest.advanceTimersByTimeAsync(1500);
+    expect(app.pending()).toEqual(['planner-fixedend-f 12-22 14:10', ...TUE]);
+  });
+  test('목표에 못 미친 기록이나 메모·평가 수정으로는 다시 걸지 않는다', async () => {
+    const app = mount({ weeklySchedule: WS });
+    await jest.advanceTimersByTimeAsync(1500);
+    const before = app.calls.length;
+    app.render({ sessions: did(600) });
+    app.render({ sessions: did(600).map(s => ({ ...s, memo: '메모' })) });
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(app.calls).toHaveLength(before);
+    expect(app.pending()).toEqual(TUE);
+  });
+  test('어제 끝낸 계획이 있어도 오늘 것은 걸린다', async () => {
+    const both = { ...WS, wed: { fixed: [], plans: [plan('영어', '17:00')] } };
+    const app = mount({ weeklySchedule: both, sessions: did(3600) });
+    await jest.advanceTimersByTimeAsync(1500);
+    expect(app.pending()).toEqual([]);
+    app.change('background');
+    clockTo(23, 8);
+    app.change('active');
+    app.render();
+    await jest.advanceTimersByTimeAsync(1500);
+    expect(app.pending()).toEqual(WED);
+  });
+});
