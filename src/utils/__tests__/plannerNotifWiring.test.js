@@ -8,16 +8,17 @@ const ast = parser.parse(source, { sourceType: 'module', plugins: ['jsx'] });
 const provider = ast.program.body.find(n => n.declaration?.id?.name === 'AppProvider').declaration.body.body;
 const code = n => source.slice(n.start, n.end);
 const declared = name => [...ast.program.body, ...provider].flatMap(n => n.declarations || []).find(d => d.id.name === name)?.init;
-const effects = provider.filter(n => n.expression?.callee?.name === 'useEffect' && code(n).includes('lannerReminder'))
+const effectsWith = marker => provider.filter(n => n.expression?.callee?.name === 'useEffect' && code(n).includes(marker))
   .map(n => n.expression);
 
 const flush = async () => { for (let i = 0; i < 20; i++) await jest.advanceTimersByTimeAsync(0); };
 const DAY = 24 * 60 * 60 * 1000;
 
 // 대역에 없는 이름은 훅에서 선언을 찾아 쓴다 (useRef는 빈 ref로, useCallback·useMemo·함수는 실제 코드로)
-function mount({ weeklySchedule, settings = {}, sessions = [], os = 'android', store = new Map(), appState = 'active' }) {
+function mount({ marker = 'lannerReminder', weeklySchedule, settings = {}, sessions = [], os = 'android', store = new Map(), appState = 'active' }) {
   const listeners = new Set();
   const calls = [];
+  const bodies = new Map(); // id → 마지막에 건 문구
   const log = (kind, id) => { calls.push(`${kind} ${id}`); };
   const device = { slow: false, listFails: false, waiting: [] }; // slow: 예약 응답을 붙잡아 두었다가 release()로 푼다
   const vars = {
@@ -31,6 +32,7 @@ function mount({ weeklySchedule, settings = {}, sessions = [], os = 'android', s
         if (device.slow) await new Promise(resolve => device.waiting.push(resolve));
         log('schedule', r.identifier);
         store.set(r.identifier, r.trigger.date.getTime());
+        bodies.set(r.identifier, r.content.body);
         return r.identifier;
       },
       cancelScheduledNotificationAsync: async (id) => { log('cancel', id); store.delete(id); },
@@ -57,6 +59,7 @@ function mount({ weeklySchedule, settings = {}, sessions = [], os = 'android', s
       return t[k];
     },
   });
+  const effects = effectsWith(marker);
   const ran = effects.map(() => null);
   const render = (changes = {}) => {
     Object.assign(vars, changes);
@@ -80,7 +83,7 @@ function mount({ weeklySchedule, settings = {}, sessions = [], os = 'android', s
     return `${id} ${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
   });
   const release = async () => { device.slow = false; device.waiting.splice(0).forEach(fn => fn()); await flush(); };
-  return { render, change, unmount, pending, calls, store, vars, device, release };
+  return { render, change, unmount, pending, calls, bodies, store, vars, device, release };
 }
 
 // 2026-12-22 화요일 09시. 화 15시 수학, 수 17시 영어
@@ -306,5 +309,64 @@ describe('오늘 계획을 끝낸다', () => {
     app.render();
     await jest.advanceTimersByTimeAsync(1500);
     expect(app.pending()).toEqual(WED);
+  });
+});
+
+// ── 매일 공부 리마인더 · 연속 끊김 위기 알림 (같은 원인, 같은 방식) ──
+describe.each(['android', 'ios'])('공부 리마인더도 날이 바뀌면 다시 건다 (%s)', (os) => {
+  const ON = { notifEnabled: true, dailyReminderEnabled: true, dailyReminderHour: 18, dailyReminderMin: 0,
+    streakReminderEnabled: true, streak: 7, lastStudyDate: '2026-12-21' };
+  const start = async (over = {}, sessions = []) => {
+    const app = mount({ marker: 'tudyReminder', os, settings: { ...ON, ...over }, sessions });
+    await jest.advanceTimersByTimeAsync(2000);
+    return app;
+  };
+  const nextDay = async (app, day, h) => {
+    app.change('background');
+    app.store.clear();
+    clockTo(day, h);
+    app.change('active');
+    await flush();
+  };
+  const studied = [{ id: 's', date: '2026-12-22', durationSec: 1800 }];
+
+  test('공부하지 않은 채 하루가 지나 돌아와도 그날 리마인더가 걸린다', async () => {
+    const app = await start({ streakReminderEnabled: false });
+    expect(app.pending()).toEqual(['reminder-daily 12-22 18:00']);
+    await nextDay(app, 23, 9);
+    expect(app.pending()).toEqual(['reminder-daily 12-23 18:00']);
+    await nextDay(app, 24, 19); // 시각이 지난 뒤에 돌아오면 전처럼 다음 날로
+    expect(app.pending()).toEqual(['reminder-daily 12-25 18:00']);
+  });
+  test('어제 공부했고 오늘 아직이면 연속 끊김 알림도 걸린다', async () => {
+    const app = await start({ lastStudyDate: '2026-12-22' }, studied);
+    expect(app.pending()).toEqual(['reminder-daily 12-23 18:00']);
+    await nextDay(app, 23, 9);
+    expect(app.pending()).toEqual(['reminder-daily 12-23 18:00', 'reminder-streak 12-23 21:30']);
+  });
+  test('이미 끊긴 연속을 「오늘 끊겨요」·「N일 연속」이라고 새로 알리지 않는다', async () => {
+    const app = await start();
+    await nextDay(app, 24, 9); // 마지막 공부는 21일
+    expect(app.pending()).toEqual(['reminder-daily 12-24 18:00']);
+    expect(app.bodies.get('reminder-daily')).toBe('잠깐이라도 좋으니 시작해봐!');
+  });
+  test('켜 둔 채 자정을 넘기면 1분 안에 걸린다', async () => {
+    const app = await start({ streakReminderEnabled: false });
+    app.store.clear();
+    clockTo(22, 23, 59);
+    await jest.advanceTimersByTimeAsync(2 * 60000);
+    expect(app.pending()).toEqual(['reminder-daily 12-23 18:00']);
+  });
+  test('같은 날 드나드는 것으로는 다시 만지지 않고, 꺼 두었으면 날이 바뀌어도 걸지 않는다', async () => {
+    const app = await start();
+    const before = app.calls.length;
+    app.change('background');
+    clockTo(22, 12);
+    app.change('active');
+    await jest.advanceTimersByTimeAsync(10 * 60000);
+    expect(app.calls).toHaveLength(before);
+    const off = await start({ dailyReminderEnabled: false, streakReminderEnabled: false });
+    await nextDay(off, 23, 9);
+    expect(off.pending()).toEqual([]);
   });
 });
