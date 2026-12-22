@@ -23,7 +23,10 @@ import { createNotifAsker, turnsOnNotifSetting, shouldAskNotifPermission, notifD
 import { askedHereAsync, markAskedHereAsync, clearAskedHereAsync } from '../utils/notifAskMarker';
 import { updateAllWidgets } from '../widgets/updateStudyWidget';
 import { pomoPhaseTargetSec } from '../utils/pomo';
-import { buildPlannerNotifSpecs, donePlansKey, plannerDayKey, isPlannerNotifId, PLANNER_NOTIF_MAX_IOS } from '../utils/plannerNotif';
+import { buildPlannerNotifSpecs, donePlansKey, isPlannerNotifId, PLANNER_NOTIF_MAX_IOS } from '../utils/plannerNotif';
+import { buildStudyReminderSpecs, isStudyReminderId } from '../utils/studyReminderNotif';
+import { createNotifSync } from '../utils/notifSync';
+import useNotifResync from './useNotifResync';
 import { initLiveActivity, syncLiveActivity, setLiveActivityAway } from '../utils/liveActivity';
 import { syncOngoingNotif } from '../utils/ongoingNotif';
 import { pinScreen, unpinScreen, isScreenPinned, scheduleLockAlarm, cancelLockAlarm, scheduleWidgetRefresh, cancelWidgetRefresh, isScreenOff, awayMsSinceScreenOn, screenWentOffAround, screenStateSupported, armAwayWatch, disarmAwayWatch, isInCall, msSinceCall, consumeInitialWidgetIntent } from '../utils/screenPin';
@@ -46,6 +49,10 @@ const AWAY_MIN_MS = awayMinMs(Platform.OS);
 // 타이머·이탈 판정은 「배경에서는 JS가 돌지 않는다」는 전제로 짜여 있다(돌아올 때 벽시계로 따라잡는다).
 // 그래서 주기 작업은 전처럼 쉰다 — 안 쉬면 울트라집중에서 나가 있던 시간이 공부로 남고, 끝 알림·진동이 겹친다
 const iosInBackground = () => Platform.OS === 'ios' && AppState.currentState === 'background';
+
+// 플래너 알림과 공부 리마인더를 기기와 맞추는 곳. ★모듈에 하나만 둔다★ — 화면이 다시 만들어져도(프로세스는 그대로) 같은 줄에
+// 서야, 앞 화면에서 늦게 끝난 일이 새 화면이 건 알림을 지우지 않는다
+const syncNotifs = createNotifSync(Notifications, Platform.OS);
 
 const UNREAD_START_MSG = '공부 기록을 읽지 못했어요. 앱을 다시 실행한 뒤 시작해 주세요';
 
@@ -483,9 +490,7 @@ export function AppProvider({ children }) {
   // 배경 진입 시점이 뽀모/연속 휴식 페이즈였다면 그 휴식의 종료 시각(ms), 아니면 null.
   // 복귀 시 '휴식이 끝난 뒤'만 이탈로 센다 (focusAway.awayMsAfterBreak)
   const breakEndsAtBg = useRef(null);
-  const plannerNotifIds = useRef([]); // 플래너 리마인더 알림 id 목록
-  const plannerDayRef = useRef(null); // 지금 걸려 있는 플래너 알림을 어느 날 만들었나 (plannerNotif.plannerDayKey)
-  // 공부 리마인더/리포트 알림은 고정 identifier('reminder-*'/'report-*')로 예약·취소 — id 보관 불필요
+  // 플래너 알림·공부 리마인더·리포트는 고정 identifier('planner-*'·'reminder-*'·'report-*')로 예약·취소 — id 보관 불필요
 
   // ref: 최신 weeklySchedule / sessions (schedulePlannerReminders에서 사용)
   const weeklyScheduleRef = useRef(null);
@@ -1802,111 +1807,26 @@ export function AppProvider({ children }) {
     }
   };
 
-  // ═══ 플래너 리마인더 알림 예약 ═══
-  // 오늘과 내일 울릴 목록은 utils/plannerNotif.buildPlannerNotifSpecs(순수, 테스트 有)가 만든다.
-  // ★내일 것까지만 건다★ — 그래서 날이 바뀌면 다시 불러야 한다(아래 「플래너 리마인더」 effect)
-  const schedulePlannerRemindersNow = async () => {
-    plannerDayRef.current = plannerDayKey();
-    const { notifEnabled, plannerNotifEnabled } = settingsRef.current;
-    const specs = notifEnabled && plannerNotifEnabled
-      ? buildPlannerNotifSpecs({
-        weeklySchedule: weeklyScheduleRef.current, sessions: sessionsRef.current,
+  // ═══ 플래너 알림 · 공부 리마인더 ═══
+  // 무엇을 몇 시에 울릴지는 utils/plannerNotif·utils/studyReminderNotif(순수), 기기와 맞추는 것은 utils/notifSync,
+  // 언제 다시 맞추는지는 hooks/useNotifResync가 맡는다. 셋 다 테스트가 있다.
+  // ready: 전체 알림을 끌 때의 「모두 지우기」가 아직 도는 중이면 그 뒤에 — 늦게 끝난 지우기가 방금 건 것을 지우지 않게
+  const schedulePlannerReminders = useCallback(() => syncNotifs('planner', {
+    mine: isPlannerNotifId,
+    ready: () => notifCancelRef.current,
+    specs: (now) => {
+      const { notifEnabled, plannerNotifEnabled } = settingsRef.current;
+      return notifEnabled && plannerNotifEnabled ? buildPlannerNotifSpecs({
+        weeklySchedule: weeklyScheduleRef.current, sessions: sessionsRef.current, now,
         max: Platform.OS === 'ios' ? PLANNER_NOTIF_MAX_IOS : undefined,
       }) : [];
-    const before = plannerNotifIds.current;
-    const kept = [];
-    for (const { id, atMs, title, body } of specs) {
-      try {
-        const android = Platform.OS === 'android' && { channelId: 'timer-complete' };
-        kept.push(await Notifications.scheduleNotificationAsync({
-          // 고정 identifier: 같은 id로 다시 걸면 이전 예약을 대체한다 (중복 방지)
-          identifier: id,
-          content: { title, body, sound: 'default', ...android },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(atMs), ...android },
-        }));
-      } catch {}
-    }
-    plannerNotifIds.current = kept;
-    // 새 목록에 없는 것(지운 계획·끝낸 계획·꺼진 설정)을 지운다 — 거는 것보다 나중에 해서, 도중에 앱이 멈춰도 알림이 비지 않는다.
-    // 화면이 다시 만들어지면(프로세스는 그대로) id 목록이 비므로 OS 예약 저장소에서도 찾는다 (cancelTaggedNotifs와 같은 까닭)
-    let stored = [];
-    try { stored = (await Notifications.getAllScheduledNotificationsAsync()).map(r => r.identifier).filter(isPlannerNotifId); } catch {}
-    for (const id of new Set([...before, ...stored])) {
-      if (kept.includes(id)) continue;
-      try { await Notifications.cancelScheduledNotificationAsync(id); } catch {}
-    }
-  };
-  // 한 줄로 세운다 — 앞의 재예약이 걸고 있는 동안 계획을 지우면, 뒤에서 지운 것을 앞의 것이 다시 걸 수 있다
-  const schedulePlannerReminders = useCallback(() => queueNotifOp('planner', schedulePlannerRemindersNow), []);
-
-  // ═══ 공부 리마인더 알림 예약 ═══
-  // 매일 설정 시각에 "오늘 아직 공부 안 했어!" + 연속 끊김 위기 알림.
-  // ★한 번에 하루치만 건다★ — 그래서 날이 바뀌면 다시 불러야 한다(아래 「공부 리마인더」 effect)
-  // newDay: 날이 바뀌어 다시 거는 것. settings.streak은 끊겨도 다음 공부 때까지 옛 값이라, 이때는 오늘·어제 공부한
-  // 사람의 연속만 말한다 — 안 그러면 이미 끊긴 연속을 날마다 「오늘 끊겨요」라고 새로 알리게 된다
-  const scheduleStudyReminders = useCallback(async (newDay = false) => {
-    // 기존 리마인더 취소 (고정 identifier — 리마운트로 세션이 바뀌어도 정리됨)
-    for (const id of ['reminder-daily', 'reminder-streak']) {
-      try { await Notifications.cancelScheduledNotificationAsync(id); } catch {}
-    }
-
-    const s = settingsRef.current;
-    if (!s.notifEnabled) return;
-
-    const now = new Date();
-    const todayStr = getToday();
-    const streak = newDay && !(s.lastStudyDate >= getYesterday()) ? 0 : s.streak;
-    const hasTodaySession = sessionsRef.current.some(sess => sess.date === todayStr);
-
-    // 1) 매일 공부 리마인더
-    if (s.dailyReminderEnabled) {
-      const triggerDate = new Date();
-      triggerDate.setHours(s.dailyReminderHour, s.dailyReminderMin, 0, 0);
-      // 이미 지난 시간이면 내일로
-      if (triggerDate.getTime() <= now.getTime()) triggerDate.setDate(triggerDate.getDate() + 1);
-      // 오늘 이미 공부했고 트리거가 오늘이면 스킵 (내일로)
-      if (hasTodaySession && toDateStr(triggerDate) === todayStr) {
-        triggerDate.setDate(triggerDate.getDate() + 1);
-      }
-      try {
-        const trigger = Platform.OS === 'android'
-          ? { type: Notifications.SchedulableTriggerInputTypes.DATE, date: triggerDate, channelId: 'timer-complete' }
-          : { type: Notifications.SchedulableTriggerInputTypes.DATE, date: triggerDate };
-        await Notifications.scheduleNotificationAsync({
-          identifier: 'reminder-daily',
-          content: {
-            title: '오늘 공부 시작해볼까?',
-            body: streak > 0 ? `${streak}일 연속 공부 중! 오늘도 이어가자!` : '잠깐이라도 좋으니 시작해봐!',
-            sound: 'default',
-            ...(Platform.OS === 'android' && { channelId: 'timer-complete' }),
-          },
-          trigger,
-        });
-      } catch {}
-    }
-
-    // 2) 연속 끊김 위기 알림 (streak >= 5일 이상이고, 오늘 아직 공부 안 했을 때)
-    if (s.streakReminderEnabled && streak >= 5 && !hasTodaySession) {
-      const triggerDate = new Date();
-      triggerDate.setHours(21, 30, 0, 0); // 밤 9시 30분 고정
-      if (triggerDate.getTime() <= now.getTime()) return; // 이미 지남
-      try {
-        const trigger = Platform.OS === 'android'
-          ? { type: Notifications.SchedulableTriggerInputTypes.DATE, date: triggerDate, channelId: 'timer-complete' }
-          : { type: Notifications.SchedulableTriggerInputTypes.DATE, date: triggerDate };
-        await Notifications.scheduleNotificationAsync({
-          identifier: 'reminder-streak',
-          content: {
-            title: '연속 공부 끊길 위기!',
-            body: `${streak}일 연속이 오늘 끊겨요! 잠깐이라도 공부하자!`,
-            sound: 'default',
-            ...(Platform.OS === 'android' && { channelId: 'timer-complete' }),
-          },
-          trigger,
-        });
-      } catch {}
-    }
-  }, []);
+    },
+  }), []);
+  const scheduleStudyReminders = useCallback(() => syncNotifs('study', {
+    mine: isStudyReminderId,
+    ready: () => notifCancelRef.current,
+    specs: (now) => buildStudyReminderSpecs({ settings: settingsRef.current, sessions: sessionsRef.current, now }),
+  }), []);
 
   // 주간 공부 리포트 알림 예약 — 이번 주(일~토) 토요일 밤 11시 발송 (설정 문구도 「토요일 밤」, 2026-11-24 정정)
   const scheduleWeeklyReport = useCallback(async () => {
@@ -3408,78 +3328,15 @@ export function AppProvider({ children }) {
     });
   }, [settings.notifEnabled, loading]);
 
-  // 플래너 리마인더: 앱 시작 + weeklySchedule 변경 시 재예약 (1.5초 디바운스 — 편집 중 Android 알림 API 과호출 방지)
-  // + 오늘 계획을 끝내거나(목표 80%) 그 기록을 지웠을 때 — 전에는 끝낸 계획도 「공부 시작!」이 그대로 울렸다
+  // 플래너 알림: 시간표·설정이 바뀌거나, 오늘 계획을 끝내거나(목표 80%) 그 기록을 지웠을 때 다시 맞춘다
   const donePlans = useMemo(() => donePlansKey({ weeklySchedule, sessions }), [weeklySchedule, sessions, getToday()]);
-  const plannerReminderDebounceRef = useRef(null); // 기다리는 재예약 (없으면 null)
-  const resyncPlannerReminders = useCallback(() => {
-    clearTimeout(plannerReminderDebounceRef.current);
-    plannerReminderDebounceRef.current = null;
-    schedulePlannerReminders();
-  }, [schedulePlannerReminders]);
-  useEffect(() => {
-    if (loading) return undefined;
-    // 불러오는 사이에 이미 나갔으면 기다리지 않는다 (아래 effect와 같은 이유)
-    if (AppState.currentState === 'background') { resyncPlannerReminders(); return undefined; }
-    plannerReminderDebounceRef.current = setTimeout(resyncPlannerReminders, 1500);
-    return () => { clearTimeout(plannerReminderDebounceRef.current); plannerReminderDebounceRef.current = null; };
-  }, [weeklySchedule, donePlans, settings.plannerNotifEnabled, settings.notifEnabled, loading, resyncPlannerReminders]);
+  useNotifResync(schedulePlannerReminders, 1500, !loading,
+    [weeklySchedule, donePlans, settings.plannerNotifEnabled, settings.notifEnabled]);
 
-  // 플래너 리마인더: 날이 바뀌면 그날부터 이틀치로 다시 건다. 전에는 오늘 것만 예약하고 다시 거는 곳이 위(앱을 새로 켤 때·
-  // 시간표나 설정을 바꿀 때)뿐이라, 앱이 배경에 살아 있거나 켜 둔 채로 날이 바뀌면 다음 날 알림이 하나도 없었다(2026-12-22 점검).
-  // 돌아올 때와, 켜 둔 동안에는 1분마다 본다(앱이 앞에 있으면 자정을 넘겨도 AppState 신호가 없다).
-  // 나갈 때는 위에서 기다리던 재예약을 바로 한다 — 안드로이드는 배경에서 JS 타이머가 멈춰(onHostPause),
-  // 계획을 고치거나 앱을 켜고 1.5초 안에 나가면 새 계획은 안 울리고 지운 계획이 울렸다
-  // (앱을 켤 때 예약을 모두 지우므로, 잠깐 켰다 닫기만 해도 그날 알림이 사라졌다)
-  useEffect(() => {
-    if (loading) return undefined;
-    const resyncIfNewDay = () => { if (plannerDayRef.current !== plannerDayKey()) resyncPlannerReminders(); };
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') resyncIfNewDay();
-      else if (state === 'background' && plannerReminderDebounceRef.current) resyncPlannerReminders();
-    });
-    const iv = setInterval(() => { if (!iosInBackground()) resyncIfNewDay(); }, 60000);
-    return () => { sub.remove(); clearInterval(iv); };
-  }, [loading, resyncPlannerReminders]);
-
-  // 공부 리마인더: 앱 시작 + 세션/설정 변경 시 재예약
-  const studyReminderDebounceRef = useRef(null);
-  useEffect(() => {
-    if (loading) return;
-    clearTimeout(studyReminderDebounceRef.current);
-    studyReminderDebounceRef.current = setTimeout(() => {
-      studyReminderDebounceRef.current = null; // 기다리는 것 없음 (아래 effect가 본다)
-      scheduleStudyReminders();
-    }, 2000);
-    return () => clearTimeout(studyReminderDebounceRef.current);
-  }, [sessions.length, settings.dailyReminderEnabled, settings.dailyReminderHour, settings.dailyReminderMin, settings.streakReminderEnabled, settings.streak, settings.notifEnabled, loading]);
-
-  // 공부 리마인더: 날이 바뀌면 다시 건다 (플래너 리마인더와 같은 까닭·같은 방식, 2026-12-22 점검).
-  // 「매일」 리마인더인데 한 번 울린 뒤에는 공부 기록이 생기거나 앱을 새로 켤 때까지 다음 날 것이 없었다.
-  // 나갈 때는 기다리던 재예약을 바로 한다 — 안 그러면 앱을 잠깐 켰다 닫기만 해도 리마인더가 사라지고,
-  // 공부를 끝내자마자 나가면 공부했는데도 「오늘 끊겨요」가 울렸다(안드로이드는 배경에서 JS 타이머가 멈춘다)
-  useEffect(() => {
-    if (loading) return undefined;
-    let day = plannerDayKey(); // 위 effect가 거는 날
-    const resyncIfNewDay = () => {
-      if (day === plannerDayKey()) return;
-      day = plannerDayKey();
-      scheduleStudyReminders(true);
-    };
-    const runPending = () => {
-      if (!studyReminderDebounceRef.current) return;
-      clearTimeout(studyReminderDebounceRef.current);
-      studyReminderDebounceRef.current = null;
-      scheduleStudyReminders();
-    };
-    if (AppState.currentState === 'background') runPending(); // 불러오는 사이에 이미 나갔다
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') resyncIfNewDay();
-      else if (state === 'background') runPending();
-    });
-    const iv = setInterval(() => { if (!iosInBackground()) resyncIfNewDay(); }, 60000);
-    return () => { sub.remove(); clearInterval(iv); };
-  }, [loading, scheduleStudyReminders]);
+  // 공부 리마인더: 공부 기록·연속 일수·설정이 바뀌었을 때
+  useNotifResync(scheduleStudyReminders, 2000, !loading,
+    [sessions.length, settings.streak, settings.lastStudyDate, settings.dailyReminderEnabled, settings.dailyReminderHour,
+      settings.dailyReminderMin, settings.streakReminderEnabled, settings.notifEnabled]);
 
   // 리포트 알림: 앱 시작 + 세션/리포트 설정 변경 시 재예약
   const reportDebounceRef = useRef(null);

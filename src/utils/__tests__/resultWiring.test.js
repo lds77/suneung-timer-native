@@ -260,51 +260,6 @@ test('실제 addTodo 편집 경로: 반복 실행 항목의 ID를 템플릿으�
   expect(todos.find(t => t.id === 'instance')).toMatchObject({ isTemplate: false, done: true, memo: '수정' });
 });
 
-test('실제 리마인더 effect: 전체 알림 OFF→ON만 변경해도 예약이 돌아온다', async () => {
-  jest.useFakeTimers();
-  try {
-    const { getToday, toDateStr } = require('../format');
-    let settings = { notifEnabled: true, dailyReminderEnabled: true, dailyReminderHour: 20,
-      dailyReminderMin: 0, streakReminderEnabled: false, streak: 0 };
-    const settingsRef = { current: settings };
-    const Notifications = { cancelScheduledNotificationAsync: jest.fn(async () => {}),
-      scheduleNotificationAsync: jest.fn(async () => {}), SchedulableTriggerInputTypes: { DATE: 'date' } };
-    const scheduleStudyReminders = callback('scheduleStudyReminders', { settingsRef,
-      sessionsRef: { current: [] }, Notifications, getToday, toDateStr, Platform: { OS: 'android' } });
-    const node = provider.body.body.find(n => n.type === 'ExpressionStatement'
-      && n.expression.callee?.name === 'useEffect'
-      && source.slice(n.start, n.end).includes('scheduleStudyReminders();')).expression;
-    const fn = node.arguments[0];
-    const deps = node.arguments[1];
-    const effect = new Function('loading', 'studyReminderDebounceRef', 'scheduleStudyReminders',
-      `return (${source.slice(fn.start, fn.end)});`)(false, { current: null }, scheduleStudyReminders);
-    const dependencies = new Function('settings', 'sessions', 'loading', `return (${source.slice(deps.start, deps.end)});`);
-    let previous;
-    let cleanup;
-    const renderEffect = () => {
-      const current = dependencies(settings, [], false);
-      if (!previous || current.some((value, i) => !Object.is(value, previous[i]))) {
-        cleanup?.(); cleanup = effect(); previous = current;
-      }
-    };
-    renderEffect();
-    await jest.advanceTimersByTimeAsync(2000);
-    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
-    settings = { ...settings, notifEnabled: false }; settingsRef.current = settings;
-    renderEffect();
-    await jest.advanceTimersByTimeAsync(2000);
-    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
-    settings = { ...settings, notifEnabled: true }; settingsRef.current = settings;
-    renderEffect();
-    await jest.advanceTimersByTimeAsync(2000);
-    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
-    expect(Notifications.scheduleNotificationAsync.mock.calls[1][0].identifier).toBe('reminder-daily');
-    cleanup?.();
-  } finally {
-    jest.useRealTimers();
-  }
-});
-
 // 2026-12-02 아스트라 검증 — 뽀모도로 리셋 뒤 다시 완주한 세트가 앞 실행과 같은 dedupeKey를 받아 버려지던 것
 test('실제 resumeTimer: 리셋된 타이머를 시작하면 시작 시각을 새로 찍고, 일시정지했다 재개한 타이머는 그대로 둔다', () => {
   const timersRef = { current: [

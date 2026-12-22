@@ -663,7 +663,7 @@ function PostponeSheet({ visible, plan, originDateStr, onClose, onPick, T }) {
 }
 
 // ─── 빈 시간 배치 바텀시트 ───
-function QuickAssignSheet({ visible, plan, freeSlots, nowMin, onClose, onAssignToday, onManual, onPostpone, T }) {
+function QuickAssignSheet({ visible, plan, freeSlots, nowMin, notifOn, onClose, onAssignToday, onManual, onPostpone, T }) {
   const { width: winW } = useWindowDimensions();
   const isTablet = winW >= 600;
   const tabletModalW = Math.min(640, Math.round(winW * 0.8));
@@ -690,10 +690,16 @@ function QuickAssignSheet({ visible, plan, freeSlots, nowMin, onClose, onAssignT
             <Text style={{ fontSize: 16, fontWeight: '900', color: T.text }}>빈 시간에 배치</Text>
             <TouchableOpacity onPress={onClose}><Ionicons name="close" size={22} color={T.sub} /></TouchableOpacity>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 16 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: notifOn ? 8 : 16 }}>
             <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: plan.color || T.accent }} />
             <Text style={{ fontSize: 13, color: T.sub }}>{plan.label} · {plan.targetMin}분 목표</Text>
           </View>
+          {/* 여기서 고른 시간은 이번 한 번뿐이라 플래너 알림이 안 걸린다(계획의 start는 그대로 비어 있다) — 알림을 켜 둔 사람에게만 말한다 */}
+          {notifOn && (
+            <Text style={{ fontSize: 12, color: T.sub, lineHeight: 17, marginBottom: 14 }}>
+              여기서 정한 시간에는 시작 알림이 오지 않아요. 알림을 받으려면 계획에 시작 시간을 넣어 주세요.
+            </Text>
+          )}
 
           <ScrollView showsVerticalScrollIndicator={false}>
             {futureSlots.length === 0 ? (
@@ -2526,6 +2532,7 @@ export default function PlannerScreen({ navigation, route }) {
         // 오늘(실제 날짜)이면 현재 시각 이후만, 미래 날짜면 전체 표시
         // 주의: 요일(dayKey)만 비교하면 같은 요일의 미래 주차도 '오늘'로 오판 → 실제 날짜(dateStr)로 비교
         nowMin={quickAssignPlan?.dateStr === getToday() ? new Date().getHours() * 60 + new Date().getMinutes() : 0}
+        notifOn={app.settings.notifEnabled && app.settings.plannerNotifEnabled}
         onClose={() => setQuickAssignPlan(null)}
         onAssignToday={(plan, start, end) => {
           if (start && end) {

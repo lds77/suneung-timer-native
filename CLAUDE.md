@@ -56,6 +56,7 @@
 src/
   hooks/
     useAppState.js        전역 상태 (Context API) — sessions/timers/todos/settings/weeklySchedule 관리, 100ms 타이머 틱
+    useNotifResync.js     플래너 알림·공부 리마인더를 언제 다시 맞추는가 (테스트 대상 — 아래 「알림 / 백그라운드」)
   screens/
     FocusScreen.js        타이머 메인 화면 (~1,500줄, 분해 후)
     StatsScreen.js        통계 화면 (~3,000줄, 일간/주간/월간/잔디 탭)
@@ -95,6 +96,8 @@ src/
     format.js             formatDuration, formatShort, getToday, generateId 등
     liveActivity.js       iOS Live Activity 래퍼 (자체 ActivityKit 모듈 — 잠금화면/Dynamic Island 타이머)
     ongoingNotif.js       안드 상시 타이머 알림 동기화 (liveActivity.js와 표시 규칙 공유)
+    plannerNotif.js · studyReminderNotif.js  플래너 알림·공부 리마인더 — 오늘과 내일, 무엇을 몇 시에 울릴까 (순수, 테스트 대상)
+    notifSync.js          그 목록을 기기에 걸린 예약과 맞춘다 (테스트 대상)
     studyRoom.js          스터디룸 Firebase I/O (익명 인증·RTDB 구독·하트비트)
     studyRoomCore.js      스터디룸 순수 로직 (좌석 배치·정렬·유령 판정 등, 테스트 대상)
     reviewNotes.js        오답노트 순수 로직 (복습 주기 계산 등, 테스트 대상)
@@ -263,6 +266,11 @@ docs/                     설계·릴리스 문서. release-next-build-checklist
 - **아이폰 백그라운드 오디오**(1.0.47~, `UIBackgroundModes: ['audio']`): 집중 사운드가 나는 동안에는 화면을 꺼도 앱(JS)이 멈추지 않는다.
   타이머·이탈 판정은 「배경에서는 JS가 돌지 않는다」는 전제라, **주기 작업을 더할 때는 `iosInBackground()`(useAppState)로 쉬게 할 것** —
   돌아올 때 벽시계로 따라잡는 길이 정본이다. 안 쉬면 🔥모드에서 나가 있던 시간이 공부로 남고 끝 알림·진동이 겹친다
+- **플래너 알림 · 공부 리마인더**(2026-12-23): 하나씩 걸고 지우지 않고 「지금 걸려 있어야 할 목록」과 통째로 맞춘다.
+  무엇을 몇 시에 = `plannerNotif`·`studyReminderNotif`(순수), 기기와 맞추기 = `notifSync`, 언제 = `useNotifResync`.
+  - ★내일 것까지만 건다★ (사용자 결정 12/22·12/23) — 하루 안 열어도 오고, 오래 안 쓰는 사람에게 계속 가지는 않는다. 그래서 날이 바뀌면 다시 맞춘다
+  - 묶음마다 한 줄이고 그 줄은 모듈에 하나다. **먼저 지우고 그다음에 같은 id로 덮어 건다** — 거꾸로 하면 지운 계획이 먼저 울리고, 취소부터 하면 거는 데 실패했을 때 멀쩡하던 알림까지 사라진다
+  - 되풀이되는 알림을 새로 더할 때는 이 길에 얹을 것. 아이폰은 앱 하나에 예약 64개까지다 — 종류별 자리는 `PLANNER_NOTIF_MAX_IOS` 주석
 - `timer-complete` 채널: AndroidImportance.MAX, DATE 트리거 (setExactAndAllowWhileIdle)
 - `focus-status` 채널: AndroidImportance.LOW 무음 — 🔥모드 이탈 중 sticky 상태 알림 (복귀 시 코드로 제거)
 - 🔥모드 이탈 시: 이탈 알림 + 30초/1분/3분/5분 에스컬레이팅 넛지(복귀 시 취소, countdown 잔여시간 초과분 미예약),

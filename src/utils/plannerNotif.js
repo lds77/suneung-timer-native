@@ -1,6 +1,5 @@
 // src/utils/plannerNotif.js
-// 플래너 알림 — 「오늘과 내일, 무엇을 몇 시에 울릴까」 계산 (순수, 테스트 有).
-// 예약·취소는 useAppState.schedulePlannerReminders가 한다.
+// 플래너 알림 — 「오늘과 내일, 무엇을 몇 시에 울릴까」 계산 (순수, 테스트 有). 거는 것은 utils/notifSync.
 // 하루치의 시각·문구 규칙은 2026-12-22에 useAppState에서 그대로 옮긴 것이다.
 // ★내일 것까지만 건다★ (사용자 결정 2026-12-22) — 하루 안 열어도 오고, 오래 안 쓰는 사람에게 계속 가지는 않는다.
 import { toDateStr } from './format';
@@ -12,10 +11,10 @@ export const isPlannerNotifId = (id) => typeof id === 'string' && id.startsWith(
 
 /**
  * 아이폰은 앱 하나가 기다리게 둘 수 있는 알림이 64개까지고, 넘치면 무엇이 버려지는지 정해져 있지 않다.
- * 타이머 페이즈 알림(한 번에 16개까지)·이탈·리마인더·리포트 자리를 남기려고, 내일 것은 이만큼까지만 채운다.
- * 오늘 것은 줄이지 않는다. 못 채운 내일 것은 내일 앱을 열면 걸린다
+ * 나머지 자리: 과목 16개짜리 연속모드가 31개, 공부 리마인더 4 · 이탈 알림 2 · 리포트 2. 그래서 플래너는 이만큼까지만
+ * 채우고, 넘치면 내일의 늦은 것부터 뺀다. 오늘 것은 줄이지 않는다. 못 채운 내일 것은 내일 앱을 열면 걸린다
  */
-export const PLANNER_NOTIF_MAX_IOS = 32;
+export const PLANNER_NOTIF_MAX_IOS = 24;
 
 /**
  * 예약해 둔 목록이 「어느 날에 만든 것인가」. 내일 것까지만 예약하므로 이 값이 달라지면 다시 걸어야 한다.
@@ -41,8 +40,9 @@ const dayOf = (weeklySchedule, ms) => {
   const day = weeklySchedule?.enabled && weeklySchedule[DAY_KEYS[d.getDay()]];
   if (!day) return null;
   const date = toDateStr(d);
-  const inWeek = b => isPlanInWeek(b, weekStartOf(date));
-  return { date, plans: (day.plans || []).filter(inWeek), fixed: (day.fixed || []).filter(inWeek) };
+  // 깨진 백업에서 온 시간표는 목록에 빈 칸이 섞여 있을 수 있다. 그 칸만 건너뛴다
+  const blocks = list => (Array.isArray(list) ? list : []).filter(b => b && isPlanInWeek(b, weekStartOf(date)));
+  return { date, plans: blocks(day.plans), fixed: blocks(day.fixed) };
 };
 
 /** 오늘 끝낸 계획의 id 목록(한 줄) — 달라지면 알림을 다시 걸어, 끝낸 계획의 「공부 시작!」이 울리지 않게 한다 */
@@ -67,7 +67,7 @@ const specsOfDay = (weeklySchedule, sessions, ms) => {
   if (!t) return [];
   const left = t.plans.filter(p => !isPlanDone(p, sessions, t.date));
   const at = (hhmm, plusMin) => {
-    const [h, m] = hhmm.split(':').map(Number);
+    const [h, m] = String(hhmm).split(':').map(Number); // 읽을 수 없는 시각은 NaN이 되어 아래에서 빠진다
     const d = new Date(ms);
     d.setHours(h, m, 0, 0);
     return d.getTime() + plusMin * MIN_MS;
@@ -90,12 +90,17 @@ const specsOfDay = (weeklySchedule, sessions, ms) => {
   return specs;
 };
 
-/** 걸어 둘 플래너 알림 목록 — 오늘 남은 것 + 내일 것. 이미 지난 시각은 뺀다. max를 넘으면 내일의 늦은 것부터 뺀다 */
+/**
+ * 걸어 둘 플래너 알림 목록 — 오늘 남은 것 + 내일 것. 이미 지난 시각은 뺀다. max를 넘으면 내일의 늦은 것부터 뺀다.
+ * 어제 것도 본다 — 밤 11시 50분 뒤에 끝난 일정의 「끝나고 10분」은 0시를 넘긴다. 날이 바뀌어 다시 맞출 때 빠지면 울리기 직전에 지워진다
+ */
 export const buildPlannerNotifSpecs = ({ weeklySchedule, sessions, now = Date.now(), max = Infinity }) => {
-  const next = new Date(now);
-  next.setDate(next.getDate() + 1);
-  const [today, tomorrow] = [now, next.getTime()]
-    .map(ms => specsOfDay(weeklySchedule, sessions, ms).filter(s => s.atMs > now));
-  tomorrow.sort((a, b) => a.atMs - b.atMs);
-  return [...today, ...tomorrow.slice(0, Math.max(0, max - today.length))];
+  const ofDay = (plus) => {
+    const d = new Date(now);
+    d.setDate(d.getDate() + plus);
+    return specsOfDay(weeklySchedule, sessions, d.getTime()).filter(s => s.atMs > now);
+  };
+  const near = [...ofDay(-1), ...ofDay(0)];
+  const tomorrow = ofDay(1).sort((a, b) => a.atMs - b.atMs);
+  return [...near, ...tomorrow.slice(0, Math.max(0, max - near.length))];
 };
