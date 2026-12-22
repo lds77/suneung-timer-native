@@ -6,6 +6,8 @@ import { toDateStr } from './format';
 import { DAY_KEYS, isPlanInWeek, weekStartOf } from '../screens/planner/helpers';
 
 const MIN_MS = 60 * 1000;
+const ID = 'planner-'; // 모든 플래너 알림 id의 앞머리 — 남은 예약을 지울 때 이것으로 찾는다
+export const isPlannerNotifId = (id) => typeof id === 'string' && id.startsWith(ID);
 
 /**
  * 예약해 둔 목록이 「어느 날 것인가」. 오늘 것만 예약하므로 이 값이 달라지면 다시 걸어야 한다.
@@ -48,15 +50,15 @@ export const buildPlannerNotifSpecs = ({ weeklySchedule, sessions, now = Date.no
   const specs = [];
   if (left.length) {
     (day.fixed || []).filter(f => f.end && isPlanInWeek(f, week)).forEach(f => specs.push({
-      id: `planner-fixedend-${f.id || f.label}`, atMs: at(f.end, 10),
+      id: `${ID}fixedend-${f.id || f.label}`, atMs: at(f.end, 10),
       title: '공부 계획 알림', body: `${f.label} 끝! 오늘 남은 계획 확인해볼까요?`,
     }));
   }
   left.filter(p => p.start).forEach(p => specs.push({
-    id: `planner-pre-${p.id}`, atMs: at(p.start, -10),
+    id: `${ID}pre-${p.id}`, atMs: at(p.start, -10),
     title: '공부 시작 10분 전', body: `${p.label} 시작 10분 남았어요! 준비해볼까요?`,
   }, {
-    id: `planner-start-${p.id}`, atMs: at(p.start, 0),
+    id: `${ID}start-${p.id}`, atMs: at(p.start, 0),
     title: '⏰ 공부 시작!', body: `${p.label} 시작 시간이에요! 지금 바로 시작해볼까요?`,
   }));
   return specs.filter(s => s.atMs > now);

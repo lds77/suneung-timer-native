@@ -11,7 +11,7 @@ const declared = name => [...ast.program.body, ...provider].flatMap(n => n.decla
 const effects = provider.filter(n => n.expression?.callee?.name === 'useEffect' && code(n).includes('lannerReminder'))
   .map(n => n.expression);
 
-const flush = () => jest.advanceTimersByTimeAsync(0);
+const flush = async () => { for (let i = 0; i < 20; i++) await jest.advanceTimersByTimeAsync(0); };
 const DAY = 24 * 60 * 60 * 1000;
 
 // 대역에 없는 이름은 훅에서 선언을 찾아 쓴다 (useRef는 빈 ref로, useCallback·useMemo·함수는 실제 코드로)
@@ -19,6 +19,7 @@ function mount({ weeklySchedule, settings = {}, sessions = [], os = 'android', s
   const listeners = new Set();
   const calls = [];
   const log = (kind, id) => { calls.push(`${kind} ${id}`); };
+  const device = { slow: false, listFails: false, waiting: [] }; // slow: 예약 응답을 붙잡아 두었다가 release()로 푼다
   const vars = {
     ...require('../format'), ...require('../plannerNotif'),
     loading: false, weeklySchedule, sessions, settings: { notifEnabled: true, plannerNotifEnabled: true, ...settings },
@@ -26,9 +27,17 @@ function mount({ weeklySchedule, settings = {}, sessions = [], os = 'android', s
     AppState: { currentState: appState, addEventListener: (_, fn) => { listeners.add(fn); return { remove: () => listeners.delete(fn) }; } },
     Notifications: {
       SchedulableTriggerInputTypes: { DATE: 'date' },
-      scheduleNotificationAsync: async (r) => { log('schedule', r.identifier); store.set(r.identifier, r.trigger.date.getTime()); return r.identifier; },
+      scheduleNotificationAsync: async (r) => {
+        if (device.slow) await new Promise(resolve => device.waiting.push(resolve));
+        log('schedule', r.identifier);
+        store.set(r.identifier, r.trigger.date.getTime());
+        return r.identifier;
+      },
       cancelScheduledNotificationAsync: async (id) => { log('cancel', id); store.delete(id); },
-      getAllScheduledNotificationsAsync: async () => [...store.keys()].map(identifier => ({ identifier })),
+      getAllScheduledNotificationsAsync: async () => {
+        if (device.listFails) throw new Error('list');
+        return [...store.keys()].map(identifier => ({ identifier }));
+      },
     },
   };
   vars.weeklyScheduleRef = { current: weeklySchedule };
@@ -70,7 +79,8 @@ function mount({ weeklySchedule, settings = {}, sessions = [], os = 'android', s
     const p = n => String(n).padStart(2, '0');
     return `${id} ${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
   });
-  return { render, change, unmount, pending, calls, store, vars };
+  const release = async () => { device.slow = false; device.waiting.splice(0).forEach(fn => fn()); await flush(); };
+  return { render, change, unmount, pending, calls, store, vars, device, release };
 }
 
 // 2026-12-22 화요일 09시. 화 15시 수학, 수 17시 영어
@@ -210,5 +220,52 @@ describe('1.5초를 기다리는 사이에 앱을 나간다', () => {
     app.change('background');
     await flush();
     expect(app.calls).toHaveLength(once);
+  });
+});
+
+describe('겹친 재예약과 남은 예약', () => {
+  const two = { ...WS, tue: { fixed: [], plans: [plan('수학', '15:00'), plan('국어', '16:00')] } };
+
+  // 앞 재예약이 아직 걸고 있는 동안 바꾸고 나간다
+  const whileScheduling = async (changes) => {
+    const app = mount({ weeklySchedule: two });
+    app.device.slow = true;
+    await jest.advanceTimersByTimeAsync(1500);
+    app.render(changes);
+    app.change('background');
+    await flush();
+    await app.release();
+    return app.pending();
+  };
+  test('거는 도중에 계획을 지우고 나가도 지운 계획이 살아남지 않는다', async () => {
+    expect(await whileScheduling({ weeklySchedule: WS })).toEqual(TUE);
+  });
+  test('거는 도중에 플래너 알림을 끄고 나가면 하나도 남지 않는다', async () => {
+    expect(await whileScheduling({ settings: { notifEnabled: true, plannerNotifEnabled: false } })).toEqual([]);
+  });
+  test('화면이 다시 만들어져 id 목록을 잃어도, 이제 없는 계획의 예약을 찾아 지운다', async () => {
+    const first = mount({ weeklySchedule: two });
+    await jest.advanceTimersByTimeAsync(1500);
+    first.unmount();
+    const again = mount({ weeklySchedule: WS, store: first.store });
+    again.store.set('complete-tmr_1', Date.now() + DAY);
+    await jest.advanceTimersByTimeAsync(1500);
+    expect(again.pending()).toEqual([...TUE, 'complete-tmr_1 12-23 09:00']);
+  });
+  test('예약 목록을 못 읽어도 이번에 건 것은 지울 수 있다', async () => {
+    const app = mount({ weeklySchedule: two });
+    await jest.advanceTimersByTimeAsync(1500);
+    app.device.listFails = true;
+    app.render({ weeklySchedule: WS });
+    await jest.advanceTimersByTimeAsync(1500);
+    expect(app.pending()).toEqual(TUE);
+  });
+  test('그대로인 계획은 지웠다 거는 틈 없이 바로 바꿔 건다', async () => {
+    const app = mount({ weeklySchedule: WS });
+    await jest.advanceTimersByTimeAsync(1500);
+    app.render({ weeklySchedule: two });
+    await jest.advanceTimersByTimeAsync(1500);
+    expect(app.calls.filter(c => c.startsWith('cancel'))).toEqual([]);
+    expect(app.pending()).toEqual([...TUE.slice(0, 2), 'planner-pre-국어 12-22 15:50', 'planner-start-국어 12-22 16:00']);
   });
 });
