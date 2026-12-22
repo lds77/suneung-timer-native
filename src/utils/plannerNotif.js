@@ -51,9 +51,13 @@ export const donePlansKey = ({ weeklySchedule, sessions, now = Date.now() }) => 
   return t ? t.plans.filter(p => isPlanDone(p, sessions, t.date)).map(p => p.id).join('|') : '';
 };
 
+// 취침은 끝나도 알리지 않는다 (사용자 결정 2026-12-22) — 앱을 안 연 날에도 울리므로, 늦잠 자는 날 아침을 깨운다.
+// 이름도 본다: 플래너에서 직접 넣거나 '이번 주만' 고친 고정 일정에는 type이 없다
+const isSleep = (f) => f.type === 'sleep' || (f.label || '').trim() === '취침';
+
 /**
  * 하루치 — 그날 0시에 앱을 열었을 때 걸릴 것과 같다.
- *  · 고정 일정 끝 + 10분 — 그날 남은 계획이 있을 때만
+ *  · 고정 일정 끝 + 10분 — 그날 남은 계획이 있을 때만. 취침은 뺀다
  *  · 계획 시작 10분 전 + 정각 — 시간이 정해져 있고 아직 못 끝낸 계획만
  * id에 날짜를 붙인다 — 오늘 것과 내일 것이 서로 덮어쓰지 않고(id 없는 옛 고정 일정은 이름이 id라 요일끼리 같다),
  * 내일이 되어 다시 걸 때는 같은 id라 두 번 걸리지 않는다
@@ -71,7 +75,7 @@ const specsOfDay = (weeklySchedule, sessions, ms) => {
 
   const specs = [];
   if (left.length) {
-    t.fixed.filter(f => f.end).forEach(f => specs.push({
+    t.fixed.filter(f => f.end && !isSleep(f)).forEach(f => specs.push({
       id: `${ID}fixedend-${f.id || f.label}-${t.date}`, atMs: at(f.end, 10),
       title: '공부 계획 알림', body: `${f.label} 끝! 오늘 남은 계획 확인해볼까요?`,
     }));
