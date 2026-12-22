@@ -1837,8 +1837,11 @@ export function AppProvider({ children }) {
   const schedulePlannerReminders = useCallback(() => queueNotifOp('planner', schedulePlannerRemindersNow), []);
 
   // ═══ 공부 리마인더 알림 예약 ═══
-  // 매일 설정 시각에 "오늘 아직 공부 안 했어!" + 연속 끊김 위기 알림
-  const scheduleStudyReminders = useCallback(async () => {
+  // 매일 설정 시각에 "오늘 아직 공부 안 했어!" + 연속 끊김 위기 알림.
+  // ★한 번에 하루치만 건다★ — 그래서 날이 바뀌면 다시 불러야 한다(아래 「공부 리마인더」 effect)
+  // newDay: 날이 바뀌어 다시 거는 것. settings.streak은 끊겨도 다음 공부 때까지 옛 값이라, 이때는 오늘·어제 공부한
+  // 사람의 연속만 말한다 — 안 그러면 이미 끊긴 연속을 날마다 「오늘 끊겨요」라고 새로 알리게 된다
+  const scheduleStudyReminders = useCallback(async (newDay = false) => {
     // 기존 리마인더 취소 (고정 identifier — 리마운트로 세션이 바뀌어도 정리됨)
     for (const id of ['reminder-daily', 'reminder-streak']) {
       try { await Notifications.cancelScheduledNotificationAsync(id); } catch {}
@@ -1849,6 +1852,7 @@ export function AppProvider({ children }) {
 
     const now = new Date();
     const todayStr = getToday();
+    const streak = newDay && !(s.lastStudyDate >= getYesterday()) ? 0 : s.streak;
     const hasTodaySession = sessionsRef.current.some(sess => sess.date === todayStr);
 
     // 1) 매일 공부 리마인더
@@ -1869,7 +1873,7 @@ export function AppProvider({ children }) {
           identifier: 'reminder-daily',
           content: {
             title: '오늘 공부 시작해볼까?',
-            body: s.streak > 0 ? `${s.streak}일 연속 공부 중! 오늘도 이어가자!` : '잠깐이라도 좋으니 시작해봐!',
+            body: streak > 0 ? `${streak}일 연속 공부 중! 오늘도 이어가자!` : '잠깐이라도 좋으니 시작해봐!',
             sound: 'default',
             ...(Platform.OS === 'android' && { channelId: 'timer-complete' }),
           },
@@ -1879,7 +1883,7 @@ export function AppProvider({ children }) {
     }
 
     // 2) 연속 끊김 위기 알림 (streak >= 5일 이상이고, 오늘 아직 공부 안 했을 때)
-    if (s.streakReminderEnabled && s.streak >= 5 && !hasTodaySession) {
+    if (s.streakReminderEnabled && streak >= 5 && !hasTodaySession) {
       const triggerDate = new Date();
       triggerDate.setHours(21, 30, 0, 0); // 밤 9시 30분 고정
       if (triggerDate.getTime() <= now.getTime()) return; // 이미 지남
@@ -1891,7 +1895,7 @@ export function AppProvider({ children }) {
           identifier: 'reminder-streak',
           content: {
             title: '연속 공부 끊길 위기!',
-            body: `${s.streak}일 연속이 오늘 끊겨요! 잠깐이라도 공부하자!`,
+            body: `${streak}일 연속이 오늘 끊겨요! 잠깐이라도 공부하자!`,
             sound: 'default',
             ...(Platform.OS === 'android' && { channelId: 'timer-complete' }),
           },
@@ -3445,6 +3449,21 @@ export function AppProvider({ children }) {
     }, 2000);
     return () => clearTimeout(studyReminderDebounceRef.current);
   }, [sessions.length, settings.dailyReminderEnabled, settings.dailyReminderHour, settings.dailyReminderMin, settings.streakReminderEnabled, settings.streak, settings.notifEnabled, loading]);
+
+  // 공부 리마인더: 날이 바뀌면 다시 건다 (플래너 리마인더와 같은 까닭·같은 방식, 2026-12-22 점검).
+  // 「매일」 리마인더인데 한 번 울린 뒤에는 공부 기록이 생기거나 앱을 새로 켤 때까지 다음 날 것이 없었다
+  useEffect(() => {
+    if (loading) return undefined;
+    let day = plannerDayKey(); // 위 effect가 거는 날
+    const resyncIfNewDay = () => {
+      if (day === plannerDayKey()) return;
+      day = plannerDayKey();
+      scheduleStudyReminders(true);
+    };
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') resyncIfNewDay(); });
+    const iv = setInterval(() => { if (!iosInBackground()) resyncIfNewDay(); }, 60000);
+    return () => { sub.remove(); clearInterval(iv); };
+  }, [loading, scheduleStudyReminders]);
 
   // 리포트 알림: 앱 시작 + 세션/리포트 설정 변경 시 재예약
   const reportDebounceRef = useRef(null);
