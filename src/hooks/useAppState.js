@@ -23,7 +23,7 @@ import { createNotifAsker, turnsOnNotifSetting, shouldAskNotifPermission, notifD
 import { askedHereAsync, markAskedHereAsync, clearAskedHereAsync } from '../utils/notifAskMarker';
 import { updateAllWidgets } from '../widgets/updateStudyWidget';
 import { pomoPhaseTargetSec } from '../utils/pomo';
-import { buildPlannerNotifSpecs, plannerDayKey } from '../utils/plannerNotif';
+import { buildPlannerNotifSpecs, plannerDayKey, isPlannerNotifId } from '../utils/plannerNotif';
 import { initLiveActivity, syncLiveActivity, setLiveActivityAway } from '../utils/liveActivity';
 import { syncOngoingNotif } from '../utils/ongoingNotif';
 import { pinScreen, unpinScreen, isScreenPinned, scheduleLockAlarm, cancelLockAlarm, scheduleWidgetRefresh, cancelWidgetRefresh, isScreenOff, awayMsSinceScreenOn, screenWentOffAround, screenStateSupported, armAwayWatch, disarmAwayWatch, isInCall, msSinceCall, consumeInitialWidgetIntent } from '../utils/screenPin';
@@ -1805,29 +1805,36 @@ export function AppProvider({ children }) {
   // ═══ 플래너 리마인더 알림 예약 ═══
   // 오늘 울릴 목록은 utils/plannerNotif.buildPlannerNotifSpecs(순수, 테스트 有)가 만든다.
   // ★오늘 것만 건다★ — 그래서 날이 바뀌면 다시 불러야 한다(아래 「플래너 리마인더」 effect)
-  const schedulePlannerReminders = useCallback(async () => {
+  const schedulePlannerRemindersNow = async () => {
     plannerDayRef.current = plannerDayKey();
-    // 기존 플래너 알림 모두 취소
-    for (const id of plannerNotifIds.current) {
-      try { await Notifications.cancelScheduledNotificationAsync(id); } catch {}
-    }
-    plannerNotifIds.current = [];
-
-    if (!settingsRef.current.notifEnabled) return;
-    if (!settingsRef.current.plannerNotifEnabled) return;
-    const specs = buildPlannerNotifSpecs({ weeklySchedule: weeklyScheduleRef.current, sessions: sessionsRef.current });
+    const { notifEnabled, plannerNotifEnabled } = settingsRef.current;
+    const specs = notifEnabled && plannerNotifEnabled
+      ? buildPlannerNotifSpecs({ weeklySchedule: weeklyScheduleRef.current, sessions: sessionsRef.current }) : [];
+    const before = plannerNotifIds.current;
+    const kept = [];
     for (const { id, atMs, title, body } of specs) {
       try {
         const android = Platform.OS === 'android' && { channelId: 'timer-complete' };
-        plannerNotifIds.current.push(await Notifications.scheduleNotificationAsync({
-          // 고정 identifier: 리마운트로 id 목록이 유실돼도 재예약이 이전 예약을 대체 (중복 방지)
+        kept.push(await Notifications.scheduleNotificationAsync({
+          // 고정 identifier: 같은 id로 다시 걸면 이전 예약을 대체한다 (중복 방지)
           identifier: id,
           content: { title, body, sound: 'default', ...android },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(atMs), ...android },
         }));
       } catch {}
     }
-  }, []);
+    plannerNotifIds.current = kept;
+    // 새 목록에 없는 것(지운 계획·끝낸 계획·꺼진 설정)을 지운다 — 거는 것보다 나중에 해서, 도중에 앱이 멈춰도 알림이 비지 않는다.
+    // 화면이 다시 만들어지면(프로세스는 그대로) id 목록이 비므로 OS 예약 저장소에서도 찾는다 (cancelTaggedNotifs와 같은 까닭)
+    let stored = [];
+    try { stored = (await Notifications.getAllScheduledNotificationsAsync()).map(r => r.identifier).filter(isPlannerNotifId); } catch {}
+    for (const id of new Set([...before, ...stored])) {
+      if (kept.includes(id)) continue;
+      try { await Notifications.cancelScheduledNotificationAsync(id); } catch {}
+    }
+  };
+  // 한 줄로 세운다 — 앞의 재예약이 걸고 있는 동안 계획을 지우면, 뒤에서 지운 것을 앞의 것이 다시 걸 수 있다
+  const schedulePlannerReminders = useCallback(() => queueNotifOp('planner', schedulePlannerRemindersNow), []);
 
   // ═══ 공부 리마인더 알림 예약 ═══
   // 매일 설정 시각에 "오늘 아직 공부 안 했어!" + 연속 끊김 위기 알림
