@@ -7,6 +7,15 @@ import { DAY_KEYS, isPlanInWeek, weekStartOf } from '../screens/planner/helpers'
 
 const MIN_MS = 60 * 1000;
 
+/**
+ * 예약해 둔 목록이 「어느 날 것인가」. 오늘 것만 예약하므로 이 값이 달라지면 다시 걸어야 한다.
+ * 시간대도 함께 본다 — 예약은 절대 시각이라, 시간대가 바뀌면 같은 날이어도 엉뚱한 시각에 울린다
+ */
+export const plannerDayKey = (now = Date.now()) => {
+  const d = new Date(now);
+  return `${toDateStr(d)}|${d.getTimezoneOffset()}`;
+};
+
 // 목표의 80%를 채운 계획은 끝낸 것으로 본다 (집중탭 계획 카드·위젯과 같은 기준)
 const isPlanDone = (plan, sessions, today) => {
   const doneSec = (sessions || [])
