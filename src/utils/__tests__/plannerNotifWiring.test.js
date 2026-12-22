@@ -370,3 +370,33 @@ describe.each(['android', 'ios'])('공부 리마인더도 날이 바뀌면 다�
     expect(off.pending()).toEqual([]);
   });
 });
+
+describe('공부 리마인더 — 2초를 기다리는 사이에 앱을 나간다', () => {
+  const settings = { dailyReminderEnabled: true, dailyReminderHour: 18, dailyReminderMin: 0, streakReminderEnabled: true, streak: 7, lastStudyDate: '2026-12-21' };
+  const BOTH = ['reminder-daily 12-22 18:00', 'reminder-streak 12-22 21:30'];
+  test('앱을 켜고 바로 나가도 걸린다 (켤 때 예약을 모두 지운다)', async () => {
+    const app = mount({ marker: 'tudyReminder', settings });
+    await jest.advanceTimersByTimeAsync(500);
+    app.change('background');
+    await flush();
+    expect(app.pending()).toEqual(BOTH);
+    expect(mount({ marker: 'tudyReminder', settings, appState: 'background' }).calls.length).toBeGreaterThan(0);
+  });
+  test('공부를 끝내고 바로 나가면 오늘 「공부 시작해볼까?」·「오늘 끊겨요」가 울리지 않는다', async () => {
+    const app = mount({ marker: 'tudyReminder', settings });
+    await jest.advanceTimersByTimeAsync(2000);
+    expect(app.pending()).toEqual(BOTH);
+    app.render({ sessions: [{ id: 's', date: '2026-12-22', durationSec: 1800 }] });
+    app.change('background');
+    await flush();
+    expect(app.pending()).toEqual(['reminder-daily 12-23 18:00']);
+  });
+  test('기다리는 것이 없으면 나갈 때 아무것도 하지 않는다', async () => {
+    const app = mount({ marker: 'tudyReminder', settings });
+    await jest.advanceTimersByTimeAsync(2000);
+    const before = app.calls.length;
+    app.change('background');
+    await flush();
+    expect(app.calls).toHaveLength(before);
+  });
+});

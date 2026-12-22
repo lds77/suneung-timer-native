@@ -3445,13 +3445,16 @@ export function AppProvider({ children }) {
     if (loading) return;
     clearTimeout(studyReminderDebounceRef.current);
     studyReminderDebounceRef.current = setTimeout(() => {
+      studyReminderDebounceRef.current = null; // 기다리는 것 없음 (아래 effect가 본다)
       scheduleStudyReminders();
     }, 2000);
     return () => clearTimeout(studyReminderDebounceRef.current);
   }, [sessions.length, settings.dailyReminderEnabled, settings.dailyReminderHour, settings.dailyReminderMin, settings.streakReminderEnabled, settings.streak, settings.notifEnabled, loading]);
 
   // 공부 리마인더: 날이 바뀌면 다시 건다 (플래너 리마인더와 같은 까닭·같은 방식, 2026-12-22 점검).
-  // 「매일」 리마인더인데 한 번 울린 뒤에는 공부 기록이 생기거나 앱을 새로 켤 때까지 다음 날 것이 없었다
+  // 「매일」 리마인더인데 한 번 울린 뒤에는 공부 기록이 생기거나 앱을 새로 켤 때까지 다음 날 것이 없었다.
+  // 나갈 때는 기다리던 재예약을 바로 한다 — 안 그러면 앱을 잠깐 켰다 닫기만 해도 리마인더가 사라지고,
+  // 공부를 끝내자마자 나가면 공부했는데도 「오늘 끊겨요」가 울렸다(안드로이드는 배경에서 JS 타이머가 멈춘다)
   useEffect(() => {
     if (loading) return undefined;
     let day = plannerDayKey(); // 위 effect가 거는 날
@@ -3460,7 +3463,17 @@ export function AppProvider({ children }) {
       day = plannerDayKey();
       scheduleStudyReminders(true);
     };
-    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') resyncIfNewDay(); });
+    const runPending = () => {
+      if (!studyReminderDebounceRef.current) return;
+      clearTimeout(studyReminderDebounceRef.current);
+      studyReminderDebounceRef.current = null;
+      scheduleStudyReminders();
+    };
+    if (AppState.currentState === 'background') runPending(); // 불러오는 사이에 이미 나갔다
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') resyncIfNewDay();
+      else if (state === 'background') runPending();
+    });
     const iv = setInterval(() => { if (!iosInBackground()) resyncIfNewDay(); }, 60000);
     return () => { sub.remove(); clearInterval(iv); };
   }, [loading, scheduleStudyReminders]);
