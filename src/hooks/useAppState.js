@@ -23,7 +23,7 @@ import { createNotifAsker, turnsOnNotifSetting, shouldAskNotifPermission, notifD
 import { askedHereAsync, markAskedHereAsync, clearAskedHereAsync } from '../utils/notifAskMarker';
 import { updateAllWidgets } from '../widgets/updateStudyWidget';
 import { pomoPhaseTargetSec } from '../utils/pomo';
-import { buildPlannerNotifSpecs, donePlansKey, plannerDayKey, isPlannerNotifId } from '../utils/plannerNotif';
+import { buildPlannerNotifSpecs, donePlansKey, plannerDayKey, isPlannerNotifId, PLANNER_NOTIF_MAX_IOS } from '../utils/plannerNotif';
 import { initLiveActivity, syncLiveActivity, setLiveActivityAway } from '../utils/liveActivity';
 import { syncOngoingNotif } from '../utils/ongoingNotif';
 import { pinScreen, unpinScreen, isScreenPinned, scheduleLockAlarm, cancelLockAlarm, scheduleWidgetRefresh, cancelWidgetRefresh, isScreenOff, awayMsSinceScreenOn, screenWentOffAround, screenStateSupported, armAwayWatch, disarmAwayWatch, isInCall, msSinceCall, consumeInitialWidgetIntent } from '../utils/screenPin';
@@ -484,7 +484,7 @@ export function AppProvider({ children }) {
   // 복귀 시 '휴식이 끝난 뒤'만 이탈로 센다 (focusAway.awayMsAfterBreak)
   const breakEndsAtBg = useRef(null);
   const plannerNotifIds = useRef([]); // 플래너 리마인더 알림 id 목록
-  const plannerDayRef = useRef(null); // 지금 걸려 있는 플래너 알림이 어느 날 것인가 (plannerNotif.plannerDayKey)
+  const plannerDayRef = useRef(null); // 지금 걸려 있는 플래너 알림을 어느 날 만들었나 (plannerNotif.plannerDayKey)
   // 공부 리마인더/리포트 알림은 고정 identifier('reminder-*'/'report-*')로 예약·취소 — id 보관 불필요
 
   // ref: 최신 weeklySchedule / sessions (schedulePlannerReminders에서 사용)
@@ -1803,13 +1803,16 @@ export function AppProvider({ children }) {
   };
 
   // ═══ 플래너 리마인더 알림 예약 ═══
-  // 오늘 울릴 목록은 utils/plannerNotif.buildPlannerNotifSpecs(순수, 테스트 有)가 만든다.
-  // ★오늘 것만 건다★ — 그래서 날이 바뀌면 다시 불러야 한다(아래 「플래너 리마인더」 effect)
+  // 오늘과 내일 울릴 목록은 utils/plannerNotif.buildPlannerNotifSpecs(순수, 테스트 有)가 만든다.
+  // ★내일 것까지만 건다★ — 그래서 날이 바뀌면 다시 불러야 한다(아래 「플래너 리마인더」 effect)
   const schedulePlannerRemindersNow = async () => {
     plannerDayRef.current = plannerDayKey();
     const { notifEnabled, plannerNotifEnabled } = settingsRef.current;
     const specs = notifEnabled && plannerNotifEnabled
-      ? buildPlannerNotifSpecs({ weeklySchedule: weeklyScheduleRef.current, sessions: sessionsRef.current }) : [];
+      ? buildPlannerNotifSpecs({
+        weeklySchedule: weeklyScheduleRef.current, sessions: sessionsRef.current,
+        max: Platform.OS === 'ios' ? PLANNER_NOTIF_MAX_IOS : undefined,
+      }) : [];
     const before = plannerNotifIds.current;
     const kept = [];
     for (const { id, atMs, title, body } of specs) {
@@ -3422,7 +3425,7 @@ export function AppProvider({ children }) {
     return () => { clearTimeout(plannerReminderDebounceRef.current); plannerReminderDebounceRef.current = null; };
   }, [weeklySchedule, donePlans, settings.plannerNotifEnabled, settings.notifEnabled, loading, resyncPlannerReminders]);
 
-  // 플래너 리마인더: 날이 바뀌면 그날 것으로 다시 건다. 오늘 것만 예약하는데 다시 거는 곳이 위(앱을 새로 켤 때·
+  // 플래너 리마인더: 날이 바뀌면 그날부터 이틀치로 다시 건다. 전에는 오늘 것만 예약하고 다시 거는 곳이 위(앱을 새로 켤 때·
   // 시간표나 설정을 바꿀 때)뿐이라, 앱이 배경에 살아 있거나 켜 둔 채로 날이 바뀌면 다음 날 알림이 하나도 없었다(2026-12-22 점검).
   // 돌아올 때와, 켜 둔 동안에는 1분마다 본다(앱이 앞에 있으면 자정을 넘겨도 AppState 신호가 없다).
   // 나갈 때는 위에서 기다리던 재예약을 바로 한다 — 안드로이드는 배경에서 JS 타이머가 멈춰(onHostPause),

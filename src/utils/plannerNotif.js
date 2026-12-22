@@ -1,7 +1,8 @@
 // src/utils/plannerNotif.js
-// 플래너 알림 — 「오늘 무엇을 몇 시에 울릴까」 계산 (순수, 테스트 有).
+// 플래너 알림 — 「오늘과 내일, 무엇을 몇 시에 울릴까」 계산 (순수, 테스트 有).
 // 예약·취소는 useAppState.schedulePlannerReminders가 한다.
-// 시각·문구·개수 규칙은 2026-12-22에 useAppState에서 그대로 옮긴 것이다.
+// 하루치의 시각·문구 규칙은 2026-12-22에 useAppState에서 그대로 옮긴 것이다.
+// ★내일 것까지만 건다★ (사용자 결정 2026-12-22) — 하루 안 열어도 오고, 오래 안 쓰는 사람에게 계속 가지는 않는다.
 import { toDateStr } from './format';
 import { DAY_KEYS, isPlanInWeek, weekStartOf } from '../screens/planner/helpers';
 
@@ -10,7 +11,14 @@ const ID = 'planner-'; // 모든 플래너 알림 id의 앞머리 — 남은 예
 export const isPlannerNotifId = (id) => typeof id === 'string' && id.startsWith(ID);
 
 /**
- * 예약해 둔 목록이 「어느 날 것인가」. 오늘 것만 예약하므로 이 값이 달라지면 다시 걸어야 한다.
+ * 아이폰은 앱 하나가 기다리게 둘 수 있는 알림이 64개까지고, 넘치면 무엇이 버려지는지 정해져 있지 않다.
+ * 타이머 페이즈 알림(한 번에 16개까지)·이탈·리마인더·리포트 자리를 남기려고, 내일 것은 이만큼까지만 채운다.
+ * 오늘 것은 줄이지 않는다. 못 채운 내일 것은 내일 앱을 열면 걸린다
+ */
+export const PLANNER_NOTIF_MAX_IOS = 32;
+
+/**
+ * 예약해 둔 목록이 「어느 날에 만든 것인가」. 내일 것까지만 예약하므로 이 값이 달라지면 다시 걸어야 한다.
  * 시간대도 함께 본다 — 예약은 절대 시각이라, 시간대가 바뀌면 같은 날이어도 엉뚱한 시각에 울린다
  */
 export const plannerDayKey = (now = Date.now()) => {
@@ -26,34 +34,37 @@ const isPlanDone = (plan, sessions, today) => {
   return doneSec >= (plan.targetMin || 0) * 60 * 0.8;
 };
 
-// 오늘(now가 든 날) 플래너에 보이는 것 — '이번 주만'(onlyWeek)·'이번 주만 삭제/휴무'(skipWeeks)는 플래너 화면과 같은 판정
-const todayOf = (weeklySchedule, now) => {
-  const date = new Date(now);
-  const day = weeklySchedule?.enabled && weeklySchedule[DAY_KEYS[date.getDay()]];
+// 그날(ms가 든 날) 플래너에 보이는 것 — '이번 주만'(onlyWeek)·'이번 주만 삭제/휴무'(skipWeeks)는 플래너 화면과 같은 판정.
+// 주는 그날이 든 주로 본다 — 토요일에 내일(일요일) 것을 만들면 다음 주다
+const dayOf = (weeklySchedule, ms) => {
+  const d = new Date(ms);
+  const day = weeklySchedule?.enabled && weeklySchedule[DAY_KEYS[d.getDay()]];
   if (!day) return null;
-  const today = toDateStr(date);
-  const inWeek = b => isPlanInWeek(b, weekStartOf(today));
-  return { today, plans: (day.plans || []).filter(inWeek), fixed: (day.fixed || []).filter(inWeek) };
+  const date = toDateStr(d);
+  const inWeek = b => isPlanInWeek(b, weekStartOf(date));
+  return { date, plans: (day.plans || []).filter(inWeek), fixed: (day.fixed || []).filter(inWeek) };
 };
 
 /** 오늘 끝낸 계획의 id 목록(한 줄) — 달라지면 알림을 다시 걸어, 끝낸 계획의 「공부 시작!」이 울리지 않게 한다 */
 export const donePlansKey = ({ weeklySchedule, sessions, now = Date.now() }) => {
-  const t = todayOf(weeklySchedule, now);
-  return t ? t.plans.filter(p => isPlanDone(p, sessions, t.today)).map(p => p.id).join('|') : '';
+  const t = dayOf(weeklySchedule, now);
+  return t ? t.plans.filter(p => isPlanDone(p, sessions, t.date)).map(p => p.id).join('|') : '';
 };
 
 /**
- * 오늘 울릴 플래너 알림 목록. 이미 지난 시각은 뺀다.
- *  · 고정 일정 끝 + 10분 — 오늘 남은 계획이 있을 때만
+ * 하루치 — 그날 0시에 앱을 열었을 때 걸릴 것과 같다.
+ *  · 고정 일정 끝 + 10분 — 그날 남은 계획이 있을 때만
  *  · 계획 시작 10분 전 + 정각 — 시간이 정해져 있고 아직 못 끝낸 계획만
+ * id에 날짜를 붙인다 — 오늘 것과 내일 것이 서로 덮어쓰지 않고(id 없는 옛 고정 일정은 이름이 id라 요일끼리 같다),
+ * 내일이 되어 다시 걸 때는 같은 id라 두 번 걸리지 않는다
  */
-export const buildPlannerNotifSpecs = ({ weeklySchedule, sessions, now = Date.now() }) => {
-  const t = todayOf(weeklySchedule, now);
+const specsOfDay = (weeklySchedule, sessions, ms) => {
+  const t = dayOf(weeklySchedule, ms);
   if (!t) return [];
-  const left = t.plans.filter(p => !isPlanDone(p, sessions, t.today));
+  const left = t.plans.filter(p => !isPlanDone(p, sessions, t.date));
   const at = (hhmm, plusMin) => {
     const [h, m] = hhmm.split(':').map(Number);
-    const d = new Date(now);
+    const d = new Date(ms);
     d.setHours(h, m, 0, 0);
     return d.getTime() + plusMin * MIN_MS;
   };
@@ -61,16 +72,26 @@ export const buildPlannerNotifSpecs = ({ weeklySchedule, sessions, now = Date.no
   const specs = [];
   if (left.length) {
     t.fixed.filter(f => f.end).forEach(f => specs.push({
-      id: `${ID}fixedend-${f.id || f.label}`, atMs: at(f.end, 10),
+      id: `${ID}fixedend-${f.id || f.label}-${t.date}`, atMs: at(f.end, 10),
       title: '공부 계획 알림', body: `${f.label} 끝! 오늘 남은 계획 확인해볼까요?`,
     }));
   }
   left.filter(p => p.start).forEach(p => specs.push({
-    id: `${ID}pre-${p.id}`, atMs: at(p.start, -10),
+    id: `${ID}pre-${p.id}-${t.date}`, atMs: at(p.start, -10),
     title: '공부 시작 10분 전', body: `${p.label} 시작 10분 남았어요! 준비해볼까요?`,
   }, {
-    id: `${ID}start-${p.id}`, atMs: at(p.start, 0),
+    id: `${ID}start-${p.id}-${t.date}`, atMs: at(p.start, 0),
     title: '⏰ 공부 시작!', body: `${p.label} 시작 시간이에요! 지금 바로 시작해볼까요?`,
   }));
-  return specs.filter(s => s.atMs > now);
+  return specs;
+};
+
+/** 걸어 둘 플래너 알림 목록 — 오늘 남은 것 + 내일 것. 이미 지난 시각은 뺀다. max를 넘으면 내일의 늦은 것부터 뺀다 */
+export const buildPlannerNotifSpecs = ({ weeklySchedule, sessions, now = Date.now(), max = Infinity }) => {
+  const next = new Date(now);
+  next.setDate(next.getDate() + 1);
+  const [today, tomorrow] = [now, next.getTime()]
+    .map(ms => specsOfDay(weeklySchedule, sessions, ms).filter(s => s.atMs > now));
+  tomorrow.sort((a, b) => a.atMs - b.atMs);
+  return [...today, ...tomorrow.slice(0, Math.max(0, max - today.length))];
 };

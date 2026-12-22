@@ -1,13 +1,15 @@
-// 플래너 알림 목록 — 오늘 무엇을 몇 시에 울릴까 (2026-12-22, 규칙은 useAppState에서 그대로 옮김)
+// 플래너 알림 목록 — 오늘과 내일, 무엇을 몇 시에 울릴까 (2026-12-22, 하루치 규칙은 useAppState에서 그대로 옮김)
 import { buildPlannerNotifSpecs, donePlansKey, plannerDayKey, isPlannerNotifId } from '../plannerNotif';
 
 // 2026-12-22는 화요일, 그 주의 시작(일요일)은 12-20
 const at = (h, m = 0, day = 22) => new Date(2026, 11, day, h, m).getTime();
 const plan = (over = {}) => ({ id: 'p1', label: '수학', start: '15:00', end: '16:00', targetMin: 60, ...over });
 const school = (over = {}) => ({ id: 'f1', label: '학교', start: '08:20', end: '15:30', ...over });
-const week = (days) => ({ enabled: true, ...days });
-const build = (days, now, sessions = []) => buildPlannerNotifSpecs({ weeklySchedule: week(days), sessions, now });
-const brief = (specs) => specs.map(s => [s.id, new Date(s.atMs).getHours() * 100 + new Date(s.atMs).getMinutes()]);
+const week = (wk) => ({ enabled: true, ...wk });
+const build = (wk, now, sessions = []) => buildPlannerNotifSpecs({ weeklySchedule: week(wk), sessions, now });
+// [날짜를 뗀 id, 시각]. 날짜는 days로 따로 본다
+const brief = (specs) => specs.map(s => [s.id.slice(0, -11), new Date(s.atMs).getHours() * 100 + new Date(s.atMs).getMinutes()]);
+const days = (specs) => specs.map(s => s.id.slice(-5));
 
 describe('buildPlannerNotifSpecs', () => {
   it('고정 일정 끝 10분 뒤, 계획 10분 전과 정각', () => {
@@ -17,37 +19,39 @@ describe('buildPlannerNotifSpecs', () => {
       '학교 끝! 오늘 남은 계획 확인해볼까요?', '수학 시작 10분 남았어요! 준비해볼까요?', '수학 시작 시간이에요! 지금 바로 시작해볼까요?',
     ]);
   });
-  it('오늘 요일 것만 만든다', () => {
-    const days = { mon: { plans: [plan({ id: 'mon' })] }, tue: { plans: [plan({ id: 'tue' })] }, wed: { plans: [plan({ id: 'wed' })] } };
-    expect(brief(build(days, at(9))).map(([id]) => id)).toEqual(['planner-pre-tue', 'planner-start-tue']);
-    expect(brief(build(days, at(9, 0, 23))).map(([id]) => id)).toEqual(['planner-pre-wed', 'planner-start-wed']);
+  it('오늘과 내일 요일 것만 만든다 — 모레 것은 없다', () => {
+    const wk = Object.fromEntries(['mon', 'tue', 'wed', 'thu'].map(d => [d, { plans: [plan({ id: d })] }]));
+    expect(brief(build(wk, at(9))).map(([id]) => id)).toEqual(['planner-pre-tue', 'planner-start-tue', 'planner-pre-wed', 'planner-start-wed']);
+    expect(days(build(wk, at(9)))).toEqual(['12-22', '12-22', '12-23', '12-23']);
+    expect(brief(build(wk, at(9, 0, 24))).map(([id]) => id)).toEqual(['planner-pre-thu', 'planner-start-thu']);
   });
   it('지난 시각은 뺀다 — 14:55에 켜면 정각만, 15:00 정각에는 없음', () => {
-    const days = { tue: { plans: [plan()] } };
-    expect(brief(build(days, at(14, 55)))).toEqual([['planner-start-p1', 1500]]);
-    expect(build(days, at(15))).toEqual([]);
+    const wk = { tue: { plans: [plan()] } };
+    expect(brief(build(wk, at(14, 55)))).toEqual([['planner-start-p1', 1500]]);
+    expect(build(wk, at(15))).toEqual([]);
   });
   it('시간을 안 정한 계획은 시작 알림이 없지만 고정 일정 끝 알림의 「남은 계획」에는 든다', () => {
-    const days = { tue: { fixed: [school()], plans: [plan({ start: null, end: null })] } };
-    expect(brief(build(days, at(9)))).toEqual([['planner-fixedend-f1', 1540]]);
+    const wk = { tue: { fixed: [school()], plans: [plan({ start: null, end: null })] } };
+    expect(brief(build(wk, at(9)))).toEqual([['planner-fixedend-f1', 1540]]);
     expect(build({ tue: { fixed: [school()], plans: [] } }, at(9))).toEqual([]);
   });
   it('목표의 80%를 채운 계획은 뺀다 — 어제 기록과 다른 계획의 기록은 세지 않는다', () => {
-    const days = { tue: { fixed: [school()], plans: [plan({ start: '17:00' })] } };
+    const wk = { tue: { fixed: [school()], plans: [plan({ start: '17:00' })] } };
     const done = { date: '2026-12-22', planId: 'p1', durationSec: 48 * 60 };
-    expect(build(days, at(9), [done])).toEqual([]);
-    expect(build(days, at(9), [{ ...done, durationSec: 48 * 60 - 1 }])).toHaveLength(3);
-    expect(build(days, at(9), [{ ...done, date: '2026-12-21' }, { ...done, planId: 'x' }])).toHaveLength(3);
+    expect(build(wk, at(9), [done])).toEqual([]);
+    expect(build(wk, at(9), [{ ...done, durationSec: 48 * 60 - 1 }])).toHaveLength(3);
+    expect(build(wk, at(9), [{ ...done, date: '2026-12-21' }, { ...done, planId: 'x' }])).toHaveLength(3);
   });
   it('이번 주만·이번 주 건너뛰기 — 토요일과 일요일 사이에 주가 바뀐다', () => {
-    const days = {
+    const wk = {
       sat: { plans: [plan({ id: 'this', onlyWeek: '2026-12-20' }), plan({ id: 'next', onlyWeek: '2026-12-27' }), plan({ id: 'skip', skipWeeks: ['2026-12-20'] })] },
       sun: { plans: [plan({ id: 'this', onlyWeek: '2026-12-20' }), plan({ id: 'next', onlyWeek: '2026-12-27' }), plan({ id: 'skip', skipWeeks: ['2026-12-20'] })] },
     };
-    const ids = now => build(days, now).filter(s => s.id.includes('start')).map(s => s.id.slice(14));
-    expect(ids(at(23, 59, 25))).toEqual([]);
-    expect(ids(at(9, 0, 26))).toEqual(['this']);
-    expect(ids(at(0, 0, 27))).toEqual(['next', 'skip']);
+    const ids = now => build(wk, now).filter(s => s.id.includes('start')).map(s => `${s.id.slice(14, -11)} ${s.id.slice(-5)}`);
+    expect(ids(at(23, 59, 24))).toEqual([]);
+    expect(ids(at(23, 59, 25))).toEqual(['this 12-26']);
+    expect(ids(at(9, 0, 26))).toEqual(['this 12-26', 'next 12-27', 'skip 12-27']); // 내일은 다음 주다
+    expect(ids(at(0, 0, 27))).toEqual(['next 12-27', 'skip 12-27']);
     expect(build({ tue: { fixed: [school({ skipWeeks: ['2026-12-20'] })], plans: [plan({ start: null })] } }, at(9))).toEqual([]);
   });
   it('시간표가 없거나 꺼져 있거나 그 요일이 비어 있으면 없다', () => {
@@ -58,10 +62,50 @@ describe('buildPlannerNotifSpecs', () => {
   });
 });
 
+describe('내일 것까지 미리 (사용자 결정 2026-12-22)', () => {
+  const WEEK = {
+    tue: { fixed: [school()], plans: [plan({ start: '17:00' })] },
+    wed: { fixed: [school({ id: 'f2' }), { id: 'z', label: '취침', start: '23:00', end: '07:00' }], plans: [plan({ id: 'p2', start: '00:05' }), plan({ id: 'p3', start: '19:00' })] },
+  };
+  it('내일 것은 내일 0시에 앱을 열었을 때와 같다 (그 전에 울릴 것이 더 있을 뿐이다)', () => {
+    const midnight = at(0, 0, 23);
+    const tomorrow = build(WEEK, at(9)).filter(s => s.id.endsWith('12-23'));
+    expect(tomorrow.map(s => s.atMs)).toEqual([...tomorrow.map(s => s.atMs)].sort((a, b) => a - b));
+    const byId = list => Object.fromEntries(list.map(s => [s.id, s]));
+    expect(byId(tomorrow.filter(s => s.atMs > midnight))).toEqual(byId(build(WEEK, midnight)));
+  });
+  it('내일 00:05 계획의 「10분 전」은 오늘 23:55에 온다 — 23:55가 지났으면 정각만', () => {
+    const early = now => build(WEEK, now).filter(s => s.id.includes('-p2-')).map(s => new Date(s.atMs).toString().slice(4, 21));
+    expect(early(at(9))).toEqual(['Dec 22 2026 23:55', 'Dec 23 2026 00:05']);
+    expect(early(at(23, 56))).toEqual(['Dec 23 2026 00:05']);
+  });
+  it('id 없는 옛 고정 일정이 요일마다 이름이 같아도 이틀이 서로 덮어쓰지 않는다', () => {
+    const old = { fixed: [{ label: '학교', start: '08:00', end: '15:00' }], plans: [plan({ start: null })] };
+    const specs = build({ tue: old, wed: old }, at(9));
+    expect(specs.map(s => s.id)).toEqual(['planner-fixedend-학교-2026-12-22', 'planner-fixedend-학교-2026-12-23']);
+  });
+  it('오늘 끝낸 계획이 내일 것을 빼지 않는다', () => {
+    const same = { plans: [plan({ start: '17:00' })] }; // 이틀의 id가 같아도
+    expect(days(build({ tue: same, wed: same }, at(9), [{ date: '2026-12-22', planId: 'p1', durationSec: 3600 }]))).toEqual(['12-23', '12-23']);
+  });
+  it('달과 해가 바뀌어도 내일이다', () => {
+    expect(build({ fri: { plans: [plan()] } }, at(9, 0, 31)).map(s => s.id)).toEqual(['planner-pre-p1-2027-01-01', 'planner-start-p1-2027-01-01']);
+  });
+  it('max를 넘으면 내일의 늦은 것부터 뺀다 — 오늘 것은 줄이지 않는다', () => {
+    const many = n => ({ plans: Array.from({ length: n }, (_, i) => plan({ id: `q${n - i}`, start: `${String(23 - i).padStart(2, '0')}:00` })) });
+    const wk = { tue: many(3), wed: many(5) };
+    const cut = max => buildPlannerNotifSpecs({ weeklySchedule: week(wk), sessions: [], now: at(9), max });
+    expect(cut(100)).toHaveLength(16);
+    expect(days(cut(8))).toEqual([...Array(6).fill('12-22'), '12-23', '12-23']);
+    expect(brief(cut(8)).slice(6)).toEqual([['planner-pre-q1', 1850], ['planner-start-q1', 1900]]);
+    expect(days(cut(4))).toEqual(Array(6).fill('12-22'));
+  });
+});
+
 describe('donePlansKey — 오늘 끝낸 계획이 바뀌었는가', () => {
-  const days = { tue: { plans: [plan(), plan({ id: 'p2' }), plan({ id: 'old', onlyWeek: '2026-12-13' })] }, wed: { plans: [plan({ id: 'w' })] } };
+  const wk = { tue: { plans: [plan(), plan({ id: 'p2' }), plan({ id: 'old', onlyWeek: '2026-12-13' })] }, wed: { plans: [plan({ id: 'w' })] } };
   const did = (planId, durationSec, date = '2026-12-22') => ({ planId, durationSec, date });
-  const key = (sessions, now = at(20)) => donePlansKey({ weeklySchedule: week(days), sessions, now });
+  const key = (sessions, now = at(20)) => donePlansKey({ weeklySchedule: week(wk), sessions, now });
   it('목표의 80%를 채운 오늘 계획만, 나눠 공부해도 합쳐서 센다', () => {
     expect(key([])).toBe('');
     expect(key([did('p1', 1500)])).toBe('');
