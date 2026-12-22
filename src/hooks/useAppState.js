@@ -3395,26 +3395,36 @@ export function AppProvider({ children }) {
   }, [settings.notifEnabled, loading]);
 
   // 플래너 리마인더: 앱 시작 + weeklySchedule 변경 시 재예약 (1.5초 디바운스 — 편집 중 Android 알림 API 과호출 방지)
-  const plannerReminderDebounceRef = useRef(null);
-  useEffect(() => {
-    if (loading) return;
+  const plannerReminderDebounceRef = useRef(null); // 기다리는 재예약 (없으면 null)
+  const resyncPlannerReminders = useCallback(() => {
     clearTimeout(plannerReminderDebounceRef.current);
-    plannerReminderDebounceRef.current = setTimeout(() => {
-      schedulePlannerReminders();
-    }, 1500);
-    return () => clearTimeout(plannerReminderDebounceRef.current);
-  }, [weeklySchedule, settings.plannerNotifEnabled, settings.notifEnabled, loading]);
+    plannerReminderDebounceRef.current = null;
+    schedulePlannerReminders();
+  }, [schedulePlannerReminders]);
+  useEffect(() => {
+    if (loading) return undefined;
+    // 불러오는 사이에 이미 나갔으면 기다리지 않는다 (아래 effect와 같은 이유)
+    if (AppState.currentState === 'background') { resyncPlannerReminders(); return undefined; }
+    plannerReminderDebounceRef.current = setTimeout(resyncPlannerReminders, 1500);
+    return () => { clearTimeout(plannerReminderDebounceRef.current); plannerReminderDebounceRef.current = null; };
+  }, [weeklySchedule, settings.plannerNotifEnabled, settings.notifEnabled, loading, resyncPlannerReminders]);
 
   // 플래너 리마인더: 날이 바뀌면 그날 것으로 다시 건다. 오늘 것만 예약하는데 다시 거는 곳이 위(앱을 새로 켤 때·
   // 시간표나 설정을 바꿀 때)뿐이라, 앱이 배경에 살아 있거나 켜 둔 채로 날이 바뀌면 다음 날 알림이 하나도 없었다(2026-12-22 점검).
-  // 돌아올 때와, 켜 둔 동안에는 1분마다 본다(앱이 앞에 있으면 자정을 넘겨도 AppState 신호가 없다)
+  // 돌아올 때와, 켜 둔 동안에는 1분마다 본다(앱이 앞에 있으면 자정을 넘겨도 AppState 신호가 없다).
+  // 나갈 때는 위에서 기다리던 재예약을 바로 한다 — 안드로이드는 배경에서 JS 타이머가 멈춰(onHostPause),
+  // 계획을 고치거나 앱을 켜고 1.5초 안에 나가면 새 계획은 안 울리고 지운 계획이 울렸다
+  // (앱을 켤 때 예약을 모두 지우므로, 잠깐 켰다 닫기만 해도 그날 알림이 사라졌다)
   useEffect(() => {
     if (loading) return undefined;
-    const resyncIfNewDay = () => { if (plannerDayRef.current !== plannerDayKey()) schedulePlannerReminders(); };
-    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') resyncIfNewDay(); });
+    const resyncIfNewDay = () => { if (plannerDayRef.current !== plannerDayKey()) resyncPlannerReminders(); };
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') resyncIfNewDay();
+      else if (state === 'background' && plannerReminderDebounceRef.current) resyncPlannerReminders();
+    });
     const iv = setInterval(() => { if (!iosInBackground()) resyncIfNewDay(); }, 60000);
     return () => { sub.remove(); clearInterval(iv); };
-  }, [loading, schedulePlannerReminders]);
+  }, [loading, resyncPlannerReminders]);
 
   // 공부 리마인더: 앱 시작 + 세션/설정 변경 시 재예약
   const studyReminderDebounceRef = useRef(null);

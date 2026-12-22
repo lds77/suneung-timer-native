@@ -165,3 +165,50 @@ test('다시 걸 때 다른 알림은 건드리지 않는다', async () => {
   expect([...app.store.keys()]).toEqual(expect.arrayContaining(others));
   expect(app.pending().filter(p => p.startsWith('planner-'))).toEqual(WED);
 });
+
+// 안드로이드는 배경에서 JS 타이머가 멈춘다 — 나간 뒤에는 시간을 흘리지 않고(flush만) 결과를 본다
+describe('1.5초를 기다리는 사이에 앱을 나간다', () => {
+  const edited = { ...WS, tue: { fixed: [], plans: [plan('국어', '16:00')] } };
+  const KOR = ['planner-pre-국어 12-22 15:50', 'planner-start-국어 12-22 16:00'];
+
+  test('계획을 바꾸고 바로 나가도 새 계획이 걸리고 지운 계획은 없어진다', async () => {
+    const app = mount({ weeklySchedule: WS });
+    await jest.advanceTimersByTimeAsync(1500);
+    app.render({ weeklySchedule: edited });
+    await jest.advanceTimersByTimeAsync(300);
+    app.change('background');
+    await flush();
+    expect(app.pending()).toEqual(KOR);
+  });
+  test('알림을 끄고 바로 나가도 걸려 있던 것이 지워진다', async () => {
+    const app = mount({ weeklySchedule: WS });
+    await jest.advanceTimersByTimeAsync(1500);
+    app.render({ settings: { notifEnabled: true, plannerNotifEnabled: false } });
+    app.change('background');
+    await flush();
+    expect(app.pending()).toEqual([]);
+  });
+  test('앱을 켜고 1.5초 안에 나가도 그날 알림이 걸린다 (켤 때 예약을 모두 지운다)', async () => {
+    const app = mount({ weeklySchedule: WS });
+    await jest.advanceTimersByTimeAsync(400);
+    app.change('background');
+    await flush();
+    expect(app.pending()).toEqual(TUE);
+  });
+  test('다 불러오기 전에 나갔어도 불러오기가 끝나면 바로 건다', async () => {
+    const app = mount({ weeklySchedule: WS, appState: 'background' });
+    await flush();
+    expect(app.pending()).toEqual(TUE);
+  });
+  test('기다리는 것이 없으면 나갈 때 아무것도 하지 않고, 나갈 때 한 번 했으면 돌아와서 또 하지 않는다', async () => {
+    const app = mount({ weeklySchedule: WS });
+    app.change('background');
+    await flush();
+    const once = app.calls.length;
+    app.change('active');
+    await jest.advanceTimersByTimeAsync(5000);
+    app.change('background');
+    await flush();
+    expect(app.calls).toHaveLength(once);
+  });
+});
