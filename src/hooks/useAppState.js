@@ -23,6 +23,7 @@ import { createNotifAsker, turnsOnNotifSetting, shouldAskNotifPermission, notifD
 import { askedHereAsync, markAskedHereAsync, clearAskedHereAsync } from '../utils/notifAskMarker';
 import { updateAllWidgets } from '../widgets/updateStudyWidget';
 import { pomoPhaseTargetSec } from '../utils/pomo';
+import { buildPlannerNotifSpecs } from '../utils/plannerNotif';
 import { initLiveActivity, syncLiveActivity, setLiveActivityAway } from '../utils/liveActivity';
 import { syncOngoingNotif } from '../utils/ongoingNotif';
 import { pinScreen, unpinScreen, isScreenPinned, scheduleLockAlarm, cancelLockAlarm, scheduleWidgetRefresh, cancelWidgetRefresh, isScreenOff, awayMsSinceScreenOn, screenWentOffAround, screenStateSupported, armAwayWatch, disarmAwayWatch, isInCall, msSinceCall, consumeInitialWidgetIntent } from '../utils/screenPin';
@@ -1801,7 +1802,7 @@ export function AppProvider({ children }) {
   };
 
   // ═══ 플래너 리마인더 알림 예약 ═══
-  // 고정 일정 종료 + 10분 후에 미완료 계획이 있으면 알림 예약
+  // 오늘 울릴 목록은 utils/plannerNotif.buildPlannerNotifSpecs(순수, 테스트 有)가 만든다
   const schedulePlannerReminders = useCallback(async () => {
     // 기존 플래너 알림 모두 취소
     for (const id of plannerNotifIds.current) {
@@ -1811,113 +1812,17 @@ export function AppProvider({ children }) {
 
     if (!settingsRef.current.notifEnabled) return;
     if (!settingsRef.current.plannerNotifEnabled) return;
-    const ws = weeklyScheduleRef.current;
-    if (!ws || !ws.enabled) return;
-
-    const dayKeys = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-    const dayKey = dayKeys[new Date().getDay()];
-    const dayData = ws[dayKey];
-    if (!dayData) return;
-
-    const now = Date.now();
-    const today = getToday();
-    // '이번 주만' 계획은 해당 주에만 알림 대상 + '이번 주만 삭제'(skipWeeks)된 주는 제외
-    const wkStart = getWeekStartStr(0);
-    const activePlans = (dayData.plans || []).filter(p => (!p.onlyWeek || p.onlyWeek === wkStart) && !(p.skipWeeks && p.skipWeeks.includes(wkStart)));
-    const activeFixed = (dayData.fixed || []).filter(f => (!f.onlyWeek || f.onlyWeek === wkStart) && !(f.skipWeeks && f.skipWeeks.includes(wkStart)));
-
-    // 1) 고정 일정 종료 + 10분 후 알림 (미완료 계획 있을 때만, 이번 주 휴무 고정일정 제외)
-    if (activeFixed.length && activePlans.length) {
-      for (const fixed of activeFixed) {
-        if (!fixed.end) continue;
-        const [endH, endM] = fixed.end.split(':').map(Number);
-        const endDate = new Date();
-        endDate.setHours(endH, endM, 0, 0);
-        const triggerMs = endDate.getTime() + 10 * 60 * 1000;
-        if (triggerMs <= now) continue;
-
-        const hasIncompletePlan = activePlans.some(plan => {
-          const doneSec = sessionsRef.current
-            .filter(s => s.date === today && s.planId === plan.id)
-            .reduce((sum, s) => sum + (s.durationSec || 0), 0);
-          return doneSec < (plan.targetMin || 0) * 60 * 0.8;
-        });
-        if (!hasIncompletePlan) continue;
-
-        try {
-          const trigger = Platform.OS === 'android'
-            ? { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(triggerMs), channelId: 'timer-complete' }
-            : { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(triggerMs) };
-          const id = await Notifications.scheduleNotificationAsync({
-            // 고정 identifier: 리마운트로 id 목록이 유실돼도 재예약이 이전 예약을 대체 (중복 방지)
-            identifier: `planner-fixedend-${fixed.id || fixed.label}`,
-            content: {
-              title: '공부 계획 알림',
-              body: `${fixed.label} 끝! 오늘 남은 계획 확인해볼까요?`,
-              sound: 'default',
-              ...(Platform.OS === 'android' && { channelId: 'timer-complete' }),
-            },
-            trigger,
-          });
-          plannerNotifIds.current.push(id);
-        } catch {}
-      }
-    }
-
-    // 2) 공부 계획 시작 알림 — 시작 10분 전 + 정각 (시간 배치된 계획만)
-    for (const plan of activePlans) {
-      if (!plan.start) continue;
-      const [startH, startM] = plan.start.split(':').map(Number);
-      const startDate = new Date();
-      startDate.setHours(startH, startM, 0, 0);
-      const startMs = startDate.getTime();
-
-      // 이미 완료한 계획은 알림 스킵
-      const doneSec = sessionsRef.current
-        .filter(s => s.date === today && s.planId === plan.id)
-        .reduce((sum, s) => sum + (s.durationSec || 0), 0);
-      if (doneSec >= (plan.targetMin || 0) * 60 * 0.8) continue;
-
-      // 10분 전
-      const tenMinBeforeMs = startMs - 10 * 60 * 1000;
-      if (tenMinBeforeMs > now) {
-        try {
-          const trigger = Platform.OS === 'android'
-            ? { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(tenMinBeforeMs), channelId: 'timer-complete' }
-            : { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(tenMinBeforeMs) };
-          const id = await Notifications.scheduleNotificationAsync({
-            identifier: `planner-pre-${plan.id}`,
-            content: {
-              title: '공부 시작 10분 전',
-              body: `${plan.label} 시작 10분 남았어요! 준비해볼까요?`,
-              sound: 'default',
-              ...(Platform.OS === 'android' && { channelId: 'timer-complete' }),
-            },
-            trigger,
-          });
-          plannerNotifIds.current.push(id);
-        } catch {}
-      }
-
-      // 정각
-      if (startMs > now) {
-        try {
-          const trigger = Platform.OS === 'android'
-            ? { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(startMs), channelId: 'timer-complete' }
-            : { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(startMs) };
-          const id = await Notifications.scheduleNotificationAsync({
-            identifier: `planner-start-${plan.id}`,
-            content: {
-              title: '⏰ 공부 시작!',
-              body: `${plan.label} 시작 시간이에요! 지금 바로 시작해볼까요?`,
-              sound: 'default',
-              ...(Platform.OS === 'android' && { channelId: 'timer-complete' }),
-            },
-            trigger,
-          });
-          plannerNotifIds.current.push(id);
-        } catch {}
-      }
+    const specs = buildPlannerNotifSpecs({ weeklySchedule: weeklyScheduleRef.current, sessions: sessionsRef.current });
+    for (const { id, atMs, title, body } of specs) {
+      try {
+        const android = Platform.OS === 'android' && { channelId: 'timer-complete' };
+        plannerNotifIds.current.push(await Notifications.scheduleNotificationAsync({
+          // 고정 identifier: 리마운트로 id 목록이 유실돼도 재예약이 이전 예약을 대체 (중복 방지)
+          identifier: id,
+          content: { title, body, sound: 'default', ...android },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(atMs), ...android },
+        }));
+      } catch {}
     }
   }, []);
 
