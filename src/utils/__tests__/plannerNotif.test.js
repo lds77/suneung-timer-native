@@ -62,6 +62,36 @@ describe('buildPlannerNotifSpecs', () => {
   });
 });
 
+describe('취침은 끝나도 알리지 않는다 (사용자 결정 2026-12-22)', () => {
+  const sleep = (over = {}) => ({ id: 'z', label: '취침', start: '23:00', end: '07:00', type: 'sleep', ...over });
+  const ids = (fixed) => build({ tue: { fixed, plans: [plan({ start: '17:00' })] }, wed: { fixed, plans: [plan({ id: 'p2', start: null })] } }, at(0, 1)).map(s => s.id.slice(8));
+  const PLAN = ['pre-p1-2026-12-22', 'start-p1-2026-12-22'];
+  it('오늘 것도 내일 것도 없다 — 공부 시작 알림은 그대로', () => {
+    expect(ids([sleep()])).toEqual(PLAN);
+  });
+  it('이름을 바꾼 취침 유형, 유형 없이 이름만 「취침」인 것도 뺀다', () => {
+    expect(ids([sleep({ label: '꿀잠' })])).toEqual(PLAN);
+    expect(ids([sleep({ type: undefined })])).toEqual(PLAN);
+    expect(ids([sleep({ type: 'school', label: ' 취침 ' })])).toEqual(PLAN);
+  });
+  it('학교·식사와 이름에 취침이 든 다른 일정은 전처럼 알린다', () => {
+    expect(ids([sleep(), school({ type: 'school' }), { id: 'm', label: '저녁식사', end: '18:30', type: 'meal' }, { id: 'c', label: '취침 준비', end: '22:30' }])).toEqual([
+      'fixedend-f1-2026-12-22', 'fixedend-m-2026-12-22', 'fixedend-c-2026-12-22', ...PLAN,
+      'fixedend-f1-2026-12-23', 'fixedend-m-2026-12-23', 'fixedend-c-2026-12-23',
+    ]);
+  });
+  it('기본 시간표 — 어느 학교급에도 취침 끝 알림이 없고, 나머지 고정 일정은 다 알린다', () => {
+    const { DEFAULT_SCHEDULES } = require('../../constants/presets');
+    const levels = Object.values(DEFAULT_SCHEDULES).flatMap(l => [l.weekday, l.weekend]).filter(Boolean);
+    expect(levels.length).toBeGreaterThan(0);
+    levels.forEach(({ fixed }) => {
+      const rest = fixed.filter(f => f.label !== '취침');
+      expect(rest).toHaveLength(fixed.length - 1);
+      expect(build({ tue: { fixed, plans: [plan({ start: null })] } }, at(0)).map(s => s.body)).toEqual(rest.map(f => `${f.label} 끝! 오늘 남은 계획 확인해볼까요?`));
+    });
+  });
+});
+
 describe('내일 것까지 미리 (사용자 결정 2026-12-22)', () => {
   const WEEK = {
     tue: { fixed: [school()], plans: [plan({ start: '17:00' })] },
