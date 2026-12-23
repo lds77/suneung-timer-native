@@ -291,11 +291,29 @@ export default function StudyRoomScreen({ visible, onClose }) {
     setStep('room');
   };
 
+  // ★ 아이폰: 초대 공유창이 떠 있는 동안에는 이 화면을 닫지 않는다 (2026-12-23, 에버보드에서 겪은 멈춤)
+  //   iOS 26부터는 공유창 바깥을 누른 손길이 뒤의 우리 화면에도 들어온다. 그 손길이 왼쪽 위 「닫기」에 닿으면
+  //   공유창만 사라지고 이 전체 화면 창은 빈 채로 남아 앱이 통째로 안 눌린다 — 공유창이 붙어 있는 창은 닫히지 않는다.
+  //   앱을 골랐다 취소하면 끝났다는 답이 안 오므로, 막힌 손길이 있으면 잠시 뒤 스스로 푼다(닫기가 영영 막히지 않게)
+  const shareUp = useRef(false);
+  const shareTimer = useRef(null);
+  const shareGoneSoon = () => {
+    if (shareTimer.current) return; // 연달아 눌러도 미루지 않는다 — 처음 막힌 때부터 센다
+    shareTimer.current = setTimeout(() => { shareTimer.current = null; shareUp.current = false; }, 800);
+  };
+  const closeUnlessSharing = () => {
+    if (shareUp.current) { shareGoneSoon(); return; }
+    onClose();
+  };
+
   const handleShareCode = () => {
     const name = roomData.room?.name || '스터디룸';
+    clearTimeout(shareTimer.current);
+    shareTimer.current = null;
+    shareUp.current = Platform.OS === 'ios';
     Share.share({
       message: `[열공메이트] "${name}" 스터디룸에 초대해요!\n아래 링크를 누르면 바로 입장할 수 있어요.\n${LANDING_URL}?code=${roomId}\n\n(방 코드: ${roomId})`,
-    }).catch(() => {});
+    }).catch(() => {}).finally(shareGoneSoon);
   };
 
   const handleLeave = () => {
@@ -800,7 +818,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
           (키보드 이벤트 기반이라 Dialog 창에서도 동작) + 코드 입력 포커스 시 스크롤 보정 */}
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: T.bg }}>
         <View style={[S.header, { borderBottomColor: T.border }]}>
-          <TouchableOpacity onPress={onClose} style={S.iconBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <TouchableOpacity onPress={closeUnlessSharing} style={S.iconBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <Ionicons name="chevron-down" size={24} color={T.text} />
           </TouchableOpacity>
           <Text style={[S.headerTitle, { color: T.text }]}
