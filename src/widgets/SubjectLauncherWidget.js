@@ -6,6 +6,7 @@
 import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import { FlexText } from './FlexText';
+import { fitRows, fontScale, textHeight } from './fitRows';
 import { formatShort } from './widgetData';
 
 const theme = (darkMode) => darkMode
@@ -15,7 +16,7 @@ const theme = (darkMode) => darkMode
 const startUri = (id) => ({ uri: `yeolgong://start?subjectId=${encodeURIComponent(id)}` });
 
 // 과목 칩 (그리드 셀). flex:1로 1열/2열 모두 대응.
-function SubjectChip({ subject, accent, t }) {
+function SubjectChip({ subject, accent, t, pad }) {
   const studied = (subject.weekSec || 0) > 0;
   return (
     <FlexWidget
@@ -23,7 +24,7 @@ function SubjectChip({ subject, accent, t }) {
       clickActionData={startUri(subject.id)}
       style={{
         flex: 1, height: 'wrap_content', flexDirection: 'row', alignItems: 'center',
-        backgroundColor: t.chip, borderRadius: 11, paddingVertical: 9, paddingHorizontal: 10, margin: 3,
+        backgroundColor: t.chip, borderRadius: 11, paddingVertical: pad, paddingHorizontal: 10, margin: 3,
       }}
     >
       <FlexWidget style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: studied ? (subject.color || accent) : t.dim }} />
@@ -61,6 +62,10 @@ export function SubjectLauncherWidget({ data, width = 0, height = 0 }) {
     );
   }
 
+  // 오른쪽 안내는 다 들어갈 때만 길게 — 두 칸 위젯(폭 153dp)에서 「이번 주 공부량」의 끝 글자가 잘려 「이번 주 공부」로 보였다
+  const headRoom = width > 0 ? (width - 34) / fontScale() : Infinity; // 34 = 바깥 여백 22 + 글자 사이 12
+  const weekLabel = headRoom >= 132 ? '이번 주 공부량' : headRoom >= 102 ? '이번 주' : '';
+
   return (
     <FlexWidget
       style={{
@@ -71,20 +76,22 @@ export function SubjectLauncherWidget({ data, width = 0, height = 0 }) {
       {/* 헤더: 제목 + 칩 우측 숫자가 무엇인지 안내 */}
       <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <TextWidget text="과목 바로 시작" style={{ fontSize: 12, color: t.sub, fontWeight: '600', marginLeft: 3 }} maxLines={1} />
-        <TextWidget text="이번 주 공부량" style={{ fontSize: 10, color: t.sub, fontWeight: '500', marginLeft: 6, paddingRight: 3 }} maxLines={1} />
+        {weekLabel !== '' && <TextWidget text={weekLabel} style={{ fontSize: 10, color: t.sub, fontWeight: '500', marginLeft: 6, paddingRight: 3 }} maxLines={1} />}
       </FlexWidget>
       {launcherSubjects.length === 0 ? (
         <TextWidget text="과목을 추가해보세요" style={{ fontSize: 13, color: t.sub, marginLeft: 3, marginTop: 6 }} maxLines={2} />
       ) : (() => {
-        // 너비로 열 수(넓으면 2열). 행은 최대 3 고정(1칸 높이일 때만 1행) → 2x2=3, 3x2=6.
+        // 너비로 열 수(넓으면 2열). 행은 높이·글꼴 크기에 맞춰 최대 3 → 2x2=3, 3x2=6.
         const cols = width >= 200 ? 2 : 1;
-        const rowsFit = height && height < 130 ? 1 : 3;
+        const { rows: rowsFit, pad } = fitRows(height, {
+          used: 22 + textHeight(12), line: textHeight(13), gap: 6, pad: 9, max: 3,
+        });
         const shown = launcherSubjects.slice(0, cols * rowsFit);
         const rows = [];
         for (let i = 0; i < shown.length; i += cols) rows.push(shown.slice(i, i + cols));
         return rows.map((row, ri) => (
           <FlexWidget key={ri} style={{ width: 'match_parent', flexDirection: 'row' }}>
-            {row.map((s) => <SubjectChip key={s.id} subject={s} accent={accent} t={t} />)}
+            {row.map((s) => <SubjectChip key={s.id} subject={s} accent={accent} t={t} pad={pad} />)}
             {row.length < cols && <FlexWidget style={{ flex: 1, margin: 3 }} />}
           </FlexWidget>
         ));

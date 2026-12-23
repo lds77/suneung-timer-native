@@ -8,6 +8,7 @@
 import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import { FlexText } from './FlexText';
+import { fitRows, textHeight } from './fitRows';
 
 const OPEN_FOCUS_PLANS = { uri: 'yeolgong://open?tab=focus&section=plans' };
 const OPEN_PLANNER = { uri: 'yeolgong://open?tab=planner' };
@@ -28,14 +29,14 @@ const planTimeText = (p) => {
   return `${p.targetMin}분`;
 };
 
-function PlanRow({ plan, accent, t, grid = false }) {
+function PlanRow({ plan, accent, t, pad, grid = false }) {
   return (
     <FlexWidget
       clickAction="OPEN_URI"
       clickActionData={planUri(plan.id)}
       style={{
         height: 'wrap_content', flexDirection: 'row', alignItems: 'center',
-        backgroundColor: t.chip, borderRadius: 11, paddingVertical: 8, paddingHorizontal: 10,
+        backgroundColor: t.chip, borderRadius: 11, paddingVertical: pad, paddingHorizontal: 10,
         ...(grid ? { flex: 1, margin: 3 } : { width: 'match_parent', marginTop: 5 }),
       }}
     >
@@ -105,19 +106,21 @@ export function TodayPlanWidget({ data, width = 0, height = 0 }) {
         const sorted = [...plans.filter(p => !p.done), ...plans.filter(p => p.done)];
         // 너비로 열 수 결정 (과목바로시작과 동일 기준) — 3칸 이상이면 2열 x 3행 = 6개
         const cols = width >= 200 ? 2 : 1;
+        // 줄 수와 줄 여백은 높이·글꼴 크기로
+        const { rows: rowsFit, pad } = fitRows(height, {
+          used: 22 + textHeight(12), line: textHeight(13), gap: cols === 1 ? 5 : 6, pad: 8, max: cols === 1 ? Infinity : 3,
+        });
         if (cols === 1) {
-          // 1열: 높이에 맞춰 행 수 결정 (행 ≈ 38dp + 헤더 여유). 높이 모르면 3개.
           return sorted
-            .slice(0, height > 0 ? Math.max(1, Math.floor((height - 28) / 38)) : 3)
-            .map((p) => <PlanRow key={p.id} plan={p} accent={accent} t={t} />);
+            .slice(0, rowsFit)
+            .map((p) => <PlanRow key={p.id} plan={p} accent={accent} t={t} pad={pad} />);
         }
-        const rowsFit = height && height < 130 ? 1 : 3;
         const shown = sorted.slice(0, cols * rowsFit);
         const rows = [];
         for (let i = 0; i < shown.length; i += cols) rows.push(shown.slice(i, i + cols));
         return rows.map((row, ri) => (
           <FlexWidget key={ri} style={{ width: 'match_parent', flexDirection: 'row' }}>
-            {row.map((p) => <PlanRow key={p.id} plan={p} accent={accent} t={t} grid />)}
+            {row.map((p) => <PlanRow key={p.id} plan={p} accent={accent} t={t} pad={pad} grid />)}
             {row.length < cols && <FlexWidget style={{ flex: 1, margin: 3 }} />}
           </FlexWidget>
         ));
