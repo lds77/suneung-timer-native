@@ -14,7 +14,7 @@
   <!-- <meta name="naver-site-verification" content="발급받은코드"> -->
 
   <link rel="canonical" href="https://lds77.github.io/suneung-timer-native/">
-  <link rel="stylesheet" href="css/site.css?v=20261203">
+  <link rel="stylesheet" href="css/site.css?v=20261224">
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="열공메이트">
@@ -155,30 +155,120 @@
   </div>
 </header>
 
-<!-- 사용 흐름 3단계 -->
-<section class="section">
-  <p class="eyebrow">How it works</p>
-  <h2>사용법은 세 단계면 끝</h2>
-  <p class="lead">복잡한 설정 없이, 열고 누르면 바로 공부가 시작됩니다.</p>
-  <div class="howto">
-    <div class="step reveal">
-      <img src="screenshots/cap-focus-start.png" alt="집중 탭에서 바로 시작 — 오늘 계획의 재생 버튼, 해야 할 일, 집중 사운드(비 오는 밤기차), 타임어택·커스텀 타이머" loading="lazy">
-      <div class="step-num">1</div>
-      <h3>골라서 시작</h3>
-      <p>오늘 계획 옆 재생 버튼을 누르면 바로 시작합니다. 할 일이나 커스텀 타이머에서도 되고, 자주 쓰는 뽀모도로 같은 타이머는 과목 탭 즐겨찾기에 모아 둘 수 있어요.</p>
-    </div>
-    <div class="step reveal">
-      <img src="screenshots/cap-focus-lock2.png" alt="집중 잠금 오버레이 — 화면을 덮어 딴짓 차단" loading="lazy">
-      <div class="step-num">2</div>
-      <h3>몰입</h3>
-      <p>집중 잠금이 화면을 덮어 폰 만지는 걸 막고, 앱을 벗어나면 잠시 뒤 알림으로 다시 불러옵니다. 화면을 끄거나 전화를 받는 건 이탈이 아니에요.</p>
-    </div>
-    <div class="step reveal">
-      <img src="screenshots/cap-density-result.jpg" alt="공부 종료 후 집중밀도 점수와 티어 결과 화면" loading="lazy">
-      <div class="step-num">3</div>
-      <h3>집중밀도 확인</h3>
-      <p>끝나면 이번 공부의 집중밀도 점수와 등급이 바로 나옵니다. 기록은 통계와 잔디에 자동으로 쌓여요.</p>
-    </div>
+<!-- 눌러 보면서 배우기 — 실제 앱 화면을 이어 붙인 것. 스크립트가 없으면 그림이 있는 순서 목록으로 읽힌다(js/try.js가 한 장씩 넘기게 바꾼다).
+     한 걸음 = <li>. --x --y --w --h는 그림에 대한 백분율로 누를 자리, --f는 누를 자리가 없는 마지막 장에서 보여 줄 높이. -->
+<section class="section try" id="try" data-try>
+  <h2>눌러 보면서 배우기</h2>
+  <p class="lead">실제 앱 화면이에요. 반짝이는 곳을 눌러 보세요. 설치하지 않아도 돼요.</p>
+  <div class="try-tabs" aria-label="무엇을 해 볼까요">
+    <a href="#try-timer" data-story="timer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 13V9.5"/><path d="M9 2h6"/></svg><span>타이머 켜기</span></a>
+    <a href="#try-todo" data-story="todo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.2l2.4 2.4 4.8-5"/></svg><span>할 일 적기</span></a>
+    <a href="#try-plan" data-story="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 9h16M8 3v4M16 3v4"/></svg><span>계획 짜기</span></a>
+    <a href="#try-stats" data-story="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><rect x="6" y="11" width="3" height="7" rx="1"/><rect x="11" y="6" width="3" height="12" rx="1"/><rect x="16" y="13" width="3" height="5" rx="1"/></svg><span>돌아보기</span></a>
+  </div>
+  <div class="try-story" id="try-timer" data-story="timer">
+    <h3>타이머를 켜고 공부 끝내기</h3>
+    <ol>
+      <li style="--x:83.9;--y:62.6;--w:7.2;--h:3.6" data-act="국어 재생 단추 누르기">
+        <div class="try-pic"><img src="screenshots/try/timer-1.webp" width="720" height="1464" loading="lazy" alt="집중 탭. 오늘 3시간 21분 공부했고, 오늘의 계획에서 수학·영어·과학은 끝났고 국어 50분이 남아 있다"><i></i></div>
+        <div class="try-say"><b>국어 옆 재생 단추를 누르세요</b><p><span>앱을 열면 오늘의 계획이 보여요.</span> <span>공부할 과목의 재생 단추만 누르면 돼요.</span></p></div>
+      </li>
+      <li style="--x:12.8;--y:44.5;--w:74.4;--h:10.2" data-act="집중모드 고르기">
+        <div class="try-pic"><img src="screenshots/try/timer-2.webp" width="720" height="1464" loading="lazy" alt="「어떻게 공부할래?」 창. 일반모드, 집중모드, 울트라모드 가운데 하나를 고른다"><i></i></div>
+        <div class="try-say"><b>집중모드를 고르세요</b><p><span>얼마나 단단히 막을지 그때그때 골라요.</span> <span>처음이면 가운데 집중모드가 무난해요.</span></p></div>
+      </li>
+      <li style="--x:28.9;--y:49.3;--w:42.1;--h:9.5" data-act="50분 뒤로 건너뛰기">
+        <div class="try-pic"><img src="screenshots/try/timer-3.webp" width="720" height="1464" loading="lazy" alt="집중 잠금 화면. 남은 시간 49분 44초와 「옆으로 밀어서 잠금 해제」가 보인다"><i></i></div>
+        <div class="try-say"><b>시계를 누르면 50분 뒤로 건너뛰어요</b><p><span>진짜 공부할 때는 이대로 폰을 덮어 두세요.</span> <span>화면이 꺼져도 시간은 계속 가요.</span></p></div>
+      </li>
+      <li style="--x:5.6;--y:59.5;--w:27.8;--h:14.2" data-act="완전 집중 고르기">
+        <div class="try-pic"><img src="screenshots/try/timer-4.webp" width="720" height="1464" loading="lazy" alt="「계획 달성!」 결과 화면. 집중밀도 89점, S등급, 50분. 완전 집중, 보통이었어, 좀 딴 짓 가운데 고른다"><i></i></div>
+        <div class="try-say"><b>얼마나 집중했는지 고르세요</b><p><span>시간이 다 되면 저절로 끝나고 집중밀도 점수가 나와요.</span></p></div>
+      </li>
+      <li style="--x:5.6;--y:83;--w:88.9;--h:7.1" data-act="완료 누르기">
+        <div class="try-pic"><img src="screenshots/try/timer-5.webp" width="720" height="1464" loading="lazy" alt="완전 집중을 고른 결과 화면. 집중밀도 92점, 아래에 완료 단추와 시간 수정, 기록 삭제, 건너뛰기가 있다"><i></i></div>
+        <div class="try-say"><b>「완료」를 누르세요</b><p><span>89점이 92점이 됐어요.</span> <span>시간이 잘못 재졌다면 아래 「시간 수정」으로 고칠 수 있어요.</span></p></div>
+      </li>
+      <li style="--f:40" class="last">
+        <div class="try-pic"><img src="screenshots/try/timer-6.webp" width="720" height="1464" loading="lazy" alt="집중 탭. 오늘 4시간 11분, 오늘의 계획 네 과목이 모두 끝나 100% 달성"></div>
+        <div class="try-say"><b>끝! 국어에도 체크가 생겼어요</b><p><span>오늘 공부한 시간도 4시간 11분으로 늘었어요.</span> <span>통계에도 저절로 들어가니 따로 적을 게 없어요.</span></p><a class="textlink" href="help.html#modes">일반·집중·울트라모드는 뭐가 다른가요? →</a></div>
+      </li>
+    </ol>
+  </div>
+  <div class="try-story" id="try-todo" data-story="todo">
+    <h3>할 일을 적고 체크하기</h3>
+    <ol>
+      <li style="--x:7.5;--y:52.6;--w:55.6;--h:4.8" data-act="할 일 입력 칸 누르기">
+        <div class="try-pic"><img src="screenshots/try/todo-1.webp" width="720" height="1464" loading="lazy" alt="집중 탭의 해야 할 일. 「할 일 입력」 칸과 추가 단추, 국어 할 일 한 개가 보인다"><i></i></div>
+        <div class="try-say"><b>「할 일 입력」 칸을 누르세요</b><p><span>집중 탭을 조금 내리면 「해야 할 일」이 있어요.</span></p></div>
+      </li>
+      <li style="--x:64.7;--y:52.5;--w:13.9;--h:5" data-act="추가 누르기">
+        <div class="try-pic"><img src="screenshots/try/todo-2.webp" width="720" height="1464" loading="lazy" alt="할 일 입력 칸에 「수학 오답 다시 풀기」라고 적은 모습. 아래에 한글 자판이 올라와 있다"><i></i></div>
+        <div class="try-say"><b>「추가」를 누르세요</b><p><span>할 일만 짧게 적으면 돼요.</span> <span>과목·날짜·반복까지 정하고 싶으면 「추가」 옆 단추를 쓰세요.</span></p></div>
+      </li>
+      <li style="--x:7.5;--y:72.3;--w:85;--h:6.6" data-act="수학 오답 다시 풀기 누르기">
+        <div class="try-pic"><img src="screenshots/try/todo-3.webp" width="720" height="1464" loading="lazy" alt="해야 할 일 목록에 「수학 오답 다시 풀기」가 생긴 모습"><i></i></div>
+        <div class="try-say"><b>방금 적은 할 일을 누르세요</b><p><span>목록에 바로 생겼어요.</span> <span>한 번 누르면 할 수 있는 일이 펼쳐져요.</span></p></div>
+      </li>
+      <li style="--x:10.2;--y:72.4;--w:9;--h:4.9" data-act="체크하기">
+        <div class="try-pic"><img src="screenshots/try/todo-4.webp" width="720" height="1464" loading="lazy" alt="할 일을 펼친 모습. 집중 시작, 내일로, 오답노트 저장, 수정 단추가 보인다"><i></i></div>
+        <div class="try-say"><b>다 했으면 네모를 누르세요</b><p><span>「집중 시작」은 이 할 일로 타이머를 켜고, 「내일로」는 내일로 미뤄요.</span></p></div>
+      </li>
+      <li style="--f:72" class="last">
+        <div class="try-pic"><img src="screenshots/try/todo-5.webp" width="720" height="1464" loading="lazy" alt="체크한 할 일에 줄이 그어지고 끝낸 시각 21:05가 적힌 모습"></div>
+        <div class="try-say"><b>체크 끝!</b><p><span>몇 시에 끝냈는지도 남아요.</span> <span>새벽 4시 전에 체크하면 그날 한 일로 기록돼요.</span></p><a class="textlink" href="help.html#todo">반복·날짜·미루기까지 할 일 쓰는 법 →</a></div>
+      </li>
+    </ol>
+  </div>
+  <div class="try-story" id="try-plan" data-story="plan">
+    <h3>오늘 계획 넣고 한 주 보기</h3>
+    <ol>
+      <li style="--x:4.4;--y:19.1;--w:91.1;--h:5.8" data-act="오늘 계획 추가 누르기">
+        <div class="try-pic"><img src="screenshots/try/plan-1.webp" width="720" height="1464" loading="lazy" alt="플래너 탭의 오늘 화면. 학교, 17시 수학, 저녁 식사, 18시 40분 영어가 차례로 보인다"><i></i></div>
+        <div class="try-say"><b>「오늘 계획 추가」를 누르세요</b><p><span>플래너 탭이에요.</span> <span>오늘 할 공부가 시간 순서로 보여요.</span></p></div>
+      </li>
+      <li style="--x:4.4;--y:34.9;--w:15;--h:4.2" data-act="한국사 고르기">
+        <div class="try-pic"><img src="screenshots/try/plan-2.webp" width="720" height="1464" loading="lazy" alt="일정 추가 창. 과목, 반복, 목표량을 고른다"><i></i></div>
+        <div class="try-say"><b>한국사를 고르세요</b><p><span>과목은 학교급에 맞춰 미리 들어 있어요.</span> <span>없는 것은 「직접 입력」으로 적어요.</span></p></div>
+      </li>
+      <li style="--x:4.4;--y:92.2;--w:91.1;--h:6.1" data-act="추가 누르기">
+        <div class="try-pic"><img src="screenshots/try/plan-3.webp" width="720" height="1464" loading="lazy" alt="일정 추가 창에서 한국사와 1시간을 고른 모습. 맨 아래에 추가 단추가 있다"><i></i></div>
+        <div class="try-say"><b>「추가」를 누르세요</b><p><span>목표 시간을 고르고 추가하면 끝이에요.</span> <span>매주 하는 공부라면 「매주 반복」을 고르세요.</span></p></div>
+      </li>
+      <li style="--x:26.8;--y:85.9;--w:22.3;--h:5.1" data-act="주간 보기 누르기">
+        <div class="try-pic"><img src="screenshots/try/plan-4.webp" width="720" height="1464" loading="lazy" alt="오늘 화면 아래쪽에 한국사 60분이 생긴 모습. 맨 아래에서 오늘, 주간, 월간을 고른다"><i></i></div>
+        <div class="try-say"><b>「주간」을 누르세요</b><p><span>한국사가 들어갔어요.</span> <span>이번에는 한 주를 한눈에 볼게요.</span></p></div>
+      </li>
+      <li style="--x:2;--y:92.9;--w:16;--h:5.8" data-act="집중 탭 누르기">
+        <div class="try-pic"><img src="screenshots/try/plan-5.webp" width="720" height="1464" loading="lazy" alt="플래너의 주간 화면. 일요일부터 토요일까지 과목 계획이 색색으로 놓여 있고 한국사는 미배치 계획에 있다"><i></i></div>
+        <div class="try-say"><b>「집중」 탭을 누르세요</b><p><span>한 주 시간표예요.</span> <span>빈 시간을 누르면 바로 계획을 넣어요.</span></p></div>
+      </li>
+      <li style="--f:48" class="last">
+        <div class="try-pic"><img src="screenshots/try/plan-6.webp" width="720" height="1464" loading="lazy" alt="집중 탭의 오늘의 계획에 수학, 한국사, 영어와 재생 단추가 보인다"></div>
+        <div class="try-say"><b>집중 탭에 그대로 나타났어요</b><p><span>이제 재생 단추만 누르면 돼요.</span> <span>공부한 만큼 달성률이 저절로 올라가요.</span></p><a class="textlink" href="help.html#weekly-plan">매주 반복되는 시간표 만들기 →</a></div>
+      </li>
+    </ol>
+  </div>
+  <div class="try-story" id="try-stats" data-story="stats">
+    <h3>얼마나 공부했는지 돌아보기</h3>
+    <ol>
+      <li style="--x:16.2;--y:0.9;--w:12;--h:4.7" data-act="주간 보기 누르기">
+        <div class="try-pic"><img src="screenshots/try/stats-1.webp" width="720" height="1464" loading="lazy" alt="통계 탭의 일간 화면. 오늘 4시간 11분, 집중밀도 S 86점, 목표 달성 84%"><i></i></div>
+        <div class="try-say"><b>「주간」을 누르세요</b><p><span>통계 탭이에요.</span> <span>오늘 공부한 시간, 집중밀도, 목표까지 얼마나 왔는지가 먼저 보여요.</span></p></div>
+      </li>
+      <li style="--x:39.6;--y:0.9;--w:12;--h:4.7" data-act="잔디 보기 누르기">
+        <div class="try-pic"><img src="screenshots/try/stats-2.webp" width="720" height="1464" loading="lazy" alt="통계 탭의 주간 화면. 요일별 공부 시간 막대와 주간 계획 달성률이 보인다"><i></i></div>
+        <div class="try-say"><b>「잔디」를 누르세요</b><p><span>어느 요일에 많이 했는지, 어느 시간대에 집중이 잘 됐는지 보여요.</span></p></div>
+      </li>
+      <li style="--x:85.6;--y:42.7;--w:8.2;--h:4.2" data-act="12월 20일 칸 누르기">
+        <div class="try-pic"><img src="screenshots/try/stats-3.webp" width="720" height="1464" loading="lazy" alt="통계 탭의 잔디 화면. 최근 네 달의 공부가 색 칸으로 보이고 13일 연속이다"><i></i></div>
+        <div class="try-say"><b>진한 칸 하나를 누르세요</b><p><span>하루가 한 칸이에요.</span> <span>오래 공부한 날일수록 색이 진해져요.</span></p></div>
+      </li>
+      <li style="--f:40" class="last">
+        <div class="try-pic"><img src="screenshots/try/stats-4.webp" width="720" height="1464" loading="lazy" alt="12월 20일 상세 화면. 5시간 44분, 과목 비율과 공부한 시각이 보인다"></div>
+        <div class="try-say"><b>그날 한 공부가 그대로 나와요</b><p><span>무엇을 언제 했는지 다 보여요.</span> <span>타이머를 깜빡한 날은 여기서 「공부 시간 직접 넣기」로 더할 수 있어요.</span></p><a class="textlink" href="help.html#stats-tabs">통계 탭 보는 법 →</a></div>
+      </li>
+    </ol>
   </div>
 </section>
 
@@ -505,6 +595,7 @@
   <p>© <span data-year>2026</span> 열공메이트 · <a href="mailto:dongsikl51@gmail.com">dongsikl51@gmail.com</a></p>
 </footer>
 
-<script src="js/site.js?v=20260806b"></script>
+<script src="js/site.js?v=20261224"></script>
+<script src="js/try.js?v=20261224"></script>
 </body>
 </html>
