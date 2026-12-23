@@ -7,7 +7,7 @@
   --border: rgba(255, 255, 255, 0.09);
   --text: #ffffff;
   --muted: rgba(255, 255, 255, 0.62);
-  --muted-2: rgba(255, 255, 255, 0.42);
+  --muted-2: rgba(255, 255, 255, 0.56); /* 작은 글자도 읽히게 4.5 넘김 */
   --accent: #a78bfa;
   --accent-2: #60a5fa;
   --ios: #0a84ff;
@@ -713,7 +713,7 @@ footer a:hover { color: var(--text); }
 .try-say b { display: block; font-size: 1.12rem; line-height: 1.45; }
 .try-say b::before { content: counter(walk) '. '; color: var(--accent); }
 .try-say { word-break: keep-all; }
-.try-say p span { display: inline-block; } /* 줄은 문장 끝에서 바뀐다 */
+.try-say p span, .s { display: inline-block; } /* 줄은 문장 끝에서 바뀐다 */
 .try-say p { color: rgba(255, 255, 255, 0.78); font-size: 0.98rem; }
 .try-say .textlink { display: inline-block; margin-top: 6px; font-size: 0.95rem; }
 .try-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -734,6 +734,7 @@ footer a:hover { color: var(--text); }
   border-radius: 28px; background: #f6f7fb;
   border: 6px solid #05050c; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.24), 0 26px 70px rgba(0, 0, 0, 0.55);
   user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation; /* 빨리 두 번 눌러도 확대되지 않게 */
 }
 .try-screen { position: absolute; left: 0; top: 0; width: 100%; transition: transform .38s cubic-bezier(.3, .7, .3, 1); }
 .try-screen img {
@@ -757,6 +758,7 @@ footer a:hover { color: var(--text); }
   border-radius: 14px; box-shadow: 0 0 0 3px #7c3aed, 0 0 0 6px rgba(255, 255, 255, 0.92);
   animation: try-ring 1.6s ease-in-out infinite; -webkit-tap-highlight-color: transparent;
 }
+.try-spot, .try-move, .try-next, .try-again { touch-action: manipulation; }
 .try-spot[hidden] { display: none; }
 .try-spot::before { content: ''; position: absolute; inset: -13px; } /* 작은 단추도 손가락으로 눌리게 */
 .try-spot::after {
