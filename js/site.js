@@ -2,6 +2,14 @@
 (function () {
   'use strict';
 
+  // 방문한 기기 — index.html은 그리기 전에 스스로 정하고, 다른 쪽은 여기서 정한다
+  var root = document.documentElement;
+  if (!root.getAttribute('data-os')) {
+    var ua = navigator.userAgent || '';
+    root.setAttribute('data-os', /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(ua) ? 'android' : 'pc');
+  }
+  var isAndroid = root.getAttribute('data-os') === 'android';
+
   // 모바일 네비 햄버거 토글
   var navToggle = document.querySelector('.nav-toggle');
   var navLinks = document.querySelector('.nav-links');
@@ -28,20 +36,22 @@
         });
       });
     });
+    // 안드로이드로 온 사람에게는 안드로이드 화면부터
+    var mine = isAndroid && group.querySelector('button[data-plat="aos"]');
+    if (mine) mine.click();
   });
 
-  // 스크롤 등장 애니메이션
-  var reveals = document.querySelectorAll('.reveal');
-  if ('IntersectionObserver' in window && reveals.length) {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
-      });
-    }, { threshold: 0.12 });
-    reveals.forEach(function (el) { io.observe(el); });
-  } else {
-    reveals.forEach(function (el) { el.classList.add('in'); });
-  }
+  // #주소로 들어오면 접힌 칸을 펼쳐서 보여준다 (도움말 항목은 아래에서 따로)
+  var openByHash = function () {
+    var t = null;
+    try { t = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch (e) { /* 깨진 주소 */ }
+    if (!t || t.classList.contains('hitem')) return;
+    var folded = false;
+    for (var n = t; n; n = n.parentElement) if (n.tagName === 'DETAILS' && !n.open) { n.open = true; folded = true; }
+    if (folded) t.scrollIntoView({ block: 'start' });
+  };
+  window.addEventListener('hashchange', openByHash);
+  if (location.hash.length > 1) openByHash();
 
   // ── 도움말 검색 (help.html) ──────────────────
   // 서버 없이 페이지 안의 항목만 걸러낸다. 비교 전에 공백을 없애므로
@@ -57,6 +67,8 @@
     var hCount = document.querySelector('[data-help-count]');
     var hEmpty = document.querySelector('[data-help-empty]');
     var hClear = document.querySelector('[data-help-clear]');
+    var hTop = document.querySelector('[data-help-top]'); // 많이 찾는 것 — 찾는 동안에는 비켜나 결과가 바로 보이게
+    var hAll = document.querySelector('[data-help-all]');
     var curCat = 'all';
 
     var norm = function (s) { return (s || '').toLowerCase().replace(/\s+/g, ''); };
@@ -69,6 +81,28 @@
       item._keys = norm(item.getAttribute('data-k') || '');
       item._hay = norm(item.textContent) + ' ' + item._keys;
       item._home = item.parentNode;
+    });
+
+    // 분류 제목을 누르면 그 분류만 펼친다 — 63개를 한 줄로 늘어놓지 않게.
+    // 스크립트가 없으면 버튼도 없고 전부 펼쳐져 있다.
+    var setGroup = function (g, open) {
+      if (!g || !g._btn) return;
+      g.classList.toggle('shut', !open);
+      g._btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    hGroups.forEach(function (g) {
+      var head = g.querySelector('h2');
+      if (!head) return;
+      var btn = document.createElement('button');
+      var n = document.createElement('small');
+      btn.type = 'button';
+      btn.textContent = head.textContent;
+      n.textContent = g.querySelectorAll('.hitem').length + '개';
+      btn.appendChild(n);
+      head.textContent = '';
+      head.appendChild(btn);
+      g._btn = btn;
+      btn.addEventListener('click', function () { setGroup(g, g.classList.contains('shut')); });
     });
 
     // 제목에 있으면 가장 관련도가 높고, 별칭 키워드, 본문 순 — '시간 수정'을 검색했을 때
@@ -109,14 +143,20 @@
         hGroups.forEach(function (g) { g.hidden = true; });
       } else {
         if (hResults) { hItems.forEach(function (item) { item._home.appendChild(item); }); hResults.hidden = true; }
-        hGroups.forEach(function (g) { g.hidden = !g.querySelector('.hitem:not([hidden])'); });
+        hGroups.forEach(function (g) {
+          g.hidden = !g.querySelector('.hitem:not([hidden])');
+          setGroup(g, curCat !== 'all'); // 분류를 골랐으면 펼쳐서, 전체면 제목만
+        });
       }
 
       if (hCount) {
+        hCount.hidden = !terms.length && curCat === 'all';
         hCount.textContent = terms.length || curCat !== 'all'
           ? shown + '개 항목' : '전체 ' + shown + '개 항목';
       }
       if (hEmpty) hEmpty.hidden = shown > 0;
+      if (hTop) hTop.hidden = searching || curCat !== 'all';
+      if (hAll) hAll.hidden = searching || curCat !== 'all';
       if (hClear) hClear.classList.toggle('on', !!q);
     };
 
@@ -189,6 +229,13 @@
       });
     });
 
+    // 위에 붙는 메뉴와 검색창 높이만큼 비켜서 멈추게 한다 — 안 그러면 항목 제목이 그 뒤로 숨는다
+    var clearTop = function () {
+      var nav = document.querySelector('.nav'), tools = document.querySelector('.help-tools');
+      document.documentElement.style.setProperty('--help-top', (nav ? nav.offsetHeight : 0) + (tools ? tools.offsetHeight : 0) + 12 + 'px');
+    };
+    window.addEventListener('resize', clearTop);
+
     // ── 항목으로 이동 (#앵커) ──
     // ★`<details>`는 앵커로 찍어도 저절로 열리지 않는다★ — 그래서 항목끼리 걸어둔 링크를
     // 눌러도 "아무 일도 안 일어난" 것처럼 보였다(2026-08-05 제보). 직접 열어준다.
@@ -203,9 +250,10 @@
         apply('');
         syncUrl('');
       }
+      setGroup(target._home, true);
       target.open = true;
       target.setAttribute('data-keep-open', '');
-      target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      target.scrollIntoView({ block: 'start', behavior: 'smooth' });
       return true;
     };
 
@@ -232,6 +280,7 @@
     var q0 = (location.search.match(/[?&]q=([^&]*)/) || [])[1];
     if (q0) { hSearch.value = decodeURIComponent(q0.replace(/\+/g, ' ')); }
     apply(hSearch.value);
+    clearTop();
     if (location.hash.length > 1) goToItem(decodeURIComponent(location.hash.slice(1)));
   }
 
