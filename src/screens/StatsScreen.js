@@ -24,7 +24,7 @@ import {
   getSessionSubject, fmtDiff, densityDiff, densityPrevLabel, getStreakTitle, stripLeadingEmoji,
   buildHeatmapWeeks, calcLongestStreak, calcPersonalBests,
   analyzeTimeZones, buildMonthCalendarCells, buildHourlyDetail, aggregateSubjectTotals,
-  calcWeekPlanRate, formatHM, formatDetailDate, todoRecordDates,
+  calcWeekPlanRate, formatHM, formatDetailDate, todoRecordDates, weekReportLabels, buildWeekDays,
 } from './stats/helpers';
 import { DayDetailContent, SubjectRatioCard, ManualBadge } from './stats/components/DayDetail';
 import { isManualSession, manualSecOf } from '../utils/manualSession';
@@ -189,19 +189,13 @@ export default function StatsScreen() {
 
   // ─── 주간 데이터 (달력 주 일~토 — 플래너/위젯/잔디와 주 기준 통일) ───
   // 과거: 오늘 포함 롤링 7일 창이라 '이번 주/지난 주' 라벨·플래너 주간 달성률과 어긋났음
-  const weekData = useMemo(() => {
-    const data = [];
-    const weekStart = new Date(getWeekStartStr(weekOffset) + 'T00:00:00');
-    for (let i = 0; i < 7; i++) {
-      const d = addDays(weekStart, i); const ds = dateStr(d);
-      const sess = app.sessions.filter(s => s.date === ds);
-      data.push({ date: ds, day: DAYS_KR[d.getDay()], sec: sess.reduce((s, x) => s + (x.durationSec || 0), 0), density: calcAverageDensity(sess), isToday: ds === today, isFuture: ds > today, sessions: sess.length });
-    }
-    return data;
-  }, [app.sessions, today, weekOffset]);
+  const weekData = useMemo(() => buildWeekDays(app.sessions, getWeekStartStr(weekOffset), today), [app.sessions, today, weekOffset]);
+  // 목표 달성 창(일간 탭)은 언제나 이번 주를 말한다 — 주간 탭에서 지난 주를 넘겨 본 채 열면 지난 주 기록이 「이번 주」로 나왔다 (2026-12-23)
+  const thisWeekData = useMemo(() => buildWeekDays(app.sessions, getWeekStartStr(0), today), [app.sessions, today]);
   const weekMax = Math.max(...weekData.map(d => d.sec), 3600);
   const weekTotal = weekData.reduce((s, d) => s + d.sec, 0);
   const weekStudyDays = weekData.filter(d => d.sec > 0).length;
+  const weekLabels = weekReportLabels(weekData, weekOffset); // 주간 리포트의 기간·이름 — 보고 있는 주 기준
 
   // 지난주(이전 달력 주) 날짜 7개 — 비교 카드/리포트 공용
   const prevWeekDates = useMemo(() => {
@@ -843,7 +837,7 @@ export default function StatsScreen() {
       <Ionicons name="clipboard-outline" size={24} color="white" />
       <View>
         <Text style={S.reportBtnTitle}>주간 리포트 카드</Text>
-        <Text style={S.reportBtnSub}>이번 주 성과 자랑하기</Text>
+        <Text style={S.reportBtnSub}>{weekLabels.name} 성과 자랑하기</Text>
       </View>
       <Text style={S.reportBtnArrow}>→</Text>
     </TouchableOpacity>
@@ -1385,14 +1379,15 @@ export default function StatsScreen() {
       }
     } catch {}
     // 이미지 공유 실패 시 텍스트 공유 폴백
-    const weekTodosAll = app.getTodayTodos();
-    const weekTodoRate = weekTodosAll.length > 0
-      ? Math.round((weekTodosAll.filter(t => t.done).length / weekTodosAll.length) * 100)
+    const todosNow = weekOffset === 0 ? app.getTodayTodos() : []; // 오늘 할 일이라 지난 주 리포트에는 싣지 않는다
+    const todayTodoRate = todosNow.length > 0
+      ? Math.round((todosNow.filter(t => t.done).length / todosNow.length) * 100)
       : null;
     const text = buildReportText({
       weekTotal, weekPrev: weekPrevTotal, topSubject,
       avgDensity: weekAvgDensity, streak: app.settings.streak, studyDays: weekStudyDays,
-      focusStats: weekFocusStats, todoRate: weekTodoRate,
+      focusStats: weekFocusStats, todoRate: todayTodoRate,
+      weekName: weekLabels.name, prevName: weekLabels.prev,
     });
     try { await Share.share({ message: text }); } catch (e) {}
   };
@@ -1861,7 +1856,7 @@ export default function StatsScreen() {
             <ScrollView style={{ maxHeight: winH * 0.88 - 130 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
             <View ref={reportRef} collapsable={false}>
               <View style={[S.reportCard, { backgroundColor: T.card, borderColor: T.border }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center' }]}>
-                <ReportGradientHeader accent={T.accent} icon="bar-chart-outline" title="주간 리포트" subtitle={`${dateStr(addDays(new Date(), -6))} ~ ${today}`} characterId={app.settings.mainCharacter} />
+                <ReportGradientHeader accent={T.accent} icon="bar-chart-outline" title="주간 리포트" subtitle={weekLabels.range} characterId={app.settings.mainCharacter} />
 
                 {/* 히어로 지표 — 총 공부시간 강조 */}
                 <View style={{ alignItems: 'center', paddingTop: 18, paddingBottom: 6 }}>
@@ -1902,7 +1897,7 @@ export default function StatsScreen() {
                       const diff = weekTotal - weekPrevTotal;
                       const isUp = diff >= 0;
                       return (<>
-                        <Text style={{ fontSize: 11, color: T.sub, fontWeight: '600' }}>지난주 대비</Text>
+                        <Text style={{ fontSize: 11, color: T.sub, fontWeight: '600' }}>{weekLabels.prev} 대비</Text>
                         <Text style={{ fontSize: 17, fontWeight: '900', color: isUp ? '#00C781' : '#FF6B6B', marginTop: 3 }}>
                           {isUp ? '▲' : '▼'} {formatShort(Math.abs(diff))}
                         </Text>
@@ -1926,7 +1921,7 @@ export default function StatsScreen() {
                   <View style={[S.reportMiniCard, { backgroundColor: T.surface2, marginHorizontal: 16, marginBottom: 12 }]}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                       <Ionicons name="calendar-outline" size={12} color={T.sub} />
-                      <Text style={{ fontSize: 11, color: T.sub, fontWeight: '600' }}>이번 주 계획 달성률</Text>
+                      <Text style={{ fontSize: 11, color: T.sub, fontWeight: '600' }}>{weekLabels.name} 계획 달성률</Text>
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
                       <View style={{ flex: 1, height: 7, borderRadius: 3.5, backgroundColor: T.border, overflow: 'hidden' }}>
@@ -1937,8 +1932,8 @@ export default function StatsScreen() {
                   </View>
                 )}
 
-                {/* 이번 주 할일 완료율 */}
-                {(() => {
+                {/* 오늘 할 일 완료율 — 할 일은 날마다 정리돼 주 단위로 셀 수 없다. 그래서 이번 주를 볼 때만 */}
+                {weekOffset === 0 && (() => {
                   const wTodos = app.getTodayTodos();
                   if (wTodos.length === 0) return null;
                   const wDone = wTodos.filter(t => t.done).length;
@@ -1947,7 +1942,7 @@ export default function StatsScreen() {
                     <View style={[S.reportMiniCard, { backgroundColor: T.surface2, marginHorizontal: 16, marginBottom: 12 }]}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                         <Ionicons name="checkmark-circle-outline" size={12} color={T.sub} />
-                        <Text style={{ fontSize: 11, color: T.sub, fontWeight: '600' }}>이번 주 할 일 완료율</Text>
+                        <Text style={{ fontSize: 11, color: T.sub, fontWeight: '600' }}>오늘 할 일 완료율</Text>
                       </View>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
                         <View style={{ flex: 1, height: 7, borderRadius: 3.5, backgroundColor: T.border, overflow: 'hidden' }}>
@@ -1975,7 +1970,7 @@ export default function StatsScreen() {
                       <Text style={{ fontSize: 22, fontWeight: '900', color: '#4CAF50' }}>{weekFocusStats.screenOffSessions}</Text>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 }}>
                         <Ionicons name="book-outline" size={11} color={T.sub} />
-                        <Text style={{ fontSize: 11, color: T.sub, fontWeight: '600' }}>편하게</Text>
+                        <Text style={{ fontSize: 11, color: T.sub, fontWeight: '600' }}>일반</Text>
                       </View>
                     </View>
                     <View style={[S.reportMiniCard, { backgroundColor: '#FFD70010', flex: 1, alignItems: 'center' }]}>
@@ -2010,7 +2005,7 @@ export default function StatsScreen() {
               <TouchableOpacity style={[S.shareBtn, { backgroundColor: T.accent }]} onPress={handleShareReport} activeOpacity={0.85}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Ionicons name="trophy-outline" size={16} color="white" />
-                  <Text style={S.shareBtnT}>이번 주 성과 자랑하기</Text>
+                  <Text style={S.shareBtnT}>{weekLabels.name} 성과 자랑하기</Text>
                 </View>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => setShowReport(false)} style={[S.shareBtn, { backgroundColor: T.accent }]} activeOpacity={0.85}>
@@ -2753,7 +2748,7 @@ export default function StatsScreen() {
                   <Text style={{ fontSize: 14, fontWeight: '800', color: T.text }}>이번 주 달성 현황</Text>
                 </View>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  {weekData.map(d => {
+                  {thisWeekData.map(d => {
                     const met = d.sec >= app.settings.dailyGoalMin * 60;
                     const isToday = d.date === today;
                     return (
@@ -2769,7 +2764,7 @@ export default function StatsScreen() {
                 </View>
                 <View style={{ flexDirection: 'row', gap: 16, marginTop: 12, justifyContent: 'center' }}>
                   <View style={{ alignItems: 'center' }}>
-                    <Text style={{ fontSize: 18, fontWeight: '900', color: T.accent }}>{weekData.filter(d => d.sec >= app.settings.dailyGoalMin * 60).length}일</Text>
+                    <Text style={{ fontSize: 18, fontWeight: '900', color: T.accent }}>{thisWeekData.filter(d => d.sec >= app.settings.dailyGoalMin * 60).length}일</Text>
                     <Text style={{ fontSize: 11, color: T.sub }}>이번 주 달성</Text>
                   </View>
                   <View style={{ width: 1, backgroundColor: T.border }} />
@@ -2779,7 +2774,7 @@ export default function StatsScreen() {
                   </View>
                   <View style={{ width: 1, backgroundColor: T.border }} />
                   <View style={{ alignItems: 'center' }}>
-                    <Text style={{ fontSize: 18, fontWeight: '900', color: T.accent }}>{weekData.filter(d => d.sec > 0).length}일</Text>
+                    <Text style={{ fontSize: 18, fontWeight: '900', color: T.accent }}>{thisWeekData.filter(d => d.sec > 0).length}일</Text>
                     <Text style={{ fontSize: 11, color: T.sub }}>이번 주 공부</Text>
                   </View>
                 </View>

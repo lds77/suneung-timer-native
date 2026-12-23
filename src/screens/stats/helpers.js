@@ -250,18 +250,40 @@ export const TIME_ZONES = [
   { label: '저녁', hours: [18,19,20,21,22,23],  icon: 'cloudy-night-outline' },
 ];
 
+// 한 주(일~토) 일곱 날의 공부 — 주간 탭과 목표 달성 창이 같이 쓴다
+export function buildWeekDays(sessions, weekStartStr, today) {
+  const weekStart = new Date(weekStartStr + 'T00:00:00');
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(weekStart, i); const ds = dateStr(d);
+    const sess = (sessions || []).filter(s => s.date === ds);
+    return { date: ds, day: DAYS_KR[d.getDay()], sec: sess.reduce((s, x) => s + (x.durationSec || 0), 0), density: calcAverageDensity(sess), isToday: ds === today, isFuture: ds > today, sessions: sess.length };
+  });
+}
+
+// 주간 리포트가 말하는 기간과 이름 — 통계 주간 탭에서 보고 있는 주(일~토)를 그대로 쓴다.
+// 예전에는 머리에 「오늘까지 7일」을 적고 숫자는 달력 주로 세서, 토요일이 아니면 날짜와 숫자가 어긋났다.
+// 지난 주를 보며 열어도 「이번 주」라고 적었다 (2026-12-23)
+export function weekReportLabels(weekData, weekOffset) {
+  return {
+    name: weekOffset === 0 ? '이번 주' : weekOffset === -1 ? '지난 주' : `${Math.abs(weekOffset)}주 전`,
+    prev: weekOffset === 0 ? '지난주' : '전주',
+    range: `${weekData[0].date} ~ ${weekData[weekData.length - 1].date}`,
+  };
+}
+
 // ─── 리포트 텍스트 생성 ───
-export function buildReportText({ weekTotal, weekPrev, topSubject, avgDensity, streak, studyDays, focusStats, todoRate }) {
+// todoRate는 오늘 할 일의 완료율이다(할 일은 날마다 정리돼 주 단위로 셀 수 없다) — 이번 주를 볼 때만 넘긴다
+export function buildReportText({ weekTotal, weekPrev, topSubject, avgDensity, streak, studyDays, focusStats, todoRate, weekName = '이번 주', prevName = '지난주' }) {
   const tier = getTier(avgDensity);
   const diff = weekTotal - weekPrev;
-  const diffStr = diff === 0 ? '지난주와 동일' : diff > 0 ? `지난주보다 +${formatShort(diff)}` : `지난주보다 ${formatShort(Math.abs(diff))} 적음`;
+  const diffStr = diff === 0 ? `${prevName}와 동일` : diff > 0 ? `${prevName}보다 +${formatShort(diff)}` : `${prevName}보다 ${formatShort(Math.abs(diff))} 적음`;
   const fsl = focusStats || {};
   const fsLine = fsl.screenOnSessions ? `집중모드: ${fsl.screenOnSessions}세션 (Verified: ${fsl.verifiedSessions})` : '';
   const fsLine2 = fsl.screenOffSessions ? `일반모드: ${fsl.screenOffSessions}세션` : '';
-  const todoLine = todoRate !== null && todoRate !== undefined ? `이번 주 할 일 완료율: ${todoRate}%` : '';
+  const todoLine = todoRate !== null && todoRate !== undefined ? `오늘 할 일 완료율: ${todoRate}%` : '';
   return `열공메이트 주간 리포트
 
-이번 주 공부시간: ${formatDuration(weekTotal)}
+${weekName} 공부시간: ${formatDuration(weekTotal)}
 ${diffStr}
 ${avgDensity > 0 ? `집중밀도: ${tier.label} (${avgDensity}점)\n` : ''}최다 과목: ${topSubject || '미지정'}
 공부일수: ${studyDays}일 / 7일
