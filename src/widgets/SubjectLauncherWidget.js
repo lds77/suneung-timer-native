@@ -5,6 +5,7 @@
 
 import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
+import { FlexText } from './FlexText';
 import { formatShort } from './widgetData';
 
 const theme = (darkMode) => darkMode
@@ -26,11 +27,10 @@ function SubjectChip({ subject, accent, t }) {
       }}
     >
       <FlexWidget style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: studied ? (subject.color || accent) : t.dim }} />
-      <TextWidget
+      <FlexText
         text={subject.name}
-        style={{ flex: 1, fontSize: 13, color: studied ? t.text : t.sub, fontWeight: '600', marginLeft: 7 }}
-        maxLines={1}
-        truncate="END"
+        marginLeft={7}
+        style={{ fontSize: 13, color: studied ? t.text : t.sub, fontWeight: '600' }}
       />
       <TextWidget text={formatShort(subject.weekSec || 0)} style={{ fontSize: 12, color: studied ? accent : t.dim, fontWeight: studied ? '700' : '500', marginLeft: 5 }} />
     </FlexWidget>
@@ -70,7 +70,7 @@ export function SubjectLauncherWidget({ data, width = 0, height = 0 }) {
     >
       {/* 헤더: 제목 + 칩 우측 숫자가 무엇인지 안내 */}
       <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <TextWidget text="과목 바로 시작" style={{ flex: 1, fontSize: 12, color: t.sub, fontWeight: '600', marginLeft: 3 }} maxLines={1} />
+        <TextWidget text="과목 바로 시작" style={{ fontSize: 12, color: t.sub, fontWeight: '600', marginLeft: 3 }} maxLines={1} />
         <TextWidget text="이번 주 공부량" style={{ fontSize: 10, color: t.sub, fontWeight: '500', marginLeft: 6, paddingRight: 3 }} maxLines={1} />
       </FlexWidget>
       {launcherSubjects.length === 0 ? (

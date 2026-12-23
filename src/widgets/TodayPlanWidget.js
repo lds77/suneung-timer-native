@@ -7,6 +7,7 @@
 
 import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
+import { FlexText } from './FlexText';
 
 const OPEN_FOCUS_PLANS = { uri: 'yeolgong://open?tab=focus&section=plans' };
 const OPEN_PLANNER = { uri: 'yeolgong://open?tab=planner' };
@@ -39,11 +40,10 @@ function PlanRow({ plan, accent, t, grid = false }) {
       }}
     >
       <FlexWidget style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: plan.done ? DONE_GREEN : (plan.color || accent) }} />
-      <TextWidget
+      <FlexText
         text={plan.label}
-        style={{ flex: 1, fontSize: 13, color: plan.done ? t.sub : t.text, fontWeight: '600', marginLeft: 7 }}
-        maxLines={1}
-        truncate="END"
+        marginLeft={7}
+        style={{ fontSize: 13, color: plan.done ? t.sub : t.text, fontWeight: '600' }}
       />
       <TextWidget
         text={planTimeText(plan)}
@@ -91,7 +91,7 @@ export function TodayPlanWidget({ data, width = 0, height = 0 }) {
     <FlexWidget style={rootStyle}>
       {/* 헤더: 제목 + 전체 달성률 (탭 → 집중탭 계획 카드) */}
       <FlexWidget clickAction="OPEN_URI" clickActionData={OPEN_FOCUS_PLANS} style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <TextWidget text="오늘 계획" style={{ flex: 1, fontSize: 12, color: t.sub, fontWeight: '600', marginLeft: 3 }} maxLines={1} />
+        <TextWidget text="오늘 계획" style={{ fontSize: 12, color: t.sub, fontWeight: '600', marginLeft: 3 }} maxLines={1} />
         {planPct >= 0 && (
           <TextWidget text={`${planPct}%`} style={{ fontSize: 12, color: planPct >= 100 ? GOLD : accent, fontWeight: '800', marginLeft: 6, paddingRight: 3 }} maxLines={1} />
         )}

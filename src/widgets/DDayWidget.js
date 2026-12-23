@@ -8,6 +8,7 @@
 import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import { ddayLabel } from './widgetData';
+import { FlexText } from './FlexText';
 
 const OPEN_PLANNER_MONTHLY = { uri: 'yeolgong://open?tab=planner&view=monthly' };
 
@@ -24,6 +25,14 @@ const fmtDateFull = (dateStr) => {
   return `${d.getMonth() + 1}월 ${d.getDate()}일 (${DOW[d.getDay()]})`;
 };
 
+// "11/14(목)" — 두 칸 위젯에서 「11월 18일 (목)」과 「D-330」이 한 줄에 다 들어가지 않는다 (글자를 키운 폰은 더)
+const fmtDateShort = (dateStr) => {
+  const d = new Date(dateStr + 'T00:00:00');
+  if (isNaN(d.getTime())) return '';
+  return `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`;
+};
+const SHORT_DATE_MAX_WIDTH = 200;
+
 function rootStyle(t, justify = 'center', align) {
   return {
     height: 'match_parent', width: 'match_parent', flexDirection: 'column',
@@ -33,13 +42,14 @@ function rootStyle(t, justify = 'center', align) {
 }
 
 // 시험 한 항목: 윗줄 이름 / 아랫줄 날짜(왼쪽) · D-n(오른쪽). 모든 항목 동일 크기.
-function DDayItem({ item, accent, t, isFirst, showDate }) {
+// ★D-n은 어떤 폭에서도 잘리면 안 된다 — 「D-330」이 「D-3」으로 보이면 다른 날짜가 된다. 줄어드는 쪽은 날짜다
+function DDayItem({ item, accent, t, isFirst, showDate, shortDate }) {
   return (
     <FlexWidget style={{ width: 'match_parent', flexDirection: 'column', marginTop: isFirst ? 0 : 11 }}>
       <TextWidget text={item.label || '시험'} style={{ fontSize: 14, color: t.text, fontWeight: '700' }} maxLines={1} truncate="END" />
       <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
         {showDate
-          ? <TextWidget text={fmtDateFull(item.date)} style={{ flex: 1, fontSize: 12, color: t.sub }} maxLines={1} truncate="END" />
+          ? <FlexText text={shortDate ? fmtDateShort(item.date) : fmtDateFull(item.date)} style={{ fontSize: 12, color: t.sub }} />
           : <FlexWidget style={{ flex: 1 }} />}
         <TextWidget text={ddayLabel(item.n)} style={{ fontSize: 19, color: accent, fontWeight: '800', marginLeft: 8 }} maxLines={1} />
       </FlexWidget>
@@ -83,11 +93,12 @@ export function DDayWidget({ data, width = 0, height = 0 }) {
   const total = Math.max(1, Math.min(list.length, fit));
   const shown = list.slice(0, total);
   const showDate = height === 0 || height >= 96;  // 아주 낮으면 날짜 생략(공간)
+  const shortDate = width > 0 && width < SHORT_DATE_MAX_WIDTH;
 
   return (
     <FlexWidget style={rootStyle(t, 'center', 'flex-start')} clickAction="OPEN_URI" clickActionData={OPEN_PLANNER_MONTHLY}>
       {shown.map((d, i) => (
-        <DDayItem key={i} item={d} accent={accent} t={t} isFirst={i === 0} showDate={showDate} />
+        <DDayItem key={i} item={d} accent={accent} t={t} isFirst={i === 0} showDate={showDate} shortDate={shortDate} />
       ))}
     </FlexWidget>
   );

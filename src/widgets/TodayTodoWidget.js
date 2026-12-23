@@ -39,7 +39,7 @@ function TodoRow({ todo, accent, t, grid = false }) {
       )}
       <TextWidget
         text={todo.text}
-        style={{ flex: 1, fontSize: 13, color: todo.done ? t.sub : t.text, fontWeight: '600', marginLeft: 7 }}
+        style={{ fontSize: 13, color: todo.done ? t.sub : t.text, fontWeight: '600', marginLeft: 7 }}
         maxLines={1}
         truncate="END"
       />
@@ -75,7 +75,7 @@ export function TodayTodoWidget({ data, width = 0, height = 0 }) {
     <FlexWidget style={rootStyle}>
       {/* 헤더: 제목(탭 → 앱) + 완료 카운트 */}
       <FlexWidget clickAction="OPEN_URI" clickActionData={OPEN_FOCUS_TODOS} style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <TextWidget text="오늘 할 일" style={{ flex: 1, fontSize: 12, color: t.sub, fontWeight: '600', marginLeft: 3 }} maxLines={1} />
+        <TextWidget text="오늘 할 일" style={{ fontSize: 12, color: t.sub, fontWeight: '600', marginLeft: 3 }} maxLines={1} />
         {todoTotal > 0 && (
           <TextWidget
             text={`${todoDone}/${todoTotal}`}

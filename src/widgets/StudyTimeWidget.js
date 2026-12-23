@@ -7,6 +7,7 @@
 
 import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
+import { FlexText } from './FlexText';
 import { formatShort } from './widgetData';
 
 // 안드로이드 위젯 dp 기준: 1셀 ≈ 70dp. 2x2 위젯은 너비/높이 ≈ 140dp 안팎.
@@ -34,7 +35,7 @@ function SubjectLine({ subject, accent, t }) {
   return (
     <FlexWidget style={{ width: 'match_parent', height: 'wrap_content', flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
       <FlexWidget style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: subject.color || accent }} />
-      <TextWidget text={subject.name} style={{ flex: 1, fontSize: 12, color: t.text, marginLeft: 6 }} maxLines={1} truncate="END" />
+      <FlexText text={subject.name} marginLeft={6} style={{ fontSize: 12, color: t.text }} />
       <TextWidget text={formatShort(subject.sec)} style={{ fontSize: 12, color: t.sub, marginLeft: 6 }} />
     </FlexWidget>
   );
