@@ -631,6 +631,8 @@ footer a:hover { color: var(--text); }
 }
 
 /* ── Responsive ──────────────────────────────── */
+/* 메뉴가 아홉이라 태블릿 가로에서는 사이를 좁힌다 */
+@media (min-width: 921px) and (max-width: 1060px) { .nav-links { gap: 0; } .nav-links a { padding: 8px 9px; } .nav-links a.nav-cta { margin-left: 6px; padding: 8px 12px; } }
 @media (max-width: 920px) {
   /* 모바일 네비: 햄버거 + 드롭다운 */
   .nav-toggle { display: inline-flex; }
@@ -999,4 +1001,52 @@ details.hnew { margin: 26px 0 0; }
   .modes th, .modes td { padding: 9px 4px; }
   .modes thead th { font-size: 0.95rem; }
   .modes tbody th { font-size: 0.8rem; }
+}
+
+/* ── 공부법 글(learn/) · 열공메이트 한눈에 (2026-12-24) ── */
+.learn-body { padding-top: 34px; }
+.learn-body .prose h2 { font-size: clamp(1.35rem, 4.4vw, 1.65rem); margin: 0 0 14px; }
+.learn-body .prose section { margin-top: 52px; scroll-margin-top: 76px; }
+.learn-body .toc { padding: 0; margin: 0; }
+.brief { border: 1px solid rgba(167, 139, 250, 0.55); background: rgba(167, 139, 250, 0.14); border-radius: 16px; padding: 20px 24px; margin-bottom: 26px; }
+.brief > b { display: block; color: #c4b5fd; font-size: 0.92rem; margin-bottom: 6px; }
+.prose .brief p { margin: 0; color: #fff; font-size: 1.08rem; line-height: 1.78; }
+.prose table { width: 100%; border-collapse: collapse; margin: 6px 0 18px; font-size: 0.97rem; line-height: 1.55; }
+.prose caption { text-align: left; color: var(--muted); font-size: 0.9rem; padding-bottom: 8px; }
+.prose table th, .prose table td { text-align: left; vertical-align: top; padding: 12px 12px 12px 0; border-bottom: 1px solid var(--border); color: rgba(255, 255, 255, 0.82); word-break: keep-all; }
+.prose table thead th { color: #c4b5fd; font-size: 0.9rem; font-weight: 700; }
+.prose table tbody th { color: #fff; font-weight: 700; }
+.prose .fine { font-size: 0.9rem; color: var(--muted); }
+.prose .updated { margin-top: 40px; font-size: 0.88rem; color: var(--muted-2); }
+.learn-body aside { margin-top: 56px; }
+.read-list { list-style: none; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 0 0 26px; }
+.prose .read-list { margin-left: 0; }
+.read-list li { margin: 0; }
+.read-list a { display: block; height: 100%; padding: 16px 18px; border-radius: 14px; background: var(--card); border: 1px solid var(--border); color: #fff; text-decoration: none; }
+.read-list a:hover { background: var(--card-hover); border-color: rgba(167, 139, 250, 0.5); }
+.read-list strong { display: block; font-size: 1.02rem; color: #fff; }
+.read-list span { display: block; margin-top: 2px; font-size: 0.92rem; color: var(--muted); }
+.read-list.big { grid-template-columns: 1fr; }
+.read-list.big a { padding: 20px 22px; }
+.read-list.big strong { font-size: 1.16rem; }
+@media (min-width: 761px) { #check tbody th { white-space: nowrap; padding-right: 26px; } }
+#glance > .lead { margin-bottom: 22px; }
+.glance { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 34px; }
+.glance > div { display: grid; grid-template-columns: 92px 1fr; gap: 12px; padding: 13px 0; border-top: 1px solid var(--border); }
+.glance dt { font-weight: 700; color: #c4b5fd; }
+.glance dd { margin: 0; color: rgba(255, 255, 255, 0.84); word-break: keep-all; }
+@media (max-width: 760px) {
+  .read-list, .glance { grid-template-columns: 1fr; }
+  .brief { padding: 18px; }
+  .prose .brief p { font-size: 1.04rem; }
+  .prose table { font-size: 0.93rem; }
+  #check table, #check tbody { display: block; }
+  #check thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #check caption, #check tr { display: block; }
+  #check tr { padding: 14px 0; border-bottom: 1px solid var(--border); }
+  #check th, #check td { display: block; padding: 1px 0; border: 0; }
+  #check tbody th { font-size: 1.04rem; }
+  #check td:nth-child(2) { color: var(--muted); }
+  #check td:last-child { margin-top: 4px; color: #fff; }
+  #check td:last-child::before { content: '열공메이트: '; color: #c4b5fd; font-weight: 700; }
 }
