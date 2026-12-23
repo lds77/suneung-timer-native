@@ -674,12 +674,13 @@ function LockOverlay() {
         {(app.ultraFocus?.exitCount || 0) === 0 ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 20 }}>
             <Ionicons name="shield-checkmark" size={isTabletLock ? 18 : 14} color="#4CAF50" />
-            <Text style={{ fontSize: subFontSize, fontWeight: '700', color: '#4CAF50' }}>Verified 진행 중 · 이탈 없이 완료하면 인증 획득</Text>
+            {/* 짧게 쓴다 — 「완료하면 인증 획득」은 좁은 폰에서 마지막 한 글자만 아랫줄로 떨어졌다 (2026-12-23 아이폰 캡처) */}
+            <Text style={{ flexShrink: 1, textAlign: 'center', fontSize: subFontSize, fontWeight: '700', color: '#4CAF50' }}>Verified 진행 중 · 이탈 없이 끝내면 인증</Text>
           </View>
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 20 }}>
             <Ionicons name="alert-circle" size={isTabletLock ? 18 : 14} color="#FF6B6B" />
-            <Text style={{ fontSize: subFontSize, fontWeight: '700', color: '#FF6B6B' }}>Verified 놓침 · 이탈 {app.ultraFocus?.exitCount}회 · 밀도 감점 중</Text>
+            <Text style={{ flexShrink: 1, textAlign: 'center', fontSize: subFontSize, fontWeight: '700', color: '#FF6B6B' }}>Verified 놓침 · 이탈 {app.ultraFocus?.exitCount}회 · 밀도 감점 중</Text>
           </View>
         )}
 
