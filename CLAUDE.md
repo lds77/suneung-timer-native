@@ -571,6 +571,11 @@ powershell -ExecutionPolicy Bypass -File scripts/build-release.ps1 production
     - ★**사이트 첫 화면의 「눌러 보며 배우기」는 실제 앱 화면 21장이다**(2026-12-24, `screenshots/try/`).
       집중 탭·모드 고르기·결과 화면·할 일·플래너·통계 화면이 바뀌면 그림과 **누를 자리**도 낡는다.
       문장·그림·누를 자리(%)는 `index.html`의 목록이 원본이고 `js/try.js`가 폰 하나로 바꿔 보인다
+    - ★**사이트의 「한눈에」 표·자주 묻는 질문·`learn/` 여섯 쪽은 AI 검색이 답을 가져가는 자리다**(2026-12-24).
+      네이버 블로그는 AI 로봇을 막아 둬서 우리 글 가운데 AI가 읽을 수 있는 것은 사이트뿐이다. 기능·가격·지원 기기·
+      기본 목표 시간이 바뀌면 `index.html`의 `#glance`와 질문·답, `learn/*.html`을 함께 고친다. 질문·답을 고쳤으면
+      `node scripts/site-tools.js faq`(화면 글 → 구조화 데이터), 게시한 뒤 `node scripts/site-tools.js indexnow`.
+      아이폰·갤럭시 설정 메뉴 이름(`learn/block-apps.html`)은 운영체제가 올라가면 낡는다 — 가을마다 공식 도움말과 견준다
 15. **기능이 바뀌거나 스토어 상태가 바뀌면 `docs/blog-guide.md`를 같은 작업에서 갱신하고
     코워크 사본을 통째로 덮어쓴다** — ★사용자가 매번 요청하지 않아도 내가 챙긴다(2026-08-05 위임)★
     - 사본: `C:\Users\가나다라\OneDrive\문서\카카오톡 받은 파일\구글열공\CLAUDE.md`.
