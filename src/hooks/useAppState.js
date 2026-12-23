@@ -2393,11 +2393,9 @@ export function AppProvider({ children }) {
       }
       // 콜드 스타트 1회: 이전 프로세스의 잔여 예약 알람 제거 — 복원 재예약 전에 await로 순서 보장
       // (기존 모듈 스코프 fire-and-forget은 위젯 헤드리스에서도 돌고, 복원 예약과 순서도 비보장이었음)
-      // 3초까지만 기다린다 — 휴대폰을 막 켰을 때 안드로이드는 이 부탁을 오래 미루기도 하는데, 그동안 앱이 안 열리면 안 된다.
-      // 먼저 넘어가도 순서는 그대로다: 기기는 먼저 시킨 것(지우기)부터 하고, 복원 예약은 그 뒤에 한다
       if (!staleNotifCleanupDone) {
         staleNotifCleanupDone = true;
-        await Promise.race([Notifications.cancelAllScheduledNotificationsAsync().catch(() => {}), new Promise(r => setTimeout(r, 3000))]);
+        await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
       }
       // 이전 세션 타이머 복원 (앱 강제종료 대비)
       // 기록을 못 읽은 실행에서는 복원하지 않고 스냅샷을 그대로 둔다 — 복원한 공부를 저장할 곳이 없다
@@ -3321,9 +3319,8 @@ export function AppProvider({ children }) {
     [weeklySchedule, donePlans, settings.plannerNotifEnabled, settings.notifEnabled]);
 
   // 공부 리마인더: 오늘 공부했는지·연속 일수·설정이 바뀌었을 때 (기록 수로 보면, 같은 수의 백업을 복원할 때 놓친다)
-  const studiedToday = useMemo(() => sessions.some(s => s.date === getToday()), [sessions, getToday()]);
   useNotifResync(scheduleStudyReminders, 2000, !loading,
-    [studiedToday, settings.streak, settings.lastStudyDate, settings.dailyReminderEnabled, settings.dailyReminderHour,
+    [todaySessions.length > 0, settings.streak, settings.lastStudyDate, settings.dailyReminderEnabled, settings.dailyReminderHour,
       settings.dailyReminderMin, settings.streakReminderEnabled, settings.notifEnabled]);
 
   // 리포트 알림: 앱 시작 + 세션/리포트 설정 변경 시 재예약

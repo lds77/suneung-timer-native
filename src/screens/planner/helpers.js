@@ -53,7 +53,7 @@ export const tidyWeeklySchedule = (ws, thisWeek, lastWeek) => {
     const tidy = (list) => {
       if (!Array.isArray(list)) return list ? [] : list;
       const kept = list.filter(b => b && !(b.onlyWeek && b.onlyWeek < thisWeek))
-        .map(b => b.skipWeeks?.some(w => w < lastWeek) ? { ...b, skipWeeks: b.skipWeeks.filter(w => w >= lastWeek) } : b);
+        .map(b => Array.isArray(b.skipWeeks) && b.skipWeeks.some(w => w < lastWeek) ? { ...b, skipWeeks: b.skipWeeks.filter(w => w >= lastWeek) } : b);
       return kept.length === list.length && kept.every((b, i) => b === list[i]) ? list : kept;
     };
     const plans = tidy(day.plans);

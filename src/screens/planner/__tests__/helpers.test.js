@@ -127,6 +127,10 @@ describe('tidyWeeklySchedule — 저장된 시간표에서 지난 것을 덜어�
     const ok = { id: 'a' };
     expect(tidy({ fixed: [null, ok], plans: 'x' }).sat).toEqual({ fixed: [ok], plans: [] });
   });
+  test('휴무 표가 목록이 아니어도 멈추지 않는다', () => {
+    const fixed = ['', false, 'x'].map(skipWeeks => ({ id: 'a', skipWeeks }));
+    expect(tidy({ fixed, plans: [] }).sat.fixed).toBe(fixed);
+  });
   test('덜어낼 것이 없으면 받은 것을 그대로 돌려준다 (다시 저장하지 않게)', () => {
     const ws = { enabled: true, sun: null, sat: { fixed: [], plans: [{ id: 'a', skipWeeks: [LAST] }, { id: 'b', onlyWeek: THIS }] } };
     expect(tidyWeeklySchedule(ws, THIS, LAST)).toBe(ws);

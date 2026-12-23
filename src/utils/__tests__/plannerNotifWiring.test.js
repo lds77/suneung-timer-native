@@ -93,6 +93,7 @@ function mount({ sync = PLANNER, weeklySchedule, settings = {}, sessions = [], l
         if (!mockSame(memo.get(k)?.deps, deps)) memo.set(k, { deps, value: evaluate(init.arguments[0])() });
         return memo.get(k).value;
       }
+      if (init.type === 'CallExpression' && !hook) return evaluate(init); // 그릴 때마다 다시 세는 값 (sessions.filter(…))
       t[k] = hook === 'useRef' ? { current: init.arguments[0] ? evaluate(init.arguments[0]) : undefined }
         : evaluate(hook === 'useCallback' ? init.arguments[0] : init);
       return t[k];
@@ -511,19 +512,17 @@ const statement = (type, has) => {
   return code(found[0]);
 };
 describe('앱을 켤 때', () => {
-  test('「모두 지우기」의 답이 늦어도 3초 뒤에는 앱이 열린다', async () => {
+  test('「모두 지우기」가 끝난 뒤에 타이머를 되살린다 — 먼저 넘어가면 그 타이머의 완료 알림이 기다린 만큼 늦는다', async () => {
     const run = new Function('Notifications', `let staleNotifCleanupDone = false; return (async () => { ${
       statement('IfStatement', n => code(n.test) === '!staleNotifCleanupDone')} })();`);
     const done = jest.fn();
-    run({ cancelAllScheduledNotificationsAsync: () => new Promise(() => {}) }).then(done);
-    await jest.advanceTimersByTimeAsync(2999);
+    let finish;
+    run({ cancelAllScheduledNotificationsAsync: () => new Promise((resolve) => { finish = resolve; }) }).then(done);
+    await jest.advanceTimersByTimeAsync(60000);
     expect(done).not.toHaveBeenCalled();
-    await jest.advanceTimersByTimeAsync(1);
-    expect(done).toHaveBeenCalled();
-    const soon = jest.fn();
-    run({ cancelAllScheduledNotificationsAsync: async () => {} }).then(soon);
+    finish();
     await flush();
-    expect(soon).toHaveBeenCalled();
+    expect(done).toHaveBeenCalled();
   });
   test('저장된 시간표에 빈 칸이 있어도 멈추지 않고, 고친 것을 저장한다 — 고칠 것이 없으면 저장하지 않는다', () => {
     const run = new Function('ws', 'setWeeklySchedule', 'saveWeeklySchedule', 'tidyWeeklySchedule', 'getWeekStartStr',
