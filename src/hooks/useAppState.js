@@ -13,7 +13,7 @@ import { readRoomStatus, subscribeRoomConnection, subscribeRoomLayout } from '..
 import { DEFAULT_MIX, migrateSoundSettings } from '../constants/focusMixes';
 import { createFocusMixPlayer } from '../utils/focusMixPlayer';
 import { saveSettings, loadSettings, saveSubjects, loadSubjects, saveSessions, loadSessions, saveDDays, loadDDays, saveTodos, loadTodos, saveTodoLog, loadTodoLog, saveTodoMissed, loadTodoMissed, saveCountupFavs, loadCountupFavs, saveFavs, loadFavs, saveWeeklySchedule, loadWeeklySchedule, saveTimerSnapshot, loadTimerSnapshot, clearTimerSnapshot, consumeWidgetTodoDirty, saveReviewNotes, loadReviewNotes, getUnreadableKeys, isUnreadable, resetReadState, reloadWidgetTodos, holdTimerSnapshot } from '../utils/storage';
-import { getToday, getYesterday, toDateStr, getWeekStartStr, generateId, formatDuration, formatRecordedDuration } from '../utils/format';
+import { getToday, getYesterday, toDateStr, getWeekStartStr, generateId, formatDuration, formatRecordedDuration, liveStreak } from '../utils/format';
 import { isTodayVisible, applyReorder, applyDailyTodoReset, sweepOrphanExamTodos, editTodoInPlace, normalizeSubtasks, toggleTodoSubtask, currentTodoDay, todoDayStartHourOf, DEFAULT_TODO_DAY_START_HOUR, recordTodoLog, mergeTodoMissed } from '../utils/todoUtils';
 import { makeNoteFromTodo } from '../utils/reviewNotes';
 import { deleteFiles as deleteAttachmentFiles } from '../utils/attachments';
@@ -2863,6 +2863,8 @@ export function AppProvider({ children }) {
 
   // 통계
   const todaySessions = sessions.filter(s => s.date === getToday());
+  const streak = liveStreak(settings.streak, settings.lastStudyDate); // 보이는 연속 일수 — 쉬는 날이 끼면 0
+  const ultraStreak = liveStreak(settings.ultraStreak, settings.ultraStreakDate);
   const todayTotalSec = todaySessions.reduce((sum, s) => sum + (s.durationSec || 0), 0);
   const runningTimers = timers.filter(t => t.status === 'running' && isStudying(t));
   const runningTodaySec = runningTimers.length > 0 ? Math.max(...runningTimers.map(t => t.elapsedSec)) : 0;
@@ -3472,7 +3474,7 @@ export function AppProvider({ children }) {
 
   return (
     <AppContext.Provider value={{
-      loading, settings, updateSettings,
+      loading, settings, updateSettings, streak, ultraStreak,
       subjects, addSubject, removeSubject, updateSubject, editSubject, reorderSubjects,
       sessions, todaySessions, todayTotalSec, runningTodaySec, recordSession, updateSessionMemo, updateSessionSelfRating, deleteSessions, updateSessionDuration, sessionDurationBlock, addManualSession, deleteManualSession,
       ddays, addDDay, removeDDay, updateDDay, setPrimaryDDay,

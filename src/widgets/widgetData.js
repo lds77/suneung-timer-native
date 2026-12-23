@@ -5,7 +5,7 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isTodayVisible, currentTodoDay, todoDayStartHourOf } from '../utils/todoUtils'; // 순수 함수 — 헤드리스 안전
-import { todoDayOf } from '../utils/format'; // 순수 함수
+import { liveStreak, todoDayOf } from '../utils/format'; // 순수 함수
 import { COUNTUP_MAX_SEC, inStudyBreak, runAlreadyEnded, wallElapsedSec } from '../utils/timerCore'; // 순수 모듈
 
 const K = {
@@ -150,7 +150,7 @@ export const getWidgetData = async () => {
 
   const accent = ACCENT[settings?.accentColor] || ACCENT.pink;
   const darkMode = !!settings?.darkMode;
-  const streak = settings?.streak || 0;
+  const streak = liveStreak(settings?.streak, settings?.lastStudyDate, today);
 
   // 과목별 오늘 합계 top3 (StudyTime 중형용)
   const subjMap = {};

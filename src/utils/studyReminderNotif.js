@@ -5,7 +5,7 @@
 //    어제 날짜여도 연속은 오늘 몫까지 세어져 있다(updateStreak) — 그런 날은 끊기지 않으므로 말하지 않는다
 // ★내일 것까지만 건다★ — 하루 앱을 안 열어도 오고, 오래 안 쓰는 사람에게 계속 가지는 않는다 (사용자 결정 2026-12-23,
 // 플래너 알림과 같다). 전에는 한 번 울린 뒤 앱을 안 열면 「매일」 리마인더가 멈췄다
-import { toDateStr } from './format';
+import { liveStreak, toDateStr } from './format';
 
 const ID = 'reminder-'; // 두 알림 id의 앞머리. 날짜를 안 붙이던 옛 id(reminder-daily · reminder-streak)도 이것으로 찾아 지운다
 export const isStudyReminderId = (id) => typeof id === 'string' && id.startsWith(ID);
@@ -24,9 +24,9 @@ export const buildStudyReminderSpecs = ({ settings: s, sessions, now = Date.now(
   return [0, 1].flatMap((plus) => {
     const date = toDateStr(dayAt(plus));
     if ((sessions || []).some(x => x.date === date)) return [];
-    // settings.streak은 끊겨도 다음 공부 때까지 옛 값이다. 그 전날까지 이어진 연속만 말한다 — 안 그러면 이미 끊긴 연속을
-    // 「오늘 끊겨요」라고 알린다. 내일 것은 오늘 공부한 사람에게만 연속을 말한다
-    const streak = s.lastStudyDate >= toDateStr(dayAt(plus - 1)) ? s.streak || 0 : 0;
+    // 그 전날까지 이어진 연속만 말한다 — 안 그러면 이미 끊긴 연속을 「오늘 끊겨요」라고 알린다(format.liveStreak).
+    // 내일 것은 오늘 공부한 사람에게만 연속을 말한다
+    const streak = liveStreak(s.streak, s.lastStudyDate, date);
     const specs = [];
     if (s.dailyReminderEnabled) specs.push({
       id: `${ID}daily-${date}`, atMs: dayAt(plus, s.dailyReminderHour, s.dailyReminderMin).getTime(),

@@ -31,6 +31,19 @@ const SUBJECTS = [
   { id: 's-math', name: '수학', color: '#4A90D9' },
 ];
 
+describe('getWidgetData 연속 일수', () => {
+  const dayAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const streakOf = async (settings) => { seed({ settings }); return (await getWidgetData()).streak; };
+
+  test('오늘·어제 공부한 사람만 이어지고 있다 — 쉬는 날이 끼면 0', async () => {
+    expect(await streakOf({ streak: 13, lastStudyDate: dayAgo(0) })).toBe(13);
+    expect(await streakOf({ streak: 13, lastStudyDate: dayAgo(1) })).toBe(13);
+    expect(await streakOf({ streak: 13, lastStudyDate: dayAgo(2) })).toBe(0);
+    expect(await streakOf({ streak: 13, lastStudyDate: dayAgo(4) })).toBe(0);
+    expect(await streakOf({})).toBe(0);
+  });
+});
+
 describe('getWidgetData 과목 합산', () => {
   const today = todayStr();
 

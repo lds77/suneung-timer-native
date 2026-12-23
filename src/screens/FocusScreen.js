@@ -856,14 +856,14 @@ export default function FocusScreen() {
                     </Text>
                   ) : (
                     <>
-                      {(app.settings.streak > 0 || app.todaySessions?.length > 0) && (
+                      {(app.streak > 0 || app.todaySessions?.length > 0) && (
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          {app.settings.streak > 0 && (
+                          {app.streak > 0 && (
                             <Text style={[S.headerSub, { color: hSub }, hShadow]}>
-                              <Text style={{ color: hAcc, fontWeight: '800' }}>{app.settings.streak}일</Text> 연속
+                              <Text style={{ color: hAcc, fontWeight: '800' }}>{app.streak}일</Text> 연속
                             </Text>
                           )}
-                          {app.settings.streak > 0 && app.todaySessions?.length > 0 && (
+                          {app.streak > 0 && app.todaySessions?.length > 0 && (
                             <Text style={[S.headerSub, { color: hSub }, hShadow]}>·</Text>
                           )}
                           {app.todaySessions?.length > 0 && (

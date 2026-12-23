@@ -728,12 +728,12 @@ export default function SettingsScreen() {
               )}
             />
           )}
-          {(app.settings.ultraStreak > 0 || app.settings.ultraStreakBest > 0) && (
+          {(app.ultraStreak > 0 || app.settings.ultraStreakBest > 0) && (
             <View style={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FF6B6B10', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#FF6B6B30' }}>
                 <Ionicons name="flame" size={18} color="#FF6B6B" />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#FF6B6B' }}>울트라모드 {app.settings.ultraStreak || 0}일 연속</Text>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#FF6B6B' }}>울트라모드 {app.ultraStreak}일 연속</Text>
                   <Text style={{ fontSize: 11, color: T.sub, marginTop: 1 }}>최장 기록 {app.settings.ultraStreakBest || 0}일</Text>
                 </View>
               </View>

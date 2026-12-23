@@ -84,6 +84,17 @@ export const getYesterday = () => {
 };
 
 /**
+ * 지금도 이어지고 있는 연속 일수 — 어제나 오늘 공부한 사람만 이어지고 있다.
+ * 저장된 값(settings.streak · ultraStreak)은 쉬는 날에 스스로 줄지 않고 다음 공부 때 1로 돌아간다. 그대로 보여 주면
+ * 나흘을 쉰 사람에게 「13일 연속」이 남는다 (2026-12-23). ★화면·위젯·알림은 모두 이 함수를 지난 값을 쓴다★
+ */
+export const liveStreak = (count, lastDate, today = getToday()) => {
+  const d = new Date(today + 'T00:00:00');
+  d.setDate(d.getDate() - 1);
+  return lastDate >= toDateStr(d) ? count || 0 : 0;
+};
+
+/**
  * 주 시작일(일요일, 로컬)을 YYYY-MM-DD로 — weekOffset만큼 주 단위 이동
  * 플래너의 주 식별자('이번 주만' 계획, 임시 배치 저장 키)로 사용
  */

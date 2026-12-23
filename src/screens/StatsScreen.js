@@ -689,7 +689,7 @@ export default function StatsScreen() {
   const renderDayReportBtn = () => (
     <TouchableOpacity
       style={[S.reportBtn, { backgroundColor: T.accent }]}
-      onPress={() => { setReportCheer(getInsight(todayTotalSec, todayAvgDensity, app.settings.streak)); setShowDayReport(true); }}
+      onPress={() => { setReportCheer(getInsight(todayTotalSec, todayAvgDensity, app.streak)); setShowDayReport(true); }}
       activeOpacity={0.85}
     >
       <Ionicons name="clipboard-outline" size={24} color="white" />
@@ -831,7 +831,7 @@ export default function StatsScreen() {
   const renderWeekReportBtn = () => (
     <TouchableOpacity
       style={[S.reportBtn, { backgroundColor: T.accent }]}
-      onPress={() => { setReportCheer(getInsight(weekTotal, weekAvgDensity, app.settings.streak)); setShowReport(true); }}
+      onPress={() => { setReportCheer(getInsight(weekTotal, weekAvgDensity, app.streak)); setShowReport(true); }}
       activeOpacity={0.85}
     >
       <Ionicons name="clipboard-outline" size={24} color="white" />
@@ -935,7 +935,7 @@ export default function StatsScreen() {
   const renderMonthReportBtn = () => (
     <TouchableOpacity
       style={[S.reportBtn, { backgroundColor: T.accent }]}
-      onPress={() => { setReportCheer(getInsight(monthTotalSec, monthAvgDensity, app.settings.streak)); setShowMonthReport(true); }}
+      onPress={() => { setReportCheer(getInsight(monthTotalSec, monthAvgDensity, app.streak)); setShowMonthReport(true); }}
       activeOpacity={0.85}
     >
       <Ionicons name="clipboard-outline" size={24} color="white" />
@@ -1169,7 +1169,7 @@ export default function StatsScreen() {
   const renderHeatReportBtn = () => (
     <TouchableOpacity
       style={[S.reportBtn, { backgroundColor: T.accent }]}
-      onPress={() => { setReportCheer(getInsight(yearTotalSec, 0, app.settings.streak)); setShowHeatReport(true); }}
+      onPress={() => { setReportCheer(getInsight(yearTotalSec, 0, app.streak)); setShowHeatReport(true); }}
       activeOpacity={0.85}
     >
       <Ionicons name="leaf-outline" size={24} color="white" />
@@ -1385,7 +1385,7 @@ export default function StatsScreen() {
       : null;
     const text = buildReportText({
       weekTotal, weekPrev: weekPrevTotal, topSubject,
-      avgDensity: weekAvgDensity, streak: app.settings.streak, studyDays: weekStudyDays,
+      avgDensity: weekAvgDensity, streak: app.streak, studyDays: weekStudyDays,
       focusStats: weekFocusStats, todoRate: todayTodoRate,
       weekName: weekLabels.name, prevName: weekLabels.prev,
     });
@@ -1403,7 +1403,7 @@ export default function StatsScreen() {
     const text = buildDayReportText({
       date: today, totalSec: todayTotalSec, goalSec: app.settings.dailyGoalMin * 60,
       avgDensity: todayAvgDensity, sessions: todaySessions.length,
-      topSubject: daySubjects[0]?.name || '', streak: app.settings.streak,
+      topSubject: daySubjects[0]?.name || '', streak: app.streak,
     });
     // 직접 입력이 있으면 글로 공유할 때도 밝힌다 (어디서 보이든 「직접 입력」 표시)
     const manualSec = manualSecOf(todaySessions);
@@ -1436,7 +1436,7 @@ export default function StatsScreen() {
       }
     } catch (e) {}
     const text = buildHeatReportText({
-      studyDays: totalStudyDays365, streak: app.settings.streak,
+      studyDays: totalStudyDays365, streak: app.streak,
       longestStreak, yearTotal: yearTotalSec,
     });
     try { await Share.share({ message: text }); } catch (e) {}
@@ -1444,7 +1444,7 @@ export default function StatsScreen() {
 
   // 인사이트 메시지 (세션 수 기반 안정화)
   const insightMsg = useMemo(
-    () => getInsight(todayTotalSec, todayAvgDensity, app.settings.streak),
+    () => getInsight(todayTotalSec, todayAvgDensity, app.streak),
     [todaySessions.length, Math.floor(todayTotalSec / 300)],
   );
 
@@ -1546,7 +1546,7 @@ export default function StatsScreen() {
       </>);
     }
     if (tab === 'heatmap') {
-      const streak = app.settings.streak;
+      const streak = app.streak;
       return (<>
         <SCard cardKey="h_year" label="올해 총" val={formatShort(yearTotalSec)} valColor={T.accent}
           sub={yearAvgDensity > 0 && yearTotalSec > 0 ? `순공 ${formatShort(pureStudySec(yearTotalSec, yearAvgDensity))}` : null}
@@ -1908,7 +1908,7 @@ export default function StatsScreen() {
                     <Text style={{ fontSize: 11, color: T.sub, fontWeight: '600' }}>연속 공부</Text>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 }}>
                       <Ionicons name="flame" size={16} color="#E17055" />
-                      <Text style={{ fontSize: 17, fontWeight: '900', color: '#FF7F50' }}>{app.settings.streak}일</Text>
+                      <Text style={{ fontSize: 17, fontWeight: '900', color: '#FF7F50' }}>{app.streak}일</Text>
                     </View>
                   </View>
                 </View>
@@ -2084,7 +2084,7 @@ export default function StatsScreen() {
                     <Text style={{ fontSize: 11, color: T.sub, fontWeight: '600' }}>연속 공부</Text>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 }}>
                       <Ionicons name="flame" size={16} color="#E17055" />
-                      <Text style={{ fontSize: 17, fontWeight: '900', color: '#FF7F50' }}>{app.settings.streak}일</Text>
+                      <Text style={{ fontSize: 17, fontWeight: '900', color: '#FF7F50' }}>{app.streak}일</Text>
                     </View>
                   </View>
                   <View style={[S.reportMiniCard, { backgroundColor: T.surface2, flex: 1 }]}>
@@ -2145,7 +2145,7 @@ export default function StatsScreen() {
                   <View style={{ flex: 1, backgroundColor: '#FF7F5010', borderRadius: 12, padding: 12, alignItems: 'center' }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                       <Ionicons name="flame" size={16} color="#E17055" />
-                      <Text style={{ fontSize: 20, fontWeight: '900', color: '#FF7F50' }}>{app.settings.streak}</Text>
+                      <Text style={{ fontSize: 20, fontWeight: '900', color: '#FF7F50' }}>{app.streak}</Text>
                     </View>
                     <Text style={{ fontSize: 10, color: T.sub, marginTop: 4 }}>연속 공부</Text>
                   </View>
@@ -2249,7 +2249,7 @@ export default function StatsScreen() {
                   <View style={{ flex: 1, backgroundColor: '#FF7F5010', borderRadius: 12, padding: 12, alignItems: 'center' }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                       <Ionicons name="flame" size={16} color="#E17055" />
-                      <Text style={{ fontSize: 22, fontWeight: '900', color: '#FF7F50' }}>{app.settings.streak}</Text>
+                      <Text style={{ fontSize: 22, fontWeight: '900', color: '#FF7F50' }}>{app.streak}</Text>
                     </View>
                     <Text style={{ fontSize: 10, color: T.sub, marginTop: 3 }}>현재 연속</Text>
                   </View>
@@ -2769,8 +2769,8 @@ export default function StatsScreen() {
                   </View>
                   <View style={{ width: 1, backgroundColor: T.border }} />
                   <View style={{ alignItems: 'center' }}>
-                    <Text style={{ fontSize: 18, fontWeight: '900', color: T.accent }}>{app.settings.streak || 0}일</Text>
-                    <Text style={{ fontSize: 11, color: T.sub }}>연속 달성</Text>
+                    <Text style={{ fontSize: 18, fontWeight: '900', color: T.accent }}>{app.streak}일</Text>
+                    <Text style={{ fontSize: 11, color: T.sub }}>연속 공부</Text>
                   </View>
                   <View style={{ width: 1, backgroundColor: T.border }} />
                   <View style={{ alignItems: 'center' }}>
