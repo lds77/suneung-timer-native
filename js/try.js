@@ -1,9 +1,9 @@
 /*
- * 눌러 보면서 배우기 — index.html의 #try 목록을 「한 장씩 눌러 넘기는 폰 화면」으로 바꾼다.
+ * 눌러 보며 배우기 — index.html의 #try 목록을 「한 장씩 눌러 넘기는 폰 화면」으로 바꾼다.
  *
  * 원본은 HTML의 목록(<ol>)이다. 문장·그림·누를 자리(--x --y --w --h, 그림에 대한 백분율)는 전부 거기 있고
  * 여기는 한 장씩 보여 주는 일만 한다. 그래서 스크립트가 없어도, 검색엔진에도 순서대로 읽힌다.
- * 다른 쪽(help.html)은 [data-try-open] 단추를 누르면 이 목록을 index.html에서 가져와 그 자리에 펼친다.
+ * 다른 쪽에서는 index.html#try-timer · #try-todo · #try-plan · #try-stats 로 보내면 그 이야기가 열린다.
  */
 (function () {
   'use strict';
@@ -49,13 +49,15 @@
     ctrl.appendChild(back); ctrl.appendChild(next);
     body.appendChild(phone); body.appendChild(side);
     root.insertBefore(body, stories[0].box);
-    stories.forEach(function (s) { side.appendChild(s.box); });
+    // 이름(id)을 떼어 브라우저가 스스로 그 자리로 끌고 가지 않게 한다 — 어디를 보여 줄지는 byHash가 정한다
+    stories.forEach(function (s) { s.box.removeAttribute('id'); side.appendChild(s.box); });
     side.appendChild(dots); side.appendChild(end); side.appendChild(ctrl); side.appendChild(say);
     root.classList.add('is-on');
 
     var at = { s: 0, i: 0 };
     var top = 0;      // 지금 위에 보이는 그림이 pics의 몇 번째인가
     var turn = 0;     // 늦게 받아진 그림이 뒤 장면을 덮지 않게 하는 번호
+    var pan = 0;      // 그림을 위로 민 만큼
     var moved = false; // 사람이 한 번이라도 눌렀나 (처음 그릴 때는 읽어 주지 않는다)
 
     function step() { return stories[at.s].steps[at.i]; }
@@ -69,6 +71,7 @@
       // 맨 위·맨 아래 단추는 테두리가 잘리지 않게 조금 더 민다
       var up = num(li, '--y') < 2 ? -12 : 0, down = num(li, '--y') + num(li, '--h') > 97 ? 14 : 0;
       var shift = Math.max(up, Math.min(full - h + down, full * y / 100 - h * 0.54));
+      pan = shift;
       screen.style.height = full + 'px';
       screen.style.transform = 'translate3d(0,' + (-shift) + 'px,0)';
       phone.classList.toggle('cut-top', shift > 2);
@@ -134,7 +137,7 @@
     function go(d) {
       var n = stories[at.s].steps.length, i = at.i + d;
       if (i < 0 || i >= n) return;
-      moved = true; at.i = i; draw();
+      moved = true; at.i = i; draw(); follow();
     }
     function open(id) {
       for (var k = 0; k < stories.length; k++) {
@@ -178,44 +181,32 @@
     });
     window.addEventListener('resize', aim);
 
-    /** 고르는 단추가 화면 위로 지나갔으면 도로 보이게 올린다. */
-    function see() {
-      var y = root.querySelector('.try-tabs').getBoundingClientRect().top;
-      if (y < 60 || y > window.innerHeight * 0.6) root.querySelector('.try-tabs').scrollIntoView({ block: 'start' });
+    /** 고르는 단추가 화면 위로 지나갔으면 도로 보이게 올린다. now면 미끄러지지 않고 바로. */
+    function see(now) {
+      var bar = root.querySelector('.try-tabs'), y = bar.getBoundingClientRect().top;
+      if (y >= 60 && y <= window.innerHeight * 0.6 && !now) return;
+      var html = document.documentElement, keep = html.style.scrollBehavior;
+      if (now) html.style.scrollBehavior = 'auto';
+      bar.scrollIntoView({ block: 'start' });
+      if (now) html.style.scrollBehavior = keep;
+    }
+    /** 작은 폰에서는 누를 곳이 화면 아래로 벗어날 수 있다 — 그만큼만 올린다. */
+    function follow() {
+      if (isNaN(num(step(), '--x'))) return;
+      var bottom = phone.getBoundingClientRect().top + 6 + screen.offsetHeight * (num(step(), '--y') + num(step(), '--h')) / 100 - pan;
+      var over = bottom + 22 - window.innerHeight;
+      if (over > 0) window.scrollBy(0, over);
     }
     function byHash() {
       var m = /^#try-(\w+)$/.exec(location.hash);
-      if (m && open(m[1])) see();
+      if (m && open(m[1])) see(true);
     }
     window.addEventListener('hashchange', byHash);
     draw();
     byHash();
-    return { open: function (id) { moved = true; open(id); see(); } };
+    window.addEventListener('load', function () { if (!moved) byHash(); }); // 그림·글꼴이 들어오며 자리가 밀린 만큼
   }
 
   var here = document.querySelector('[data-try]');
   if (here) start(here);
-
-  // 다른 쪽에서 부르기 — <a data-try-open="plan" href="index.html#try-plan">. 가져오지 못하면 그냥 그 주소로 간다
-  var spotFor = document.querySelector('[data-try-here]');
-  var links = [].slice.call(document.querySelectorAll('[data-try-open]'));
-  var player = null;
-  if (spotFor && links.length && window.fetch && window.DOMParser) {
-    links.forEach(function (a) {
-      a.addEventListener('click', function (e) {
-        var id = a.getAttribute('data-try-open'), href = a.getAttribute('href');
-        e.preventDefault();
-        if (player) { player.open(id); return; }
-        fetch(href.split('#')[0]).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (t) {
-          if (player) { player.open(id); return; }
-          var box = new DOMParser().parseFromString(t, 'text/html').querySelector('[data-try]');
-          if (!box) throw new Error('없음');
-          spotFor.innerHTML = ''; spotFor.hidden = false;
-          spotFor.appendChild(document.importNode(box, true));
-          player = start(spotFor.firstChild);
-          player.open(id);
-        }).catch(function () { location.href = href; });
-      });
-    });
-  }
 })();

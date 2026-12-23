@@ -10,7 +10,7 @@
   <meta name="description" content="열공메이트의 공부플래너 — 주간 시간표에 계획을 배치하면 실제 공부량과 달성률이 자동 비교됩니다. 시험 D-Day 관리, 과목별 시간 누적, 학년별 학습법 프리셋, 과목·챕터별 오답노트까지.">
   <meta name="keywords" content="공부플래너, 수능플래너, 주간 공부 계획, 시험 D-day, 스터디플래너, 공부 계획표, 오답노트, 오답노트앱">
   <link rel="canonical" href="https://lds77.github.io/suneung-timer-native/features/planner.html">
-  <link rel="stylesheet" href="../css/site.css?v=20261203">
+  <link rel="stylesheet" href="../css/site.css?v=20261224">
   <meta property="og:site_name" content="열공메이트">
   <meta property="og:title" content="플래너·과목 | 열공메이트">
   <meta property="og:description" content="계획과 실행이 자동으로 연결되는 공부플래너. 시험 D-Day 관리.">
@@ -49,31 +49,39 @@
     <a class="nav-brand" href="../index.html"><img src="../screenshots/store-icon-512.png" alt="열공메이트"><span class="brand-full">열공메이트</span></a>
     <button class="nav-toggle" aria-label="메뉴" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <div class="nav-links">
-      <a href="../index.html#tour">앱 둘러보기</a>
+      <a href="../index.html#try">눌러 보며 배우기</a>
+      <a href="../help.html">기능도움말</a>
+      <a href="../guide.html">활용법</a>
       <a href="focus.html">집중·타이머</a>
       <a href="planner.html" class="active">플래너·과목</a>
       <a href="stats.html">통계·위젯</a>
-      <a href="../help.html">기능도움말</a>
-      <a href="../guide.html">활용법</a>
       <a class="nav-blog" href="https://blog.naver.com/yeolgongmate" target="_blank" rel="noopener">블로그</a>
       <a href="../index.html#download" class="nav-cta">다운로드</a>
     </div>
   </div>
 </nav>
 
-<header class="page-head">
-  <p class="eyebrow">플래너 · 과목 탭</p>
+<header class="page-head slim">
   <h1>계획과 실행이 저절로 연결되는 공부플래너</h1>
   <p>세운 계획과 실제 공부량이 자동으로 이어집니다. 달성률을 따로 계산할 필요가 없어요.</p>
+  <a class="hb-try" href="../index.html#try-plan">계획 넣는 법 눌러 보기</a>
 </header>
 <div class="breadcrumb"><a href="../index.html">홈</a> › 플래너·과목</div>
+<nav class="toc" aria-label="이 쪽의 내용">
+  <a href="#week">주간 시간표</a>
+  <a href="#repeat">매주 반복</a>
+  <a href="#dday">시험 D-Day</a>
+  <a href="#subjects">과목</a>
+  <a href="#methods">학습법</a>
+  <a href="#review-notes">오답노트</a>
+</nav>
 
 <section class="section">
   <!-- 주간 시간표 -->
-  <div class="frow">
+  <div class="frow" id="week">
     <div class="frow-media"><img class="shot" src="../screenshots/cap-planner-week2.png" alt="주간 공부플래너 시간표 그리드 — 요일별 과목·계획 블록 배치와 실행률"></div>
     <div class="frow-text">
-      <h3>주간 시간표 그리드 <span class="tag both">iOS·Android</span></h3>
+      <h3>주간 시간표 그리드</h3>
       <p>요일×시간 그리드에 과목·계획 블록을 배치하세요. 타이머로 공부한 시간이 계획 블록에 자동으로 채워지고, 달성률이 바로 보입니다.</p>
       <ul>
         <li>계획 대비 실제 공부량·달성률 자동 비교</li>
@@ -88,7 +96,7 @@
   <div class="frow rev" id="repeat">
     <div class="frow-media"><img class="shot" src="../screenshots/cap-planner-repeat.png" alt="주간 플래너 설정 — 요일별 고정 일과 반복, 기본 시간표로 채우기"></div>
     <div class="frow-text">
-      <h3>고정 일과는 한 번만, 매주 자동 반복 <span class="tag both">iOS·Android</span></h3>
+      <h3>고정 일과는 한 번만, 매주 자동 반복</h3>
       <p>학교·식사·취침처럼 매주 똑같은 일과는 요일별로 한 번만 넣어두면 자동으로 반복됩니다. 처음이라 막막하다면 '기본으로 초기화'로 학교급에 맞는 시간표를 한 번에 채우고, 필요한 부분만 손보면 돼요.</p>
       <ul>
         <li>학교급 기본 시간표로 한 번에 채우기('기본으로 초기화')</li>
@@ -100,10 +108,10 @@
   </div>
 
   <!-- D-Day -->
-  <div class="frow">
+  <div class="frow" id="dday">
     <div class="frow-media"><img class="shot" src="../screenshots/cap-dday.png" alt="시험 D-Day 준비 할 일 목록과 진행률"></div>
     <div class="frow-text">
-      <h3>시험 D-Day 관리 <span class="tag both">iOS·Android</span></h3>
+      <h3>시험 D-Day 관리</h3>
       <p>수능·기말고사·자격증 시험일을 등록하면 매일 자동으로 카운트합니다. 시험별로 준비 할 일 목록과 진행률을 함께 관리할 수 있어요.</p>
       <ul>
         <li>시험별 준비 할 일 + 진행률</li>
@@ -116,7 +124,7 @@
   <div class="frow rev" id="subjects">
     <div class="frow-media"><img class="shot" src="../screenshots/cap-subjects2.png" alt="과목 탭 — 과목별 누적 시간과 타이머 바로 시작"></div>
     <div class="frow-text">
-      <h3>과목별로 시간이 쌓여요 <span class="tag both">iOS·Android</span></h3>
+      <h3>과목별로 시간이 쌓여요</h3>
       <p>과목마다 공부 시간이 자동으로 누적됩니다. 과목 카드의 '자유'나 분 단위 버튼으로 바로 타이머를 시작하고, 카드를 길게 누르면 주간 목표를 정할 수 있어요.</p>
       <ul>
         <li>과목별 누적 시간 · 즐겨찾기</li>
@@ -127,10 +135,10 @@
   </div>
 
   <!-- 학습법 -->
-  <div class="frow">
+  <div class="frow" id="methods">
     <div class="frow-media"><img class="shot" src="../screenshots/cap-methods.png" alt="학년별 연구 기반 학습법 프리셋 — 52-17 법칙, 울트라디안 90 등"></div>
     <div class="frow-text">
-      <h3>연구 기반 학습법 프리셋 <span class="tag both">iOS·Android</span></h3>
+      <h3>연구 기반 학습법 프리셋</h3>
       <p>어떻게 공부할지 고민될 땐 학습 연구에서 아이디어를 얻은 학습법 프리셋으로 시작하세요. 학년에 맞춰 추천되고, 탭 한 번이면 여러 과목을 그대로 이어서 실행합니다.</p>
       <ul>
         <li>52-17 법칙 · 울트라디안 90 · 하드 스타트 등</li>
@@ -144,14 +152,13 @@
 
 <!-- 오답노트 -->
 <section class="section" id="review-notes">
-  <p class="eyebrow">오답노트</p>
   <h2>틀린 문제는 오답노트에 남겨요</h2>
   <p class="lead">과목 탭의 오답노트에 틀린 문제를 기록해 두면 사라지지 않습니다. 끝낸 할 일은 다음 날 정리되지만 오답노트는 계속 남아, 시험 전에 몰아서 다시 볼 수 있어요.</p>
 
   <div class="frow" style="margin-top:40px;">
     <div class="frow-media"><img class="shot" src="../screenshots/cap-review-notes.png" alt="오답노트 목록 — 과목별·챕터별로 묶인 오답과 복습 버튼, '복습 필요만' 필터" loading="lazy"></div>
     <div class="frow-text">
-      <h3>과목·챕터별 정리와 복습 체크 <span class="tag both">iOS·Android</span></h3>
+      <h3>과목·챕터별 정리와 복습 체크</h3>
       <p>과목을 붙이면 과목별로 묶이고, '3단원'·'문법' 같은 챕터를 달아두면 그 안에서 또 나뉘어 시험 범위대로 펼쳐볼 수 있습니다. 다시 본 문제는 '복습'을 눌러 횟수를 쌓으세요.</p>
       <ul>
         <li>과목 · 챕터 2단 그룹으로 자동 정리</li>
@@ -168,11 +175,11 @@
       <h3>틀린 이유를 적고, 문제는 사진으로</h3>
       <p>"계산 실수"와 "판별식 조건을 안 봤음"은 나중에 완전히 다른 정보가 됩니다. 오답 이유를 한 줄 남겨두세요. 옮겨 적기 번거로운 문제는 사진으로 담으면 됩니다.</p>
       <ul>
-        <li>제목 · 오답 이유 · 챕터 · 강조 색 <span class="tag both">iOS·Android</span></li>
-        <li>문제 사진 첨부 — 한 문제당 5장까지 <span class="tag both">iOS·Android</span></li>
-        <li>말로 남기는 <strong>음성 메모</strong> — 직접 녹음하거나 오디오 파일 첨부, 노트당 2개 <span class="tag both">iOS·Android</span></li>
+        <li>제목 · 오답 이유 · 챕터 · 강조 색</li>
+        <li>문제 사진 첨부 — 한 문제당 5장까지</li>
+        <li>말로 남기는 <strong>음성 메모</strong> — 직접 녹음하거나 오디오 파일 첨부, 노트당 2개</li>
         <li>사진과 녹음은 기기 안에만 저장되고 외부로 전송되지 않아요</li>
-        <li>해야 할 일의 <strong>'오답노트 저장'</strong>으로도 바로 보관 <span class="tag both">iOS·Android</span></li>
+        <li>해야 할 일의 <strong>'오답노트 저장'</strong>으로도 바로 보관</li>
       </ul>
     </div>
   </div>
@@ -183,14 +190,8 @@
   <h2>계획부터 세워볼까요?</h2>
   <p>무료로 이번 주 공부 계획을 짜고 달성률을 확인해 보세요.</p>
   <div class="store-buttons">
-    <a href="https://apps.apple.com/app/id6759892516" class="store-btn" target="_blank" rel="noopener">
-      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
-      <div class="store-btn-text"><span class="store-btn-sub">Download on the</span><span class="store-btn-name">App Store</span></div>
-    </a>
-    <a href="https://play.google.com/store/apps/details?id=com.yeolgong.timer&referrer=utm_source%3Dyeolgong_site%26utm_medium%3Dweb" class="store-btn dark" target="_blank" rel="noopener">
-      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.18 23.76c.3.17.64.24.99.2l12.69-12.7-3.54-3.54L3.18 23.76zm16.4-12.25l-2.43-1.4-3.89 3.89 3.89 3.89 2.46-1.42c.7-.4.7-1.55-.03-1.96zM.75 1.05C.45 1.38.3 1.84.3 2.41v19.18c0 .57.16 1.03.46 1.36l.07.07 10.75-10.75v-.26L.82.98.75 1.05zm11.49 11.56l3.56-3.56-12.7-7.33 9.14 10.89z"/></svg>
-      <div class="store-btn-text"><span class="store-btn-sub">GET IT ON</span><span class="store-btn-name">Google Play</span></div>
-    </a>
+    <a href="https://apps.apple.com/app/id6759892516" class="store-btn for-ios" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>App Store에서 받기</a>
+    <a href="https://play.google.com/store/apps/details?id=com.yeolgong.timer&referrer=utm_source%3Dyeolgong_site%26utm_medium%3Dweb" class="store-btn dark for-android" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.18 23.76c.3.17.64.24.99.2l12.69-12.7-3.54-3.54L3.18 23.76zm16.4-12.25l-2.43-1.4-3.89 3.89 3.89 3.89 2.46-1.42c.7-.4.7-1.55-.03-1.96zM.75 1.05C.45 1.38.3 1.84.3 2.41v19.18c0 .57.16 1.03.46 1.36l.07.07 10.75-10.75v-.26L.82.98.75 1.05zm11.49 11.56l3.56-3.56-12.7-7.33 9.14 10.89z"/></svg>Google Play에서 받기</a>
   </div>
 </section>
 
@@ -209,6 +210,6 @@
   <p>© <span data-year>2026</span> 열공메이트 · <a href="mailto:dongsikl51@gmail.com">dongsikl51@gmail.com</a></p>
 </footer>
 
-<script src="../js/site.js?v=20260806b"></script>
+<script src="../js/site.js?v=20261224"></script>
 </body>
 </html>
