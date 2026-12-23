@@ -124,11 +124,19 @@ export const PRESENCE_MODES = ['book', 'fire', 'ultra'];
 export const presenceModeOf = (focusMode, ultraFocusLevel = 'normal') =>
   focusMode === 'screen_on' ? (ultraFocusLevel === 'exam' ? 'ultra' : 'fire') : 'book';
 
+// 다른 사람 화면에 보일 타이머 이름. ★할 일에서 「집중 시작」을 누른 타이머의 이름은 할 일 글 그대로다★ —
+// 스터디룸에서 보이는 것은 과목(타이머) 이름이라고 안내해 왔으므로 할 일 글은 보내지 않고 과목 이름만 보낸다.
+// 과목이 없으면 비운다(화면이 「공부」로 읽는다) (2026-12-23)
+export const presenceLabelOf = (t, subjects) => {
+  if (!t?.todoId) return String(t?.label || '');
+  return String((Array.isArray(subjects) ? subjects : []).find(s => s && s.id === t.subjectId)?.name || '');
+};
+
 // endedAt — 마지막으로 공부를 멈춘(종료·일시정지) 벽시계 시각. 다른 사람 화면의 '방금 전까지'(온기) 판정에 쓴다.
 //   공부 중에는 null(RTDB update에서 null = 삭제)이라 공부 중인 사람에게는 남지 않는다.
 //   2026-11-11 추가 — 규칙(status/$uid/endedAt)을 먼저 게시해야 한다. 안 하면 $other 거부로 전송 전체가 실패한다
 // endedMode — 멈추기 직전까지 공부하던 모드. trackPresence가 기억해 넘긴다 (아래 mode 주석)
-export const buildPresence = (activeTimer, { todaySec = 0, today, nowMs = Date.now(), focusMode = null, ultraFocusLevel = 'normal', endedAt = null, endedMode = null } = {}) => {
+export const buildPresence = (activeTimer, { todaySec = 0, today, nowMs = Date.now(), focusMode = null, ultraFocusLevel = 'normal', endedAt = null, endedMode = null, subjects = null } = {}) => {
   const t = activeTimer;
   const running = !!t && t.type !== 'lap' && t.status === 'running';
   const inBreak = running && (
@@ -141,7 +149,7 @@ export const buildPresence = (activeTimer, { todaySec = 0, today, nowMs = Date.n
   return {
     state: running ? 'studying' : 'idle',
     // 라벨은 60자 클램프 — 서버 규칙(subjectLabel ≤ 60)과 쌍. 입력 maxLength(50)보다 넉넉한 안전판
-    subjectLabel: running ? (inBreak ? '휴식 중' : String(t.label || '').slice(0, 60)) : '',
+    subjectLabel: running ? (inBreak ? '휴식 중' : presenceLabelOf(t, subjects).slice(0, 60)) : '',
     startedAt: running ? (t.startedAt ?? null) : null,
     // ★멈춘 뒤에도 끝난 시각을 알면 마지막 모드를 남긴다 — 식어 가는 자리를 공부하던 그 색으로 옅게 칠한다
     //   (2026-11-11 사용자: 주황 온기가 집중·울트라와 헷갈린다 → 그 사람의 모드 색을 옅게).

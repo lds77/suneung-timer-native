@@ -184,7 +184,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
     const active = app.timers.find(t => t.type !== 'lap' && t.status === 'running') || null;
     syncPresence(buildPresence(active, {
       todaySec: todayStudySec(app.sessions, getToday()), today: getToday(),
-      focusMode: app.focusMode, ultraFocusLevel: app.settings.ultraFocusLevel || 'normal',
+      focusMode: app.focusMode, ultraFocusLevel: app.settings.ultraFocusLevel || 'normal', subjects: app.subjects,
     }), active);
     return unsub;
   }, [visible, step, roomId]);
@@ -329,8 +329,8 @@ export default function StudyRoomScreen({ visible, onClose }) {
         <Text style={[S.cardTitle, { color: T.text }]}>열공라운지에서 같이 공부해요</Text>
         <Text style={[S.desc, { color: T.sub }]}>
           혼자 와도 공개 라운지에 앉을 수 있어요. 친구와는 방 코드로 만나요.{'\n'}
-          공유되는 건 닉네임, 캐릭터, 지금 공부 중인지, 오늘 공부시간뿐이에요.{'\n'}
-          통계·플래너 등 상세 기록은 절대 공유되지 않아요.
+          공유되는 건 닉네임, 캐릭터, 지금 공부 상태(과목·타이머 이름, 공부 모드, 시작·끝 시각), 오늘 공부시간이에요.{'\n'}
+          지난 기록·통계·플래너·할 일·메모는 공유되지 않아요.
         </Text>
       </View>
       <View style={[S.card, { backgroundColor: T.card, borderColor: T.border }]}>

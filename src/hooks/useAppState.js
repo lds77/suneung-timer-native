@@ -1134,7 +1134,7 @@ export function AppProvider({ children }) {
           syncStudyRoomPresence(buildStudyPresence(activeT, {
             todaySec: studyRoomTodaySec(sessionsRef.current, todayStr2), today: todayStr2,
             focusMode: focusModeRef.current,
-            ultraFocusLevel: settingsRef.current?.ultraFocusLevel || 'normal',
+            ultraFocusLevel: settingsRef.current?.ultraFocusLevel || 'normal', subjects: subjectsRef.current,
           }), activeT);
         }
       }
@@ -2599,7 +2599,7 @@ export function AppProvider({ children }) {
       todaySec: studyRoomTodaySec(sessionsRef.current, today), today,
       focusMode: focusModeRef.current,
       ultraFocusLevel: settingsRef.current?.ultraFocusLevel || 'normal',
-      endedAt: track.endedAt, endedMode: track.endedMode,
+      endedAt: track.endedAt, endedMode: track.endedMode, subjects: subjectsRef.current,
     }), active);
   }, [noteStudyPresence]);
   useEffect(() => {

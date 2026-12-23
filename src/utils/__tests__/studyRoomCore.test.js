@@ -85,6 +85,30 @@ describe('buildPresence', () => {
     });
   });
 
+  test('할 일로 시작한 타이머는 할 일 글을 보내지 않는다 — 과목 이름만, 과목이 없으면 빈칸(화면은 「공부」)', () => {
+    const todoText = '엄마 몰래 산 문제집 1단원';
+    const t = { type: 'free', status: 'running', label: todoText, todoId: 'todo_1', subjectId: 's1', startedAt: NOW, resumedAt: NOW };
+    const subjects = [{ id: 's0', name: '국어' }, { id: 's1', name: '수학' }];
+    expect(buildPresence(t, { ...base, subjects }).subjectLabel).toBe('수학');
+    expect(buildPresence({ ...t, subjectId: null }, { ...base, subjects }).subjectLabel).toBe('');
+    expect(buildPresence({ ...t, subjectId: 'gone' }, { ...base, subjects }).subjectLabel).toBe('');
+    // 과목 목록을 못 받은 길에서도 글이 새지 않는다
+    expect(JSON.stringify(buildPresence(t, base))).not.toContain('문제집');
+    // 할 일과 상관없는 타이머는 전처럼 그 이름
+    expect(buildPresence({ ...t, todoId: null }, { ...base, subjects }).subjectLabel).toBe(todoText);
+  });
+
+  test('공부 상태를 보내는 세 자리가 모두 과목 목록을 넘긴다', () => {
+    const fs = require('fs'); const path = require('path');
+    const calls = ['../../hooks/useAppState.js', '../../screens/StudyRoomScreen.js'].flatMap(f => {
+      const src = fs.readFileSync(path.join(__dirname, f), 'utf8');
+      return [...src.matchAll(/syncStudyRoomPresence\(buildStudyPresence\(|syncPresence\(buildPresence\(/g)]
+        .map(m => src.slice(m.index, src.indexOf('}),', m.index)));
+    });
+    expect(calls).toHaveLength(3);
+    calls.forEach(c => expect(c).toMatch(/subjects: (subjectsRef\.current|app\.subjects)/));
+  });
+
   test('plannedEndAtOf: 카운트다운/연속은 종료 시각, 자유/뽀모는 null', () => {
     // 카운트다운 2시간, 30분 경과 → 90분 뒤 종료
     const cd = { type: 'countdown', status: 'running', totalSec: 7200, resumedAt: NOW - 1800_000, elapsedSecAtResume: 0 };
