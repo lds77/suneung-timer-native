@@ -138,11 +138,20 @@
 - [전체 기능 도움말](https://lds77.github.io/suneung-timer-native/help.html)
 ```
 
+**③ 앱을 처음 보는 독자가 읽을 글이면 「눌러 보며 배우기」 하나 (2026-12-24 신설)**: 사이트 첫 화면에서
+실제 앱 화면의 반짝이는 곳을 눌러 가며 따라 해 볼 수 있다. 설치하지 않아도 되므로 입문 글에 잘 맞는다.
+글 주제와 맞는 것 **하나만**, 글 끝 블록의 첫 줄에 건다.
+
+- [타이머 켜는 법을 눌러 보며 배우기](https://lds77.github.io/suneung-timer-native/#try-timer)
+- [할 일 적는 법을 눌러 보며 배우기](https://lds77.github.io/suneung-timer-native/#try-todo)
+- [계획 짜는 법을 눌러 보며 배우기](https://lds77.github.io/suneung-timer-native/#try-plan)
+- [공부한 양 돌아보는 법을 눌러 보며 배우기](https://lds77.github.io/suneung-timer-native/#try-stats)
+
 > 예시(2026-08-06 발행분 2건에 적용): '공시생 플래너앱' 글은 주간 시간표 단락에 `#weekly-plan`,
 > 오늘 계획 단락에 `#plan-progress`, 순공/밀도 단락에 `#density`, 이탈 단락에 `#away`를 인라인으로
 > 걸고 끝 블록에 `#dday`·`#grass`를 뒀다. **단락 주제 = 앵커**가 원칙이다.
 
-### 앵커 목록 (63개 전체 — 2026-12-23 기준)
+### 앵커 목록 (63개 전체 — 2026-12-24 기준)
 
 **★앵커 id는 지어내지 말 것★** — 아래 목록에 있는 것만 쓴다. 없는 id를 붙이면 페이지 맨 위로
 떨어져 독자가 답을 못 찾는다. 목록에 맞는 항목이 없으면 **앵커 없이 `help.html`만** 걸 것.
