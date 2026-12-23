@@ -270,6 +270,7 @@ docs/                     설계·릴리스 문서. release-next-build-checklist
   무엇을 몇 시에 = `plannerNotif`·`studyReminderNotif`(순수), 기기와 맞추기 = `notifSync`, 언제 = `useNotifResync`.
   - ★내일 것까지만 건다★ (사용자 결정 12/22·12/23) — 하루 안 열어도 오고, 오래 안 쓰는 사람에게 계속 가지는 않는다. 그래서 날이 바뀌면 다시 맞춘다
   - 묶음마다 한 줄이고 그 줄은 모듈에 하나다. **먼저 지우고 그다음에 같은 id로 덮어 건다** — 거꾸로 하면 지운 계획이 먼저 울리고, 취소부터 하면 거는 데 실패했을 때 멀쩡하던 알림까지 사라진다
+  - **이미 그대로 걸려 있으면 만지지 않는다.** 정각 직전에 다시 걸면 안드로이드는 「지난 시각」이라며 걸려 있던 것까지 지운다(expo-notifications)
   - 되풀이되는 알림을 새로 더할 때는 이 길에 얹을 것. 아이폰은 앱 하나에 예약 64개까지다 — 종류별 자리는 `PLANNER_NOTIF_MAX_IOS` 주석
 - `timer-complete` 채널: AndroidImportance.MAX, DATE 트리거 (setExactAndAllowWhileIdle)
 - `focus-status` 채널: AndroidImportance.LOW 무음 — 🔥모드 이탈 중 sticky 상태 알림 (복귀 시 코드로 제거)

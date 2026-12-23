@@ -35,6 +35,11 @@ test('이미 끊긴 연속은 말하지 않는다 — settings.streak은 다음 
   // 한 번도 공부한 적 없는 사람
   expect(list({ streak: 0, lastStudyDate: '' })).toEqual([DAILY(23), DAILY(24)]);
 });
+test('오늘 몫까지 이미 세어진 연속은 「오늘 끊겨요」라고 하지 않는다 — 자정을 넘겨 끝낸 공부 · 오늘 기록을 지운 뒤', () => {
+  const counted = { streak: 6, lastStudyDate: '2026-12-23' };
+  expect(list(counted, studied(22))).toEqual([DAILY(23), DAILY(24), STREAK(24)]); // 기록은 시작한 날(어제) 것이다
+  expect(list(counted, [])).toEqual([DAILY(23), DAILY(24), STREAK(24)]);
+});
 test('연속 알림은 5일부터', () => {
   expect(list({ streak: 4 })).toEqual([DAILY(23), DAILY(24)]);
   expect(list({ streak: 5 })).toEqual([DAILY(23), STREAK(23), DAILY(24)]);

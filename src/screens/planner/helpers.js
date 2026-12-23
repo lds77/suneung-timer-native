@@ -39,6 +39,30 @@ export const weekStartOfDateStr = weekStartOf;
 export const isPlanInWeek = (p, weekStartStr) =>
   (!p.onlyWeek || p.onlyWeek === weekStartStr) && !(p.skipWeeks && p.skipWeeks.includes(weekStartStr));
 
+/**
+ * 저장된 시간표에서 쓸모없어진 것을 덜어낸다 — 덜어낼 것이 없으면 받은 것을 그대로 돌려준다.
+ *  · 지난 주의 '이번 주만'(onlyWeek) 블록
+ *  · 지지난 주까지의 '이번 주만 휴무'(skipWeeks) 표. 지난주 것은 남긴다 — 일요일의 어제(토)는 지난주라, 지우면 쉬기로 한 일정이 되살아난다
+ *  · 빈 칸(깨진 백업). 남아 있으면 b.onlyWeek를 읽다가 앱이 열리지 않는다
+ */
+export const tidyWeeklySchedule = (ws, thisWeek, lastWeek) => {
+  const tidied = {};
+  for (const k of DAY_KEYS) {
+    const day = ws[k];
+    if (!day) continue;
+    const tidy = (list) => {
+      if (!Array.isArray(list)) return list ? [] : list;
+      const kept = list.filter(b => b && !(b.onlyWeek && b.onlyWeek < thisWeek))
+        .map(b => b.skipWeeks?.some(w => w < lastWeek) ? { ...b, skipWeeks: b.skipWeeks.filter(w => w >= lastWeek) } : b);
+      return kept.length === list.length && kept.every((b, i) => b === list[i]) ? list : kept;
+    };
+    const plans = tidy(day.plans);
+    const fixed = tidy(day.fixed);
+    if (plans !== day.plans || fixed !== day.fixed) tidied[k] = { ...day, plans, fixed };
+  }
+  return Object.keys(tidied).length ? { ...ws, ...tidied } : ws;
+};
+
 // 자정 넘는 일정 여부 (end <= start)
 export const isMidnightCrossing = (start, end) => parseTimeToMin(end) <= parseTimeToMin(start);
 

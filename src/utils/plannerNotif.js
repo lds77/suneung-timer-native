@@ -11,10 +11,10 @@ export const isPlannerNotifId = (id) => typeof id === 'string' && id.startsWith(
 
 /**
  * 아이폰은 앱 하나가 기다리게 둘 수 있는 알림이 64개까지고, 넘치면 무엇이 버려지는지 정해져 있지 않다.
- * 나머지 자리: 과목 16개짜리 연속모드가 31개, 공부 리마인더 4 · 이탈 알림 2 · 리포트 2. 그래서 플래너는 이만큼까지만
+ * 나머지 자리: 과목 16개짜리 연속모드가 31개, 이탈 알림 5 · 공부 리마인더 4 · 리포트 2. 그래서 플래너는 이만큼까지만
  * 채우고, 넘치면 내일의 늦은 것부터 뺀다. 오늘 것은 줄이지 않는다. 못 채운 내일 것은 내일 앱을 열면 걸린다
  */
-export const PLANNER_NOTIF_MAX_IOS = 24;
+export const PLANNER_NOTIF_MAX_IOS = 20;
 
 /**
  * 예약해 둔 목록이 「어느 날에 만든 것인가」. 내일 것까지만 예약하므로 이 값이 달라지면 다시 걸어야 한다.
@@ -57,7 +57,7 @@ const isSleep = (f) => f.type === 'sleep' || (f.label || '').trim() === '취침'
 
 /**
  * 하루치 — 그날 0시에 앱을 열었을 때 걸릴 것과 같다.
- *  · 고정 일정 끝 + 10분 — 그날 남은 계획이 있을 때만. 취침은 뺀다
+ *  · 고정 일정 끝 + 10분 — 그날 남은 계획이 있을 때만. 취침은 뺀다. 자정을 넘기는 일정(19:00~01:00)은 다음 날 끝난다
  *  · 계획 시작 10분 전 + 정각 — 시간이 정해져 있고 아직 못 끝낸 계획만
  * id에 날짜를 붙인다 — 오늘 것과 내일 것이 서로 덮어쓰지 않고(id 없는 옛 고정 일정은 이름이 id라 요일끼리 같다),
  * 내일이 되어 다시 걸 때는 같은 id라 두 번 걸리지 않는다
@@ -76,7 +76,7 @@ const specsOfDay = (weeklySchedule, sessions, ms) => {
   const specs = [];
   if (left.length) {
     t.fixed.filter(f => f.end && !isSleep(f)).forEach(f => specs.push({
-      id: `${ID}fixedend-${f.id || f.label}-${t.date}`, atMs: at(f.end, 10),
+      id: `${ID}fixedend-${f.id || f.label}-${t.date}`, atMs: at(f.end, at(f.end, 0) <= at(f.start, 0) ? 24 * 60 + 10 : 10),
       title: '공부 계획 알림', body: `${f.label} 끝! 오늘 남은 계획 확인해볼까요?`,
     }));
   }
@@ -92,7 +92,7 @@ const specsOfDay = (weeklySchedule, sessions, ms) => {
 
 /**
  * 걸어 둘 플래너 알림 목록 — 오늘 남은 것 + 내일 것. 이미 지난 시각은 뺀다. max를 넘으면 내일의 늦은 것부터 뺀다.
- * 어제 것도 본다 — 밤 11시 50분 뒤에 끝난 일정의 「끝나고 10분」은 0시를 넘긴다. 날이 바뀌어 다시 맞출 때 빠지면 울리기 직전에 지워진다
+ * 어제 것도 본다 — 밤늦게 끝나는 일정의 「끝나고 10분」은 0시를 넘긴다. 날이 바뀌어 다시 맞출 때 빠지면 울리기 직전에 지워진다
  */
 export const buildPlannerNotifSpecs = ({ weeklySchedule, sessions, now = Date.now(), max = Infinity }) => {
   const ofDay = (plus) => {

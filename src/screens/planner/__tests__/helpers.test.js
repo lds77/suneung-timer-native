@@ -3,7 +3,7 @@
 import {
   parseTimeToMin, minToStr, makeTKey, tkeyWeek, tkeyPlan,
   weekStartOf, isPlanInWeek, isMidnightCrossing, spanMinutes,
-  occupiedIntervalsForDay, intervalsOverlap, findFreeStartMin,
+  occupiedIntervalsForDay, intervalsOverlap, findFreeStartMin, tidyWeeklySchedule,
 } from '../helpers';
 
 describe('시간 변환', () => {
@@ -106,6 +106,30 @@ describe('occupiedIntervalsForDay — 점유 구간', () => {
     const ivs = occupiedIntervalsForDay(ws3, 'sun', W);
     expect(ivs).toContainEqual({ start: 0, end: 60 });  // a만 캐리 (0~01:00)
     expect(ivs).toHaveLength(1);
+  });
+});
+
+describe('tidyWeeklySchedule — 저장된 시간표에서 지난 것을 덜어낸다', () => {
+  const [NEXT, THIS, LAST, OLD] = ['2026-12-27', '2026-12-20', '2026-12-13', '2026-12-06'];
+  const tidy = (sat) => tidyWeeklySchedule({ enabled: true, sat }, THIS, LAST);
+
+  test('지난 주의 「이번 주만」 블록은 지우고, 이번 주·다음 주 것과 매주 것은 둔다', () => {
+    const [last, now, next, weekly] = [{ id: 'a', onlyWeek: LAST }, { id: 'b', onlyWeek: THIS }, { id: 'c', onlyWeek: NEXT }, { id: 'd' }];
+    expect(tidy({ order: 1, fixed: [last, now], plans: [next, last, weekly] }))
+      .toEqual({ enabled: true, sat: { order: 1, fixed: [now], plans: [next, weekly] } });
+  });
+  test('휴무 표는 지난주 것까지 남긴다 — 일요일의 어제(토)는 지난주다', () => {
+    const { sat } = tidy({ fixed: [{ id: 'a', skipWeeks: [OLD, LAST, THIS] }], plans: [] });
+    expect(sat.fixed).toEqual([{ id: 'a', skipWeeks: [LAST, THIS] }]);
+    expect(isPlanInWeek(sat.fixed[0], LAST)).toBe(false);
+  });
+  test('깨진 백업의 빈 칸과 목록이 아닌 것은 버린다', () => {
+    const ok = { id: 'a' };
+    expect(tidy({ fixed: [null, ok], plans: 'x' }).sat).toEqual({ fixed: [ok], plans: [] });
+  });
+  test('덜어낼 것이 없으면 받은 것을 그대로 돌려준다 (다시 저장하지 않게)', () => {
+    const ws = { enabled: true, sun: null, sat: { fixed: [], plans: [{ id: 'a', skipWeeks: [LAST] }, { id: 'b', onlyWeek: THIS }] } };
+    expect(tidyWeeklySchedule(ws, THIS, LAST)).toBe(ws);
   });
 });
 

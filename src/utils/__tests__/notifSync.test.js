@@ -1,5 +1,6 @@
 // 알림 맞추기 — 기기(OS 예약 저장소)만 대역이고 줄 세우기·지우기·걸기는 진짜다 (2026-12-23).
-// 12/22 구현을 검토해 나온 것들: 지운 계획이 먼저 울림 · 끈 알림이 되살아남 · 실패하면 멀쩡한 것까지 지움 · 아이폰 64개
+// 12/22 구현을 두 번 검토해 나온 것들: 지운 계획이 먼저 울림 · 끈 알림이 되살아남 · 실패하면 멀쩡한 것까지 지움 · 앞당긴 계획의
+// 옛 알림이 남음 · 정각 직전에 다시 걸다 사라짐 · 아이폰 64개
 import { createNotifSync } from '../notifSync';
 
 const MIN = 60 * 1000;
@@ -58,6 +59,28 @@ test('필요 없는 것을 다 지운 다음에 건다 — 그대로 둘 것은 
   expect(p.store.get('p-a').trigger.date.getTime()).toBe(Date.now() + 90 * MIN);
 });
 
+test('이미 그대로 걸려 있는 것은 만지지 않는다 — 시각이나 문구가 바뀐 것만 다시 건다', async () => {
+  const p = phone();
+  const [a, b, c] = [spec('p-a'), spec('p-b'), spec('p-c')];
+  await p.sync('p', jobOf([a, b, c]));
+  p.calls.length = 0;
+  expect(await p.sync('p', jobOf([{ ...a }, { ...b }, { ...c }]))).toBe(true);
+  expect(p.calls).toEqual(['list']);
+  await p.sync('p', jobOf([{ ...a, atMs: a.atMs + MIN }, { ...b, body: '7일 연속' }, { ...c, title: '새 제목' }]));
+  expect(p.did('schedule')).toEqual(['schedule p-a', 'schedule p-b', 'schedule p-c']);
+  expect([p.store.get('p-a').trigger.date.getTime(), p.store.get('p-b').content.body, p.store.get('p-c').content.title])
+    .toEqual([a.atMs + MIN, '7일 연속', '새 제목']);
+});
+
+test('기기에서 사라진 것은 다시 건다 — 전체 알림을 껐다 켜면 모두 지워져 있다', async () => {
+  const p = phone();
+  const list = [spec('p-a')];
+  await p.sync('p', jobOf(list));
+  p.store.clear();
+  await p.sync('p', jobOf(list));
+  expect(p.ids()).toEqual(['p-a']);
+});
+
 test('다른 알림은 건드리지 않고, 앞 실행이나 앞 화면이 걸어 둔 제 것은 찾아 지운다', async () => {
   const p = phone();
   ['complete-tmr_1', 'reminder-daily', 'p-from-before'].forEach(id => p.store.set(id, {}));
@@ -97,11 +120,20 @@ describe('실패해도 멀쩡한 알림을 잃지 않는다', () => {
     expect(await p.sync('p', jobOf([spec('p-a'), spec('p-b')]))).toBe(false);
     expect(p.ids()).toEqual(['p-b', 'p-old']);
   });
-  test('예약 목록을 못 읽어도 이번 실행에서 건 것은 지운다', async () => {
+  test('지우지 못한 것만 있어도 실패다 — 끈 알림이 남아 있으니 다시 해야 한다', async () => {
     const p = phone();
-    await p.sync('p', jobOf([spec('p-a'), spec('p-old')]));
+    p.store.set('p-old', {});
+    p.fail.add('cancel');
+    expect(await p.sync('p', jobOf([]))).toBe(false);
+  });
+  test('예약 목록을 못 읽어도 이번 실행에서 건 것은 지우고, 남길 것은 걸려 있는지 모르니 다시 건다', async () => {
+    const p = phone();
+    const a = spec('p-a');
+    await p.sync('p', jobOf([a, spec('p-old')]));
     p.fail.add('list');
-    expect(await p.sync('p', jobOf([spec('p-a')]))).toBe(false);
+    p.calls.length = 0;
+    expect(await p.sync('p', jobOf([a]))).toBe(false);
+    expect(p.calls).toEqual(['list', 'cancel p-old', 'schedule p-a']);
     expect(p.ids()).toEqual(['p-a']);
   });
   test('목록을 세다 오류가 나면(깨진 데이터) 아무것도 바꾸지 않고, 다음 부탁은 제대로 한다', async () => {
@@ -130,6 +162,13 @@ describe('시각이 된 알림', () => {
     expect(await at(24)).toEqual(['p-a', 'p-b']);
     expect(await at(26)).toEqual(['p-b']);
   });
+  test('시간을 앞당겨 이미 지난 시각이 되었으면 옛 시각의 알림을 치운다', async () => {
+    const p = phone();
+    const [a, b] = [spec('p-a', 120), spec('p-b')];
+    await p.sync('p', jobOf([a, b]));
+    await p.sync('p', jobOf([{ ...a, atMs: Date.now() - 5 * MIN }, b]));
+    expect(p.ids()).toEqual(['p-b']);
+  });
   test('그사이 그 계획을 지웠거나 알림을 껐으면 치운다', async () => {
     expect(await at(12, list => jobOf(list.slice(1)))).toEqual(['p-b']);
     expect(await at(12, () => jobOf([]))).toEqual([]);
@@ -140,7 +179,7 @@ describe('시각이 된 알림', () => {
     await p.sync('p', jobOf(list));
     p.calls.length = 0;
     p.holding.add('schedule');
-    const done = p.sync('p', jobOf(list));
+    const done = p.sync('p', jobOf(list.map(s => ({ ...s, body: '바뀐 문구' }))));
     await flush();
     jest.setSystemTime(Date.now() + 3 * MIN); // p-a의 답을 기다리는 사이에 p-soon의 시각이 지났다
     p.holding.clear();
@@ -189,6 +228,17 @@ describe('겹친 부탁', () => {
     await off;
     expect(p.ids()).toEqual([]);
   });
+  test('목록의 답을 기다리는 사이에 껐으면 걸지 않는다 — 다시 맞추라는 부탁은 1~2초 뒤에야 온다', async () => {
+    const p = phone();
+    const list = [spec('p-a')];
+    p.holding.add('list');
+    const done = p.sync('p', jobOf(list));
+    await flush();
+    list.length = 0;
+    await p.answer();
+    await done;
+    expect(p.calls).toEqual(['list']);
+  });
   test('묶음끼리는 기다리지 않는다', async () => {
     const p = phone();
     p.holding.add('schedule');
@@ -212,7 +262,7 @@ describe('겹친 부탁', () => {
   });
 });
 
-describe('15초 안에 답이 없다', () => {
+describe('15초 안에 답이 없다 — 휴대폰을 막 켰을 때 안드로이드는 오래 미루기도 한다', () => {
   const ANSWER = 15000;
   test('넘어가서 나머지를 하고, 실패했다고 알린다', async () => {
     const p = phone();
@@ -222,58 +272,37 @@ describe('15초 안에 답이 없다', () => {
     expect(await done).toBe(false);
     expect(p.ids()).toEqual(['p-a']);
   });
-  test('끈 뒤에야 먹힌 옛 예약은 다시 지운다 — 끈 알림이 되살아나지 않는다', async () => {
+  test('미뤄 둔 일이 뒤늦게 순서대로 되어도 끈 알림이 남지 않는다', async () => {
     const p = phone();
-    p.holding.add('schedule');
+    ['list', 'schedule', 'cancel'].forEach(kind => p.holding.add(kind));
     p.sync('p', jobOf([spec('p-a')]));
-    await jest.advanceTimersByTimeAsync(ANSWER);
-    p.holding.clear();
-    await p.sync('p', jobOf([])); // 껐다. 그때는 기기에 아무것도 없었다
-    expect(p.ids()).toEqual([]);
-    await p.answer();             // 이제야 먹혔다
+    await jest.advanceTimersByTimeAsync(2 * ANSWER);
+    const off = p.sync('p', jobOf([])); // 껐다. 건 것이 되었는지도 모르는 채로
+    await jest.advanceTimersByTimeAsync(2 * ANSWER);
+    expect(await off).toBe(false);
+    while (p.held.length) await p.answer();
+    expect(p.calls).toEqual(['list', 'schedule p-a', 'list', 'cancel p-a']);
     expect(p.ids()).toEqual([]);
   });
-  test('다시 건 뒤에야 먹힌 옛 지우기는 다시 건다', async () => {
+  test('되었다고 듣지 못한 것은 다음에 다시 건다', async () => {
     const p = phone();
-    await p.sync('p', jobOf([spec('p-a')]));
-    p.holding.add('cancel');
-    p.sync('p', jobOf([]));
-    await jest.advanceTimersByTimeAsync(ANSWER);
-    p.holding.clear();
-    await p.sync('p', jobOf([spec('p-a')]));
-    await p.answer();
-    expect(p.ids()).toEqual(['p-a']);
-  });
-  test('뒤에 온 부탁이 없으면 늦은 답은 원하던 그대로라 다시 만지지 않는다', async () => {
-    const p = phone();
+    const list = [spec('p-a')];
     p.holding.add('schedule');
-    p.sync('p', jobOf([spec('p-a')]));
+    p.sync('p', jobOf(list));
     await jest.advanceTimersByTimeAsync(ANSWER);
-    const before = p.calls.length;
-    await p.answer();
-    expect(p.calls).toHaveLength(before);
-    expect(p.ids()).toEqual(['p-a']);
-  });
-  test('답이 늘 늦는 기기에서도 끝없이 되풀이하지 않는다', async () => {
-    const p = phone();
-    p.holding.add('list');
-    p.sync('p', jobOf([]));
-    await jest.advanceTimersByTimeAsync(ANSWER);
-    p.sync('p', jobOf([]));
-    for (let i = 0; i < 40; i++) {
-      await jest.advanceTimersByTimeAsync(ANSWER + 1000);
-      if (p.held.length) await p.answer();
-    }
-    expect(p.did('list').length).toBeLessThanOrEqual(5); // 부탁 둘 + 늦은 답 때문에 다시 한 것 셋
+    await p.answer(); // 뒤늦게 되었지만 이쪽은 모른다
+    p.holding.clear();
+    expect(await p.sync('p', jobOf(list))).toBe(true);
+    expect(p.did('schedule')).toHaveLength(2);
   });
 });
 
 test('아이폰 64개 — 계획을 통째로 바꿔도 잠깐이라도 넘지 않는다', async () => {
   const p = phone('ios');
-  for (let i = 0; i < 39; i++) p.store.set(`other-${i}`, {}); // 연속모드 31 · 리마인더 4 · 이탈 2 · 리포트 2
-  const day = name => Array.from({ length: 24 }, (_, i) => spec(`p-${name}${i}`, 60 + i));
+  for (let i = 0; i < 42; i++) p.store.set(`other-${i}`, {}); // 연속모드 31 · 이탈 5 · 공부 리마인더 4 · 리포트 2
+  const day = name => Array.from({ length: 20 }, (_, i) => spec(`p-${name}${i}`, 60 + i));
   await p.sync('p', jobOf(day('a')));
   await p.sync('p', jobOf(day('b')));
-  expect(p.store.size).toBe(63);
+  expect(p.store.size).toBe(62);
   expect(p.most()).toBeLessThanOrEqual(64);
 });

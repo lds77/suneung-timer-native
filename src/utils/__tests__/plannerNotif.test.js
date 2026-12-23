@@ -19,6 +19,16 @@ describe('buildPlannerNotifSpecs', () => {
       '학교 끝! 오늘 남은 계획 확인해볼까요?', '수학 시작 10분 남았어요! 준비해볼까요?', '수학 시작 시간이에요! 지금 바로 시작해볼까요?',
     ]);
   });
+  it('자정을 넘기는 고정 일정은 다음 날 끝난다 — 시작하기도 전에 「끝!」이라고 하지 않는다', () => {
+    const ends = (end, now) => build({ tue: { fixed: [school({ start: '19:00', end })], plans: [plan({ start: null })] } }, now)
+      .map(s => [s.id, new Date(s.atMs).toLocaleString('sv').slice(5, 16)]);
+    const END = ['planner-fixedend-f1-2026-12-22', '12-23 01:10'];
+    expect(ends('01:00', at(9, 0, 21))).toEqual([END]);  // 전날 미리
+    expect(ends('01:00', at(9))).toEqual([END]);
+    expect(ends('01:00', at(0, 30, 23))).toEqual([END]); // 0시를 넘겨 다시 맞춰도 남는다
+    expect(ends('01:00', at(1, 10, 23))).toEqual([]);
+    expect(['00:00', '24:00', '23:00'].map(e => ends(e, at(9))[0][1])).toEqual(['12-23 00:10', '12-23 00:10', '12-22 23:10']);
+  });
   it('오늘과 내일 요일 것만 만든다 — 모레 것은 없다', () => {
     const wk = Object.fromEntries(['mon', 'tue', 'wed', 'thu'].map(d => [d, { plans: [plan({ id: d })] }]));
     expect(brief(build(wk, at(9))).map(([id]) => id)).toEqual(['planner-pre-tue', 'planner-start-tue', 'planner-pre-wed', 'planner-start-wed']);

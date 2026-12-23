@@ -227,6 +227,7 @@ test('실제 reloadAllData: 복원 전 dedupe id를 폐기하고 복원 세션�
     lounge: { reset: jest.fn() }, soundPlayer: { pause: jest.fn() },
     migrateSoundSettings: jest.fn(() => ({ focusMixId: 'night-train', soundVolume: 40 })),
     resetReadState: jest.fn(), warnUnreadable: jest.fn(),
+    tidyWeeklySchedule: require('../../screens/planner/helpers').tidyWeeklySchedule, getWeekStartStr: require('../format').getWeekStartStr,
   };
   for (const name of ['Settings', 'Subjects', 'Sessions', 'DDays', 'Todos', 'CountupFavs', 'Favs',
     'TodoLog', 'TodoMissed', 'WeeklySchedule', 'ReviewNotes']) {
@@ -235,7 +236,9 @@ test('실제 reloadAllData: 복원 전 dedupe id를 폐기하고 복원 세션�
   }
   bindings.setTimers = jest.fn();
   bindings.loadSettings = async () => ({ soundId: 'train', soundVolume: 40 });
+  bindings.loadWeeklySchedule = async () => ({ enabled: true, mon: { fixed: [null], plans: [{ id: 'p' }] } });
   await callback('reloadAllData', bindings)();
+  expect(bindings.setWeeklySchedule).toHaveBeenCalledWith({ enabled: true, mon: { fixed: [], plans: [{ id: 'p' }] } }); // 깨진 백업의 빈 칸
   expect(bindings.soundPlayer.pause).toHaveBeenCalledTimes(1);
   expect(bindings.migrateSoundSettings).toHaveBeenCalledWith({ soundId: 'train', soundVolume: 40 });
   expect(bindings.setSettings).toHaveBeenCalledWith({ focusMixId: 'night-train', soundVolume: 40 });

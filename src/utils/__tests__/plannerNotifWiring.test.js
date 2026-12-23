@@ -53,9 +53,10 @@ function mount({ sync = PLANNER, weeklySchedule, settings = {}, sessions = [], l
   const shared = remountOf?.shared ?? { store: store ?? new Map(), device: { slow: false, fails: new Set(), waiting: [] } };
   const { device } = shared; // slow: 예약의 답을 붙잡아 두었다가 release()로 푼다. fails: 그 종류의 부탁이 실패한다
   const calls = [];
+  let runs = 0; // 맞춘 횟수 — 맞출 때마다 기기에 목록을 한 번 묻는다
   const bodies = new Map(); // id → 마지막에 건 문구
   const ask = async (kind, id) => {
-    if (id) calls.push(`${kind} ${id}`);
+    if (id) calls.push(`${kind} ${id}`); else runs += 1;
     if (kind === 'schedule' && device.slow) await new Promise(resolve => device.waiting.push(resolve));
     if (device.fails.has(kind)) throw new Error(kind);
   };
@@ -124,7 +125,7 @@ function mount({ sync = PLANNER, weeklySchedule, settings = {}, sessions = [], l
     return `${/^(planner|reminder)-/.test(id) && id.endsWith(dated) ? id.slice(0, -dated.length) : id} ${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
   });
   const release = async () => { device.slow = false; device.waiting.splice(0).forEach(fn => fn()); await flush(); };
-  return { render, change, unmount, pending, calls, bodies, store: shared.store, shared, vars, device, release };
+  return { render, change, unmount, pending, calls, runs: () => runs, bodies, store: shared.store, shared, vars, device, release };
 }
 
 // 2026-12-22 화요일 09시. 화 15시 수학, 수 17시 영어, 목 18시 과학. 오늘과 내일 것이 걸린다
@@ -163,13 +164,14 @@ describe.each(['android', 'ios'])('날이 바뀌면 그날부터 이틀치로 �
     away(app, 24, 8);
     expect(app.pending()).toEqual([]);
   });
-  test('배경에 둔 채 다음 날 돌아오면 그다음 날 것이 더 걸리고, 이미 걸린 것은 지웠다 거는 틈 없이 한 번만 남는다', async () => {
+  test('배경에 둔 채 다음 날 돌아오면 그다음 날 것이 더 걸리고, 이미 걸린 것은 만지지 않는다', async () => {
     const app = await started();
     away(app, 23, 8);
+    app.calls.length = 0;
     app.change('active');
     await flush();
     expect(app.pending()).toEqual([...WED, ...THU]);
-    expect(app.calls.filter(c => c.startsWith('cancel') && c.includes('영어'))).toEqual([]);
+    expect(app.calls).toEqual(['schedule planner-pre-과학-2026-12-24', 'schedule planner-start-과학-2026-12-24']);
   });
   test('며칠 뒤에 돌아와도 그날부터 이틀치만 걸린다', async () => {
     const app = await started();
@@ -186,14 +188,13 @@ describe.each(['android', 'ios'])('날이 바뀌면 그날부터 이틀치로 �
     await jest.advanceTimersByTimeAsync(2 * 60000);
     expect(app.pending()).toEqual([...WED, ...THU]);
   });
-  test('같은 날 나갔다 오거나 켜 두는 동안에는 알림을 다시 만지지 않는다', async () => {
+  test('같은 날 나갔다 오거나 켜 두는 동안에는 다시 맞추지 않는다', async () => {
     const app = await started();
-    const before = app.calls.length;
     app.change('background');
     clockTo(22, 11);
     app.change('active');
     await jest.advanceTimersByTimeAsync(10 * 60000);
-    expect(app.calls).toHaveLength(before);
+    expect(app.runs()).toBe(1);
     expect(app.pending()).toEqual([...TUE, ...WED]);
   });
   test('플래너 알림을 꺼 두었으면 날이 바뀌어도 걸지 않는다', async () => {
@@ -278,12 +279,11 @@ describe('1.5초를 기다리는 사이에 앱을 나간다', () => {
     const app = mount({ weeklySchedule: WS });
     app.change('background');
     await flush();
-    const once = app.calls.length;
     app.change('active');
     await jest.advanceTimersByTimeAsync(5000);
     app.change('background');
     await flush();
-    expect(app.calls).toHaveLength(once);
+    expect(app.runs()).toBe(1);
   });
 });
 
@@ -322,7 +322,9 @@ describe('내일 것까지 미리 건다', () => {
     const weeklySchedule = { enabled: true, tue: full(12), wed: full(12) };
     const ofDay = (app, day) => app.pending().filter(p => p.includes(` 12-${day} `)).length;
     const ios = await start({ weeklySchedule, os: 'ios' });
-    expect([ofDay(ios, 22), ofDay(ios, 23)]).toEqual([24, 0]);
+    expect([ofDay(ios, 22), ofDay(ios, 23)]).toEqual([24, 0]); // 오늘 것은 줄이지 않는다
+    const light = await start({ weeklySchedule: { ...weeklySchedule, tue: full(6) }, os: 'ios' });
+    expect([ofDay(light, 22), ofDay(light, 23)]).toEqual([12, 8]);
     const android = await start({ weeklySchedule });
     expect([ofDay(android, 22), ofDay(android, 23)]).toEqual([24, 24]);
   });
@@ -364,6 +366,15 @@ describe('겹친 재예약과 남은 예약', () => {
     app.render({ weeklySchedule: WS });
     await jest.advanceTimersByTimeAsync(1500);
     expect(app.pending()).toEqual([...TUE, ...WED]);
+  });
+  test('계획을 곧 시작하도록 앞당기면 옛 시각의 「시작 10분 전」이 남지 않는다', async () => {
+    clockTo(22, 18);
+    const at = start => ({ ...WS, tue: { fixed: [], plans: [plan('수학', start)] } });
+    const app = mount({ weeklySchedule: at('20:00') });
+    await jest.advanceTimersByTimeAsync(1500);
+    app.render({ weeklySchedule: at('18:05') }); // 10분 전(17:55)은 이미 지났다
+    await jest.advanceTimersByTimeAsync(1500);
+    expect(app.pending()).toEqual(['planner-start-수학 12-22 18:05', ...WED]);
   });
   test('그대로인 계획은 지웠다 거는 틈 없이 바로 바꿔 건다', async () => {
     const app = mount({ weeklySchedule: WS });
@@ -421,7 +432,7 @@ describe('겹친 재예약과 남은 예약', () => {
     expect(app.calls).toEqual([]);
     app.render({ loading: false });
     await jest.advanceTimersByTimeAsync(5 * 60000);
-    expect(app.calls).toHaveLength(count);
+    expect([app.runs(), app.calls.length]).toEqual([1, count]);
   });
 });
 
@@ -431,19 +442,17 @@ describe('걸지 못했을 때', () => {
     app.device.fails.add('schedule');
     await jest.advanceTimersByTimeAsync(1500);
     expect(app.pending()).toEqual([]);
-    const tried = app.calls.length;
     await jest.advanceTimersByTimeAsync(10 * 60000);
-    expect(app.calls).toHaveLength(tried);
+    expect(app.runs()).toBe(1);
     app.device.fails.clear();
     app.change('background');
     app.change('active');
     await flush();
     expect(app.pending()).toEqual([...TUE, ...WED]);
-    const done = app.calls.length;
     app.change('background');
     app.change('active');
     await flush();
-    expect(app.calls).toHaveLength(done);
+    expect(app.runs()).toBe(2);
   });
   test('이미 걸려 있던 알림은 남는다', async () => {
     const app = mount({ weeklySchedule: WS });
@@ -488,6 +497,48 @@ test.each([[PLANNER, 1500], [STUDY, 2000]])('전체 알림을 껐다 켜기만 �
   expect(app.pending()).toEqual(before);
 });
 
+// 앱을 켤 때 도는 문장 하나를 그대로 꺼내 돌린다
+const statement = (type, has) => {
+  const found = [];
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if (n.type === type && has(n)) found.push(n);
+    Object.keys(n).forEach(k => { if (k !== 'loc') walk(n[k]); });
+  };
+  walk(provider);
+  expect(found).toHaveLength(1);
+  return code(found[0]);
+};
+describe('앱을 켤 때', () => {
+  test('「모두 지우기」의 답이 늦어도 3초 뒤에는 앱이 열린다', async () => {
+    const run = new Function('Notifications', `let staleNotifCleanupDone = false; return (async () => { ${
+      statement('IfStatement', n => code(n.test) === '!staleNotifCleanupDone')} })();`);
+    const done = jest.fn();
+    run({ cancelAllScheduledNotificationsAsync: () => new Promise(() => {}) }).then(done);
+    await jest.advanceTimersByTimeAsync(2999);
+    expect(done).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(done).toHaveBeenCalled();
+    const soon = jest.fn();
+    run({ cancelAllScheduledNotificationsAsync: async () => {} }).then(soon);
+    await flush();
+    expect(soon).toHaveBeenCalled();
+  });
+  test('저장된 시간표에 빈 칸이 있어도 멈추지 않고, 고친 것을 저장한다 — 고칠 것이 없으면 저장하지 않는다', () => {
+    const run = new Function('ws', 'setWeeklySchedule', 'saveWeeklySchedule', 'tidyWeeklySchedule', 'getWeekStartStr',
+      statement('IfStatement', n => code(n.test).startsWith("ws && typeof ws === 'object'")));
+    const load = (ws) => {
+      const [set, save] = [jest.fn(), jest.fn()];
+      run(ws, set, save, require('../../screens/planner/helpers').tidyWeeklySchedule, require('../format').getWeekStartStr);
+      return [set.mock.calls, save.mock.calls];
+    };
+    const fixed = { ...WS, wed: { fixed: [], plans: WS.wed.plans } };
+    expect(load({ ...WS, wed: { fixed: [null], plans: WS.wed.plans } })).toEqual([[[fixed]], [[fixed]]]);
+    expect(load(WS)).toEqual([[[WS]], []]);
+  });
+});
+
 describe('오늘 계획을 끝낸다', () => {
   const did = (durationSec) => [{ id: 's1', date: '2026-12-22', planId: '수학', durationSec }];
   const SCHOOL = { ...WS, tue: { fixed: [{ id: 'f', label: '학교', start: '08:20', end: '14:00' }], plans: WS.tue.plans } };
@@ -506,11 +557,10 @@ describe('오늘 계획을 끝낸다', () => {
   test('목표에 못 미친 기록이나 메모·평가 수정으로는 다시 걸지 않는다', async () => {
     const app = mount({ weeklySchedule: WS });
     await jest.advanceTimersByTimeAsync(1500);
-    const before = app.calls.length;
     app.render({ sessions: did(600) });
     app.render({ sessions: did(600).map(s => ({ ...s, memo: '메모' })) });
     await jest.advanceTimersByTimeAsync(5000);
-    expect(app.calls).toHaveLength(before);
+    expect(app.runs()).toBe(1);
     expect(app.pending()).toEqual([...TUE, ...WED]);
   });
   test('어제 끝낸 계획이 있어도 오늘 것은 걸린다', async () => {
@@ -563,9 +613,23 @@ describe.each(['android', 'ios'])('공부 리마인더 (%s)', (os) => {
     await jest.advanceTimersByTimeAsync(2000);
     expect(app.pending()).toEqual([DAILY(23), STREAK(23)]);
     expect(app.bodies.get('reminder-daily-2026-12-23')).toBe('8일 연속 공부 중! 오늘도 이어가자!');
-    app.render({ sessions: [] }); // 기록을 지웠다
+    app.render({ sessions: [] }); // 기록을 지웠다. 연속은 오늘 몫까지 세어져 있어 「오늘 끊겨요」는 아니다
     await jest.advanceTimersByTimeAsync(2000);
-    expect(app.pending().slice(0, 2)).toEqual([DAILY(22), STREAK(22)]);
+    expect(app.pending()).toEqual([DAILY(22), DAILY(23), STREAK(23)]);
+  });
+  test('같은 수의 기록으로 바뀌어도(백업 복원) 오늘 공부한 것이 있으면 오늘 것은 지워진다', async () => {
+    const app = await study({}, { os, sessions: [{ id: 'a', date: '2026-12-21', durationSec: 1800 }] });
+    expect(app.pending()).toContain(DAILY(22));
+    app.render({ sessions: didToday });
+    await jest.advanceTimersByTimeAsync(2000);
+    expect(app.pending()).toEqual([DAILY(23)]);
+  });
+  test('방금 지난 시각으로 바꾸면 오늘은 옛 시각에 울리지 않는다', async () => {
+    clockTo(22, 18);
+    const app = await study({ dailyReminderHour: 20, streakReminderEnabled: false }, { os });
+    app.render({ settings: { ...app.vars.settings, dailyReminderHour: 17, dailyReminderMin: 55 } });
+    await jest.advanceTimersByTimeAsync(2000);
+    expect(app.pending()).toEqual(['reminder-daily 12-23 17:55']);
   });
   test('켜 둔 채 자정을 넘기면 1분 안에 그다음 날 것이 더 걸린다', async () => {
     const app = await study({ streakReminderEnabled: false }, { os });
@@ -583,14 +647,13 @@ describe.each(['android', 'ios'])('공부 리마인더 (%s)', (os) => {
     await jest.advanceTimersByTimeAsync(2000);
     expect(app.pending()).toEqual([DAILY(23), DAILY(24)]);            // 아직 안 울렸다(절전 중에는 몇 분 늦다)
   });
-  test('같은 날 드나드는 것으로는 다시 만지지 않고, 꺼 두었으면 날이 바뀌어도 걸지 않는다', async () => {
+  test('같은 날 드나드는 것으로는 다시 맞추지 않고, 꺼 두었으면 날이 바뀌어도 걸지 않는다', async () => {
     const app = await study({}, { os });
-    const before = app.calls.length;
     app.change('background');
     clockTo(22, 12);
     app.change('active');
     await jest.advanceTimersByTimeAsync(10 * 60000);
-    expect(app.calls).toHaveLength(before);
+    expect(app.runs()).toBe(1);
     app.unmount();
     const off = await study({ dailyReminderEnabled: false, streakReminderEnabled: false }, { os });
     away(off, 23, 9);
@@ -647,9 +710,8 @@ describe('공부 리마인더 — 2초를 기다리는 사이에 앱을 나간�
   });
   test('기다리는 것이 없으면 나갈 때 아무것도 하지 않는다', async () => {
     const app = await study();
-    const before = app.calls.length;
     app.change('background');
     await flush();
-    expect(app.calls).toHaveLength(before);
+    expect(app.runs()).toBe(1);
   });
 });
