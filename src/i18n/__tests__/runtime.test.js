@@ -1,0 +1,104 @@
+// 번역표를 찾는 규칙 · 언어를 정하는 규칙 · 나라별 시험 이름
+import { I, setLanguage, currentLanguage } from '../runtime';
+import { pluralIndex, FORMS } from '../plural';
+import { matchLanguage, isKoreanTag, LANGUAGES, isReady } from '../languages';
+import { resolveChoice, firstChoice } from '../boot';
+import { examPresets, EXAMS } from '../regional';
+
+afterEach(() => setLanguage('ko'));
+
+describe('번역문 만들기', () => {
+  test('처음에는 한국어다 — 아무것도 정하지 않으면 원래 코드가 돈다', () => {
+    expect(I.ko).toBe(true);
+    expect(currentLanguage()).toBe('ko');
+    expect(I.max(10)).toBe(10);
+  });
+  test('값·어순·수에 따른 말·중괄호', () => {
+    setLanguage('en', { dict: { '{0} 중 {1}일': '{1} {1|day|days} of {0}', '{{0}}': '{{{0}}}', '{0}월 {1}일': '{0:mon} {1}', '3월@@mon': 'Mar', '{0}분': '{0:02}m' } });
+    expect(I.t('{0} 중 {1}일', 7, 1)).toBe('1 day of 7');
+    expect(I.t('{0} 중 {1}일', 7, 3)).toBe('3 days of 7');
+    expect(I.t('{0}월 {1}일', 3, 9)).toBe('Mar 9');
+    expect(I.t('{0}분', 5)).toBe('05m');
+    expect(I.t('{{0}}', 'x')).toBe('{x}');
+  });
+  test('빠진 번역은 영어로, 영어도 없으면 뜻표시를 뗀 원문', () => {
+    setLanguage('ja', { dict: { 가: 'A' }, fallback: { 나: 'B' } });
+    expect([I.t('가'), I.t('나'), I.t('다@@view')]).toEqual(['A', 'B', '다']);
+  });
+  test('번역하지 못한 값이 들어와도 템플릿 문자열과 같다', () => {
+    setLanguage('en', { dict: { '{0}!': '{0}!' } });
+    [undefined, null, 0, false, 'a', 1.5].forEach(v => expect(I.t('{0}!', v)).toBe(`${v}!`));
+  });
+  test('화면 자식 — null·false는 안 그리고, 글자뿐이면 글자 하나로', () => {
+    setLanguage('en', { dict: { '총 {0}{1}': 'Total {0}{1}' } });
+    expect(I.tx('총 {0}{1}', 3, false)).toBe('Total 3');
+    expect(I.tx('총 {0}{1}', 0, null)).toBe('Total 0');
+  });
+  test('시각 — 24시간을 쓰는 나라와 AM/PM을 쓰는 나라', () => {
+    setLanguage('de', {});
+    expect([I.clock(0, 5), I.clock(21, 30)]).toEqual(['00:05', '21:30']);
+    setLanguage('en', { dict: { '오전@@clock': 'AM', '오후@@clock': 'PM', '{0} {1}시 {2}분@@clock': '{1}:{2} {0}' } });
+    expect([I.clock(0, 5), I.clock(12), I.clock(21, 30)]).toEqual(['12:05 AM', '12:00 PM', '9:30 PM']);
+  });
+  test('수에 따른 말 — 러시아어·폴란드어·아랍어', () => {
+    expect([1, 2, 5, 11, 21, 22, 25].map(n => pluralIndex('ru', n))).toEqual([0, 1, 2, 2, 0, 1, 2]);
+    expect([1, 2, 5, 12, 21, 22].map(n => pluralIndex('pl', n))).toEqual([0, 1, 2, 2, 2, 1]);
+    expect([0, 1, 2, 3, 11, 100].map(n => pluralIndex('ar', n))).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(pluralIndex('en', '3')).toBe(1);
+    expect(pluralIndex('en', '1')).toBe(0);
+    Object.keys(FORMS).forEach(l => expect(LANGUAGES.some(x => x.id === l)).toBe(true));
+  });
+});
+
+describe('언어 정하기', () => {
+  test('폰의 표시를 우리 언어로', () => {
+    const cases = { ko_KR: 'ko', 'ko-KR': 'ko', en_US: 'en', 'ja-JP': 'ja', zh_TW: 'zh-Hant', 'zh_TW_#Hant': 'zh-Hant', 'zh-Hant-HK': 'zh-Hant', 'zh-Hans-CN': 'zh-Hans', zh_CN: 'zh-Hans', 'yue-Hant-HK': 'zh-Hant', in_ID: 'id', id_ID: 'id', 'pt-BR': 'pt', es_419: 'es', sv_SE: 'en', '': 'en' };
+    Object.entries(cases).forEach(([tag, id]) => expect([tag, matchLanguage(tag)]).toEqual([tag, id]));
+  });
+  test('아랍어는 화면 방향을 확인하기 전이라 영어로 연다', () => {
+    expect(isReady('ar')).toBe(false);
+    expect(matchLanguage('ar_EG')).toBe('en');
+    expect(resolveChoice('ar', 'ar_EG')).toBe('en');
+  });
+  test('한국어 폰인가', () => {
+    expect(['ko', 'ko_KR', 'ko-KP'].every(isKoreanTag)).toBe(true);
+    expect(['kok_IN', 'en_KR', '', null].some(isKoreanTag)).toBe(false);
+  });
+  test('고른 언어가 폰의 언어보다 먼저다. 모르는 값이면 폰의 언어', () => {
+    expect(resolveChoice('ko', 'en_US')).toBe('ko');
+    expect(resolveChoice('ja', 'en_US')).toBe('ja');
+    expect(resolveChoice('auto', 'th_TH')).toBe('th');
+    expect(resolveChoice('??', 'th_TH')).toBe('th');
+  });
+  const store = data => ({ getItem: async k => (k in data ? data[k] : null) });
+  test('한국어로 쓰던 사람은 영어 폰이어도 한국어 그대로다', async () => {
+    expect(await firstChoice(store({ '@yeolgong/settings': '{"onboardingDone":true}' }))).toBe('ko');
+  });
+  test('처음 쓰는 사람은 폰의 언어로, 정해 둔 것이 있으면 그것으로', async () => {
+    expect(await firstChoice(store({}))).toBe('auto');
+    expect(await firstChoice(store({ '@yeolgong/settings': '{"onboardingDone":false}' }))).toBe('auto');
+    expect(await firstChoice(store({ '@yeolgong/uiLanguage': 'ja', '@yeolgong/settings': '{"onboardingDone":true}' }))).toBe('ja');
+  });
+  test('저장소를 못 읽으면 정하지 않는다(다음에 다시 본다)', async () => {
+    expect(await firstChoice({ getItem: async () => { throw new Error('x'); } })).toBe(null);
+    expect(await firstChoice(store({ '@yeolgong/settings': '{깨짐' }))).toBe(null);
+  });
+});
+
+describe('나라별 시험 이름', () => {
+  test('언어마다 있고, 겹치거나 너무 길지 않다', () => {
+    LANGUAGES.filter(l => l.id !== 'ko').forEach(({ id }) => {
+      expect([id, !!EXAMS[id]]).toEqual([id, true]);
+      Object.values(EXAMS[id]).forEach((list) => {
+        expect(new Set(list).size).toBe(list.length); // 화면의 key로 쓴다
+        list.forEach(x => expect([x, [...x].length <= 18]).toEqual([x, true]));
+      });
+    });
+  });
+  test('학교급에 맞게 고른다', () => {
+    setLanguage('tr', {});
+    expect(examPresets('high')[0]).toEqual({ label: 'YKS', date: null });
+    expect(examPresets('elementary_upper')[0].label).toBe('LGS');
+    expect(examPresets('exam_prep')[0].label).toBe('KPSS');
+  });
+});

@@ -1,0 +1,91 @@
+// 번역표를 찾아 글을 만드는 곳. i18n/babel-plugin.js가 빌드할 때 각 파일에 `I as __i18n`으로 이어 준다.
+//
+// ★처음 값은 한국어다★ — boot.js가 다른 언어로 정하지 않는 한 I.ko가 true라서 원래 코드가 그대로 돈다.
+// 언어는 앱이 켜질 때 한 번만 정한다. 화면 밖에서 미리 만들어 두는 글(과목 이름, 버튼 목록)이 많아
+// 켜진 채로 바꾸면 반만 바뀐다. 바꾸려면 앱을 다시 연다(language.js).
+//
+// 번역문 문법 — {0} 값 · {0|session|sessions} 수에 따라(plural.js) · {0:mon} 1~12월 이름 · {0:02} 두 자리 · {{ }} 중괄호
+import { createElement, Fragment, isValidElement } from 'react';
+import { pluralIndex } from './plural';
+import { APP_NAME, languageOf } from './languages';
+
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+const CTX = /@@[a-z0-9]+$/;
+
+let lang = 'ko';
+let dict = null;
+let fallback = null; // 영어 — 아직 없는 번역은 한국어보다 영어가 낫다
+
+const lookup = (key) => {
+  const s = (dict && dict[key]) || (fallback && fallback[key]) || key.replace(CTX, '');
+  return s.includes('%APP%') ? s.split('%APP%').join(APP_NAME) : s; // 앱 이름은 한 곳에서 바꾼다(languages.js)
+};
+
+const pad2 = v => String(v).padStart(2, '0');
+const oneValue = (spec, v) => {
+  if (!spec) return v;
+  if (spec === ':02') return pad2(v);
+  if (spec === ':mon') return lookup(`${v}월@@mon`);
+  if (spec[0] === '|') { const forms = spec.slice(1).split('|'); return forms[pluralIndex(lang, v)] ?? forms[forms.length - 1]; }
+  return v;
+};
+
+// 「{0} of {1|day|days}」 → [글자 또는 값, …]. {{ }}는 중괄호 글자다
+const HOLE = /\{\{|\}\}|\{(\d+)((?::[a-z0-9]+)|(?:\|[^{}]*))?\}/g;
+const fill = (text, args) => {
+  const out = [];
+  let last = 0;
+  text.replace(HOLE, (m, n, spec, at) => {
+    if (at > last) out.push(text.slice(last, at));
+    last = at + m.length;
+    if (m === '{{') out.push('{');
+    else if (m === '}}') out.push('}');
+    else out.push(oneValue(spec, args[+n]));
+    return m;
+  });
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+};
+
+export const I = {
+  ko: true,
+  // 글자 — 템플릿 문자열과 같은 규칙으로 값을 글자로 바꾼다
+  t: (key, ...args) => fill(lookup(key), args).map(String).join(''),
+  // 화면 자식 — 값에 굵은 글자나 아이콘 같은 요소가 들어 있을 수 있다. null·false는 React처럼 아무것도 안 그린다
+  tx: (key, ...args) => {
+    const parts = fill(lookup(key), args.map(a => (a === null || a === undefined || typeof a === 'boolean' ? '' : a)));
+    if (parts.every(p => typeof p === 'string' || typeof p === 'number')) return parts.join('');
+    return createElement(Fragment, null, ...parts.map((p, i) => (isValidElement(p) && p.key == null ? createElement(Fragment, { key: i }, p) : p)));
+  },
+  // 3/4가 3월 4일인지 4월 3일인지 나라마다 다르다 — 번역표가 정한다
+  md: (m, d) => fill(lookup('{0}/{1}@@md'), [m, d]).join(''),
+  // 이름 칸의 글자 수 — 한글 한 글자가 알파벳 두 글자쯤 된다
+  max: n => (lang === 'ko' || /^(ja|zh)/.test(lang) ? n : n * 2),
+  wd: i => lookup(`${WEEK[i]}@@wd`),
+  week: () => WEEK.map(d => lookup(`${d}@@wd`)),
+  // 시각 — 12시간을 쓰는 언어는 AM/PM 자리를 번역표가 정한다
+  clock: (h, m = 0) => {
+    if (languageOf(lang)?.clock === 24) return `${pad2(h)}:${pad2(m)}`;
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return fill(lookup('{0} {1}시 {2}분@@clock'), [lookup(h < 12 ? '오전@@clock' : '오후@@clock'), h12, pad2(m)]).join('');
+  },
+};
+
+// 따라 쓴 글이 같은가 — 대소문자·띄어쓰기·문장부호·따옴표 모양·라틴 글자의 악센트는 안 따진다
+const loose = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[\s\u0021-\u002f\u003a-\u0040\u005b-\u0060\u007b-\u007e\u00a1\u00ab\u00b7\u00bb\u00bf\u0964\u060c\u061b\u061f\u2000-\u206f\u3000-\u303f\uff01-\uff0f\uff1a-\uff20]/g, '');
+export const sameText = (a, b) => { const x = loose(a); return !!x && x === loose(b); };
+
+// 이름 앞의 그림 문자만 뗀다
+export const stripIcon = label => label.replace(/^(?:[\u2000-\u2bff\u3000-\u303f\ufe0f\u200d]|[\ud83c-\ud83e][\udc00-\udfff]|\s)+/, '') || label;
+
+export const currentLanguage = () => lang;
+export const isKorean = () => I.ko;
+
+// 앱을 켤 때 boot.js가 한 번 부른다
+export const setLanguage = (id, tables = {}) => {
+  lang = id;
+  dict = tables.dict || null;
+  fallback = tables.fallback || null;
+  I.ko = id === 'ko';
+};

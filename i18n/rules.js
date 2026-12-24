@@ -1,0 +1,48 @@
+// 번역 규칙 — i18n/babel-plugin.js가 읽는다.
+
+// 화면 글이 아니라 저장되거나 서버로 가거나 견주는 값. 번역하면 옛 기록·다른 폰과 어긋난다.
+const RAW = [
+  // 스터디룸 서버에 올라가는 약속된 글자(다른 폰이 이 글자로 휴식인지 안다)
+  { file: 'src/utils/studyRoomCore.js', texts: ['휴식 중',
+    '시발', '씨발', '시바', '씨바', '시팔', '씨팔', 'ㅅㅂ', '병신', 'ㅂㅅ', '개새', '개색', '개세',
+    '지랄', 'ㅈㄹ', '좆', '존나', 'ㅈㄴ', '썅', '씹', 'ㅆㅂ', '자지', '보지', '섹스', '창녀', '걸레', '느금'] },
+  { file: 'src/utils/studyRoom.js', texts: ['휴식 중'] },
+  { file: 'src/utils/previewFakeRoom.js', texts: ['휴식 중'] },
+  // 옛 즐겨찾기 속 휴식 항목을 알아보는 이름과 색
+  { file: 'src/utils/seqFav.js', texts: ['쉬는시간', '점심시간', '완전 휴식'] },
+];
+
+// 같은 한국어가 자리마다 다른 뜻인 곳. 열쇠가 「원문@@뜻」이 된다. (요일 배열은 플러그인이 스스로 @@wd를 붙인다)
+// beside — 한 파일 안에서도 갈릴 때. 같은 객체에 이 값이 함께 있는 자리만({ id: 'countdown', l: '타임어택' })
+const F = 'src/screens/';
+const CONTEXT = [
+  { text: '기본', files: [`${F}FocusScreen.js`], ctx: 'view' },              // 화면 크기(미니·기본·전체·시계). 다른 자리는 「기본값」
+  { text: '전체', files: [`${F}FocusScreen.js`], ctx: 'view' },              // 화면 크기 「가득」. 다른 자리는 「모두」
+  { text: '시작', files: [`${F}StatsScreen.js`], ctx: 'time' },              // 시작 시각 칸. 다른 자리는 시작 단추
+  { text: '완료', files: ['src/utils/reviewNotes.js', 'src/widgets/TodayPlanWidget.js', `${F}PlannerScreen.js`], ctx: 'state' }, // 끝난 상태. 다른 자리는 닫는 단추
+  { text: '새벽', files: [`${F}stats/helpers.js`], ctx: 'zone' },            // 시간대(0~6시)
+  { text: '오전', files: [`${F}stats/helpers.js`], ctx: 'zone' },            // 시간대(6~12시). 다른 자리는 AM
+  { text: '오후', files: [`${F}stats/helpers.js`], ctx: 'zone' },
+  { text: '저녁', files: [`${F}stats/helpers.js`], ctx: 'zone' },            // 시간대(18~24시). 다른 자리는 저녁밥
+  { text: '보통', files: [`${F}StatsScreen.js`], ctx: 'rating' },            // 집중한 정도. 다른 자리는 할 일 중요도
+  { text: '시간', files: [`${F}focus/ResultModal.js`], ctx: 'unit' },        // 단위 「시간」. 다른 자리는 이름 「시간」
+  { text: '타임어택', files: [`${F}FocusScreen.js`], beside: 'countdown', ctx: 'count' }, // 커스텀 타이머의 카운트다운 칸. 다른 자리는 랩 스톱워치
+  { text: '직접 입력', files: ['src/utils/manualSession.js'], ctx: 'mark' }, // 타이머 없이 넣은 기록에 붙는 표시. 다른 자리는 과목 이름을 쓰는 칸
+  { text: '분', files: ['src/components/TimeField.js'], ctx: 'time' },       // 시각 [08] 시 [30] 분. 다른 자리는 길이(몇 분)
+  { text: '시', files: ['src/components/TimeField.js'], ctx: 'time' },
+  ...['월', '화', '수', '목', '금', '토', '일'].map(text => ({ text, files: [`${F}focus/TodoFormSheet.js`], ctx: 'wd' })),
+];
+
+// 다른 언어에서 버려도 되는 자리표시({n})가 든 열쇠 — 한국어 조사처럼 옮길 것이 없는 자리
+const DROP_OK = [];
+
+// 소스에는 없지만 i18n/runtime.js가 직접 찾는 글 — 번역표에 같이 있어야 한다
+const EXTRA = [
+  ...Array.from({ length: 12 }, (_, i) => ({ key: `${i + 1}월@@mon`, note: '{0:mon} — 날짜 속 달 이름(짧게)' })),
+  { key: '{0}/{1}@@md', note: '짧은 날짜. {0}=달(1~12) {1}=날. 날-달 순서인 나라는 {1}/{0}' },
+  { key: '오전@@clock', note: '12시간 시각의 AM' },
+  { key: '오후@@clock', note: '12시간 시각의 PM' },
+  { key: '{0} {1}시 {2}분@@clock', note: '12시간 시각. {0}=AM/PM {1}=시 {2}=두 자리 분' },
+];
+
+module.exports = { RAW, CONTEXT, DROP_OK, EXTRA };
