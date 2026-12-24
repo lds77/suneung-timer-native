@@ -3,6 +3,7 @@
 // 부수효과(네트워크)는 studyRoom.js가 담당. 테스트: __tests__/studyRoomCore.test.js
 
 import { COUNTUP_MAX_SEC, wallElapsedSec } from './timerCore';
+import { hasPrivateName } from './privateName';
 
 // 방 코드: 혼동 문자(0/O/1/I/L) 제외 6자
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -124,12 +125,16 @@ export const PRESENCE_MODES = ['book', 'fire', 'ultra'];
 export const presenceModeOf = (focusMode, ultraFocusLevel = 'normal') =>
   focusMode === 'screen_on' ? (ultraFocusLevel === 'exam' ? 'ultra' : 'fire') : 'book';
 
-// 다른 사람 화면에 보일 타이머 이름. ★할 일에서 「집중 시작」을 누른 타이머의 이름은 할 일 글 그대로다★ —
-// 스터디룸에서 보이는 것은 과목(타이머) 이름이라고 안내해 왔으므로 할 일 글은 보내지 않고 과목 이름만 보낸다.
-// 과목이 없으면 비운다(화면이 「공부」로 읽는다) (2026-12-23)
+// 다른 사람 화면에 보일 타이머 이름. ★할 일·계획에서 시작한 타이머의 이름은 사용자가 거기 적은 글 그대로다★ —
+// 스터디룸에서 보이는 것은 과목(타이머) 이름이라고 안내해 왔으므로 그 글은 보내지 않고 과목 이름만 보낸다(privateName.js).
+// 과목을 고르지 않았어도 글이 과목 이름 그대로면(시간표 틀의 「국어」 등) 그 이름을 보낸다.
+// 둘 다 아니면 비운다(화면이 「공부」로 읽는다) (2026-12-23 할 일, 2026-12-24 계획·즐겨찾기)
 export const presenceLabelOf = (t, subjects) => {
-  if (!t?.todoId) return String(t?.label || '');
-  return String((Array.isArray(subjects) ? subjects : []).find(s => s && s.id === t.subjectId)?.name || '');
+  const label = String(t?.label || '');
+  if (!hasPrivateName(t)) return label;
+  const list = (Array.isArray(subjects) ? subjects : []).filter(Boolean);
+  const subject = list.find(s => t.subjectId && s.id === t.subjectId) || list.find(s => s.name && s.name === label);
+  return String(subject?.name || '');
 };
 
 // endedAt — 마지막으로 공부를 멈춘(종료·일시정지) 벽시계 시각. 다른 사람 화면의 '방금 전까지'(온기) 판정에 쓴다.
