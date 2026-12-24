@@ -17,6 +17,7 @@ import { enableFreeze } from 'react-native-screens';
 import * as Font from 'expo-font';
 import { Ionicons } from '@expo/vector-icons';
 import { AppProvider, useApp } from './src/hooks/useAppState';
+import { useAgeSignal } from './src/hooks/useAgeSignal';
 import { LIGHT, DARK, getTheme } from './src/constants/colors';
 import { CHARACTERS, CHARACTER_LIST } from './src/constants/characters';
 import { SCHOOL_DEFAULT_SUBJECTS } from './src/constants/presets';
@@ -971,6 +972,8 @@ function Root() {
   appRef.current = app;
   const initialUrlRead = useRef(false);
   const linksReady = !app.loading && app.settings.onboardingDone;
+  // 나이 확인 신호 — 법으로 정한 지역에서만 묻는다. 한국에서는 아무 일도 없다 (utils/ageSignalCore)
+  useAgeSignal({ ready: linksReady && !app.focusMode && !app.timers.some(t => t.status === 'running') });
   useEffect(() => {
     if (!linksReady) return;
     const handleUrl = (url, initial = false) => {

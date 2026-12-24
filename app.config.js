@@ -74,6 +74,9 @@ module.exports = {
         'com.apple.developer.usernotifications.time-sensitive': true,
         // 울트라집중 앱 차단 (Screen Time / FamilyControls — 2026-07-05 계정 승인):
         'com.apple.developer.family-controls': true,
+        // 나이대 신호(애플 Declared Age Range) — 미국을 다시 열기 전에 필요하다 (2026-12-25, modules/age-signals).
+        // ★App ID에 같은 기능을 켜고 프로파일을 다시 만들어야 빌드가 된다 (docs/age-signals.md)
+        'com.apple.developer.declared-age-range': true,
       },
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,

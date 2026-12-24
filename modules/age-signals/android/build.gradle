@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.agesignals'
+version = '0.1.0'
+
+android {
+  namespace 'expo.modules.agesignals'
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+}
+
+dependencies {
+  // ★ 0.0.6부터 getApplicableAgeFeatures()가 있다 (2026년 11월). 그보다 낮추면 의무 지역인지 미리 물을 길이 없어
+  //   한국 사용자에게도 「나이 공유」 창이 뜬다.
+  implementation 'com.google.android.play:age-signals:0.0.6'
+}

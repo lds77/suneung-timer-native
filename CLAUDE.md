@@ -57,6 +57,7 @@ src/
   hooks/
     useAppState.js        전역 상태 (Context API) — sessions/timers/todos/settings/weeklySchedule 관리, 100ms 타이머 틱
     useNotifResync.js     플래너 알림·공부 리마인더를 언제 다시 맞추는가 (테스트 대상 — 아래 「알림 / 백그라운드」)
+    useAgeSignal.js       앱을 켠 뒤 한 번, 나이 확인 신호가 필요한 지역인지 본다 (docs/age-signals.md — 한국에서는 아무 일도 없음)
   screens/
     FocusScreen.js        타이머 메인 화면 (~1,500줄, 분해 후)
     StatsScreen.js        통계 화면 (~3,000줄, 일간/주간/월간/잔디 탭)
@@ -98,6 +99,7 @@ src/
     ongoingNotif.js       안드 상시 타이머 알림 동기화 (liveActivity.js와 표시 규칙 공유)
     plannerNotif.js · studyReminderNotif.js  플래너 알림·공부 리마인더 — 오늘과 내일, 무엇을 몇 시에 울릴까 (순수, 테스트 대상)
     notifSync.js          그 목록을 기기에 걸린 예약과 맞춘다 (테스트 대상)
+    ageSignalCore.js      나이 확인 신호를 언제·어떤 순서로 묻는가 (순수, 테스트 대상)
     studyRoom.js          스터디룸 Firebase I/O (익명 인증·RTDB 구독·하트비트)
     studyRoomCore.js      스터디룸 순수 로직 (좌석 배치·정렬·유령 판정 등, 테스트 대상)
     reviewNotes.js        오답노트 순수 로직 (복습 주기 계산 등, 테스트 대상)
@@ -113,8 +115,9 @@ src/
 App.js                    앱 진입점 (~1,000줄), 온보딩, 네비게이션, 잠금화면 오버레이, 결과 모달, 위젯 딥링크
 targets/widgets/          iOS 홈/잠금화면 위젯 (SwiftUI · WidgetKit) — index.swift(번들), SharedData.swift(파서/공용),
                           StudyTime/DDay/Subject/TodayPlan/TodayTodo 5종. EAS 빌드로만 검증 가능
-modules/                  로컬 Expo 네이티브 모듈 4개 — live-activity(iOS ActivityKit),
-                          timer-notif(안드 상시 알림), screen-pin(안드 화면 고정), focus-shield(iOS 앱 차단)
+modules/                  로컬 Expo 네이티브 모듈 5개 — live-activity(iOS ActivityKit),
+                          timer-notif(안드 상시 알림), screen-pin(안드 화면 고정), focus-shield(iOS 앱 차단),
+                          age-signals(나이 확인 신호, 두 스토어)
 plugins/                  config 플러그인 — withAndroidWorkManagerFix(중복 클래스),
                           withCameraNotRequired(CAMERA 권한이 카메라를 필수로 암시해 Play 대상 기기가 줄던 문제)
 docs/                     설계·릴리스 문서. release-next-build-checklist.md(릴리스 단일 진입점),
