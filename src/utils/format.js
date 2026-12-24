@@ -112,7 +112,8 @@ export const calcDDay = (dateStr) => {
   const target = new Date(dateStr + 'T00:00:00');
   const now = new Date();
   now.setHours(0, 0, 0, 0);
-  return Math.ceil((target - now) / (1000 * 60 * 60 * 24));
+  // 둘 다 자정이라 날수는 정수다. 서머타임이 끝나는 나라에서는 하루가 25시간이라 올림하면 하루가 더 나온다 (2026-12-24)
+  return Math.round((target - now) / (1000 * 60 * 60 * 24));
 };
 
 /**
