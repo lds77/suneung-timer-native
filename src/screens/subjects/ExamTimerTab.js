@@ -254,7 +254,7 @@ function SplitList({ x, T, S }) {
         <View key={p.name} style={[S.row, { backgroundColor: T.card, borderColor: T.border }]}>
           <TouchableOpacity disabled={i === 0} onPress={() => x.setPlan(movePartUp(plan, i))} style={S.upBtn}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 4 }} accessibilityRole="button" accessibilityLabel={X.a11yMoveUp(p.name)}>
-            <Ionicons name="arrow-up" size={16} color={i === 0 ? 'transparent' : T.sub} />
+            {i > 0 && <Ionicons name="arrow-up" size={16} color={T.sub} />}
           </TouchableOpacity>
           <View style={[S.bar, { backgroundColor: p.color }]} />
           <View style={{ flex: 1 }}>

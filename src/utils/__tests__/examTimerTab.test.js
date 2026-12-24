@@ -146,3 +146,12 @@ test('과목 탭은 학교급과 상관없이 시험 타이머 칸을 보여 준
   expect(src).not.toMatch(/isHigh|SUNEUNG_/);
   expect(src.match(/<ExamPicker /g)).toHaveLength(2); // 세로 · 가로 2단
 });
+
+test('아이콘을 투명색으로 숨기지 않는다 — 안드로이드는 투명색을 「색 없음」으로 읽어 검게 그린다', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../../screens/subjects/ExamTimerTab.js'), 'utf8');
+  const icons = src.match(/<Ionicons[^>]*>/g) ?? [];
+  expect(icons.length).toBeGreaterThan(3);
+  expect(icons.filter((t) => t.includes('transparent'))).toEqual([]);
+  // 나눠 풀기의 첫 줄에는 올리기 화살표가 없다(자리는 단추가 지킨다)
+  expect(src).toMatch(/\{i > 0 && <Ionicons name="arrow-up"/);
+});
