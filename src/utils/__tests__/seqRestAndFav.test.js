@@ -5,6 +5,7 @@ const path = require('path');
 const parser = require('@babel/parser');
 const { seqFlipCore, inStudyBreak, buildPhaseNotifSpecs, breakEndsAtMs, restoreTimerCore } = require('../timerCore');
 const { seqFavFields, seqStartFromFav, isRestItem } = require('../seqFav');
+const { favNameField, privateNameField } = require('../privateName');
 
 const parse = (file) => {
   const source = fs.readFileSync(path.join(__dirname, '../../', file), 'utf8');
@@ -63,7 +64,7 @@ describe('학습법의 「완전 휴식」', () => {
 describe.each(['screens/FocusScreen.js', 'screens/focus/FavoritesCard.js'])('%s — 즐겨찾기 실행', (file) => {
   const run = (name, fav) => {
     const app = { startSequence: jest.fn(), addTimer: jest.fn() };
-    pick(file, name, { app, checkCanStart: () => true, onStarted: undefined, seqStartFromFav })(fav);
+    pick(file, name, { app, checkCanStart: () => true, onStarted: undefined, seqStartFromFav, favNameField })(fav);
     return app;
   };
 
@@ -97,7 +98,7 @@ describe.each(['screens/FocusScreen.js', 'screens/focus/FavoritesCard.js'])('%s 
 
 test('공부량 즐겨찾기로 시작하면 과목이 따라간다', () => {
   const app = { addTimer: jest.fn() };
-  pick('screens/focus/FavoritesCard.js', 'runCountupFav', { app, checkCanStart: () => true, onStarted: undefined })(
+  pick('screens/focus/FavoritesCard.js', 'runCountupFav', { app, checkCanStart: () => true, onStarted: undefined, favNameField })(
     { label: '수학', color: '#000', subjectId: 's1' });
   expect(app.addTimer.mock.calls[0][0].subjectId).toBe('s1');
 });
@@ -106,7 +107,7 @@ describe('실행 중인 타이머를 즐겨찾기에 저장', () => {
   const bindings = () => {
     const saved = [];
     const app = { showToastCustom: jest.fn(), addCountupFav: jest.fn(f => saved.push(f)), removeCountupFav: jest.fn() };
-    return { saved, app, favs: [], countupFavs: [], addToFav: f => saved.push(f), removeFav: jest.fn(), seqFavFields };
+    return { saved, app, favs: [], countupFavs: [], addToFav: f => saved.push(f), removeFav: jest.fn(), seqFavFields, privateNameField };
   };
   const star = (t) => {
     const b = bindings();

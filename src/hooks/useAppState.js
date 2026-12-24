@@ -1987,6 +1987,7 @@ export function AppProvider({ children }) {
         elapsedSec: 0, status: 'running', pauseCount: 0, createdAt: startedAt, startedAt,
         pomoPhase: 'work', pomoSet: 0, pomoWorkMin: opts.pomoWorkMin || 25, pomoBreakMin: opts.pomoBreakMin || 5,
         result: null, laps: [], planId: opts.planId || null, todoId: opts.todoId || null, resumedAt: startedAt, elapsedSecAtResume: 0,
+        ...(opts.privateName ? { privateName: true } : {}), // 이름이 할 일·계획에 적은 글 — 스터디룸에 보내지 않는다 (utils/privateName)
       };
       if (t.type === 'countdown' && t.totalSec > 0) scheduleTimerNotif(t.id, t.label, t.totalSec);
       else if (t.type === 'pomodoro') scheduleAllPhaseNotifs(t);
