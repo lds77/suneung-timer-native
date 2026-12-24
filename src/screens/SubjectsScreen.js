@@ -619,7 +619,7 @@ export default function SubjectsScreen({ navigation }) {
           </>
         ) : (
           // ═══ 세로모드: 기존 단일 스크롤 ═══
-          <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={[S.scroll, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center', width: '100%' }]} scrollEnabled={!drag} keyboardShouldPersistTaps="handled">
+          <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={[S.scroll, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center', width: '100%' }]} scrollEnabled={!drag} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>{/* 아이폰만 듣는다 — 「과목별로 나눠서」의 분 칸이 자판에 가리지 않게 */}
 
             {/* 헤더 + 탭바 */}
             <View style={S.header}>
