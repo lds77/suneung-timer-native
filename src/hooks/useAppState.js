@@ -13,6 +13,7 @@ import { readRoomStatus, subscribeRoomConnection, subscribeRoomLayout } from '..
 import { DEFAULT_MIX, migrateSoundSettings } from '../constants/focusMixes';
 import { createFocusMixPlayer } from '../utils/focusMixPlayer';
 import { saveSettings, loadSettings, saveSubjects, loadSubjects, saveSessions, loadSessions, saveDDays, loadDDays, saveTodos, loadTodos, saveTodoLog, loadTodoLog, saveTodoMissed, loadTodoMissed, saveCountupFavs, loadCountupFavs, saveFavs, loadFavs, saveWeeklySchedule, loadWeeklySchedule, saveTimerSnapshot, loadTimerSnapshot, clearTimerSnapshot, consumeWidgetTodoDirty, saveReviewNotes, loadReviewNotes, getUnreadableKeys, isUnreadable, resetReadState, reloadWidgetTodos, holdTimerSnapshot } from '../utils/storage';
+import { withTodoStore } from '../utils/todoStore';
 import { getToday, getYesterday, toDateStr, getWeekStartStr, generateId, formatDuration, formatRecordedDuration, liveStreak } from '../utils/format';
 import { isTodayVisible, applyReorder, applyDailyTodoReset, sweepOrphanExamTodos, editTodoInPlace, normalizeSubtasks, toggleTodoSubtask, currentTodoDay, todoDayStartHourOf, DEFAULT_TODO_DAY_START_HOUR, recordTodoLog, mergeTodoMissed } from '../utils/todoUtils';
 import { makeNoteFromTodo } from '../utils/reviewNotes';
@@ -2502,13 +2503,17 @@ export function AppProvider({ children }) {
     // 앱 JS가 백그라운드에 살아있는 동안(실행 중 타이머의 포그라운드 서비스) 다른 상태 변화로
     // autosave가 돌면, 이 가드 없이는 위젯 체크가 stale 메모리에 덮여 조용히 풀린다.
     // 재로드된 setTodos가 다음 사이클의 autosave를 다시 트리거하므로 저장 누락은 없다.
-    if (await consumeWidgetTodoDirty()) {
-      const fresh = await reloadWidgetTodos();
-      if (fresh.todos) setTodos(fresh.todos);
-      if (fresh.log) setTodoLog(fresh.log);
-    } else {
-      writes.push(saveTodos(todos), saveTodoLog(todoLog));
-    }
+    // ★나간 뒤에는 바로 저장하므로 위젯이 체크를 쓰는 그 순간과 겹칠 수 있다 — 한 줄로 세운다(withTodoStore)
+    writes.push(withTodoStore(async () => {
+      if (restoringRef.current) return; // 앞의 일을 기다리는 사이 복원이 시작됐을 수 있다
+      if (await consumeWidgetTodoDirty()) {
+        const fresh = await reloadWidgetTodos();
+        if (fresh.todos) setTodos(fresh.todos);
+        if (fresh.log) setTodoLog(fresh.log);
+        return;
+      }
+      await Promise.all([saveTodos(todos), saveTodoLog(todoLog)]);
+    }));
     writes.push(saveTodoMissed(todoMissed)); // 위젯은 못 한 일을 건드리지 않는다 — 재로드 대상 아님
     writes.push(saveCountupFavs(countupFavs), saveFavs(favs));
     if (weeklySchedule) writes.push(saveWeeklySchedule(weeklySchedule));
@@ -2544,6 +2549,7 @@ export function AppProvider({ children }) {
   // 고치고 바로 홈 화면으로 나가면 그때 그린다 — 위젯은 저장소를 읽으므로, 기다리던 자동저장을 먼저 쓴다
   useSoonOrOnLeave(async () => {
     await autosave.flush();
+    await withTodoStore(() => {}); // 위젯에서 체크하는 중이면 다 쓴 다음에 읽는다 — 먼저 읽으면 방금 한 체크가 풀린 모습으로 그려진다
     const active = timersRef.current.find(t => t.type !== 'lap' && t.status === 'running') || null;
     await updateAllWidgets(active);
   }, 900, !loading, [sessions, subjects, ddays, settings, todos, weeklySchedule, widgetTimerSig]);

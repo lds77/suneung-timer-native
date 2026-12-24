@@ -52,6 +52,7 @@ jest.mock('../../widgets/TodayTodoWidget', () => ({ TodayTodoWidget: () => null 
 jest.mock('../studyRoom', () => ({ headlessHeartbeat: jest.fn() }));
 
 const storage = require('../storage');
+const { withTodoStore } = require('../todoStore');
 const { toggleTodoInStorage } = require('../../widgets/widgetTaskHandler');
 const { getWidgetData } = require('../../widgets/widgetData');
 const useSoonOrOnLeave = require('../../hooks/useSoonOrOnLeave').default;
@@ -77,7 +78,7 @@ async function mount({ os = 'android', state = {} } = {}) {
   const slots = [];
   const widgets = []; // 위젯을 그릴 때마다 저장소에서 읽은 것
   const vars = {
-    ...storage, ...mockReact, useSoonOrOnLeave,
+    ...storage, ...mockReact, useSoonOrOnLeave, withTodoStore,
     loading: false, restoring: false, restoringRef: { current: false }, timers: [], timersRef: { current: [] },
     settings: {}, subjects: [], sessions: [], ddays: [], todos: [], todoLog: [], todoMissed: [], countupFavs: [], favs: [],
     weeklySchedule: null, reviewNotes: [],
@@ -173,6 +174,84 @@ describe('자동 저장', () => {
     await app.comeBack();
     expect(app.vars.todos.map(t => [t.id, t.done])).toEqual([['old', true], ['new', false]]);
     expect(disk('todos').map(t => [t.id, t.done])).toEqual([['old', true], ['new', false]]);
+  });
+});
+
+// 앱이 뒤에 살아 있으면 위젯의 체크도 같은 JS에서 돈다. 안드로이드는 위젯을 누르는 순간 멈춰 있던 앱의 시계도 함께 깨어나,
+// 뒤에서 끝난 타이머를 그때 기록하고 자동 저장을 부른다 — 「공부 끝 → 위젯에서 할 일 체크」에서 둘이 겹친다 (2026-12-24)
+describe('위젯에서 체크하는 사이 앱이 저장해도', () => {
+  const old = { id: 'old', text: '단어 30개', scope: 'today', done: false };
+  const recorded = { sessions: [{ id: 's1' }] }; // 뒤에서 끝난 타이머의 기록
+  const steps = async (n) => { for (let i = 0; i < n; i++) await Promise.resolve(); };
+
+  test('체크한 뒤 앱의 다른 값이 바뀌면 — 옛 목록을 쓰지 않고 다시 읽는다', async () => {
+    const app = await mount({ state: { todos: [old] } });
+    await app.leave();
+    await toggleTodoInStorage('old');
+    app.render(recorded);
+    await flush();
+    expect(app.vars.todos[0].done).toBe(true); // 돌아오기 전에 이미 읽었다
+    expect(disk('todos')[0].done).toBe(true);
+    await app.comeBack();
+    expect(app.vars.todos[0].done).toBe(true);
+    expect(disk('todoLog')).toHaveLength(1);
+  });
+
+  test('체크를 쓰는 도중 어느 틈에 겹쳐도 체크가 남고, 위젯도 체크된 모습으로 그린다', async () => {
+    for (let gap = 0; gap <= 40; gap++) {
+      Object.assign(mockDisk, { data: new Map() });
+      mockRN.listeners.clear();
+      storage.resetReadState();
+      const app = await mount({ state: { todos: [old] } });
+      await app.leave();
+      const toggling = toggleTodoInStorage('old');
+      await steps(gap);
+      app.render(recorded);
+      await toggling;
+      await flush();
+      const drawn = app.widgets.map(w => w.todos[0].done);
+      await app.comeBack();
+      expect({ gap, screen: app.vars.todos[0].done, disk: disk('todos')[0].done, log: disk('todoLog').length, drawn: drawn.at(-1) })
+        .toEqual({ gap, screen: true, disk: true, log: 1, drawn: true });
+    }
+  });
+
+  test('저장할 것이 없이 위젯만 다시 그릴 때도(쉬는 시간이 끝남 등) 체크를 다 쓴 다음에 읽는다', async () => {
+    for (let gap = 0; gap <= 20; gap++) {
+      Object.assign(mockDisk, { data: new Map() });
+      mockRN.listeners.clear();
+      storage.resetReadState();
+      const app = await mount({ state: { todos: [old], timers: [{ id: 't', type: 'pomodoro', status: 'running', pomoPhase: 'break' }] } });
+      await app.leave();
+      const toggling = toggleTodoInStorage('old');
+      await steps(gap);
+      app.render({ timers: [{ id: 't', type: 'pomodoro', status: 'running', pomoPhase: 'work' }] });
+      await toggling;
+      await flush();
+      expect({ gap, drawn: app.widgets.map(w => w.todos[0].done) }).toEqual({ gap, drawn: [true] });
+    }
+  });
+
+  test('앞의 일이 영영 답하지 않아도 그 뒤의 할 일은 저장한다', async () => {
+    const app = await mount();
+    withTodoStore(() => new Promise(() => {}));
+    app.render({ todos: [old] });
+    await jest.advanceTimersByTimeAsync(500);
+    expect(disk('todos')).toEqual([]);
+    await jest.advanceTimersByTimeAsync(3000);
+    expect(disk('todos')).toHaveLength(1);
+  });
+
+  test('기다리는 사이 백업 복원이 시작되면 옛 할 일을 쓰지 않는다', async () => {
+    const app = await mount();
+    let done;
+    withTodoStore(() => new Promise(resolve => { done = resolve; }));
+    app.render({ todos: [old] });
+    await jest.advanceTimersByTimeAsync(500);
+    app.vars.restoringRef.current = true;
+    done();
+    await flush();
+    expect(disk('todos')).toEqual([]);
   });
 });
 
