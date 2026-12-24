@@ -1,0 +1,2 @@
+# 윈도우에서 내려받아도 패치가 LF로 남게 한다 (CRLF면 git apply가 실패한다)
+*.patch text eol=lf
