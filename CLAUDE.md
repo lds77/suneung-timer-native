@@ -57,6 +57,7 @@ src/
   hooks/
     useAppState.js        전역 상태 (Context API) — sessions/timers/todos/settings/weeklySchedule 관리, 100ms 타이머 틱
     useNotifResync.js     플래너 알림·공부 리마인더를 언제 다시 맞추는가 (테스트 대상 — 아래 「알림 / 백그라운드」)
+    useSoonOrOnLeave.js   자동 저장·위젯 갱신 — 조금 기다렸다 한 번에, 앱을 나가면 바로 (테스트 대상)
   screens/
     FocusScreen.js        타이머 메인 화면 (~1,500줄, 분해 후)
     StatsScreen.js        통계 화면 (~3,000줄, 일간/주간/월간/잔디 탭)
@@ -92,6 +93,7 @@ src/
                           불변식 1~9의 구현부이자 테스트 대상 (__tests__/timerCore.test.js).
                           useAppState는 여기에 상태를 주입하고 부수효과만 수행
     storage.js            AsyncStorage 래퍼 (타이머 스냅샷·백업/복원 포함)
+    todoStore.js          저장된 할 일은 한 줄로 고친다 — 자동 저장과 위젯의 체크가 겹치지 않게 (순수, 테스트 대상)
     density.js            집중밀도 계산 (calcAverageDensity, calculateDensity)
     format.js             formatDuration, formatShort, getToday, generateId 등
     liveActivity.js       iOS Live Activity 래퍼 (자체 ActivityKit 모듈 — 잠금화면/Dynamic Island 타이머)
@@ -100,6 +102,7 @@ src/
     notifSync.js          그 목록을 기기에 걸린 예약과 맞춘다 (테스트 대상)
     studyRoom.js          스터디룸 Firebase I/O (익명 인증·RTDB 구독·하트비트)
     studyRoomCore.js      스터디룸 순수 로직 (좌석 배치·정렬·유령 판정 등, 테스트 대상)
+    privateName.js        할 일·계획에 적은 글이 이름인 타이머 가려내기 — 스터디룸에 보내지 않는다 (순수, 테스트 대상)
     reviewNotes.js        오답노트 순수 로직 (복습 주기 계산 등, 테스트 대상)
     attachments.js        오답노트 사진 저장/압축/정리 (파일명만 기록 — 경로 저장 금지)
     screenPin.js          안드 OS 화면 고정 래퍼 (울트라집중 exam 강도) + 화면/잠금 상태 조회,
