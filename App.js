@@ -41,7 +41,7 @@ import StatsScreen from './src/screens/StatsScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import PlannerScreen from './src/screens/PlannerScreen';
 import { I } from './src/i18n/runtime';
-import { examPresets } from './src/i18n/regional';
+import { examPresets, schoolAllowed } from './src/i18n/regional';
 
 // 비활성 탭 화면 동결 — 타이머 실행 중 매초 Context가 갱신될 때 보이지 않는 탭
 // (StatsScreen 등 무거운 화면)까지 리렌더되는 것을 차단 (배터리/버벅임 개선)
@@ -292,7 +292,7 @@ function OnboardingScreen() {
           <Text style={[styles.obTitle, { color: T.text }]}>나는 어떤 학생이야?</Text>
           <Text style={[styles.obSub, { color: T.sub }]}>학습 단계에 맞게 추천이 달라져요</Text>
           <View style={styles.schoolGrid}>
-            {SCHOOL_OPTIONS.map(opt => {
+            {SCHOOL_OPTIONS.filter(opt => schoolAllowed(opt.school)).map(opt => {
               const active = selectedSchool === opt.school && (opt.grade !== null ? selectedElemGrade === opt.grade : true);
               return (
                 <TouchableOpacity key={opt.label}

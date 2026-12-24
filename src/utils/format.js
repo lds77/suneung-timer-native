@@ -1,5 +1,6 @@
 // src/utils/format.js
 // 시간 포맷 헬퍼
+import { I } from '../i18n/runtime';
 
 /**
  * 초를 HH:MM:SS 또는 MM:SS 형태로 변환
@@ -43,6 +44,7 @@ export const formatShort = (totalSec) => {
   const sec = Math.max(0, Math.floor(totalSec));
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
+  if (!I.ko) return I.hm(h, m);
   if (h > 0 && m > 0) return `${h}h ${m}m`;
   if (h > 0) return `${h}h`;
   return `${m}m`;

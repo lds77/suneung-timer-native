@@ -5,6 +5,7 @@
 export const APP_NAME = 'Moru';
 
 // name은 그 나라 사람이 읽는 이름. clock: 시각을 읽는 방식(12 = AM/PM, 24)
+// hm: 「2h 5m」의 h·m 자리(없으면 h·m)
 // ready: false는 번역은 있어도 아직 고를 수 없는 언어다(폰에서 화면 방향을 확인한 뒤 연다)
 export const LANGUAGES = [
   { id: 'ko', name: '한국어', clock: 12 },
@@ -12,22 +13,22 @@ export const LANGUAGES = [
   { id: 'ja', name: '日本語', clock: 24 },
   { id: 'zh-Hant', name: '繁體中文', clock: 12 },
   { id: 'th', name: 'ไทย', clock: 24 },
-  { id: 'vi', name: 'Tiếng Việt', clock: 24 },
-  { id: 'id', name: 'Bahasa Indonesia', clock: 24 },
-  { id: 'tr', name: 'Türkçe', clock: 24 },
+  { id: 'vi', name: 'Tiếng Việt', clock: 24, hm: ['h', 'p'] },
+  { id: 'id', name: 'Bahasa Indonesia', clock: 24, hm: ['j', 'm'] },
+  { id: 'tr', name: 'Türkçe', clock: 24, hm: ['sa', 'dk'] },
   { id: 'es', name: 'Español', clock: 24 },
   { id: 'pt', name: 'Português (Brasil)', clock: 24 },
   { id: 'de', name: 'Deutsch', clock: 24 },
   { id: 'fr', name: 'Français', clock: 24 },
   { id: 'it', name: 'Italiano', clock: 24 },
-  { id: 'ru', name: 'Русский', clock: 24 },
+  { id: 'ru', name: 'Русский', clock: 24, hm: ['ч', 'м'] },
   { id: 'pl', name: 'Polski', clock: 24 },
-  { id: 'nl', name: 'Nederlands', clock: 24 },
+  { id: 'nl', name: 'Nederlands', clock: 24, hm: ['u', 'm'] },
   { id: 'zh-Hans', name: '简体中文', clock: 24 },
-  { id: 'ms', name: 'Bahasa Melayu', clock: 12 },
-  { id: 'hi', name: 'हिन्दी', clock: 12 },
+  { id: 'ms', name: 'Bahasa Melayu', clock: 12, hm: ['j', 'm'] },
+  { id: 'hi', name: 'हिन्दी', clock: 12, hm: ['घं', 'मि'] },
   // 아랍어는 글이 오른쪽에서 왼쪽으로 가고 화면도 뒤집힌다. 폰에서 못 봤으므로 잠가 둔다
-  { id: 'ar', name: 'العربية', clock: 12, rtl: true, ready: false },
+  { id: 'ar', name: 'العربية', clock: 12, hm: ['س', 'د'], rtl: true, ready: false },
 ];
 
 export const languageOf = id => LANGUAGES.find(l => l.id === id) || null;

@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isTodayVisible, currentTodoDay, todoDayStartHourOf } from '../utils/todoUtils'; // 순수 함수 — 헤드리스 안전
 import { liveStreak, todoDayOf } from '../utils/format'; // 순수 함수
 import { COUNTUP_MAX_SEC, inStudyBreak, runAlreadyEnded, wallElapsedSec } from '../utils/timerCore'; // 순수 모듈
+import { I } from '../i18n/runtime';
 
 const K = {
   SETTINGS: '@yeolgong/settings',
@@ -55,6 +56,7 @@ export const formatShort = (totalSec) => {
   const sec = Math.max(0, Math.floor(totalSec));
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
+  if (!I.ko) return I.hm(h, m);
   if (h > 0 && m > 0) return `${h}h ${m}m`;
   if (h > 0) return `${h}h`;
   return `${m}m`;

@@ -1,7 +1,7 @@
 // 나라마다 다른 것 — 시험 이름처럼 번역으로 풀 수 없는 것 (2026-12-24)
 // 한국어에서는 쓰지 않는다(수능·중간고사 등은 원래 코드 그대로). 날짜는 넣지 않는다 — 해마다 바뀌고 틀리면 해롭다.
 // school: 앱의 학교급(elementary_* · middle · high · nsuneung · university · exam_prep)
-import { currentLanguage } from './runtime';
+import { I, currentLanguage } from './runtime';
 
 const S = (middle, high, univ, prep) => ({ middle, high, univ, prep });
 export const EXAMS = {
@@ -19,12 +19,17 @@ export const EXAMS = {
   it: S(['Verifica', 'Interrogazione', 'Esame'], ['Maturità', 'Verifica', 'Interrogazione'], ['Esame', 'Appello', 'Laurea'], ['Concorso', 'Simulazione', 'Orale']),
   ru: S(['ОГЭ', 'Контрольная', 'Пробник'], ['ЕГЭ', 'Пробник', 'Контрольная'], ['Зачёт', 'Экзамен', 'Сессия', 'Диплом'], ['Экзамен', 'Пробник', 'Собеседование']),
   pl: S(['Egzamin 8-klas.', 'Sprawdzian', 'Kartkówka'], ['Matura', 'Próbna matura', 'Sprawdzian'], ['Kolokwium', 'Egzamin', 'Sesja', 'Obrona'], ['Egzamin', 'Próbny egzamin', 'Rozmowa']),
-  nl: S(['Proefwerk', 'Toetsweek', 'S.O.'], ['Eindexamen', 'Schoolexamen', 'Toetsweek'], ['Tentamen', 'Hertentamen', 'Scriptie'], ['Examen', 'Proefexamen', 'Gesprek']),
-  'zh-Hans': S(['期中考试', '期末考试', '中考'], ['高考', '期中考试', '期末考试', '模拟考'], ['期中考试', '期末考试', '四六级', '毕业'], ['考研', '考公', '考证', '面试']),
+  nl: S(['Proefwerk', 'Toetsweek', 'SO'], ['Eindexamen', 'Schoolexamen', 'Toetsweek'], ['Tentamen', 'Hertentamen', 'Scriptie'], ['Examen', 'Proefexamen', 'Gesprek']),
+  // 중국 본토에는 내지 않는다 — 싱가포르·말레이시아·유학생에게 맞춘다
+  'zh-Hans': S(['期中考试', '期末考试', 'O-Level'], ['A-Level', 'SPM', '期中考试', '模拟考'], ['期中考试', '期末考试', '雅思', '毕业'], ['考证', '模拟考', '面试']),
   ms: S(['UASA', 'Ujian', 'Kuiz'], ['SPM', 'STPM', 'Percubaan', 'Ujian'], ['Ujian', 'Peperiksaan akhir', 'Tesis'], ['Peperiksaan', 'Percubaan', 'Temu duga']),
-  hi: S(['Half yearly', 'Final exam', 'Olympiad'], ['Board exam', 'JEE', 'NEET', 'CUET'], ['Semester exam', 'Internal', 'GATE'], ['UPSC', 'SSC', 'Mock test', 'Interview']),
+  hi: S(['हाफ़-ईयरली', 'फ़ाइनल परीक्षा', 'ओलंपियाड'], ['बोर्ड परीक्षा', 'JEE', 'NEET', 'CUET'], ['सेमेस्टर परीक्षा', 'इंटरनल', 'GATE'], ['UPSC', 'SSC', 'मॉक टेस्ट', 'इंटरव्यू']),
   ar: S(['اختبار نصفي', 'اختبار نهائي'], ['الثانوية العامة', 'اختبار نصفي', 'اختبار نهائي'], ['اختبار نصفي', 'اختبار نهائي', 'التخرج'], ['يوم الاختبار', 'اختبار تجريبي', 'مقابلة']),
 };
+
+// 해외 첫 판은 중학생부터 고른다 — 스토어에 「13세 이상」으로 내면서 초등학생을 고르게 하면 말이 어긋난다.
+// 이미 초등으로 쓰던 사람의 설정은 그대로 둔다. 어린이 규정을 갖추면 이 줄만 바꾸면 된다
+export const schoolAllowed = school => I.ko || !String(school || '').startsWith('elementary');
 
 // D-Day를 만들 때 고르는 이름. 날짜는 사용자가 고른다
 export const examPresets = (school) => {

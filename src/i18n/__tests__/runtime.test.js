@@ -3,7 +3,7 @@ import { I, setLanguage, currentLanguage } from '../runtime';
 import { pluralIndex, FORMS } from '../plural';
 import { matchLanguage, isKoreanTag, LANGUAGES, isReady } from '../languages';
 import { resolveChoice, firstChoice } from '../boot';
-import { examPresets, EXAMS } from '../regional';
+import { examPresets, EXAMS, schoolAllowed } from '../regional';
 
 afterEach(() => setLanguage('ko'));
 
@@ -100,5 +100,22 @@ describe('나라별 시험 이름', () => {
     expect(examPresets('high')[0]).toEqual({ label: 'YKS', date: null });
     expect(examPresets('elementary_upper')[0].label).toBe('LGS');
     expect(examPresets('exam_prep')[0].label).toBe('KPSS');
+  });
+  test('해외 첫 판은 중학생부터 고른다. 한국어는 그대로', () => {
+    setLanguage('en', {});
+    expect(['elementary', 'elementary_lower', 'middle', 'high'].filter(schoolAllowed)).toEqual(['middle', 'high']);
+    setLanguage('ko', {});
+    expect(['elementary', 'elementary_lower', 'middle'].every(schoolAllowed)).toBe(true);
+  });
+});
+
+describe('짧은 길이와 좁은 칸', () => {
+  test('h·m이 낯선 언어는 그 나라 글자로', () => {
+    setLanguage('en', {}); expect([I.hm(2, 5), I.hm(2, 0), I.hm(0, 0)]).toEqual(['2h 5m', '2h', '0m']);
+    setLanguage('ru', {}); expect(I.hm(2, 5)).toBe('2ч 5м');
+  });
+  test('한국어에는 줄이는 속성이 붙지 않는다', () => {
+    setLanguage('de', {}); expect(I.fit.numberOfLines).toBe(1);
+    setLanguage('ko', {}); expect(I.fit).toBe(null);
   });
 });

@@ -41,6 +41,7 @@ import TimeField from '../components/TimeField';
 import LanguageSetting from '../components/LanguageSetting';
 import { I } from '../i18n/runtime';
 import { privacyUrl } from '../i18n/links';
+import { schoolAllowed } from '../i18n/regional';
 
 
 // 모듈 레벨 스타일 참조 — SettingsScreen 렌더 시 갱신
@@ -1523,7 +1524,7 @@ export default function SettingsScreen() {
             <Text style={{ fontSize: 16, fontWeight: '900', color: T.text }}>학교급</Text>
             <TouchableOpacity onPress={() => setShowSchoolPicker(false)}><Text style={{ fontSize: 14, color: T.sub }}>닫기</Text></TouchableOpacity>
           </View>
-          {SCHOOL_LEVELS.map(s => {
+          {SCHOOL_LEVELS.filter(s => schoolAllowed(s.id) || s.id === app.settings.schoolLevel).map(s => {
             const sel = (app.settings.schoolLevel || 'high') === s.id;
             return (
               <TouchableOpacity key={s.id} onPress={() => { pickSchoolLevel(s); }}

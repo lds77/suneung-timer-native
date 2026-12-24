@@ -9,6 +9,7 @@ import { createElement, Fragment, isValidElement } from 'react';
 import { pluralIndex } from './plural';
 import { APP_NAME, languageOf } from './languages';
 
+const FIT = { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.7 };
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 const CTX = /@@[a-z0-9]+$/;
 
@@ -61,6 +62,14 @@ export const I = {
   md: (m, d) => fill(lookup('{0}/{1}@@md'), [m, d]).join(''),
   // 이름 칸의 글자 수 — 한글 한 글자가 알파벳 두 글자쯤 된다
   max: n => (lang === 'ko' || /^(ja|zh)/.test(lang) ? n : n * 2),
+  // 다른 언어는 글이 길어 좁은 칸을 넘친다 — <Text {...I.fit}>는 한 줄로 두고 칸에 맞게 줄인다. 한국어에서는 아무것도 안 붙는다
+  fit: null,
+  // 짧은 길이 「2h 5m」 — h·m이 낯선 언어는 languages.js의 hm
+  hm: (h, m) => {
+    const [uh, um] = languageOf(lang)?.hm || ['h', 'm'];
+    if (h > 0 && m > 0) return `${h}${uh} ${m}${um}`;
+    return h > 0 ? `${h}${uh}` : `${m}${um}`;
+  },
   wd: i => lookup(`${WEEK[i]}@@wd`),
   week: () => WEEK.map(d => lookup(`${d}@@wd`)),
   // 시각 — 12시간을 쓰는 언어는 AM/PM 자리를 번역표가 정한다
@@ -88,4 +97,5 @@ export const setLanguage = (id, tables = {}) => {
   dict = tables.dict || null;
   fallback = tables.fallback || null;
   I.ko = id === 'ko';
+  I.fit = I.ko ? null : FIT;
 };
