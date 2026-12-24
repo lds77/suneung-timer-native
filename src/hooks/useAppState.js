@@ -2525,7 +2525,8 @@ export function AppProvider({ children }) {
     return () => clearTimeout(t);
   }, [loading]);
 
-  // 홈 화면 위젯 갱신(Android/iOS 공통) — 위젯이 읽는 데이터(세션/과목/D-Day/설정) 변경 시.
+  // 홈 화면 위젯 갱신(Android/iOS 공통) — 위젯이 읽는 데이터(세션/과목/D-Day/설정/할 일/플래너) 변경 시.
+  // ★위젯이 새 저장 칸을 읽게 되면 아래 목록에도 넣는다★ — 플래너가 빠져 「오늘 계획」 위젯이 고친 뒤에도 옛 계획을 보였다 (2026-12-24)
   // Android는 AsyncStorage를 직접 읽고, iOS는 App Group에 스냅샷을 기록하므로
   // 자동저장(500ms 디바운스)보다 늦게 읽도록 여유를 두고 호출.
   // 실행 중 타이머의 상태 변화(시작/일시정지/페이즈 전환)도 시그니처로 감지해 갱신
@@ -2544,7 +2545,7 @@ export function AppProvider({ children }) {
       const active = timersRef.current.find(t => t.type !== 'lap' && t.status === 'running') || null;
       updateAllWidgets(active);
     }, 900);
-  }, [sessions, subjects, ddays, settings, todos, widgetTimerSig, loading]);
+  }, [sessions, subjects, ddays, settings, todos, weeklySchedule, widgetTimerSig, loading]);
 
   // 안드 상시 타이머 알림 사용 여부 — 알림 전체 허용 + 상시 알림 토글(기본 켬)
   const ongoingNotifEnabled = () => !!settingsRef.current.notifEnabled && settingsRef.current.timerOngoingNotif !== false;
