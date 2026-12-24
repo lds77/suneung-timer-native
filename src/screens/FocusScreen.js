@@ -179,6 +179,23 @@ export default function FocusScreen() {
     return () => clearTimeout(t);
   }, [route?.params?.section]);
 
+  // 과목 탭 「시험 타이머 → 직접 만들기」에서 넘어오면 커스텀 타이머 창을 바로 연다 (openAdd: 'sequence' | 'countdown')
+  useEffect(() => {
+    const kind = route?.params?.openAdd;
+    if (!kind) return undefined;
+    const t = setTimeout(() => {
+      setAddType(kind);
+      if (kind === 'sequence') {
+        // 무엇을 적는 창인지 보이게 빈 과목 두 줄을 깔아 둔다
+        setSeqName('');
+        setSeqItems([0, 1].map(() => ({ label: '', color: '#4A90D9', min: subjectDefMin, isBreak: false })));
+      }
+      setShowAdd(true);
+      navigation.setParams({ openAdd: undefined }); // 소비 — 창을 닫고 다시 눌러도 열리게 (위 section과 같은 이유로 맨 끝에서)
+    }, 300); // 탭이 바뀌는 중에 창을 띄우지 않는다
+    return () => clearTimeout(t);
+  }, [route?.params?.openAdd]);
+
 
 
 
