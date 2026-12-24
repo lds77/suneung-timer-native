@@ -28,7 +28,7 @@ const WIDGET = [
     'make_plan', 'plan_done', 'done', 'min_of', 'min', 'goal', 'streak', 'this_week', 'total', 'daily_avg', 'streak_label', 'streak_days'].map(n => [n]),
 ];
 const FILES = [
-  { file: 'targets/widgets/L10n.swift', kind: 'swift', names: WIDGET },
+  { file: 'targets/widgets/L10n.swift', kind: 'swift', names: WIDGET, units: true },
   { file: 'modules/focus-shield/ios/FocusShieldTexts.swift', kind: 'swift', names: [['cancel'], ['finish'], ['pick_allow'], ['pick_block']] },
   { file: 'modules/timer-notif/android/src/main/java/expo/modules/timernotif/TimerNotifTexts.kt', kind: 'kotlin', names: [['ch_focus'], ['ch_focus_d']] },
   { file: 'modules/screen-pin/android/src/main/java/expo/modules/screenpin/ScreenPinTexts.kt', kind: 'kotlin', names: [['ch_timer']] },
@@ -88,6 +88,9 @@ function table(kind, names, tables) {
     ...pairs(t).map(([k, v]) => `        ${k}: ${v},`), '    ]']),
   '    private static let tables: [String: [String: String]] = [', ...[...tables.keys()].map(l => `        "${l}": ${swiftId(l)},`), '    ]'];
 }
+// 「2h 5m」의 h·m 자리가 다른 언어 (languages.js hm) — 앱과 위젯이 같은 글자를 쓰게
+const unitTable = tables => ['    private static let units: [String: [String]] = [',
+  ...LANGUAGES.filter(l => l.hm && tables.has(l.id)).map(l => `        "${l.id}": [${l.hm.map(u => quote(u, 'swift')).join(', ')}],`), '    ]'];
 const BEGIN = '▼ 번역 표 시작', END = '▲ 번역 표 끝';
 function replaceBlock(file, lines) {
   const old = read(at(file)).split('\n');
@@ -102,7 +105,7 @@ function generate() {
     const t = ready === false ? null : load(id);
     if (t) tables.set(id, t); else skipped.push(`${id}(${ready === false ? 'ready:false' : '파일 없음'})`);
   });
-  FILES.forEach(({ file, kind, names }) => replaceBlock(file, table(kind, names, tables)));
+  FILES.forEach(({ file, kind, names, units }) => replaceBlock(file, [...table(kind, names, tables), ...(units ? unitTable(tables) : [])]));
   const dir = at('i18n/native');
   fs.readdirSync(dir).filter(f => f.endsWith('.json')).forEach(f => fs.unlinkSync(path.join(dir, f))); // 빠진 언어의 옛 파일을 남기지 않는다
   const json = (f, v) => fs.writeFileSync(path.join(dir, f), JSON.stringify(v, null, 2) + '\n');

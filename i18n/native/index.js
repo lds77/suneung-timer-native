@@ -15,7 +15,14 @@ const iosLocales = (expo) => {
   const ios = { CFBundleDisplayName: quoteSafe(expo.name) };
   KOREAN_KEYS.forEach(key => { ios[key] = quoteSafe(expo.ios.infoPlist[key]); });
   const out = { ko: { ios } };
-  languages.forEach(id => { out[id] = `./i18n/native/${id}.json`; });
+  // 시험용 앱(preview)은 출시한 앱과 나란히 깔린다 — 다른 언어의 폰에서도 이름으로 구별되게 (안드로이드는 withNativeTexts.js가 한다)
+  const isTest = /\.preview$/.test(expo.ios.bundleIdentifier || '');
+  languages.forEach((id) => {
+    const file = `./i18n/native/${id}.json`;
+    if (!isTest) { out[id] = file; return; }
+    const texts = require(`./${id}.json`).ios;
+    out[id] = { ios: { ...texts, CFBundleDisplayName: `${texts.CFBundleDisplayName} (Test)` } };
+  });
   return out;
 };
 

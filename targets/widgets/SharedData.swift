@@ -32,9 +32,10 @@ func formatShort(_ totalSec: Int) -> String {
     let sec = max(0, totalSec)
     let h = sec / 3600
     let m = (sec % 3600) / 60
-    if h > 0 && m > 0 { return "\(h)h \(m)m" }
-    if h > 0 { return "\(h)h" }
-    return "\(m)m"
+    let unit = L10n.hourMinute // 한국어는 늘 h·m
+    if h > 0 && m > 0 { return "\(h)\(unit.hour) \(m)\(unit.minute)" }
+    if h > 0 { return "\(h)\(unit.hour)" }
+    return "\(m)\(unit.minute)"
 }
 
 func ddayLabel(_ n: Int) -> String {
@@ -46,8 +47,9 @@ func ddayLabel(_ n: Int) -> String {
 func formatTiny(_ totalSec: Int) -> String {
     let sec = max(0, totalSec)
     let h = sec / 3600
-    if h > 0 { return "\(h)h" }
-    return "\((sec % 3600) / 60)m"
+    let unit = L10n.hourMinute
+    if h > 0 { return "\(h)\(unit.hour)" }
+    return "\((sec % 3600) / 60)\(unit.minute)"
 }
 
 // MARK: - 날짜 유틸 (JS widgetData.js todayStr / daysUntil과 동일 규칙, 로컬 기준)
@@ -68,13 +70,15 @@ func localDateStr(_ date: Date = Date()) -> String {
 }
 
 // "YYYY-MM-DD" → 오늘 자정 기준 남은 일수. 파싱 실패 시 nil.
+// 오늘(폰의 시간대)과 시험 날짜를 둘 다 UTC 자정으로 읽어 뺀다 — 0시에 서머타임이 시작되는 나라(칠레·이집트 등)는
+// 그날의 0시가 없어서, 폰의 시간대로 읽으면 실패하거나 하루 적게 나온다. 한국에서는 결과가 전과 같다 (2026-12-24)
 func daysUntil(_ dateStr: String) -> Int? {
     guard !dateStr.isEmpty else { return nil }
-    guard let target = dayFormatter().date(from: dateStr) else { return nil }
-    let cal = Calendar.current
-    let from = cal.startOfDay(for: Date())
-    let to = cal.startOfDay(for: target)
-    return cal.dateComponents([.day], from: from, to: to).day
+    let f = dayFormatter()
+    let todayStr = f.string(from: Date())
+    f.timeZone = TimeZone(secondsFromGMT: 0)
+    guard let target = f.date(from: dateStr), let today = f.date(from: todayStr) else { return nil }
+    return Int((target.timeIntervalSince(today) / 86400).rounded())
 }
 
 // MARK: - JSON 값 추출 헬퍼 (스키마 드리프트에 강하도록 관대하게)

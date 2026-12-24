@@ -1,7 +1,7 @@
 {
   "ios": {
     "CFBundleDisplayName": "Moru",
-    "NSCameraUsageDescription": "Dipakai untuk memotret soal yang salah dan melampirkannya ke Catatan Soal Salah. Foto hanya tersimpan di perangkatmu.",
+    "NSCameraUsageDescription": "Dipakai untuk memotret soal yang kamu jawab salah dan melampirkannya ke Catatan Soal Salah. Foto hanya tersimpan di perangkatmu.",
     "NSPhotoLibraryUsageDescription": "Dipakai untuk memilih foto dari galeri dan melampirkannya ke Catatan Soal Salah. Foto hanya tersimpan di perangkatmu.",
     "NSMicrophoneUsageDescription": "Dipakai untuk merekam alasan kenapa kamu salah mengerjakan soal. Rekaman hanya tersimpan di perangkatmu."
   }

@@ -46,6 +46,12 @@ enum L10n {
         return tables[language]?[ko] ?? enWords[ko] ?? ko
     }
 
+    // 짧은 길이 「2h 5m」의 h·m 자리 — 앱과 같은 글자를 쓴다(src/i18n/languages.js의 hm). 한국어와 표에 없는 언어는 h·m
+    static var hourMinute: (hour: String, minute: String) {
+        guard let unit = units[language], unit.count == 2 else { return (hour: "h", minute: "m") }
+        return (hour: unit[0], minute: unit[1])
+    }
+
     // {0}은 값, {0|day|days}는 수에 맞는 말로 바꾼다
     static func fill(_ text: String, _ args: [Any], _ language: String) -> String {
         var out = ""
@@ -325,7 +331,7 @@ enum L10n {
     private static let esWords: [String: String] = [
         "오늘 공부시간": "Estudio de hoy",
         "오늘 공부한 시간과 목표 달성률을 보여줘요.": "Muestra tu tiempo de estudio de hoy y el avance de tu meta",
-        "시험 D-Day": "Examen D-Day",
+        "시험 D-Day": "D-Day de exámenes",
         "시험까지 남은 날을 임박한 순으로 보여줘요.": "Muestra los días que faltan para tus exámenes, primero el más cercano",
         "과목 바로 시작": "Inicio rápido",
         "즐겨찾는 과목을 눌러 바로 타이머를 시작해요.": "Toca una materia favorita para empezar su temporizador",
@@ -342,7 +348,7 @@ enum L10n {
         "+{0}개 더": "+{0} más",
         "과목을 추가하면 여기서 바로 시작할 수 있어요": "Añade una materia para empezarla desde aquí",
         "이번 주 공부량": "Estudio de la semana",
-        "플래너에서 오늘 계획을\n세워보세요": "Haz el plan de hoy\nen Agenda",
+        "플래너에서 오늘 계획을\n세워보세요": "Haz el plan de hoy\nen la Agenda",
         "오늘 계획 완료!": "¡Plan completo!",
         "완료": "Hecho",
         "{0}/{1}분": "{0}/{1} min",
@@ -704,6 +710,15 @@ enum L10n {
         "zh-Hans": zhHansWords,
         "ms": msWords,
         "hi": hiWords,
+    ]
+    private static let units: [String: [String]] = [
+        "vi": ["h", "p"],
+        "id": ["j", "m"],
+        "tr": ["sa", "dk"],
+        "ru": ["ч", "м"],
+        "nl": ["u", "m"],
+        "ms": ["j", "m"],
+        "hi": ["घं", "मि"],
     ]
     // ▲ 번역 표 끝
 }
