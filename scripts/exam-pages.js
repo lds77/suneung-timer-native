@@ -198,7 +198,7 @@ ${TAIL}`;
 function indexPage() {
   const names = EXAMS.slice(0, 3).map((x) => x.short).join(', ');
   const title = `시험 타이머 · ${names}, 내 시험까지 실제 시간 그대로`;
-  const desc = `시험을 고르면 실제 시험 시간 그대로 재는 무료 타이머예요. ${EXAMS.map((x) => x.short).join(', ')} 시간이 들어 있고, 없는 시험은 직접 만들 수 있어요. 깔지 않아도 돼요.`;
+  const desc = `시험을 고르면 실제 시험 시간 그대로 재는 무료 타이머예요. ${EXAMS.slice(0, 5).map((x) => x.short).join(', ')}부터 ${GROUPS.slice(2).map((g) => g.name).join(', ')} 시험까지 ${EXAMS.length}가지가 있고, 없는 시험은 직접 만들어요.`;
   return `${head({ file: 'index.html', title, desc, app: false, crumbs: [{ name: '시험 타이머', item: `${BASE}exam/` }] })}
 <body>
 
@@ -232,7 +232,7 @@ ${EXAMS.length >= 8 ? `  <div class="exam-find"><label class="sr-only" for="exam
     </section>
     <section id="basis">
       <h2>시험 시간은 어디서 확인했나요?</h2>
-      <p>시험을 여는 기관의 공고나 안내로 확인한 시간만 넣어요. 시험마다 어느 해 기준인지와 확인한 날을 적어 뒀어요. 시험 시간은 해마다 바뀔 수 있으니, 시험 보기 전에 공고를 한 번 더 확인하세요.</p>
+      <p>시험을 여는 기관의 공고와 안내를 기준으로 넣었어요. 원문을 열지 못한 시험은 공고를 옮긴 글 두 곳 이상을 맞춰 봤고요. 시험마다 어느 해 기준인지와 확인한 날을 적어 뒀어요. 시험 시간은 해마다 바뀔 수 있으니, 시험 보기 전에 공고를 한 번 더 확인하세요.</p>
       <p>열공메이트가 만든 연습 페이지예요. 시험을 여는 기관과는 관계없어요.</p>
     </section>
     <section id="save">

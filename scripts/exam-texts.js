@@ -2,25 +2,11 @@
 // 이름만 바꾼 쪽은 만들지 않는다. 그 시험을 준비하는 사람에게 쓸모 있는 내용이 없으면 표에만 넣고 쪽은 두지 않는다.
 // 글을 고친 뒤 `node scripts/exam-pages.js`를 돌린다. 여기 적은 HTML은 그대로 쪽에 들어간다.
 
-/** 분과 문항 수로 한 문항에 쓸 수 있는 시간을 적는다 */
-const per = (min, q) => {
-  const s = Math.round((min * 60) / q);
-  return (Math.floor(s / 60) ? `${Math.floor(s / 60)}분` : '') + (s % 60 ? ` ${s % 60}초` : '');
-};
-
-/** 마킹에 남기는 시간에 따라 한 문항에 쓸 수 있는 시간 */
-const paceTable = (total, q, marks) => `<table>
-        <caption>${total}분에서 마킹 시간을 빼고 ${q}문항으로 나눴어요</caption>
-        <thead><tr><th scope="col">마킹에 남기는 시간</th><th scope="col">푸는 시간</th><th scope="col">한 문항에</th></tr></thead>
-        <tbody>
-          ${marks.map((m) => `<tr><th scope="row">${m}분</th><td>${total - m}분</td><td>${per(total - m, q)}</td></tr>`).join('\n          ')}
-        </tbody>
-      </table>`;
-
-const parts = (mode) => mode.parts.map((p) => `${p.name} ${p.min}분`).join(', ');
-const modeOf = (exam, id) => exam.modes.find((m) => m.id === id);
+// 전문직, 자격증, 보건·진학 시험의 글은 옆의 exam-texts-*.js에 나눠 둔다.
+const { per, paceTable, parts, modeOf } = require('./exam-texts-kit.js');
 
 module.exports = {
+  ...require('./exam-texts-pro.js'),
   gong9: {
     title: '2027 9급 110분 타이머 · 네 과목 시간 배분 연습',
     desc: '2027년부터 네 과목 100문항으로 바뀐 9급 공무원 필기시험을 110분 그대로 재요. 통으로 재거나 국어, 영어, 전문과목마다 몇 분을 쓸지 나눠서 이어 재요. 무료이고 깔지 않아도 돼요.',

@@ -173,3 +173,6 @@ html[data-os="ios"] .xr .for-android, html[data-os="android"] .xr .for-ios { dis
   .xr-bar b { transition: width .5s linear; }
 }
 @media print { .xt { display: none; } }
+
+/* 아주 좁은 폰에서 시각표가 화면 밖으로 나가지 않게 */
+@media (max-width: 359px) { .prose table { font-size: 0.86rem; } .prose table th, .prose table td { padding-right: 8px; } }
