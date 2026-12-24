@@ -1,0 +1,43 @@
+app_name	%APP%
+camera	Hiermee maak je foto’s van vragen die je fout had en zet je ze in je foutenschrift. Foto’s blijven op je toestel.
+photos	Hiermee kies je foto’s uit je bibliotheek om ze in je foutenschrift te zetten. Foto’s blijven op je toestel.
+mic	Hiermee neem je op waarom je een vraag fout had. Opnames blijven op je toestel.
+w_study	Studietijd vandaag
+w_study_d	Toont je studietijd van vandaag en hoe ver je bent met je doel
+w_dday	Aftellen tot examen
+w_dday_d	Toont hoeveel dagen je nog hebt tot je examens (D-Day), het eerste bovenaan
+w_subject	Snel starten
+w_subject_d	Tik op een favoriet vak om de timer te starten
+w_plan	Dagplanning
+w_plan_d	Bekijk je planning van vandaag en tik om te starten
+w_todo	Taken vandaag
+w_todo_d	Bekijk je taken van vandaag en vink ze af
+w_todo_d_ios	Toont je taken van vandaag en hoe ver je bent
+studied_today	Vandaag {0}
+today_study	Vandaag gestudeerd
+no_exam	Nog geen examens
+add_todo	Voeg een taak toe\nvoor vandaag
+todo_done	Alle taken klaar!
+next_todo	Hierna
+more	+{0} meer
+add_subject	Voeg een vak toe om het hier te starten
+week_amount	Deze week gestudeerd
+make_plan	Maak je dagplanning\nin de Planner
+plan_done	Planning gehaald!
+done	Klaar
+min_of	{0}/{1} min
+min	{0} min
+goal	Doel {0}%
+streak	{0} {0|dag|dagen} op rij
+this_week	Deze week
+total	Totaal
+daily_avg	Gem. per dag
+streak_label	Streak
+streak_days	{0} {0|dag|dagen}
+cancel	Annuleren
+finish	Klaar
+pick_allow	Kies toegestane apps
+pick_block	Kies apps om te blokkeren
+ch_focus	Focusvoortgang
+ch_focus_d	Toont de lopende tijd in de statusbalk en op het vergrendelscherm
+ch_timer	Timer

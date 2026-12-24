@@ -1,0 +1,43 @@
+app_name	%APP%
+camera	Yanlış yaptığın soruların fotoğrafını çekip Yanlış Defteri’ne eklemek için kullanılır. Fotoğraflar cihazında kalır.
+photos	Yanlış Defteri’ne ekleyeceğin fotoğrafları galerinden seçmek için kullanılır. Fotoğraflar cihazında kalır.
+mic	Bir soruyu neden yanlış yaptığını sesli kaydetmek için kullanılır. Kayıtlar cihazında kalır.
+w_study	Bugünkü çalışma süresi
+w_study_d	Bugünkü çalışma süreni ve hedef ilerlemeni gösterir
+w_dday	Sınav geri sayımı
+w_dday_d	Sınavlarına kaç gün kaldığını en yakından başlayarak gösterir
+w_subject	Hızlı başlat
+w_subject_d	Favori dersine dokun, sayacını başlat
+w_plan	Bugünün planı
+w_plan_d	Bugünün planını gör, dokunup başlat
+w_todo	Bugün yapılacaklar
+w_todo_d	Bugünün görevlerini gör ve işaretle
+w_todo_d_ios	Bugünün görevlerini ve ilerlemeni gösterir
+studied_today	Bugün {0}
+today_study	Bugünkü çalışma
+no_exam	Henüz sınav yok
+add_todo	Bugün için\ngörev ekle
+todo_done	Bugünlük hepsi tamam!
+next_todo	Sıradaki
+more	+{0} tane daha
+add_subject	Buradan başlatmak için bir ders ekle
+week_amount	Bu haftaki çalışma
+make_plan	Planlayıcı’da\nbugünün planını yap
+plan_done	Plan tamam!
+done	Bitti
+min_of	{0}/{1} dk
+min	{0} dk
+goal	Hedef %{0}
+streak	{0} günlük seri
+this_week	Bu hafta
+total	Toplam
+daily_avg	Günlük ortalama
+streak_label	Seri
+streak_days	{0} gün
+cancel	İptal
+finish	Bitti
+pick_allow	İzinli uygulamaları seç
+pick_block	Engellenecek uygulamaları seç
+ch_focus	Odak takibi
+ch_focus_d	Geçen süreyi durum çubuğunda ve kilit ekranında gösterir
+ch_timer	Sayaç

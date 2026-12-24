@@ -1,0 +1,43 @@
+app_name	%APP%
+camera	Serve per fotografare gli esercizi sbagliati e allegarli al Quaderno errori. Le foto restano solo sul tuo dispositivo.
+photos	Serve per scegliere dalla tua libreria le foto da allegare al Quaderno errori. Le foto restano solo sul tuo dispositivo.
+mic	Serve per registrare perché hai sbagliato un esercizio. Le registrazioni restano solo sul tuo dispositivo.
+w_study	Studio di oggi
+w_study_d	Mostra il tempo di studio di oggi e i progressi verso l’obiettivo
+w_dday	D-Day esami
+w_dday_d	Mostra quanti giorni mancano ai tuoi esami, dal più vicino
+w_subject	Avvio rapido
+w_subject_d	Tocca una materia preferita per avviare il suo timer
+w_plan	Piano di oggi
+w_plan_d	Guarda il piano di oggi e tocca per iniziare
+w_todo	Attività di oggi
+w_todo_d	Guarda le attività di oggi e spuntale dal widget
+w_todo_d_ios	Mostra le attività di oggi e a che punto sei
+studied_today	Oggi {0}
+today_study	Studio di oggi
+no_exam	Nessun esame aggiunto
+add_todo	Aggiungi un’attività\nper oggi
+todo_done	Tutto fatto per oggi!
+next_todo	Prossima attività
+more	+{0} in più
+add_subject	Aggiungi una materia per avviarla da qui
+week_amount	Studio della settimana
+make_plan	Crea il piano di oggi\nnel Planner
+plan_done	Piano completato!
+done	Fatto
+min_of	{0}/{1} min
+min	{0} min
+goal	Obiettivo {0}%
+streak	{0} {0|giorno|giorni} di fila
+this_week	Questa settimana
+total	Totale
+daily_avg	Media al giorno
+streak_label	Serie
+streak_days	{0} {0|giorno|giorni}
+cancel	Annulla
+finish	Fine
+pick_allow	Scegli le app consentite
+pick_block	Scegli le app da bloccare
+ch_focus	Sessione in corso
+ch_focus_d	Mostra il tempo che scorre nella barra di stato e sulla schermata di blocco mentre un timer è in corso
+ch_timer	Timer

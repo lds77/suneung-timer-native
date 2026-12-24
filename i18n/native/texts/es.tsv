@@ -1,0 +1,43 @@
+app_name	%APP%
+camera	Se usa para sacar fotos de las preguntas que fallaste y adjuntarlas al Cuaderno de errores. Las fotos se guardan solo en tu dispositivo.
+photos	Se usa para elegir fotos de tu galería y adjuntarlas al Cuaderno de errores. Las fotos se guardan solo en tu dispositivo.
+mic	Se usa para grabar por qué fallaste una pregunta. Las grabaciones se guardan solo en tu dispositivo.
+w_study	Estudio de hoy
+w_study_d	Muestra tu tiempo de estudio de hoy y el avance de tu meta
+w_dday	Examen D-Day
+w_dday_d	Muestra los días que faltan para tus exámenes, primero el más cercano
+w_subject	Inicio rápido
+w_subject_d	Toca una materia favorita para empezar su temporizador
+w_plan	Plan de hoy
+w_plan_d	Mira el plan de hoy de tu agenda y toca para empezar
+w_todo	Tareas de hoy
+w_todo_d	Mira las tareas de hoy y márcalas desde el widget
+w_todo_d_ios	Muestra las tareas de hoy y cuántas llevas hechas
+studied_today	Hoy {0}
+today_study	Estudio de hoy
+no_exam	No hay exámenes añadidos
+add_todo	Añade una tarea\npara hoy
+todo_done	¡Tareas de hoy hechas!
+next_todo	Siguiente
+more	+{0} más
+add_subject	Añade una materia para empezarla desde aquí
+week_amount	Estudio de la semana
+make_plan	Haz el plan de hoy\nen Agenda
+plan_done	¡Plan completo!
+done	Hecho
+min_of	{0}/{1} min
+min	{0} min
+goal	Meta {0}%
+streak	Racha: {0} {0|día|días}
+this_week	Esta semana
+total	Total
+daily_avg	Promedio diario
+streak_label	Racha
+streak_days	{0} {0|día|días}
+cancel	Cancelar
+finish	Listo
+pick_allow	Elegir apps permitidas
+pick_block	Elegir apps para bloquear
+ch_focus	Progreso de enfoque
+ch_focus_d	Muestra el tiempo en marcha en la barra de estado y en la pantalla bloqueada
+ch_timer	Temporizador

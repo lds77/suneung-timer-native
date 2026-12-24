@@ -1,0 +1,43 @@
+app_name	열공메이트	%APP%	App name under the icon (keep %APP% as is)
+camera	오답 문제를 사진으로 찍어 오답노트에 첨부할 때 사용해요. 사진은 기기에만 저장돼요.	Used to take photos of questions you got wrong and attach them to Mistake Notes. Photos stay on your device.	iOS permission dialog
+photos	오답노트에 첨부할 사진을 앨범에서 고를 때 사용해요. 사진은 기기에만 저장돼요.	Used to choose photos from your library to attach to Mistake Notes. Photos stay on your device.	iOS permission dialog
+mic	오답 문제를 왜 틀렸는지 음성으로 남길 때 사용해요. 녹음은 기기에만 저장돼요.	Used to record why you got a question wrong. Recordings stay on your device.	iOS permission dialog
+w_study	오늘 공부시간	Study time today	widget name in the widget gallery
+w_study_d	오늘 공부한 시간과 목표 달성률을 보여줘요	Shows today's study time and goal progress	widget description
+w_dday	시험 D-Day	Exam D-Day	widget name
+w_dday_d	시험까지 남은 날을 임박한 순으로 보여줘요	Shows days left until your exams, soonest first	widget description
+w_subject	과목 바로 시작	Quick start	widget name (start a subject timer)
+w_subject_d	즐겨찾는 과목을 눌러 바로 타이머를 시작해요	Tap a favorite subject to start its timer	widget description
+w_plan	오늘 계획	Today's plan	widget name
+w_plan_d	플래너의 오늘 계획을 확인하고 눌러서 바로 시작해요	See today's plan and tap to start	widget description
+w_todo	오늘 할 일	Today's to-dos	widget name
+w_todo_d	오늘 할 일을 확인하고 위젯에서 바로 체크해요	See today's to-dos and check them off	widget description
+w_todo_d_ios	오늘 할 일과 완료 현황을 보여줘요	Shows today's to-dos and progress	widget description (iPhone)
+studied_today	오늘 공부 {0}	Today {0}	widget: study time so far today, {0}=time such as 2h 5m
+today_study	오늘 공부	Study today	widget label above today's study time (short)
+no_exam	등록된 시험이 없어요	No exams added	widget empty state
+add_todo	오늘 할 일을\n추가해보세요	Add a to-do\nfor today	widget empty state, two lines
+todo_done	오늘 할 일 완료!	All done today!	widget, all to-dos finished
+next_todo	다음 할 일	Next up	widget label above the next to-do
+more	+{0}개 더	+{0} more	widget, items that don't fit
+add_subject	과목을 추가하면 여기서 바로 시작할 수 있어요	Add a subject to start it from here	widget empty state
+week_amount	이번 주 공부량	Studied this week	widget label
+make_plan	플래너에서 오늘 계획을\n세워보세요	Make today's plan\nin the Planner	widget empty state, two lines
+plan_done	오늘 계획 완료!	Plan complete!	widget
+done	완료	Done	widget, state of a finished plan (short)
+min_of	{0}/{1}분	{0}/{1} min	widget, studied minutes / target minutes
+min	{0}분	{0} min	widget, target minutes
+goal	목표 {0}%	Goal {0}%	widget, goal progress
+streak	{0}일 연속	{0}-day streak	widget
+this_week	이번 주	This week	widget label
+total	누적	Total	widget label
+daily_avg	하루 평균	Daily average	widget label
+streak_label	연속	Streak	widget label
+streak_days	{0}일째	{0} {0|day|days}	widget value next to the Streak label
+cancel	취소	Cancel	button
+finish	완료	Done	button that closes a picker
+pick_allow	허용할 앱 선택	Choose allowed apps	screen title
+pick_block	차단할 앱 선택	Choose apps to block	screen title
+ch_focus	집중 진행 상황	Focus progress	Android notification channel name
+ch_focus_d	타이머 실행 중 상단바와 잠금화면에 흐르는 시간을 보여줘요	Shows the running time in the status bar and on the lock screen	Android notification channel description
+ch_timer	타이머 알림	Timer	Android notification channel name

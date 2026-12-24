@@ -1,0 +1,43 @@
+app_name	%APP%
+camera	Damit fotografierst du Aufgaben, die du falsch hattest, und hängst sie im Fehlerheft an. Fotos bleiben auf deinem Gerät.
+photos	Damit wählst du Fotos aus deiner Mediathek aus, um sie im Fehlerheft anzuhängen. Fotos bleiben auf deinem Gerät.
+mic	Damit nimmst du auf, warum du eine Aufgabe falsch hattest. Aufnahmen bleiben auf deinem Gerät.
+w_study	Lernzeit heute
+w_study_d	Zeigt deine Lernzeit heute und den Fortschritt zum Tagesziel
+w_dday	Prüfungscountdown
+w_dday_d	Zeigt, wie viele Tage es noch bis zu deinen Prüfungen sind, die nächste zuerst
+w_subject	Schnellstart
+w_subject_d	Tippe auf ein Lieblingsfach und starte den Timer
+w_plan	Tagesplan
+w_plan_d	Sieh deinen Plan für heute und starte mit einem Tipp
+w_todo	To-dos für heute
+w_todo_d	Sieh deine To-dos für heute und hake sie direkt im Widget ab
+w_todo_d_ios	Zeigt deine To-dos für heute und deinen Fortschritt
+studied_today	Heute {0}
+today_study	Heute gelernt
+no_exam	Noch keine Prüfungen
+add_todo	Füge ein To-do\nfür heute hinzu
+todo_done	Alles geschafft!
+next_todo	Als Nächstes
+more	+{0} weitere
+add_subject	Füge ein Fach hinzu, um es von hier zu starten
+week_amount	Diese Woche gelernt
+make_plan	Mach im Planer\ndeinen Tagesplan
+plan_done	Plan geschafft!
+done	Fertig
+min_of	{0}/{1} min
+min	{0} min
+goal	Ziel {0}%
+streak	{0} {0|Tag|Tage} in Folge
+this_week	Diese Woche
+total	Gesamt
+daily_avg	Ø pro Tag
+streak_label	Serie
+streak_days	{0} {0|Tag|Tage}
+cancel	Abbrechen
+finish	Fertig
+pick_allow	Erlaubte Apps wählen
+pick_block	Gesperrte Apps wählen
+ch_focus	Fokus-Fortschritt
+ch_focus_d	Zeigt die laufende Zeit in der Statusleiste und auf dem Sperrbildschirm
+ch_timer	Timer

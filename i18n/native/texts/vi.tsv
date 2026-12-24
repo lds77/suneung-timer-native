@@ -1,0 +1,43 @@
+app_name	%APP%
+camera	Dùng để chụp ảnh câu làm sai và đính kèm vào Sổ lỗi sai. Ảnh chỉ lưu trên máy của bạn.
+photos	Dùng để chọn ảnh trong thư viện và đính kèm vào Sổ lỗi sai. Ảnh chỉ lưu trên máy của bạn.
+mic	Dùng để ghi âm lý do vì sao bạn làm sai. Bản ghi âm chỉ lưu trên máy của bạn.
+w_study	Thời gian học hôm nay
+w_study_d	Hiện thời gian đã học hôm nay và tiến độ mục tiêu
+w_dday	D-Day kỳ thi
+w_dday_d	Hiện số ngày còn lại đến các kỳ thi, gần nhất lên trước
+w_subject	Bắt đầu nhanh
+w_subject_d	Chạm vào môn yêu thích để chạy đồng hồ ngay
+w_plan	Kế hoạch hôm nay
+w_plan_d	Xem kế hoạch hôm nay và chạm để bắt đầu ngay
+w_todo	Việc hôm nay
+w_todo_d	Xem việc cần làm hôm nay và tick ngay trên tiện ích
+w_todo_d_ios	Hiện việc cần làm hôm nay và tiến độ
+studied_today	Hôm nay {0}
+today_study	Học hôm nay
+no_exam	Chưa có kỳ thi nào
+add_todo	Thêm việc\ncho hôm nay nhé
+todo_done	Xong hết việc hôm nay!
+next_todo	Việc tiếp theo
+more	+{0} việc nữa
+add_subject	Thêm môn học để bắt đầu ngay từ đây
+week_amount	Học tuần này
+make_plan	Lên kế hoạch hôm nay\ntrong tab Kế hoạch nhé
+plan_done	Xong kế hoạch hôm nay!
+done	Xong
+min_of	{0}/{1} phút
+min	{0} phút
+goal	Mục tiêu {0}%
+streak	Chuỗi {0} ngày
+this_week	Tuần này
+total	Tổng
+daily_avg	TB mỗi ngày
+streak_label	Chuỗi
+streak_days	{0} ngày
+cancel	Hủy
+finish	Xong
+pick_allow	Chọn app được phép
+pick_block	Chọn app cần chặn
+ch_focus	Tiến trình tập trung
+ch_focus_d	Hiện thời gian đang chạy trên thanh trạng thái và màn hình khóa
+ch_timer	Thông báo đồng hồ

@@ -1,0 +1,43 @@
+app_name	%APP%
+camera	用來拍下寫錯的題目，附加到錯題本。照片只會儲存在這台裝置上。
+photos	用來從相簿選擇照片，附加到錯題本。照片只會儲存在這台裝置上。
+mic	用來錄下題目答錯的原因。錄音只會儲存在這台裝置上。
+w_study	今日讀書時間
+w_study_d	顯示今天的讀書時間和目標達成率
+w_dday	考試倒數 D-Day
+w_dday_d	顯示離考試還有幾天，越近的排越前面
+w_subject	快速開始科目
+w_subject_d	點一下最愛的科目，馬上開始計時
+w_plan	今日計畫
+w_plan_d	查看計畫表的今日計畫，點一下就能開始
+w_todo	今日待辦
+w_todo_d	查看今日待辦，直接在小工具上勾選
+w_todo_d_ios	顯示今日待辦和完成進度
+studied_today	今天 {0}
+today_study	今日讀書
+no_exam	還沒有加入考試
+add_todo	新增今天的\n待辦吧
+todo_done	今日待辦完成！
+next_todo	下一項待辦
+more	+{0} 項
+add_subject	新增科目後，就能從這裡直接開始
+week_amount	本週讀書時間
+make_plan	到計畫表安排\n今天的計畫吧
+plan_done	今日計畫完成！
+done	完成
+min_of	{0}/{1} 分鐘
+min	{0} 分鐘
+goal	目標 {0}%
+streak	連續 {0} 天
+this_week	本週
+total	累計
+daily_avg	每日平均
+streak_label	連續
+streak_days	{0} 天
+cancel	取消
+finish	完成
+pick_allow	選擇允許的 App
+pick_block	選擇要封鎖的 App
+ch_focus	專注進度
+ch_focus_d	計時的時候，在狀態列和鎖定畫面顯示經過的時間
+ch_timer	計時通知

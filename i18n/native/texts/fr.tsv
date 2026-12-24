@@ -1,0 +1,43 @@
+app_name	%APP%
+camera	Permet de prendre en photo les questions ratées pour les joindre à ton carnet d’erreurs. Les photos restent sur ton appareil.
+photos	Permet de choisir dans ta photothèque des photos à joindre à ton carnet d’erreurs. Les photos restent sur ton appareil.
+mic	Permet d’enregistrer un mémo vocal pour expliquer ton erreur. Les enregistrements restent sur ton appareil.
+w_study	Temps d’étude du jour
+w_study_d	Affiche ton temps d’étude du jour et ta progression vers l’objectif
+w_dday	D-Day examens
+w_dday_d	Affiche les jours restants avant tes examens, du plus proche au plus lointain
+w_subject	Démarrage rapide
+w_subject_d	Touche une matière favorite pour lancer son minuteur
+w_plan	Programme du jour
+w_plan_d	Consulte ton programme du jour et touche pour démarrer
+w_todo	Tâches du jour
+w_todo_d	Consulte tes tâches du jour et coche-les depuis le widget
+w_todo_d_ios	Affiche tes tâches du jour et ta progression
+studied_today	Aujourd’hui {0}
+today_study	Étude du jour
+no_exam	Aucun examen ajouté
+add_todo	Ajoute une tâche\npour aujourd’hui
+todo_done	Tout est fait !
+next_todo	À suivre
+more	+{0} de plus
+add_subject	Ajoute une matière pour la lancer d’ici
+week_amount	Étudié cette semaine
+make_plan	Prépare ton programme\ndu jour dans Planning
+plan_done	Programme terminé !
+done	Terminé
+min_of	{0}/{1} min
+min	{0} min
+goal	Objectif {0} %
+streak	Série de {0} {0|jour|jours}
+this_week	Cette semaine
+total	Total
+daily_avg	Moyenne/jour
+streak_label	Série
+streak_days	{0} {0|jour|jours}
+cancel	Annuler
+finish	Terminé
+pick_allow	Choisir les apps autorisées
+pick_block	Choisir les apps à bloquer
+ch_focus	Progression du focus
+ch_focus_d	Affiche le temps qui passe dans la barre d’état et sur l’écran verrouillé quand un minuteur tourne
+ch_timer	Minuteur

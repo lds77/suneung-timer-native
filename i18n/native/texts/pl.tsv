@@ -1,0 +1,43 @@
+app_name	%APP%
+camera	Aparat służy do robienia zdjęć zadań, które poszły źle, i dołączania ich do zeszytu błędów. Zdjęcia zostają na twoim urządzeniu.
+photos	Dostęp pozwala wybrać z galerii zdjęcia do zeszytu błędów. Zdjęcia zostają na twoim urządzeniu.
+mic	Mikrofon służy do nagrywania, skąd wziął się błąd w zadaniu. Nagrania zostają na twoim urządzeniu.
+w_study	Czas nauki dziś
+w_study_d	Pokazuje dzisiejszy czas nauki i postęp do celu
+w_dday	D-Day egzaminu
+w_dday_d	Pokazuje dni do egzaminów, od najbliższego
+w_subject	Szybki start
+w_subject_d	Dotknij ulubionego przedmiotu, żeby uruchomić jego timer
+w_plan	Plan na dziś
+w_plan_d	Zobacz plan na dziś i dotknij, żeby zacząć
+w_todo	Zadania na dziś
+w_todo_d	Zobacz zadania na dziś i od razu je odhaczaj
+w_todo_d_ios	Pokazuje zadania na dziś i postęp
+studied_today	Dziś {0}
+today_study	Nauka dziś
+no_exam	Brak egzaminów
+add_todo	Dodaj zadanie\nna dziś
+todo_done	Wszystko zrobione!
+next_todo	Następne
+more	+{0} więcej
+add_subject	Dodaj przedmiot, a zaczniesz naukę prosto stąd
+week_amount	Nauka w tym tygodniu
+make_plan	Ułóż plan na dziś\nw Planerze
+plan_done	Plan wykonany!
+done	Zrobione
+min_of	{0}/{1} min
+min	{0} min
+goal	Cel {0}%
+streak	Seria: {0} {0|dzień|dni|dni}
+this_week	Ten tydzień
+total	Razem
+daily_avg	Średnio dziennie
+streak_label	Seria
+streak_days	{0} {0|dzień|dni|dni}
+cancel	Anuluj
+finish	Gotowe
+pick_allow	Dozwolone aplikacje
+pick_block	Aplikacje do zablokowania
+ch_focus	Postęp skupienia
+ch_focus_d	Pokazuje upływający czas na pasku stanu i na ekranie blokady
+ch_timer	Timer

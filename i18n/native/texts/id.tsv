@@ -1,0 +1,43 @@
+app_name	%APP%
+camera	Dipakai untuk memotret soal yang salah dan melampirkannya ke Catatan Soal Salah. Foto hanya tersimpan di perangkatmu.
+photos	Dipakai untuk memilih foto dari galeri dan melampirkannya ke Catatan Soal Salah. Foto hanya tersimpan di perangkatmu.
+mic	Dipakai untuk merekam alasan kenapa kamu salah mengerjakan soal. Rekaman hanya tersimpan di perangkatmu.
+w_study	Waktu belajar hari ini
+w_study_d	Menampilkan waktu belajar dan progres target hari ini
+w_dday	D-Day Ujian
+w_dday_d	Menampilkan sisa hari menuju ujian, mulai dari yang terdekat
+w_subject	Mulai cepat
+w_subject_d	Ketuk mapel favorit untuk langsung memulai timernya
+w_plan	Rencana hari ini
+w_plan_d	Lihat rencana hari ini dan ketuk untuk mulai
+w_todo	To-do hari ini
+w_todo_d	Lihat to-do hari ini dan centang langsung dari widget
+w_todo_d_ios	Menampilkan to-do hari ini dan progresnya
+studied_today	Hari ini {0}
+today_study	Belajar hari ini
+no_exam	Belum ada ujian
+add_todo	Tambahkan to-do\nhari ini
+todo_done	To-do hari ini beres!
+next_todo	Berikutnya
+more	+{0} lagi
+add_subject	Tambahkan mapel untuk memulainya dari sini
+week_amount	Belajar minggu ini
+make_plan	Buat rencana hari ini\ndi Planner
+plan_done	Rencana selesai!
+done	Selesai
+min_of	{0}/{1} mnt
+min	{0} mnt
+goal	Target {0}%
+streak	Streak {0} hari
+this_week	Minggu ini
+total	Total
+daily_avg	Rata-rata harian
+streak_label	Streak
+streak_days	{0} hari
+cancel	Batal
+finish	Selesai
+pick_allow	Aplikasi yang diizinkan
+pick_block	Aplikasi yang diblokir
+ch_focus	Progres fokus
+ch_focus_d	Menampilkan waktu yang berjalan di bilah status dan layar kunci saat timer aktif
+ch_timer	Timer

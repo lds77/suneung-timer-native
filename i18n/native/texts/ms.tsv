@@ -1,0 +1,43 @@
+app_name	%APP%
+camera	Digunakan untuk ambil foto soalan yang awak salah jawab dan lampirkannya pada Nota Kesilapan. Foto disimpan dalam peranti awak sahaja.
+photos	Digunakan untuk pilih foto dari galeri dan lampirkannya pada Nota Kesilapan. Foto disimpan dalam peranti awak sahaja.
+mic	Digunakan untuk rakam sebab awak tersalah jawab soalan. Rakaman disimpan dalam peranti awak sahaja.
+w_study	Masa belajar hari ini
+w_study_d	Tunjukkan masa belajar hari ini dan kemajuan sasaran
+w_dday	D-Day peperiksaan
+w_dday_d	Tunjukkan baki hari sebelum peperiksaan, yang terdekat dahulu
+w_subject	Mula pantas
+w_subject_d	Ketik subjek kegemaran untuk mulakan pemasanya
+w_plan	Pelan hari ini
+w_plan_d	Lihat pelan hari ini dan ketik untuk mula
+w_todo	Tugasan hari ini
+w_todo_d	Lihat tugasan hari ini dan tandakan yang siap
+w_todo_d_ios	Tunjukkan tugasan hari ini dan kemajuannya
+studied_today	Hari ini {0}
+today_study	Belajar hari ini
+no_exam	Belum ada peperiksaan
+add_todo	Tambah tugasan\nuntuk hari ini
+todo_done	Tugasan hari ini siap!
+next_todo	Seterusnya
+more	+{0} lagi
+add_subject	Tambah subjek untuk mulakannya dari sini
+week_amount	Belajar minggu ini
+make_plan	Buat pelan hari ini\ndi Planner
+plan_done	Pelan siap!
+done	Siap
+min_of	{0}/{1} min
+min	{0} min
+goal	Sasaran {0}%
+streak	Streak {0} hari
+this_week	Minggu ini
+total	Jumlah
+daily_avg	Purata harian
+streak_label	Streak
+streak_days	{0} hari
+cancel	Batal
+finish	Selesai
+pick_allow	Pilih app yang dibenarkan
+pick_block	Pilih app untuk disekat
+ch_focus	Kemajuan fokus
+ch_focus_d	Tunjukkan masa berjalan pada bar status dan skrin kunci
+ch_timer	Pemasa
