@@ -189,30 +189,29 @@ test('실제 시간 수정 콜백: 중복 호출/복원 후 재수정과 삭제�
 const restoreCallbacks = timers => {
   const timersRef = { current: timers };
   const setRestoring = jest.fn();
-  const saveRef = { current: 42 };
-  const cleared = [];
+  const dropped = [];
+  const autosave = { drop: () => dropped.push(restoringRef.current) };
   const restoringRef = { current: false };
   const canRestoreBackup = callback('canRestoreBackup', { timersRef });
-  const begin = callback('beginBackupRestore', { canRestoreBackup, setRestoring, saveRef, restoringRef,
-    clearTimeout: id => cleared.push(id) });
+  const begin = callback('beginBackupRestore', { canRestoreBackup, setRestoring, autosave, restoringRef });
   const finish = callback('finishBackupRestore', { setRestoring, restoringRef });
-  return { begin, finish, setRestoring, cleared, restoringRef };
+  return { begin, finish, setRestoring, dropped, restoringRef };
 };
 
 test.each(['running', 'paused'])('실제 복원 시작 콜백: %s 타이머가 있으면 저장 변경 전에 거부한다', status => {
-  const { begin, setRestoring, cleared } = restoreCallbacks([{ status }]);
+  const { begin, setRestoring, dropped } = restoreCallbacks([{ status }]);
   expect(begin()).toBe(false);
   expect(setRestoring).not.toHaveBeenCalled();
-  expect(cleared).toEqual([]);
+  expect(dropped).toEqual([]);
 });
 
 test('실제 복원 시작/종료 콜백: 화면이 아니라 복원 플래그만 세우고 성공·실패 모두 해제한다', () => {
-  const { begin, finish, setRestoring, cleared, restoringRef } = restoreCallbacks([{ status: 'completed' }]);
+  const { begin, finish, setRestoring, dropped, restoringRef } = restoreCallbacks([{ status: 'completed' }]);
   expect(begin()).toBe(true);
   expect(setRestoring).toHaveBeenCalledWith(true);
   // 렌더를 기다리지 않고 바로 막는다 — 그 사이 백그라운드가 옛 기록을 다시 쓰지 않게 (재검토 2 P2-B)
   expect(restoringRef.current).toBe(true);
-  expect(cleared).toEqual([42]); // 예약된 자동 저장 디바운스를 먼저 취소한다
+  expect(dropped).toEqual([false]); // 기다리던 자동 저장을 먼저 버린다
   finish();
   expect(setRestoring).toHaveBeenLastCalledWith(false);
   expect(restoringRef.current).toBe(false);

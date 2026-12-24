@@ -27,6 +27,7 @@ import { buildPlannerNotifSpecs, donePlansKey, isPlannerNotifId, PLANNER_NOTIF_M
 import { buildStudyReminderSpecs, isStudyReminderId } from '../utils/studyReminderNotif';
 import { createNotifSync } from '../utils/notifSync';
 import useNotifResync from './useNotifResync';
+import useSoonOrOnLeave from './useSoonOrOnLeave';
 import { initLiveActivity, syncLiveActivity, setLiveActivityAway } from '../utils/liveActivity';
 import { syncOngoingNotif } from '../utils/ongoingNotif';
 import { pinScreen, unpinScreen, isScreenPinned, scheduleLockAlarm, cancelLockAlarm, scheduleWidgetRefresh, cancelWidgetRefresh, isScreenOff, awayMsSinceScreenOn, screenWentOffAround, screenStateSupported, armAwayWatch, disarmAwayWatch, isInCall, msSinceCall, consumeInitialWidgetIntent } from '../utils/screenPin';
@@ -2492,27 +2493,29 @@ export function AppProvider({ children }) {
   }, [sessions, loading, restoring]);
 
   // 자동 저장
-  const saveRef = useRef(null);
-  useEffect(() => {
-    if (loading || restoring) return; clearTimeout(saveRef.current);
-    saveRef.current = setTimeout(async () => {
-      saveSettings(settings); saveSubjects(subjects); saveDDays(ddays);
-      // 위젯이 storage의 todos를 직접 수정했으면(오늘할일 체크) 메모리로 덮어쓰지 않고 재로드.
-      // 앱 JS가 백그라운드에 살아있는 동안(실행 중 타이머의 포그라운드 서비스) 다른 상태 변화로
-      // autosave가 돌면, 이 가드 없이는 위젯 체크가 stale 메모리에 덮여 조용히 풀린다.
-      // 재로드된 setTodos가 다음 사이클의 autosave를 다시 트리거하므로 저장 누락은 없다.
-      if (await consumeWidgetTodoDirty()) {
-        const fresh = await reloadWidgetTodos();
-        if (fresh.todos) setTodos(fresh.todos);
-        if (fresh.log) setTodoLog(fresh.log);
-      } else {
-        saveTodos(todos); saveTodoLog(todoLog);
-      }
-      saveTodoMissed(todoMissed); // 위젯은 못 한 일을 건드리지 않는다 — 재로드 대상 아님
-      saveCountupFavs(countupFavs); saveFavs(favs); if (weeklySchedule) saveWeeklySchedule(weeklySchedule);
-      saveReviewNotes(reviewNotes);
-    }, 500);
-  }, [settings, subjects, sessions, ddays, todos, todoLog, todoMissed, countupFavs, favs, weeklySchedule, reviewNotes, loading, restoring]);
+  // ★고치자마자 앱을 나가도 남는다★ — 기다리던 저장은 나갈 때 바로 쓴다(useSoonOrOnLeave). 전에는 0.5초 안에 나가면 시스템이 앱을
+  //   끝냈을 때 그 수정이 사라졌고, 안드로이드에서는 그사이 위젯에서 할 일을 체크하기만 해도 방금 고친 할 일이 옛 목록으로 돌아갔다 (2026-12-24)
+  const autosave = useSoonOrOnLeave(async () => {
+    if (restoringRef.current) return; // 백업 복원이 시작됐으면 옛 화면의 값을 쓰지 않는다
+    const writes = [saveSettings(settings), saveSubjects(subjects), saveDDays(ddays)];
+    // 위젯이 storage의 todos를 직접 수정했으면(오늘할일 체크) 메모리로 덮어쓰지 않고 재로드.
+    // 앱 JS가 백그라운드에 살아있는 동안(실행 중 타이머의 포그라운드 서비스) 다른 상태 변화로
+    // autosave가 돌면, 이 가드 없이는 위젯 체크가 stale 메모리에 덮여 조용히 풀린다.
+    // 재로드된 setTodos가 다음 사이클의 autosave를 다시 트리거하므로 저장 누락은 없다.
+    if (await consumeWidgetTodoDirty()) {
+      const fresh = await reloadWidgetTodos();
+      if (fresh.todos) setTodos(fresh.todos);
+      if (fresh.log) setTodoLog(fresh.log);
+    } else {
+      writes.push(saveTodos(todos), saveTodoLog(todoLog));
+    }
+    writes.push(saveTodoMissed(todoMissed)); // 위젯은 못 한 일을 건드리지 않는다 — 재로드 대상 아님
+    writes.push(saveCountupFavs(countupFavs), saveFavs(favs));
+    if (weeklySchedule) writes.push(saveWeeklySchedule(weeklySchedule));
+    writes.push(saveReviewNotes(reviewNotes));
+    await Promise.all(writes); // 나갈 때의 위젯 갱신은 여기까지 쓴 것을 읽는다
+  }, 500, !loading && !restoring,
+  [settings, subjects, sessions, ddays, todos, todoLog, todoMissed, countupFavs, favs, weeklySchedule, reviewNotes]);
 
   // 백업 넛지 — 로드 완료 후 1회 판정 (기록 20세션+, 마지막 백업/넛지에서 30일 경과 시 토스트)
   useEffect(() => {
@@ -2538,15 +2541,12 @@ export function AppProvider({ children }) {
     const phase = t.type === 'pomodoro' ? t.pomoPhase : (t.type === 'sequence' ? t.seqPhase : '');
     return `${t.id}|${t.status}|${phase}|${t.resumedAt || 0}|${t.elapsedSecAtResume || 0}`;
   }, [timers]);
-  const widgetUpdateRef = useRef(null);
-  useEffect(() => {
-    if (loading) return;
-    clearTimeout(widgetUpdateRef.current);
-    widgetUpdateRef.current = setTimeout(() => {
-      const active = timersRef.current.find(t => t.type !== 'lap' && t.status === 'running') || null;
-      updateAllWidgets(active);
-    }, 900);
-  }, [sessions, subjects, ddays, settings, todos, weeklySchedule, widgetTimerSig, loading]);
+  // 고치고 바로 홈 화면으로 나가면 그때 그린다 — 위젯은 저장소를 읽으므로, 기다리던 자동저장을 먼저 쓴다
+  useSoonOrOnLeave(async () => {
+    await autosave.flush();
+    const active = timersRef.current.find(t => t.type !== 'lap' && t.status === 'running') || null;
+    await updateAllWidgets(active);
+  }, 900, !loading, [sessions, subjects, ddays, settings, todos, weeklySchedule, widgetTimerSig]);
 
   // 안드 상시 타이머 알림 사용 여부 — 알림 전체 허용 + 상시 알림 토글(기본 켬)
   const ongoingNotifEnabled = () => !!settingsRef.current.notifEnabled && settingsRef.current.timerOngoingNotif !== false;
@@ -3429,7 +3429,7 @@ export function AppProvider({ children }) {
     t.status === 'running' || t.status === 'paused'), []);
   const beginBackupRestore = useCallback(() => {
     if (!canRestoreBackup()) return false;
-    clearTimeout(saveRef.current);
+    autosave.drop();
     // ★렌더를 기다리지 않고 바로 막는다 — 그 사이 백그라운드가 옛 기록을 다시 쓰면 복원한 기록을 덮는다 (재검토 2 P2-B)
     restoringRef.current = true;
     setRestoring(true);
