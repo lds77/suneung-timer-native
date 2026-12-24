@@ -52,20 +52,25 @@ func formatTiny(_ totalSec: Int) -> String {
 
 // MARK: - 날짜 유틸 (JS widgetData.js todayStr / daysUntil과 동일 규칙, 로컬 기준)
 
-func localDateStr(_ date: Date = Date()) -> String {
+// 앱(JS)이 쓰는 날짜는 언제나 서기다. 정하지 않으면 폰의 달력을 따라가서, 불교력을 쓰는 태국 폰은
+// 2026년을 2569년으로 적는다 → 오늘 기록이 늘 0이 되고 D-Day가 어긋난다 (2026-12-24)
+private func dayFormatter() -> DateFormatter {
     let f = DateFormatter()
-    f.dateFormat = "yyyy-MM-dd"
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.calendar = Calendar(identifier: .gregorian)
     f.timeZone = TimeZone.current
-    return f.string(from: date)
+    f.dateFormat = "yyyy-MM-dd"
+    return f
+}
+
+func localDateStr(_ date: Date = Date()) -> String {
+    return dayFormatter().string(from: date)
 }
 
 // "YYYY-MM-DD" → 오늘 자정 기준 남은 일수. 파싱 실패 시 nil.
 func daysUntil(_ dateStr: String) -> Int? {
     guard !dateStr.isEmpty else { return nil }
-    let f = DateFormatter()
-    f.dateFormat = "yyyy-MM-dd"
-    f.timeZone = TimeZone.current
-    guard let target = f.date(from: dateStr) else { return nil }
+    guard let target = dayFormatter().date(from: dateStr) else { return nil }
     let cal = Calendar.current
     let from = cal.startOfDay(for: Date())
     let to = cal.startOfDay(for: target)

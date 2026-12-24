@@ -274,7 +274,7 @@ object AwayWatch {
       // 채널은 expo-notifications가 앱 시작 시 만들어 둔다. 혹시 없으면(순서 문제) 같은 설정으로 생성
       if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL_ID) == null) {
         nm.createNotificationChannel(
-          NotificationChannel(CHANNEL_ID, "타이머 알림", NotificationManager.IMPORTANCE_HIGH)
+          NotificationChannel(CHANNEL_ID, ScreenPinTexts.get(ctx, "타이머 알림"), NotificationManager.IMPORTANCE_HIGH)
         )
       }
       val launch = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)

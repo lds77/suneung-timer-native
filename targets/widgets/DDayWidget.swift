@@ -7,8 +7,8 @@ struct DDayWidget: Widget {
         StaticConfiguration(kind: "DDayWidget", provider: DataProvider()) { entry in
             DDayView(entry: entry)
         }
-        .configurationDisplayName("시험 D-Day")
-        .description("시험까지 남은 날을 임박한 순으로 보여줘요.")
+        .configurationDisplayName(L("시험 D-Day"))
+        .description(L("시험까지 남은 날을 임박한 순으로 보여줘요."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular])
     }
 }
@@ -65,6 +65,12 @@ struct DDayView: View {
         }
     }
 
+    // 「오늘 공부 1:23:45」 — 흐르는 시계의 앞뒤에 글을 붙인다. 한국어는 뒤가 빈 글자다
+    private func studiedToday(_ clock: Text) -> Text {
+        let around = LSplit("오늘 공부 {0}")
+        return Text(around.before) + clock + Text(around.after)
+    }
+
     // 잠금화면 직사각형: 대표 시험 D-Day + 오늘 공부시간 한 줄 (핵심 동기 2개 결합)
     // 밝은 배경화면에서 글자가 묻히지 않도록 시스템 블러 배경(AccessoryWidgetBackground)을 깐다
     private var rectangularBody: some View {
@@ -86,22 +92,23 @@ struct DDayView: View {
                             // 공부 중이면 초 단위 실시간 카운팅 (OS가 직접 그림).
                             // 종료 시각을 알면 그 시각에 자동 정지 (완료 후 과카운팅 방지)
                             if #available(iOS 16.0, *), let end = d.runningEnd {
-                                Text("오늘 공부 ") + Text(timerInterval: anchor...end, countsDown: false)
+                                studiedToday(Text(timerInterval: anchor...end, countsDown: false))
                             } else {
-                                Text("오늘 공부 ") + Text(anchor, style: .timer)
+                                studiedToday(Text(anchor, style: .timer))
                             }
                         } else {
-                            Text("오늘 공부 \(formatShort(d.totalSec))")
+                            Text(L("오늘 공부 {0}", formatShort(d.totalSec)))
                         }
                     }
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 } else {
-                    Text("시험 D-Day")
+                    Text(L("시험 D-Day"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.secondary)
-                    Text("등록된 시험이 없어요")
+                        .fitTranslated()
+                    Text(L("등록된 시험이 없어요"))
                         .font(.system(size: 13, weight: .medium))
                 }
             }
@@ -113,11 +120,12 @@ struct DDayView: View {
 
     private var emptyBody: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("시험 D-Day")
+            Text(L("시험 D-Day"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(d.subColor)
+                .fitTranslated()
             Spacer()
-            Text("등록된 시험이 없어요")
+            Text(L("등록된 시험이 없어요"))
                 .font(.system(size: 14, weight: .medium))
                 .foregroundColor(d.subColor)
             Spacer()
@@ -128,9 +136,10 @@ struct DDayView: View {
     private var smallBody: some View {
         let dd = d.ddays[0]
         return VStack(alignment: .leading, spacing: 4) {
-            Text("시험 D-Day")
+            Text(L("시험 D-Day"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(d.subColor)
+                .fitTranslated()
             Spacer(minLength: 0)
             Text(ddayLabel(dd.n))
                 .font(.system(size: 34, weight: .heavy))
@@ -148,9 +157,10 @@ struct DDayView: View {
     private var listBody: some View {
         let limit = family == .systemLarge ? 6 : 3
         return VStack(alignment: .leading, spacing: 10) {
-            Text("시험 D-Day")
+            Text(L("시험 D-Day"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(d.subColor)
+                .fitTranslated()
             ForEach(d.ddays.prefix(limit)) { dd in
                 HStack(spacing: 8) {
                     Circle()

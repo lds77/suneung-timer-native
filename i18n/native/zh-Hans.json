@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Moru",
+    "NSCameraUsageDescription": "用来拍下做错的题目，并附加到错题本。照片只会保存在这台设备上。",
+    "NSPhotoLibraryUsageDescription": "用来从相册选择照片，并附加到错题本。照片只会保存在这台设备上。",
+    "NSMicrophoneUsageDescription": "用来录下题目答错的原因。录音只会保存在这台设备上。"
+  }
+}

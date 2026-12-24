@@ -8,8 +8,8 @@ struct TodayPlanWidget: Widget {
         StaticConfiguration(kind: "TodayPlanWidget", provider: DataProvider()) { entry in
             TodayPlanView(entry: entry)
         }
-        .configurationDisplayName("오늘 계획")
-        .description("플래너의 오늘 계획과 달성률을 보여주고, 눌러서 바로 시작해요.")
+        .configurationDisplayName(L("오늘 계획"))
+        .description(L("플래너의 오늘 계획과 달성률을 보여주고, 눌러서 바로 시작해요."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
@@ -37,7 +37,7 @@ struct TodayPlanView: View {
         VStack(alignment: .leading, spacing: 6) {
             header
             Spacer()
-            Text("플래너에서 오늘 계획을\n세워보세요")
+            Text(L("플래너에서 오늘 계획을\n세워보세요"))
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(d.subColor)
                 .lineLimit(3)
@@ -49,9 +49,10 @@ struct TodayPlanView: View {
 
     private var header: some View {
         HStack(spacing: 6) {
-            Text("오늘 계획")
+            Text(L("오늘 계획"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(d.subColor)
+                .fitTranslated()
             Spacer(minLength: 0)
             if d.planPct >= 0 {
                 Text("\(d.planPct)%")
@@ -79,13 +80,14 @@ struct TodayPlanView: View {
             header
             Spacer(minLength: 0)
             if allDone {
-                Text("오늘 계획 완료!")
+                Text(L("오늘 계획 완료!"))
                     .font(.system(size: 17, weight: .heavy))
                     .foregroundColor(d.textColor)
             } else {
-                Text("다음 할 일")
+                Text(L("다음 할 일"))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundColor(d.subColor)
+                    .fitTranslated()
                 // 색 틴트 박스 + 재생 아이콘 → 탭하면 바로 시작한다는 어포던스
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
@@ -159,7 +161,7 @@ struct TodayPlanView: View {
                                 .strikethrough(p.done, color: d.subColor)
                                 .lineLimit(1)
                             Spacer(minLength: 3)
-                            Text(p.done ? "완료" : planTimeText(p))
+                            Text(p.done ? L("완료") : planTimeText(p))
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundColor(p.done ? d.subColor : d.accent)
                                 .lineLimit(1)
@@ -201,7 +203,7 @@ struct TodayPlanView: View {
                             .strikethrough(p.done, color: d.subColor)
                             .lineLimit(1)
                         Spacer(minLength: 8)
-                        Text(p.done ? "완료" : planTimeText(p))
+                        Text(p.done ? L("완료") : planTimeText(p))
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundColor(p.done ? d.subColor : d.accent)
                         if !p.done {
@@ -228,8 +230,8 @@ struct TodayPlanView: View {
 
     // "45분" / 진행 중이면 "20/45분" (집중탭 계획 카드와 동일 표기)
     private func planTimeText(_ p: PlanItem) -> String {
-        if p.doneSec > 0 { return "\(p.doneSec / 60)/\(p.targetMin)분" }
-        return "\(p.targetMin)분"
+        if p.doneSec > 0 { return L("{0}/{1}분", p.doneSec / 60, p.targetMin) }
+        return L("{0}분", p.targetMin)
     }
 
     private func planURL(_ id: String?) -> URL? {

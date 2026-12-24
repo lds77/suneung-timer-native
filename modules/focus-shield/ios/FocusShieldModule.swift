@@ -57,10 +57,10 @@ private struct PickerSheet: View {
         .navigationTitle(title)
         .toolbar {
           ToolbarItem(placement: .cancellationAction) {
-            Button("취소") { onDone(nil) }
+            Button(FocusShieldTexts.text("취소")) { onDone(nil) }
           }
           ToolbarItem(placement: .confirmationAction) {
-            Button("완료") { onDone(selection) }
+            Button(FocusShieldTexts.text("완료")) { onDone(selection) }
           }
         }
     }
@@ -339,7 +339,7 @@ public class FocusShieldModule: Module {
         var hostRef: UIViewController? = nil
         let sheet = PickerSheet(
           selection: loadSelection(key) ?? FamilyActivitySelection(),
-          title: isAllow ? "허용할 앱 선택" : "차단할 앱 선택"
+          title: FocusShieldTexts.text(isAllow ? "허용할 앱 선택" : "차단할 앱 선택")
         ) { result in
           hostRef?.dismiss(animated: true)
           if let sel = result {

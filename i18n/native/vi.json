@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Moru",
+    "NSCameraUsageDescription": "Dùng để chụp ảnh câu làm sai và đính kèm vào Sổ lỗi sai. Ảnh chỉ lưu trên máy của bạn.",
+    "NSPhotoLibraryUsageDescription": "Dùng để chọn ảnh trong thư viện và đính kèm vào Sổ lỗi sai. Ảnh chỉ lưu trên máy của bạn.",
+    "NSMicrophoneUsageDescription": "Dùng để ghi âm lý do vì sao bạn làm sai. Bản ghi âm chỉ lưu trên máy của bạn."
+  }
+}

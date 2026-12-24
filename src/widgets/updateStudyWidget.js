@@ -45,6 +45,7 @@ async function updateIosWidgets(activeTimer) {
   try {
     const { ExtensionStorage } = require('@bacons/apple-targets');
     const { getWidgetData } = require('./widgetData');
+    const { currentLanguage } = require('../i18n/runtime');
     const data = await getWidgetData();
     const anchor = runningAnchorMs(activeTimer, data.totalSec);
     if (anchor) {
@@ -53,6 +54,9 @@ async function updateIosWidgets(activeTimer) {
       if (endMs && endMs > anchor) data.runningEndMs = endMs;
     }
     const storage = new ExtensionStorage(IOS_APP_GROUP);
+    // 위젯도 앱 화면과 같은 언어로 (targets/widgets/L10n.swift가 읽는다). ★widgetData보다 먼저 쓸 것★ —
+    // 위젯은 「자료는 있는데 언어가 없으면」 번역 전부터 쓰던 사람으로 보고 한국어를 쓴다
+    storage.set('uiLang', currentLanguage());
     storage.set('widgetData', JSON.stringify(data));
     ExtensionStorage.reloadWidget();
   } catch {

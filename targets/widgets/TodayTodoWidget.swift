@@ -9,8 +9,8 @@ struct TodayTodoWidget: Widget {
         StaticConfiguration(kind: "TodayTodoWidget", provider: DataProvider()) { entry in
             TodayTodoView(entry: entry)
         }
-        .configurationDisplayName("오늘 할 일")
-        .description("오늘 할 일과 완료 현황을 보여줘요.")
+        .configurationDisplayName(L("오늘 할 일"))
+        .description(L("오늘 할 일과 완료 현황을 보여줘요."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
@@ -38,9 +38,10 @@ struct TodayTodoView: View {
 
     private var header: some View {
         HStack(spacing: 6) {
-            Text("오늘 할 일")
+            Text(L("오늘 할 일"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(d.subColor)
+                .fitTranslated()
             Spacer(minLength: 0)
             if d.todoTotal > 0 {
                 Text("\(d.todoDone)/\(d.todoTotal)")
@@ -55,7 +56,7 @@ struct TodayTodoView: View {
         VStack(alignment: .leading, spacing: 6) {
             header
             Spacer()
-            Text("오늘 할 일을\n추가해보세요")
+            Text(L("오늘 할 일을\n추가해보세요"))
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(d.subColor)
                 .lineLimit(3)
@@ -71,14 +72,15 @@ struct TodayTodoView: View {
             header
             Spacer(minLength: 0)
             if allDone || next == nil {
-                Text("오늘 할 일 완료!")
+                Text(L("오늘 할 일 완료!"))
                     .font(.system(size: 16, weight: .heavy))
                     .foregroundColor(d.textColor)
                     .lineLimit(2)
             } else if let t = next {
-                Text("다음 할 일")
+                Text(L("다음 할 일"))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundColor(d.subColor)
+                    .fitTranslated()
                 HStack(spacing: 6) {
                     if let c = t.color {
                         Circle().fill(c).frame(width: 8, height: 8)
@@ -145,9 +147,10 @@ struct TodayTodoView: View {
 
     // "+N개 더" 칩 (홈 위젯은 스크롤 불가 → 잘린 개수를 마지막 칸에 표시, 탭하면 앱으로)
     private func moreChip(_ n: Int) -> some View {
-        Text("+\(n)개 더")
+        Text(L("+{0}개 더", n))
             .font(.system(size: 12, weight: .semibold))
             .foregroundColor(d.subColor)
+            .fitTranslated()
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, alignment: .center)
@@ -188,7 +191,7 @@ struct TodayTodoView: View {
                 todoChip(t, fontSize: 13)
             }
             if d.todos.count > rows {
-                Text("+\(d.todos.count - rows)개 더")
+                Text(L("+{0}개 더", d.todos.count - rows))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundColor(d.subColor)
                     .padding(.leading, 3)

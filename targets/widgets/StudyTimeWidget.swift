@@ -7,8 +7,8 @@ struct StudyTimeWidget: Widget {
         StaticConfiguration(kind: "StudyTimeWidget", provider: DataProvider()) { entry in
             StudyTimeView(entry: entry)
         }
-        .configurationDisplayName("오늘 공부시간")
-        .description("오늘 공부한 시간과 목표 달성률을 보여줘요.")
+        .configurationDisplayName(L("오늘 공부시간"))
+        .description(L("오늘 공부한 시간과 목표 달성률을 보여줘요."))
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
     }
 }
@@ -73,8 +73,9 @@ struct StudyTimeView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "book.fill")
                         .font(.system(size: 10))
-                    Text("오늘 공부")
+                    Text(L("오늘 공부"))
                         .font(.system(size: 12, weight: .semibold))
+                        .fitTranslated()
                 }
                 .foregroundStyle(.secondary)
                 todayTimeText(size: 20, color: .primary)
@@ -93,8 +94,8 @@ struct StudyTimeView: View {
 
     private var rectangularSubline: String {
         var parts: [String] = []
-        if d.goalSec > 0 { parts.append("목표 \(d.goalPct)%") }
-        if d.streak > 0 { parts.append("\(d.streak)일 연속") }
+        if d.goalSec > 0 { parts.append(L("목표 {0}%", d.goalPct)) }
+        if d.streak > 0 { parts.append(L("{0}일 연속", d.streak)) }
         return parts.joined(separator: " · ")
     }
 
@@ -133,9 +134,10 @@ struct StudyTimeView: View {
     private func summaryColumn(showStreak: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
-                Text("오늘 공부")
+                Text(L("오늘 공부"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(d.subColor)
+                    .fitTranslated()
                 if d.runningAnchor != nil {
                     Circle().fill(d.accent).frame(width: 6, height: 6) // 집중 중 표시
                 }
@@ -146,18 +148,20 @@ struct StudyTimeView: View {
                 ProgressView(value: min(1.0, Double(d.totalSec) / Double(max(1, d.goalSec))))
                     .tint(d.accent)
                     .scaleEffect(x: 1, y: 1.1, anchor: .center)
-                Text("목표 \(d.goalPct)%")
+                Text(L("목표 {0}%", d.goalPct))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundColor(d.subColor)
+                    .fitTranslated()
             }
             if showStreak && d.streak > 0 {
                 HStack(spacing: 3) {
                     Image(systemName: "flame.fill")
                         .font(.system(size: 11))
                         .foregroundColor(d.accent)
-                    Text("\(d.streak)일 연속")
+                    Text(L("{0}일 연속", d.streak))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(d.subColor)
+                        .fitTranslated()
                 }
             }
         }
@@ -174,6 +178,7 @@ struct StudyTimeView: View {
             Text(label)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(d.subColor)
+                .fitTranslated()
             Spacer(minLength: 4)
             Text(value)
                 .font(.system(size: 12, weight: .bold))
@@ -185,14 +190,14 @@ struct StudyTimeView: View {
         HStack(alignment: .top, spacing: 16) {
             summaryColumn(showStreak: false)
             VStack(alignment: .leading, spacing: 8) {
-                Text("이번 주")
+                Text(L("이번 주"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(d.subColor)
                 Spacer(minLength: 0)
-                statRow("누적", formatShort(d.weekTotalSec), valueColor: d.textColor)
-                statRow("하루 평균", formatShort(d.weekAvgSec), valueColor: d.textColor)
+                statRow(L("누적"), formatShort(d.weekTotalSec), valueColor: d.textColor)
+                statRow(L("하루 평균"), formatShort(d.weekAvgSec), valueColor: d.textColor)
                 if d.streak > 0 {
-                    statRow("연속", "\(d.streak)일째", valueColor: d.accent)
+                    statRow(L("연속"), L("{0}일째", d.streak), valueColor: d.accent)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

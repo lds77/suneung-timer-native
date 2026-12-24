@@ -4,6 +4,9 @@ const IS_PREVIEW = process.env.APP_VARIANT === 'preview';
 // preview/prod 공통으로 하나만 사용 (App Group은 bundleId와 독립적으로 팀에 등록됨).
 const APP_GROUP = 'group.com.yeolgong.timer';
 
+// 앱 이름·권한 문구·위젯 이름의 언어별 글 (해외 출시 준비 — 한국어는 이 파일에 적힌 글이 원본이다)
+const nativeTexts = require('./i18n/native');
+
 module.exports = {
   expo: {
     name: IS_PREVIEW ? '열공메이트(테스트)' : '열공메이트',
@@ -79,8 +82,10 @@ module.exports = {
         ITSAppUsesNonExemptEncryption: false,
         // 앱 기본 언어를 한국어로 선언 — 미선언 시 App Store가 언어를 English로 표시(검색·인상 손해).
         // 네이티브 설정이라 OTA 불가, 빌드 53+부터 반영됨
-        CFBundleDevelopmentRegion: 'ko',
-        CFBundleLocalizations: ['ko'],
+        // ★2026-12-24부터 기본 언어는 영어다★ — 아이폰은 폰의 언어가 목록에 없을 때(예: 스웨덴어) 이 언어를 쓴다.
+        //   한국 아이폰은 목록의 'ko'와 ko.lproj(맨 아래 locales)를 찾으므로 전과 같다. 'ko'는 빼지 말 것
+        CFBundleDevelopmentRegion: 'en',
+        CFBundleLocalizations: nativeTexts.localizations,
         // 집중 사운드는 화면을 꺼도 나와야 한다 — 이 선언이 없으면 아이폰은 화면이 꺼지는 순간 소리를 끊는다(1.0.46까지).
         // ★선언하면 소리가 나는 동안 앱이 배경에서 계속 돈다 — 주기 작업을 더할 때는 iosInBackground()를 볼 것
         UIBackgroundModes: ['audio'],
@@ -129,6 +134,9 @@ module.exports = {
       blockedPermissions: ['android.permission.ACTIVITY_RECOGNITION'],
     },
     plugins: [
+      // 안드로이드 앱 이름·위젯 이름을 폰의 언어로. ★맨 앞에 둘 것★ — 앞에 적은 것이 나중에 돌아,
+      // 아래 위젯 플러그인이 이름을 적은 다음에 고친다 (파일 주석 참고). 이 줄을 지우면 안드로이드는 전처럼 한국어만
+      './i18n/withNativeTexts',
       // SDK 56의 compileSdk/targetSdk 기본값(36) 사용. RN과 알림이 리소스를 이름으로 찾으므로
       // 리소스 축소는 기본값(false)으로 둔다. Play의 코드 축소는 아래 R8이 맡는다.
       ['expo-build-properties', {
@@ -260,3 +268,7 @@ module.exports = {
     },
   },
 };
+
+// 아이폰의 앱 이름·권한 문구를 폰의 언어로 (Expo가 <언어>.lproj를 만든다 — App Store의 「언어」 목록도 여기서 나온다).
+// ★끌 때는 이 줄만 지우면 안 된다★ — 위의 CFBundleDevelopmentRegion·CFBundleLocalizations도 'ko'로 되돌릴 것
+module.exports.expo.locales = nativeTexts.iosLocales(module.exports.expo);

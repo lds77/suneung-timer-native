@@ -7,8 +7,8 @@ struct SubjectWidget: Widget {
         StaticConfiguration(kind: "SubjectWidget", provider: DataProvider()) { entry in
             SubjectView(entry: entry)
         }
-        .configurationDisplayName("과목 바로 시작")
-        .description("즐겨찾는 과목을 눌러 바로 타이머를 시작해요.")
+        .configurationDisplayName(L("과목 바로 시작"))
+        .description(L("즐겨찾는 과목을 눌러 바로 타이머를 시작해요."))
         // 소형은 탭 영역이 하나뿐이라 과목별 실행이 불가 → 중형/대형만 지원
         .supportedFamilies([.systemMedium, .systemLarge])
     }
@@ -32,11 +32,12 @@ struct SubjectView: View {
 
     private var emptyBody: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("과목 바로 시작")
+            Text(L("과목 바로 시작"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(d.subColor)
+                .fitTranslated()
             Spacer()
-            Text("과목을 추가하면 여기서 바로 시작할 수 있어요")
+            Text(L("과목을 추가하면 여기서 바로 시작할 수 있어요"))
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(d.subColor)
                 .lineLimit(3)
@@ -53,14 +54,16 @@ struct SubjectView: View {
         let columns = [GridItem(.flexible(), spacing: gap), GridItem(.flexible(), spacing: gap)]
         return VStack(alignment: .leading, spacing: gap) {
             HStack(spacing: 6) {
-                Text("과목 바로 시작")
+                Text(L("과목 바로 시작"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(d.subColor)
+                    .fitTranslated()
                 Spacer(minLength: 4)
                 // 칩 우측 숫자가 무엇인지 안내
-                Text("이번 주 공부량")
+                Text(L("이번 주 공부량"))
                     .font(.system(size: 10, weight: .medium))
                     .foregroundColor(d.subColor.opacity(0.8))
+                    .fitTranslated()
             }
             LazyVGrid(columns: columns, spacing: gap) {
                 ForEach(d.launcher.prefix(6)) { s in

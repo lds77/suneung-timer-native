@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Moru",
+    "NSCameraUsageDescription": "Aparat służy do robienia zdjęć zadań, które poszły źle, i dołączania ich do zeszytu błędów. Zdjęcia zostają na twoim urządzeniu.",
+    "NSPhotoLibraryUsageDescription": "Dostęp pozwala wybrać z galerii zdjęcia do zeszytu błędów. Zdjęcia zostają na twoim urządzeniu.",
+    "NSMicrophoneUsageDescription": "Mikrofon służy do nagrywania, skąd wziął się błąd w zadaniu. Nagrania zostają na twoim urządzeniu."
+  }
+}

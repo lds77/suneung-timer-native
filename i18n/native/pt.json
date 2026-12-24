@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Moru",
+    "NSCameraUsageDescription": "Usada para fotografar as questões que você errou e anexar ao caderno de erros. As fotos ficam só no seu aparelho.",
+    "NSPhotoLibraryUsageDescription": "Usado para escolher fotos da sua fototeca e anexar ao caderno de erros. As fotos ficam só no seu aparelho.",
+    "NSMicrophoneUsageDescription": "Usado para gravar por que você errou uma questão. As gravações ficam só no seu aparelho."
+  }
+}

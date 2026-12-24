@@ -44,9 +44,13 @@ class TimerNotifModule : Module() {
   private fun ensureChannel(ctx: Context) {
     if (Build.VERSION.SDK_INT < 26) return
     val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-    if (nm.getNotificationChannel(CHANNEL_ID) != null) return
-    val ch = NotificationChannel(CHANNEL_ID, "집중 진행 상황", NotificationManager.IMPORTANCE_LOW)
-    ch.description = "타이머 실행 중 상단바와 잠금화면에 흐르는 시간을 보여줘요"
+    val name = TimerNotifTexts.get(ctx, "집중 진행 상황")
+    // 이름이 같은 채널이 이미 있으면 건드리지 않는다(한국어 폰은 늘 여기서 끝난다). 언어가 바뀌었으면
+    // 같은 id로 다시 만든다 — 안드로이드는 이름과 설명만 바꾸고, 사용자가 고른 소리·중요도는 그대로 둔다
+    val old = nm.getNotificationChannel(CHANNEL_ID)
+    if (old != null && old.name?.toString() == name) return
+    val ch = NotificationChannel(CHANNEL_ID, name, NotificationManager.IMPORTANCE_LOW)
+    ch.description = TimerNotifTexts.get(ctx, "타이머 실행 중 상단바와 잠금화면에 흐르는 시간을 보여줘요")
     ch.setShowBadge(false)
     ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
     ch.setSound(null, null)
