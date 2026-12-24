@@ -46,12 +46,15 @@ module.exports = {
   /** 08a 잔디 — 끝내기 전 */
   grass(kind, m, pre) { m.open(kind); grass(m, `${pre}08a`); },
 
-  /** 09 플래너 → 주간. 앱이 스스로 지금 시각 언저리로 내려간다. 공시생용은 아침부터도 한 장 */
+  /** 09 플래너 → 주간. 앱이 스스로 지금 시각 언저리로 내려간다. 공시생용은 아침이 보이는 09b와, 아침 9시에서 밤까지 천천히 내려가는 녹화도 */
   week(kind, m, pre) {
     m.open(kind); m.press('플래너', 2500, last); m.press('주간', 2500); m.snap(`${pre}09`);
     if (kind !== 'gongsi') return;
-    for (let i = 0; i < 3; i += 1) { m.sh('input swipe 540 700 540 1700 700'); m.wait(900); }
-    m.sh('input swipe 540 1700 540 460 1800'); m.wait(1500); m.snap(`${pre}09b`);
+    for (let i = 0; i < 4; i += 1) { m.sh('input swipe 540 700 540 1700 500'); m.wait(700); } // 맨 위는 6시, 한 시간이 180
+    // 8시 40분이 맨 위에 오게. 끝에서 잠깐 멈췄다 떼어 더 미끄러지지 않게 한다
+    m.sh('input motionevent DOWN 540 1700; for y in 1660 1600 1540 1480 1420 1360 1300 1240 1200 1196 1196 1196; do input motionevent MOVE 540 $y; done; sleep 0.3; input motionevent UP 540 1196');
+    m.wait(1500); m.snap(`${pre}09b`);
+    const day = m.record(); m.wait(1300); m.sh('input swipe 540 1900 540 780 5200'); m.wait(2600); day.stop(`${pre}09`, 0.6);
   },
 
   /** 04 다른 앱에 다녀온 화면 → 04b 문구를 따라 쓴 화면 */
