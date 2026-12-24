@@ -141,7 +141,7 @@ ${crumb(x.name)}
 <main>
 <div class="section exam-top">
   <div class="xt" data-exam="${x.id}">${NOJS}</div>
-  <p class="exam-by">시간은 <strong>${esc(x.basis)}</strong> 기준이고, ${day(x.checked)}에 확인했어요. 열공메이트가 만든 연습 페이지라 시험을 여는 기관과는 관계없어요.</p>
+  <p class="exam-by">시간은 <strong>${esc(x.basis)}</strong> 기준이고, ${day(x.checked)}에 확인했어요. 시험 보기 전에 새 공고를 한 번 더 확인하세요. 열공메이트가 만든 연습 페이지라 시험을 여는 기관과는 관계없어요.</p>
 </div>
 <div class="section learn-body">
   <article class="prose">${t.body(x)}
@@ -198,7 +198,7 @@ ${TAIL}`;
 function indexPage() {
   const names = EXAMS.slice(0, 3).map((x) => x.short).join(', ');
   const title = `시험 타이머 · ${names}, 내 시험까지 실제 시간 그대로`;
-  const desc = `시험을 고르면 실제 시험 시간 그대로 재는 무료 타이머예요. ${EXAMS.map((x) => x.name).join(', ')} 시험 시간이 들어 있고, 없는 시험은 과목과 쉬는 시간을 넣어 바로 만들 수 있어요. 깔지 않아도 돼요.`;
+  const desc = `시험을 고르면 실제 시험 시간 그대로 재는 무료 타이머예요. ${EXAMS.map((x) => x.short).join(', ')} 시간이 들어 있고, 없는 시험은 직접 만들 수 있어요. 깔지 않아도 돼요.`;
   return `${head({ file: 'index.html', title, desc, app: false, crumbs: [{ name: '시험 타이머', item: `${BASE}exam/` }] })}
 <body>
 
@@ -211,7 +211,7 @@ ${NAV}
 ${crumb()}
 
 <main class="section learn-body">
-${EXAMS.length >= 8 ? `  <div class="exam-find"><label class="sr-only" for="exam-q">시험 찾기</label><input id="exam-q" type="search" autocomplete="off" enterkeyhint="search" placeholder="시험 이름으로 찾기" data-exam-find></div>
+${EXAMS.length >= 8 ? `  <div class="exam-find"><label class="sr-only" for="exam-q">시험 찾기</label><input id="exam-q" type="search" autocomplete="off" enterkeyhint="search" placeholder="예: 9급, 경찰, 한국사" data-exam-find></div>
   <p data-exam-none hidden class="hempty">찾는 시험이 아직 없어요. <a class="textlink" href="${TEXTS.make.page}">직접 만들기</a>로 바로 잴 수 있어요.</p>
 ` : ''}${GROUPS.filter((g) => EXAMS.some((x) => x.group === g.id)).map((g) => `  <section class="exam-group" data-exam-group>
     <h2>${esc(g.name)}</h2>

@@ -346,7 +346,7 @@
   var uid = 0;
   function radios(items, cur, label, pick) {
     var name = 'xt' + (++uid);
-    return el('div', { class: 'xt-seg', role: 'radiogroup', 'aria-label': label }, items.map(function (it) {
+    return el('div', { class: 'xt-seg', 'data-n': String(items.length), role: 'radiogroup', 'aria-label': label }, items.map(function (it) {
       return el('label', {}, [el('input', { type: 'radio', name: name, checked: it.id === cur, on: { change: function () { pick(it.id); } } }), el('span', { text: it.name })]);
     }));
   }
@@ -390,7 +390,9 @@
   }
   function goLabel(plan) {
     var waits = plan.steps.some(function (s) { return s.wait; });
-    return waits ? plan.steps[0].name + ' ' + C.mins(plan.steps[0].ms) + '분 시작하기' : C.mins(C.totalMs(plan)) + '분 시작하기';
+    var t = C.mins(C.totalMs(plan));
+    if (waits) return plan.steps[0].name + ' ' + C.mins(plan.steps[0].ms) + '분 시작하기';
+    return (t >= 180 ? Math.floor(t / 60) + '시간' + (t % 60 ? ' ' + t % 60 + '분' : '') : t + '분') + ' 시작하기';
   }
 
   function mountExam(box, exam) {
