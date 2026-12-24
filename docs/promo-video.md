@@ -5,7 +5,18 @@
 
 ## 뽑기
 
-그리는 도구 하나를 저장소 바깥에 깐다. `ffmpeg`는 PATH에 있어야 한다. Node 20 이상.
+`ffmpeg`가 PATH에 있거나 `FFMPEG`에 그 위치를 적어야 한다. Node 22 이상. 그리는 길은 둘이고 그림은 같은 코드(`promo-video-stage.mjs`·`promo-video-story.mjs`)가 그린다.
+
+**이 PC(윈도)에서 — 깔린 크롬으로 그린다. 새로 깔 것이 없다.**
+
+```
+CANVAS=chrome TEMP='C:\tmp\pvtmp' TMP='C:\tmp\pvtmp' node scripts/promo-video.mjs student wide --jobs=3
+```
+
+- 화면 없는 크롬을 띄워 이 컴퓨터 안(127.0.0.1)에서만 주고받는다. 크롬이 다른 곳에 있으면 `CHROME`에 위치를 적는다. 하는 일은 `scripts/promo-video-chrome.mjs`에 있다.
+- 임시 폴더는 한글이 없는 자리로, 1GB쯤 비어 있어야 한다. 한 편에 2분 30초쯤 걸렸다(코어 4개).
+
+**리눅스나 맥에서 — 그리는 도구 하나를 저장소 바깥에 깐다.**
 
 ```
 mkdir ../promo-tools && cd ../promo-tools && npm init -y && npm i @napi-rs/canvas
@@ -20,7 +31,7 @@ CANVAS=../promo-tools/node_modules/@napi-rs/canvas node scripts/promo-video.mjs 
 | 4K(유튜브에 올릴 때) | `--scale=2` |
 | 화면이 아직 없는 판의 글자리 보기 | `--draft --still=1` (DRAFT가 찍힌다) |
 
-한쪽을 뽑는 데 코어 4개에서 1~2분 걸렸다.
+판은 `student`(학생)와 `gongsi`(공시생) 둘이다. 한쪽을 뽑는 데 코어 4개에서 1~2분 걸렸다.
 
 ## 고치기
 
@@ -40,12 +51,16 @@ CANVAS=../promo-tools/node_modules/@napi-rs/canvas node scripts/promo-video.mjs 
 - 화면 속 이름과 기록은 지어낸 것만 쓴다.
 - 가격, 순위, 합격 약속, 다른 앱 이름을 자막에 넣지 않는다.
 - 새로 뽑으면 휴대폰 크기로 줄여서 글자가 잘리거나 가려지지 않는지 본다.
+- 영상은 사용자가 먼저 보고, 올리는 일은 따로 허락받는다.
 
 ## 지금 상태
 
-- `student`: 가로와 세로가 나온다. 타이머 화면이 멈춘 그림이라, 초가 움직이는 녹화로 바꾸면 더 좋다.
-- `gongsi`: 자막만 있다. 공시 과목이 담긴 화면과 `shots/gongsi.json`이 있어야 뽑힌다.
-- `npm test`와 PC(윈도)에서 뽑기는 아직 해 보지 않았다(미검증).
+2026-12-24 밤 PC(윈도)에서 네 편을 뽑았다. 넷 다 22.8초·60프레임, 소리 크기 -14 LUFS.
+
+- `student`: 움직이는 타이머 화면(`raw/student`의 녹화)으로 바꿨다. 폰 잠금 장면은 50:00에서 초가 줄어드는 녹화, 점수 장면은 평가를 누르기 앞뒤 두 장(89점 → 92점)이다.
+- `gongsi`: 공시 과목과 100분 계획으로 채운 화면. 점수는 95점 → 98점.
+- 잔디 화면은 12/25 업데이트에 들어가는 판으로 찍었다. 그 전 판은 「10월」이 두 줄로 나뉘어 보인다.
+- 화면은 가상 폰에서 `scripts/promo-video-shots.cjs`와 `scripts/promo-video-flows.cjs`로 찍었다. 이름과 기록은 모두 지어낸 것이다.
 
 ## 쓴 것과 출처
 

@@ -1,0 +1,33 @@
+{
+  "note": "file은 저장소 자리. top은 상태 표시줄 높이(1080 기준)만큼 내려 읽을 때. mp4는 from초부터 dur초를 fps로 풀어 영상의 at초부터 튼다. rects는 모두 너비 1080 기준이고 상태 표시줄은 뺀 자리",
+  "shots": {
+    "run": {"file": "store/promo-video/raw/gongsi/p10b.mp4", "top": 119, "from": 0.2, "dur": 3.1, "fps": 8, "at": 0},
+    "plan": {"file": "store/promo-video/raw/gongsi/p01.png", "top": 119},
+    "modes": {"file": "store/promo-video/raw/gongsi/p02.png", "top": 119},
+    "locked": {"file": "store/promo-video/raw/gongsi/p03.mp4", "top": 119, "from": 0.2, "dur": 3.2, "fps": 8, "at": 5.7},
+    "cry": {"file": "store/promo-video/raw/student/g04.png", "top": 119},
+    "done": {"file": "store/promo-video/raw/gongsi/p07.png", "top": 119},
+    "result": {"file": "store/promo-video/raw/gongsi/p06a.png", "top": 119},
+    "rated": {"file": "store/promo-video/raw/gongsi/p06b.png", "top": 119},
+    "grassBefore": {"file": "store/promo-video/raw/gongsi/p08a.png", "top": 119},
+    "grassAfter": {"file": "store/promo-video/raw/gongsi/p08b.png", "top": 119},
+    "week": {"file": "store/promo-video/raw/gongsi/p09b.png", "top": 119}
+  },
+  "rects": {
+    "chip": {"wide": {"img": "rated", "rect": [330, 758, 440, 196], "burst": true}, "tall": {"img": "plan", "rect": [64, 342, 952, 128]}},
+    "planRows": [52, 1017, 976, 408],
+    "planGo": [944, 1368],
+    "modeCards": [100, 655, 880, 818],
+    "modeGo": [540, 1043],
+    "cry": [84, 160, 912, 798],
+    "sheetTop": 454,
+    "score": [240, 672, 600, 366],
+    "rate": [44, 1245, 992, 340],
+    "rateGo": [208, 1415],
+    "ratedShift": -6,
+    "grass": [48, 529, 984, 656],
+    "today": [968, 909],
+    "week": [0, 146, 1080, 1200],
+    "dday": {"img": "plan", "rect": [48, 186, 236, 122]}
+  }
+}
