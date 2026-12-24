@@ -309,7 +309,7 @@ function BlockModal({ visible, onClose, onSave, onDelete, initial, subjects, T, 
                     backgroundColor: sel ? T.accent : T.surface,
                     borderWidth: 1.5, borderColor: sel ? T.accent : T.border,
                   }}>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: sel ? '#fff' : T.sub }}>
+                    <Text {...I.fit} style={{ fontSize: 11, fontWeight: '700', color: sel ? '#fff' : T.sub }}>
                       {fmtTarget(min)}
                     </Text>
                   </TouchableOpacity>
@@ -500,7 +500,7 @@ function PlanActionSheet({ visible, plan, isToday, onClose, onEdit, onStart, onU
               flex: 1, paddingVertical: 14, borderRadius: 12, alignItems: 'center',
               backgroundColor: T.red + '18', borderWidth: 1.5, borderColor: T.red + '50',
             }}>
-              <Text style={{ fontSize: 15, fontWeight: '700', color: T.red }}>배치 취소</Text>
+              <Text {...I.fit} style={{ fontSize: 15, fontWeight: '700', color: T.red }}>배치 취소</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={isToday && !isDone ? onStart : undefined}
@@ -509,7 +509,7 @@ function PlanActionSheet({ visible, plan, isToday, onClose, onEdit, onStart, onU
                 flex: 2, paddingVertical: 14, borderRadius: 12, alignItems: 'center',
                 backgroundColor: startBtnColor, opacity: (!isToday && !isDone) ? 0.5 : 1,
               }}>
-              <Text style={{ fontSize: 15, fontWeight: '800', color: startBtnTextColor }}>
+              <Text style={{ fontSize: 15, fontWeight: '800', color: startBtnTextColor, ...(I.ko ? null : { textAlign: 'center' }) }}>
                 {startBtnText}
               </Text>
             </TouchableOpacity>
@@ -549,7 +549,7 @@ function PlanActionSheet({ visible, plan, isToday, onClose, onEdit, onStart, onU
                 flex: 2, paddingVertical: 14, borderRadius: 12, alignItems: 'center',
                 backgroundColor: startBtnColor, opacity: (!isToday && !isDone) ? 0.5 : 1,
               }}>
-              <Text style={{ fontSize: 15, fontWeight: '800', color: startBtnTextColor }}>
+              <Text style={{ fontSize: 15, fontWeight: '800', color: startBtnTextColor, ...(I.ko ? null : { textAlign: 'center' }) }}>
                 {startBtnText}
               </Text>
             </TouchableOpacity>
@@ -612,7 +612,7 @@ function PostponeSheet({ visible, plan, originDateStr, onClose, onPick, T }) {
                 flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center',
                 backgroundColor: T.surface, borderWidth: 1.5, borderColor: T.border,
               }}>
-                <Text style={{ fontSize: 13, fontWeight: '700', color: T.text }}>{q.label}</Text>
+                <Text {...I.fit} style={{ fontSize: 13, fontWeight: '700', color: T.text }}>{q.label}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -1134,7 +1134,7 @@ export default function PlannerScreen({ navigation, route }) {
       {weekSummary.targetSec > 0 && weekOffset <= 0 && (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingBottom: 6, paddingHorizontal: 16 }}>
           <Text style={{ fontSize: 11, color: T.sub, fontWeight: '600' }}>계획 {formatShort(weekSummary.targetSec)}</Text>
-          <View style={{ width: 110, height: 5, borderRadius: 3, backgroundColor: T.surface, overflow: 'hidden' }}>
+          <View style={{ width: I.ko ? 110 : 80, height: 5, borderRadius: 3, backgroundColor: T.surface, overflow: 'hidden' }}>
             <View style={{ width: `${weekSummary.pct}%`, height: '100%', borderRadius: 3, backgroundColor: T.accent }} />
           </View>
           <Text style={{ fontSize: 11, color: T.text, fontWeight: '800' }}>실행 {formatShort(weekSummary.doneSec)} · {weekSummary.pct}%</Text>
@@ -1144,7 +1144,7 @@ export default function PlannerScreen({ navigation, route }) {
       {weekOffset !== 0 && (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingBottom: 6, paddingHorizontal: 16 }}>
           <Ionicons name="repeat-outline" size={11} color={T.sub} />
-          <Text style={{ fontSize: 10, color: T.sub, fontWeight: '600' }} numberOfLines={1}>시간표는 매주 반복돼요 · 여기서 수정하면 모든 주에 적용됩니다</Text>
+          <Text style={{ fontSize: 10, color: T.sub, fontWeight: '600', ...(I.ko ? null : { flexShrink: 1 }) }} numberOfLines={I.ko ? 1 : 2}>시간표는 매주 반복돼요 · 여기서 수정하면 모든 주에 적용됩니다</Text>
         </View>
       )}
       {/* 요일 + 날짜 헤더 */}
@@ -1609,7 +1609,7 @@ export default function PlannerScreen({ navigation, route }) {
 
                     {/* D-Day 이벤트 마커 */}
                     {ddayInfo && (
-                      <Text style={{ fontSize: isTablet ? 9 : 8, fontWeight: '800', color: T.accent, textAlign: 'center' }} numberOfLines={1}>
+                      <Text style={{ fontSize: isTablet ? 9 : 8, fontWeight: '800', color: T.accent, textAlign: 'center' }} numberOfLines={I.ko ? 1 : 2}>
                         {ddayInfo.label}
                       </Text>
                     )}
@@ -1730,7 +1730,7 @@ export default function PlannerScreen({ navigation, route }) {
             <View style={{ paddingVertical: 24, alignItems: 'center', backgroundColor: T.card, borderRadius: 14, borderWidth: 1, borderColor: T.border }}>
               <Ionicons name="calendar-outline" size={32} color={T.sub} />
               <Text style={{ fontSize: 13, color: T.sub, marginTop: 8 }}>등록된 일정이 없어요</Text>
-              <Text style={{ fontSize: 11, color: T.sub, marginTop: 2 }}>시험, 모의고사 등 중요 일정을 추가해보세요</Text>
+              <Text style={{ fontSize: 11, color: T.sub, marginTop: 2, ...(I.ko ? null : { textAlign: 'center' }) }}>시험, 모의고사 등 중요 일정을 추가해보세요</Text>
             </View>
           )}
 
@@ -2076,7 +2076,7 @@ export default function PlannerScreen({ navigation, route }) {
                   <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '800', color: isCurrent ? blockColor : (isPast ? T.sub : T.text) }}>
                     {item.start}
                   </Text>
-                  <Text numberOfLines={1} style={{ fontSize: 10, color: T.sub }}>
+                  <Text numberOfLines={I.ko ? 1 : 2} style={{ fontSize: 10, color: T.sub }}>
                     {isMidnightCrossing(item.start, item.end) ? '익일' + item.end : item.end}
                   </Text>
                 </View>
@@ -2591,7 +2591,7 @@ export default function PlannerScreen({ navigation, route }) {
                 backgroundColor: sel ? T.accent : 'transparent',
               }}>
                 <Ionicons name={m.icon} size={14} color={sel ? '#fff' : T.sub} />
-                <Text style={{ fontSize: 12, fontWeight: '700', color: sel ? '#fff' : T.sub }}>{m.label}</Text>
+                <Text {...I.fit} style={{ fontSize: 12, fontWeight: '700', color: sel ? '#fff' : T.sub, ...(I.ko ? null : { flexShrink: 1 }) }}>{m.label}</Text>
               </TouchableOpacity>
             );
           })}
@@ -2639,7 +2639,7 @@ export default function PlannerScreen({ navigation, route }) {
                   {/* 진행률 + 하루 권장량 */}
                   {todos.length > 0 && (
                     <View style={{ marginBottom: 10 }}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4, ...(I.ko ? null : { flexWrap: 'wrap', columnGap: 8 }) }}>
                         <Text style={{ fontSize: 12, fontWeight: '700', color: T.text }}>시험 준비 할 일 {doneCnt}/{todos.length}</Text>
                         {daysLeft > 0 && remainTodos > 0 && (
                           <Text style={{ fontSize: 11, color: T.sub }}>하루 {perDay}개씩 하면 끝나요</Text>

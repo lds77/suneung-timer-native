@@ -8,6 +8,7 @@ import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import { FlexText } from './FlexText';
 import { fitRows, fontScale, textHeight } from './fitRows';
 import { formatShort } from './widgetData';
+import { I } from '../i18n/runtime';
 
 const theme = (darkMode) => darkMode
   ? { bg: '#1C1C1E', text: '#FFFFFF', sub: '#9A9AA0', chip: '#2C2C2E', dim: '#5A5A5E' }
@@ -50,7 +51,7 @@ export function SubjectLauncherWidget({ data, width = 0, height = 0 }) {
     if (!s) {
       return (
         <FlexWidget style={base}>
-          <TextWidget text="과목 없음" style={{ fontSize: 12, color: t.sub }} />
+          <TextWidget text="과목 없음" style={{ fontSize: 12, color: t.sub, ...(I.ko ? null : { textAlign: 'center' }) }} />
         </FlexWidget>
       );
     }
@@ -64,7 +65,7 @@ export function SubjectLauncherWidget({ data, width = 0, height = 0 }) {
 
   // 오른쪽 안내는 다 들어갈 때만 길게 — 두 칸 위젯(폭 153dp)에서 「이번 주 공부량」의 끝 글자가 잘려 「이번 주 공부」로 보였다
   const headRoom = width > 0 ? (width - 34) / fontScale() : Infinity; // 34 = 바깥 여백 22 + 글자 사이 12
-  const weekLabel = headRoom >= 132 ? '이번 주 공부량' : headRoom >= 102 ? '이번 주' : '';
+  const weekLabel = headRoom >= (I.ko ? 132 : 215) ? '이번 주 공부량' : headRoom >= (I.ko ? 102 : 175) ? '이번 주' : '';
 
   return (
     <FlexWidget

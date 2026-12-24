@@ -443,10 +443,10 @@ export default function FocusScreen() {
         style={{ backgroundColor: T.card, borderWidth: 1.5, borderColor: isA ? ringColor : T.border, borderRadius: T.cardRadius, margin: 10, marginBottom: 4, padding: 16, paddingBottom: 14 }}>
 
         {/* 상단 행: 아이콘 + 라벨 + 미니모드 토글 + 즐겨찾기 + 닫기 */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10, ...(I.ko || isTablet ? null : { flexWrap: 'wrap' }) }}>
           {iconName ? <Ionicons name={iconName} size={15} color={isA ? ringColor : T.sub} /> : (t.type === 'sequence' && t.seqPhase === 'break') ? <Ionicons name="cafe-outline" size={15} color={T.green} /> : seqIconName ? <Ionicons name={seqIconName} size={15} color={isA ? ringColor : T.sub} /> : null}
-          <Text style={{ flex: 1, fontSize: 15, fontWeight: '800', color: T.text }} numberOfLines={1}>{t.label}</Text>
-          <View style={{ flexDirection: 'row', backgroundColor: T.surface2, borderRadius: 8, padding: 2, gap: 1 }}>
+          <Text style={{ flex: 1, fontSize: 15, fontWeight: '800', color: T.text, ...(I.ko || isTablet ? null : { minWidth: '70%' }) }} numberOfLines={1}>{t.label}</Text>
+          <View style={{ flexDirection: 'row', backgroundColor: T.surface2, borderRadius: 8, padding: 2, gap: 1, ...(I.ko ? null : { marginEnd: 'auto' }) }}>
             {[{ id: 'mini', label: '미니' }, { id: 'default', label: '기본' }, { id: 'full', label: '전체' }, { id: 'analog', label: '시계' }].map(opt => (
               <TouchableOpacity key={opt.id} onPress={() => setTimerViewMode(opt.id)}
                 style={{ paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, backgroundColor: timerViewMode === opt.id ? T.accent : 'transparent' }}>
@@ -572,20 +572,20 @@ export default function FocusScreen() {
 
         {/* 컨트롤 버튼 */}
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TouchableOpacity style={{ flex: 1, paddingVertical: 11, borderRadius: 10, backgroundColor: T.surface2, alignItems: 'center' }} onPress={() => confirmReset(t)}>
-            <Text style={{ fontSize: 14, fontWeight: '800', color: T.text }}>↺ 리셋</Text>
+          <TouchableOpacity style={{ flex: 1, paddingVertical: 11, borderRadius: 10, backgroundColor: T.surface2, alignItems: 'center', ...(I.ko ? null : { paddingHorizontal: 4 }) }} onPress={() => confirmReset(t)}>
+            <Text {...I.fit} style={{ fontSize: 14, fontWeight: '800', color: T.text }}>↺ 리셋</Text>
           </TouchableOpacity>
           {/* 연속모드도 5분 이상이면 기록·결과 모달이 뜨므로 '종료'로 통일 (2026-08-04) */}
-          <TouchableOpacity style={{ flex: 1, paddingVertical: 11, borderRadius: 10, backgroundColor: T.surface2, alignItems: 'center' }} onPress={() => t.type === 'sequence' ? app.cancelSequence() : app.stopTimer(t.id)}>
-            <Text style={{ fontSize: 14, fontWeight: '800', color: T.sub }}>■ 종료</Text>
+          <TouchableOpacity style={{ flex: 1, paddingVertical: 11, borderRadius: 10, backgroundColor: T.surface2, alignItems: 'center', ...(I.ko ? null : { paddingHorizontal: 4 }) }} onPress={() => t.type === 'sequence' ? app.cancelSequence() : app.stopTimer(t.id)}>
+            <Text {...I.fit} style={{ fontSize: 14, fontWeight: '800', color: T.sub }}>■ 종료</Text>
           </TouchableOpacity>
           {isA ? (
             <TouchableOpacity style={{ flex: 2, paddingVertical: 11, borderRadius: 10, backgroundColor: T.stylePreset === 'minimal' ? T.surface2 : '#E8404720', alignItems: 'center' }} onPress={() => app.pauseTimer(t.id)}>
-              <Text style={{ fontSize: 14, fontWeight: '800', color: T.stylePreset === 'minimal' ? T.sub : '#E84047' }}>⏸ 일시정지</Text>
+              <Text {...I.fit} style={{ fontSize: 14, fontWeight: '800', color: T.stylePreset === 'minimal' ? T.sub : '#E84047' }}>⏸ 일시정지</Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity style={{ flex: 2, paddingVertical: 11, borderRadius: 10, backgroundColor: ringColor, alignItems: 'center' }} onPress={() => app.resumeTimer(t.id)}>
-              <Text style={{ fontSize: 14, fontWeight: '800', color: 'white' }}>▶ 계속하기</Text>
+              <Text {...I.fit} style={{ fontSize: 14, fontWeight: '800', color: 'white' }}>▶ 계속하기</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -609,10 +609,10 @@ export default function FocusScreen() {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, paddingBottom: 24 }}>
         {/* 라벨 + 모드 전환 버튼 */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 20, gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 20, gap: 8, ...(I.ko ? null : { flexWrap: 'wrap', alignSelf: 'stretch' }) }}>
           {iconName ? <Ionicons name={iconName} size={18} color={isA ? ringColor : T.sub} /> : (t.type === 'sequence' && t.seqPhase === 'break') ? <Ionicons name="cafe-outline" size={18} color={T.green} /> : seqIconName ? <Ionicons name={seqIconName} size={18} color={isA ? ringColor : T.sub} /> : null}
-          <Text style={{ fontSize: 17, fontWeight: '800', color: T.text, flex: 1, textAlign: 'center' }} numberOfLines={1}>{t.label}</Text>
-          <View style={{ flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 8, padding: 2, gap: 1 }}>
+          <Text style={{ fontSize: 17, fontWeight: '800', color: T.text, flex: 1, textAlign: 'center', ...(I.ko ? null : { minWidth: 120 }) }} numberOfLines={1}>{t.label}</Text>
+          <View style={{ flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 8, padding: 2, gap: 1, ...(I.ko ? null : { marginHorizontal: 'auto' }) }}>
             {[{ id: 'mini', label: '미니' }, { id: 'default', label: '기본' }, { id: 'full', label: '전체' }, { id: 'analog', label: '시계' }].map(opt => (
               <TouchableOpacity key={opt.id} onPress={() => setTimerViewMode(opt.id)}
                 style={{ paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, backgroundColor: timerViewMode === opt.id ? T.accent : 'transparent' }}>
@@ -663,20 +663,20 @@ export default function FocusScreen() {
         </View>
         {/* 컨트롤 버튼 */}
         <View style={{ flexDirection: 'row', gap: 10, width: '100%' }}>
-          <TouchableOpacity style={{ flex: 1, paddingVertical: 14, borderRadius: 12, backgroundColor: T.surface2, alignItems: 'center' }} onPress={() => confirmReset(t)}>
-            <Text style={{ fontSize: 15, fontWeight: '800', color: T.text }}>↺ 리셋</Text>
+          <TouchableOpacity style={{ flex: 1, paddingVertical: 14, borderRadius: 12, backgroundColor: T.surface2, alignItems: 'center', ...(I.ko ? null : { paddingHorizontal: 4 }) }} onPress={() => confirmReset(t)}>
+            <Text {...I.fit} style={{ fontSize: 15, fontWeight: '800', color: T.text }}>↺ 리셋</Text>
           </TouchableOpacity>
           {/* 연속모드도 5분 이상이면 기록·결과 모달이 뜨므로 '종료'로 통일 (2026-08-04) */}
-          <TouchableOpacity style={{ flex: 1, paddingVertical: 14, borderRadius: 12, backgroundColor: T.surface2, alignItems: 'center' }} onPress={() => t.type === 'sequence' ? app.cancelSequence() : app.stopTimer(t.id)}>
-            <Text style={{ fontSize: 15, fontWeight: '800', color: T.sub }}>■ 종료</Text>
+          <TouchableOpacity style={{ flex: 1, paddingVertical: 14, borderRadius: 12, backgroundColor: T.surface2, alignItems: 'center', ...(I.ko ? null : { paddingHorizontal: 4 }) }} onPress={() => t.type === 'sequence' ? app.cancelSequence() : app.stopTimer(t.id)}>
+            <Text {...I.fit} style={{ fontSize: 15, fontWeight: '800', color: T.sub }}>■ 종료</Text>
           </TouchableOpacity>
           {isA ? (
             <TouchableOpacity style={{ flex: 2, paddingVertical: 14, borderRadius: 12, backgroundColor: T.stylePreset === 'minimal' ? T.surface2 : '#E8404720', alignItems: 'center' }} onPress={() => app.pauseTimer(t.id)}>
-              <Text style={{ fontSize: 15, fontWeight: '800', color: T.stylePreset === 'minimal' ? T.sub : '#E84047' }}>⏸ 일시정지</Text>
+              <Text {...I.fit} style={{ fontSize: 15, fontWeight: '800', color: T.stylePreset === 'minimal' ? T.sub : '#E84047' }}>⏸ 일시정지</Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity style={{ flex: 2, paddingVertical: 14, borderRadius: 12, backgroundColor: ringColor, alignItems: 'center' }} onPress={() => app.resumeTimer(t.id)}>
-              <Text style={{ fontSize: 15, fontWeight: '800', color: 'white' }}>▶ 계속하기</Text>
+              <Text {...I.fit} style={{ fontSize: 15, fontWeight: '800', color: 'white' }}>▶ 계속하기</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -696,9 +696,9 @@ export default function FocusScreen() {
       : (t.type === 'pomodoro' && t.pomoPhase !== 'work') ? T.green
       : t.color;
     return (
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10, gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10, gap: 8, ...(I.ko ? null : { flexWrap: 'wrap' }) }}>
         {iconName ? <Ionicons name={iconName} size={16} color={isA ? ringColor : T.sub} /> : (t.type === 'sequence' && t.seqPhase === 'break') ? <Ionicons name="cafe-outline" size={16} color={T.green} /> : seqIconName ? <Ionicons name={seqIconName} size={16} color={isA ? ringColor : T.sub} /> : null}
-        <Text style={{ flex: 1, fontSize: 14, fontWeight: '800', color: T.text }} numberOfLines={1}>{t.label}</Text>
+        <Text style={{ flex: 1, fontSize: 14, fontWeight: '800', color: T.text, ...(I.ko ? null : { minWidth: 90 }) }} numberOfLines={1}>{t.label}</Text>
         <Text style={{ fontSize: 22, fontWeight: '900', color: isA ? ringColor : T.sub, fontVariant: ['tabular-nums'], minWidth: 70, textAlign: 'right' }}>
           {formatTime(display)}
         </Text>
@@ -707,7 +707,7 @@ export default function FocusScreen() {
           style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: isA ? (T.stylePreset === 'minimal' ? T.surface2 : '#E8404720') : ringColor + '30' }}>
           <Text style={{ fontSize: 15, color: isA ? (T.stylePreset === 'minimal' ? T.sub : '#E84047') : ringColor }}>{isA ? '⏸' : '▶'}</Text>
         </TouchableOpacity>
-        <View style={{ flexDirection: 'row', backgroundColor: T.surface2, borderRadius: 8, padding: 2, gap: 1 }}>
+        <View style={{ flexDirection: 'row', backgroundColor: T.surface2, borderRadius: 8, padding: 2, gap: 1, ...(I.ko ? null : { marginStart: 'auto' }) }}>
           {[{ id: 'mini', label: '미니' }, { id: 'default', label: '기본' }, { id: 'full', label: '전체' }, { id: 'analog', label: '시계' }].map(opt => (
             <TouchableOpacity key={opt.id} onPress={() => setTimerViewMode(opt.id)}
               style={{ paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, backgroundColor: timerViewMode === opt.id ? T.accent : 'transparent' }}>
@@ -766,7 +766,7 @@ export default function FocusScreen() {
           <View style={[S.ultraStatus, { backgroundColor: '#FFB74D12', borderColor: '#FFB74D40', flexDirection: 'column', alignItems: 'flex-start' }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
               <Ionicons name="pause" size={12} color="#FFB74D" />
-              <Text style={{ fontSize: 12, fontWeight: '700', color: '#FFB74D' }}>사전·검색 잠깐 중 · 60초 안에 빠르게 다녀와~</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#FFB74D', ...(I.ko ? null : { flexShrink: 1 }) }}>사전·검색 잠깐 중 · 60초 안에 빠르게 다녀와~</Text>
             </View>
             {/* 아이폰 앱 차단은 이 60초에도 풀리지 않는다 — 사전 앱을 차단해 뒀으면 못 연다는 걸 미리 알린다 */}
             {Platform.OS === 'ios' && app.settings.appBlockEnabled && (
@@ -921,7 +921,7 @@ export default function FocusScreen() {
                 { text: '확인' },
                 { text: '플래너에서 관리', onPress: () => navigation.navigate('Planner', { tab: 'monthly' }) },
               ])}>
-              <Text style={[S.ddayCellLabel, { color: T.text }]} numberOfLines={1}>{dd.label}</Text>
+              <Text style={[S.ddayCellLabel, { color: T.text }]} numberOfLines={1} {...(I.ko || dd.label?.length > 18 ? null : I.fit)}>{dd.label}</Text>
               <Text style={[S.ddayCellVal, { color: isUrgent ? T.red : T.accent }]}>{formatDDay(dd.date)}</Text></TouchableOpacity>);
           })}</View>
         )}
@@ -930,7 +930,7 @@ export default function FocusScreen() {
         <View style={[S.progCard, { backgroundColor: T.card, borderColor: T.border }]}>
           <View style={S.progRow}><Text style={[S.progLabel, { color: T.sub }]}>오늘</Text><Text style={[S.progVal, { color: T.accent }]}>{formatDuration(realToday)}</Text></View>
           <View style={[S.progTrack, { backgroundColor: T.surface2 }]}><View style={[S.progFill, { width: `${goalPct}%`, backgroundColor: goalPct >= 100 ? T.gold : T.accent }]} /></View>
-          {goalPace && <Text style={[S.progLabel, { color: T.sub, marginTop: 6 }]} numberOfLines={1}>{goalPace}</Text>}
+          {goalPace && <Text style={[S.progLabel, { color: T.sub, marginTop: 6 }]} numberOfLines={1} {...I.fit}>{goalPace}</Text>}
         </View>
 
         {/* ═══ 오늘의 계획 카드 ═══ */}
@@ -1061,7 +1061,7 @@ export default function FocusScreen() {
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 4, marginBottom: 8 }}>
           <TouchableOpacity style={[S.favCell, { flex: 1, backgroundColor: T.accent + '20', borderColor: T.accent }]} onPress={startLapTimer}>
             <Ionicons name="stopwatch-outline" size={22} color={T.accent} />
-            <Text style={[S.favCellLabel, { color: T.accent, fontSize: 11, lineHeight: 11 }]}>타임어택{'\n'}스톱워치</Text>
+            <Text style={[S.favCellLabel, { color: T.accent, fontSize: 11, lineHeight: I.ko ? 11 : 15, ...(I.ko ? null : { textAlign: 'center' }) }]}>타임어택{'\n'}스톱워치</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[S.favCell, { flex: 1, backgroundColor: T.accent + '20', borderColor: T.accent }]} onPress={() => { setShowAdd(true); setAddType('countdown'); setSeqItems([]); setSeqName(''); }}>
             <Ionicons name="settings-outline" size={22} color={T.accent} />
@@ -1149,9 +1149,9 @@ export default function FocusScreen() {
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Ionicons name="stopwatch-outline" size={14} color={T.accent} />
-                <Text style={[S.lapTitle, { color: T.accent }]}>타임어택</Text>
+                <Text {...I.fit} style={[S.lapTitle, { color: T.accent }, !I.ko && { flexShrink: 1 }]}>타임어택</Text>
               </View>
-              <Text style={[S.lapBigTime, { color: lapTimer.status === 'running' ? T.accent : T.sub }]}>{formatTime(lapTimer.elapsedSec)}</Text>
+              <Text {...I.fit} style={[S.lapBigTime, { color: lapTimer.status === 'running' ? T.accent : T.sub }]}>{formatTime(lapTimer.elapsedSec)}</Text>
             </View>
             <View style={S.lapMiniCtrls}>
               {lapTimer.status === 'running' ? (
@@ -1255,7 +1255,7 @@ export default function FocusScreen() {
               <TouchableOpacity key={m.id} style={[S.typeBtn, addType === m.id && { backgroundColor: T.card }]} onPress={() => setAddType(m.id)}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <Ionicons name={m.icon} size={13} color={addType === m.id ? T.text : T.sub} />
-                  <Text style={[S.typeBtnT, { color: addType === m.id ? T.text : T.sub }]}>{m.l}</Text>
+                  <Text {...I.fit} style={[S.typeBtnT, { color: addType === m.id ? T.text : T.sub }, !I.ko && { flexShrink: 1 }]}>{m.l}</Text>
                 </View>
               </TouchableOpacity>))}
           </View>

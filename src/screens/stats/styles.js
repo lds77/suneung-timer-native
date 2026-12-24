@@ -11,8 +11,8 @@ export function createStyles(fs) { return StyleSheet.create({
 
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   headerTitle: { fontSize: Math.round(20 * fs), fontWeight: '900' },
-  tabRow: { flexDirection: 'row', borderRadius: 8, padding: 2, gap: 2 },
-  tabBtn: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 6 },
+  tabRow: { flexDirection: 'row', borderRadius: 8, padding: 2, gap: 2, ...(I.ko ? null : { flex: 1 }) },
+  tabBtn: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 6, ...(I.ko ? null : { flexGrow: 1, flexShrink: 1, alignItems: 'center', paddingHorizontal: 5 }) },
   tabText: { fontSize: Math.round(12 * fs), fontWeight: '700' },
 
   summaryRow: { flexDirection: 'row', gap: 6, marginBottom: 8 },
@@ -57,8 +57,8 @@ export function createStyles(fs) { return StyleSheet.create({
   reportTransTitle: { fontSize: Math.round(14 * fs), fontWeight: '800', marginBottom: 10, textAlign: 'center' },
   reportTransRow: { flexDirection: 'row', justifyContent: 'space-around' },
   reportTransItem: { alignItems: 'center' },
-  shareBtn: { marginHorizontal: 16, borderRadius: 12, paddingVertical: 12, alignItems: 'center', marginBottom: 8 },
-  shareBtnT: { color: 'white', fontSize: Math.round(15 * fs), fontWeight: '800' },
+  shareBtn: { marginHorizontal: 16, borderRadius: 12, paddingVertical: 12, alignItems: 'center', marginBottom: 8, ...(I.ko ? null : { paddingHorizontal: 10 }) },
+  shareBtnT: { color: 'white', fontSize: Math.round(15 * fs), fontWeight: '800', ...(I.ko ? null : { flexShrink: 1 }) },
 
   tierRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
   tierBig: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
@@ -67,7 +67,7 @@ export function createStyles(fs) { return StyleSheet.create({
   tierMsg: { fontSize: Math.round(12 * fs), fontWeight: '600', marginTop: 1 },
 
   barRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 5, gap: 6 },
-  barDay: { width: 14, fontSize: Math.round(12 * fs), fontWeight: '700', textAlign: 'center' },
+  barDay: { width: I.ko ? 14 : Math.round(30 * fs), fontSize: Math.round(12 * fs), fontWeight: '700', textAlign: 'center' },
   barTrack: { flex: 1, height: 8, borderRadius: 4, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 4 },
   barTime: { width: 35, fontSize: Math.round(12 * fs), fontWeight: '600', textAlign: 'right' },
@@ -127,18 +127,18 @@ export function createStyles(fs) { return StyleSheet.create({
   hmMonthLabel: { fontSize: Math.round(11 * fs), fontWeight: '600' },
   hmGrid: { flexDirection: 'row' },
   hmDayLabels: { flexDirection: 'column', gap: HM_GAP, marginRight: HM_GAP, paddingTop: 0 },
-  hmDayLabel: { fontSize: Math.round(11 * fs), fontWeight: '600', width: 14, textAlign: 'right' },
+  hmDayLabel: { fontSize: I.ko ? Math.round(11 * fs) : 11, fontWeight: '600', width: I.ko ? 14 : 28, textAlign: 'right' },
   hmCell: { borderRadius: 2 },
 
   insightCard: { borderRadius: 14, padding: 12, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
-  insightText: { flex: 1, fontSize: Math.round(14 * fs), fontWeight: '600', lineHeight: 17 },
+  insightText: { flex: 1, fontSize: Math.round(14 * fs), fontWeight: '600', lineHeight: I.ko ? 17 : Math.round(14 * fs * 1.5) },
 
   emptyText: { fontSize: Math.round(13 * fs), textAlign: 'center', paddingVertical: 8 },
 
   diaryGroup: { marginBottom: 10 },
   diaryDate: { fontSize: Math.round(12 * fs), fontWeight: '800', marginBottom: 4 },
   diaryRow: { borderLeftWidth: 3, paddingLeft: 8, marginBottom: 5, paddingVertical: 2 },
-  diaryMemo: { fontSize: Math.round(14 * fs), fontWeight: '600', lineHeight: 17 },
+  diaryMemo: { fontSize: Math.round(14 * fs), fontWeight: '600', lineHeight: I.ko ? 17 : Math.round(14 * fs * 1.5) },
   diaryMeta: { fontSize: Math.round(11 * fs), marginTop: 1 },
   memoEditInput: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: Math.round(14 * fs), marginBottom: 4 },
   modalTitle: { fontSize: Math.round(16 * fs), fontWeight: '900', textAlign: 'center', marginBottom: 12 },

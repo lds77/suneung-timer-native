@@ -408,7 +408,7 @@ export default function SubjectsScreen({ navigation }) {
             <Text style={{ fontSize: 13, color: T.sub, lineHeight: 18 }}>{method.desc}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 4 }}>
               <Ionicons name="link-outline" size={10} color={T.sub} />
-              <Text style={{ fontSize: 11, color: T.sub }}>{method.source}</Text>
+              <Text style={{ fontSize: 11, color: T.sub, ...(I.ko ? null : { flexShrink: 1 }) }}>{method.source}</Text>
             </View>
           </View>
           <TouchableOpacity
@@ -455,7 +455,7 @@ export default function SubjectsScreen({ navigation }) {
           ? { transform: [{ translateY: dragY }], zIndex: 10, elevation: 6, opacity: 0.95 }
           : shiftY !== 0 ? { transform: [{ translateY: shiftY }] } : null}>
       <TouchableOpacity
-        style={[S.subjCard, { backgroundColor: T.card, borderColor: editMode ? (isDragged ? T.accent : T.border) : (running ? subj.color : T.border), borderWidth: running && !editMode ? 1.5 : 1 }]}
+        style={[S.subjCard, { backgroundColor: T.card, borderColor: editMode ? (isDragged ? T.accent : T.border) : (running ? subj.color : T.border), borderWidth: running && !editMode ? 1.5 : 1 }, !I.ko && { flexWrap: 'wrap' }]}
         onPress={editMode ? () => openEdit(subj) : undefined}
         onLongPress={() => { if (!editMode) { setGoalSubj(subj); setGoalInput(subj.weeklyGoalMin ? String(subj.weeklyGoalMin / 60) : ''); } }}
         activeOpacity={editMode ? 0.7 : 1}>
@@ -472,7 +472,7 @@ export default function SubjectsScreen({ navigation }) {
           </View>
         )}
         <View style={[S.subjDot, { backgroundColor: subj.color }]} />
-        <View style={{ flex: 1 }}>
+        <View style={I.ko ? { flex: 1 } : { flex: 1, minWidth: 110 }}>
           <Text style={{ fontSize: 14, fontWeight: '800', color: T.text }}>{subj.name}</Text>
           <Text style={{ fontSize: 11, color: T.sub }}>
             누적 {formatShort(subj.totalElapsedSec || 0)}{todaySec > 0 ? ` · 오늘 ${formatShort(todaySec)}` : ''}
@@ -503,7 +503,7 @@ export default function SubjectsScreen({ navigation }) {
             <Text style={{ fontSize: 11, fontWeight: '800', color: subj.color }}>실행중</Text>
           </View>
         ) : (
-          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', ...(I.ko ? null : { marginStart: 'auto' }) }}>
             <TouchableOpacity onPress={() => toggleFavorite(subj)}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <Ionicons name={subj.isFavorite ? 'star' : 'star-outline'} size={18} color={subj.isFavorite ? '#F5A623' : T.sub} />
@@ -689,7 +689,7 @@ export default function SubjectsScreen({ navigation }) {
 
   const renderSubjectHeader = () => (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-      <Text style={[S.secLabel, { color: T.sub, marginBottom: 0, flex: 1, marginRight: 8 }]} numberOfLines={1}>
+      <Text style={[S.secLabel, { color: T.sub, marginBottom: 0, flex: 1, marginRight: 8 }]} numberOfLines={I.ko ? 1 : 2}>
         {editMode ? '탭하면 수정 · 손잡이를 끌면 순서 변경' : '과목별 타이머 바로 시작'}
       </Text>
       <View style={{ flexDirection: 'row', gap: 6, flexShrink: 0 }}>
@@ -870,7 +870,7 @@ export default function SubjectsScreen({ navigation }) {
                   onPress={() => changeTab(t.id)}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, justifyContent: 'center' }}>
                     <Ionicons name={t.icon} size={13} color={tab === t.id ? T.text : T.sub} />
-                    <Text style={{ fontSize: isHigh ? 10 : 11, fontWeight: tab === t.id ? '900' : '600', color: tab === t.id ? T.text : T.sub }}>{t.label}</Text>
+                    <Text {...I.fit} style={{ fontSize: isHigh ? 10 : 11, fontWeight: tab === t.id ? '900' : '600', color: tab === t.id ? T.text : T.sub, ...(I.ko ? null : { flexShrink: 1 }) }}>{t.label}</Text>
                   </View>
                 </TouchableOpacity>
               ))}

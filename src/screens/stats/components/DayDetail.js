@@ -13,6 +13,7 @@ import { stripLeadingEmoji, formatHM } from '../helpers';
 import SubjectDonut from './SubjectDonut';
 import { isManualSession, MANUAL_LABEL } from '../../../utils/manualSession';
 import { sessionSpanEnd } from '../../../utils/timerCore';
+import { I } from '../../../i18n/runtime';
 
 // 「직접 입력」 표시 — 타이머 없이 넣은 기록은 어디서 보이든 이 표시가 붙는다 (2026-12-15 사용자 요청).
 // 밀도 점수 배지 자리에 대신 들어간다(점수가 없으므로).
@@ -122,25 +123,25 @@ export function DayDetailContent({ dayDetail, subjects, todoLog, todoMissed, T, 
     <>
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
         <View style={[S.summaryCard, { backgroundColor: T.card, borderColor: T.border, flex: 1 }]}>
-          <Text style={[S.sLabel, { color: T.sub }]}>총 공부시간</Text>
-          <Text style={[S.sVal, { color: T.accent }]}>{formatDuration(dayDetail.totalSec)}</Text>
+          <Text {...I.fit} style={[S.sLabel, { color: T.sub }]}>총 공부시간</Text>
+          <Text {...I.fit} style={[S.sVal, { color: T.accent }]}>{formatDuration(dayDetail.totalSec)}</Text>
           {dayDetail.avgDensity > 0 && dayDetail.totalSec > 0 && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 }}>
               <Ionicons name="flame" size={11} color="#E17055" />
-              <Text style={{ fontSize: 11, color: T.sub }}>순공 {formatShort(pureStudySec(dayDetail.totalSec, dayDetail.avgDensity))}</Text>
+              <Text {...I.fit} style={{ fontSize: 11, color: T.sub, ...(I.ko ? null : { flexShrink: 1 }) }}>순공 {formatShort(pureStudySec(dayDetail.totalSec, dayDetail.avgDensity))}</Text>
             </View>
           )}
         </View>
         <View style={[S.summaryCard, { backgroundColor: T.card, borderColor: T.border, flex: 1 }]}>
-          <Text style={[S.sLabel, { color: T.sub }]}>집중밀도</Text>
-          <Text style={[S.sVal, { color: dayDetail.tier.color }]}>
+          <Text {...I.fit} style={[S.sLabel, { color: T.sub }]}>집중밀도</Text>
+          <Text {...I.fit} style={[S.sVal, { color: dayDetail.tier.color }]}>
             {/* 직접 입력만 있는 날은 점수가 없다 */}
             {dayDetail.avgDensity > 0 ? `${dayDetail.tier.label} ${dayDetail.avgDensity}점` : '-'}
           </Text>
         </View>
         <View style={[S.summaryCard, { backgroundColor: T.card, borderColor: T.border, flex: 1 }]}>
-          <Text style={[S.sLabel, { color: T.sub }]}>세션</Text>
-          <Text style={[S.sVal, { color: T.text }]}>{dayDetail.sessions.length}회</Text>
+          <Text {...I.fit} style={[S.sLabel, { color: T.sub }]}>세션</Text>
+          <Text {...I.fit} style={[S.sVal, { color: T.text }]}>{dayDetail.sessions.length}회</Text>
         </View>
       </View>
       {dayDetail.subjects.length > 0 && <SubjectRatioCard data={dayDetail.subjects} label="과목 비율" T={T} S={S} />}

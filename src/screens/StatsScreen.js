@@ -58,7 +58,7 @@ export default function StatsScreen() {
     const baseW = isLandscape
       ? (scrollW - 32 - 10) / 2
       : (isTablet ? Math.min(tabletMaxW, winW) : winW);
-    const overhead = isLandscape ? 40 : 72;
+    const overhead = (isLandscape ? 40 : 72) + (I.ko ? 0 : 14);
     return Math.max(8, Math.floor((baseW - overhead - (HM_WEEKS - 1) * HM_GAP) / HM_WEEKS));
   }, [isLandscape, scrollW, tabletMaxW, winW]);
   const app = useApp();
@@ -492,7 +492,7 @@ export default function StatsScreen() {
         <TouchableOpacity style={[S.card, { backgroundColor: T.card, borderColor: T.border, flex: 1, marginBottom: 0, alignItems: 'center' }]}
           onPress={() => setShowDensityDetail(true)} activeOpacity={0.8}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch', alignItems: 'center', marginBottom: 6 }}>
-            <Text style={[S.secLabel, { color: T.sub, marginBottom: 0 }]}>평균 집중밀도</Text>
+            <Text style={[S.secLabel, { color: T.sub, marginBottom: 0 }, !I.ko && { flexShrink: 1 }]}>평균 집중밀도</Text>
             <Text style={{ fontSize: 11, color: T.sub }}>탭 ▸</Text>
           </View>
           <View style={[S.tierBig, { backgroundColor: todayTier.color + '20', width: 52, height: 52, borderRadius: 16, marginBottom: 5 }]}>
@@ -505,18 +505,18 @@ export default function StatsScreen() {
       <TouchableOpacity style={[S.card, { backgroundColor: T.card, borderColor: T.border, flex: 1, marginBottom: 0, alignItems: 'center' }]}
         onPress={() => setShowGoalDetail(true)} activeOpacity={0.8}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch', alignItems: 'center', marginBottom: 4 }}>
-          <Text style={[S.secLabel, { color: T.sub, marginBottom: 0 }]}>목표 달성률</Text>
+          <Text style={[S.secLabel, { color: T.sub, marginBottom: 0 }, !I.ko && { flexShrink: 1 }]}>목표 달성률</Text>
           <Text style={{ fontSize: 11, color: T.sub }}>탭 ▸</Text>
         </View>
         <GoalRing
           pct={Math.min(100, Math.round(todayTotalSec / Math.max(1, app.settings.dailyGoalMin * 60) * 100))}
           size={74} color={T.accent} bgColor={T.surface2}
         />
-        <Text style={[S.sVal, { color: T.accent, fontSize: 16, marginTop: 5 }]}>{formatDuration(todayTotalSec)}</Text>
+        <Text {...I.fit} style={[S.sVal, { color: T.accent, fontSize: 16, marginTop: 5 }]}>{formatDuration(todayTotalSec)}</Text>
         {todayAvgDensity > 0 && todayTotalSec > 0 && (
           <Text style={{ fontSize: 12, color: T.sub, marginTop: 2 }}>순공 {formatDuration(pureStudySec(todayTotalSec, todayAvgDensity))}</Text>
         )}
-        <Text style={[S.sLabel, { color: T.sub, marginTop: 2 }]}>목표 {formatDuration(app.settings.dailyGoalMin * 60)}</Text>
+        <Text {...I.fit} style={[S.sLabel, { color: T.sub, marginTop: 2 }]}>목표 {formatDuration(app.settings.dailyGoalMin * 60)}</Text>
         {todayTotalSec >= app.settings.dailyGoalMin * 60 && (
           <Text style={{ fontSize: 13, color: T.accent, fontWeight: '700', marginTop: 4 }}>달성!</Text>
         )}
@@ -543,7 +543,7 @@ export default function StatsScreen() {
     <TouchableOpacity style={[S.card, { backgroundColor: T.card, borderColor: T.border }]} onPress={() => setShowTimelineModal(true)} activeOpacity={0.85}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
         <Text style={[S.secLabel, { color: T.sub, marginBottom: 0 }]}>오늘 공부 타임라인</Text>
-        <Text style={{ fontSize: 12, color: T.sub, lineHeight: 14 }}>탭: 시간대 상세 ▸</Text>
+        <Text {...I.fit} style={{ fontSize: 12, color: T.sub, lineHeight: I.ko ? 14 : 18, ...(I.ko ? null : { flexShrink: 1 }) }}>탭: 시간대 상세 ▸</Text>
       </View>
       <View style={{ height: 52, position: 'relative', backgroundColor: T.surface2, borderRadius: 6, overflow: 'hidden', marginBottom: 5 }}>
         {[6, 12, 18].map(h => (
@@ -694,7 +694,7 @@ export default function StatsScreen() {
       activeOpacity={0.85}
     >
       <Ionicons name="clipboard-outline" size={24} color="white" />
-      <View>
+      <View style={I.ko ? undefined : { flexShrink: 1 }}>
         <Text style={S.reportBtnTitle}>오늘 리포트 카드</Text>
         <Text style={S.reportBtnSub}>오늘의 공부 인증하기</Text>
       </View>
@@ -836,7 +836,7 @@ export default function StatsScreen() {
       activeOpacity={0.85}
     >
       <Ionicons name="clipboard-outline" size={24} color="white" />
-      <View>
+      <View style={I.ko ? undefined : { flexShrink: 1 }}>
         <Text style={S.reportBtnTitle}>주간 리포트 카드</Text>
         <Text style={S.reportBtnSub}>{weekLabels.name} 성과 자랑하기</Text>
       </View>
@@ -940,7 +940,7 @@ export default function StatsScreen() {
       activeOpacity={0.85}
     >
       <Ionicons name="clipboard-outline" size={24} color="white" />
-      <View>
+      <View style={I.ko ? undefined : { flexShrink: 1 }}>
         <Text style={S.reportBtnTitle}>{viewMonthStr} 월간 리포트 카드</Text>
         <Text style={S.reportBtnSub}>한 달 기록 공유하기</Text>
       </View>
@@ -969,13 +969,13 @@ export default function StatsScreen() {
 
       <View>
         <View>
-          <View style={{ flexDirection: 'row', marginLeft: 16 + HM_GAP, marginBottom: 3 }}>
+          <View style={{ flexDirection: 'row', marginLeft: (I.ko ? 16 : 30) + HM_GAP, marginBottom: 3 }}>
             {heatmap365.map((week, wi) => {
               const label = heatmapMonthLabels.find(ml => ml.wi === wi);
               return (
                 <View key={wi} style={{ width: HM_CELL + HM_GAP }}>
                   {label && (
-                    <Text style={[S.hmMonthLabel, { color: T.sub }]}>{label.label}</Text>
+                    <Text {...(I.ko ? null : { numberOfLines: 1 })} style={[S.hmMonthLabel, { color: T.sub }, !I.ko && { width: 40 }]}>{label.label}</Text>
                   )}
                 </View>
               );
@@ -985,7 +985,7 @@ export default function StatsScreen() {
           <View style={S.hmGrid}>
             <View style={S.hmDayLabels}>
               {['일', '월', '화', '수', '목', '금', '토'].map((d, i) => (
-                <Text key={i} style={[S.hmDayLabel, { color: T.sub, height: HM_CELL, lineHeight: HM_CELL }]}>{d}</Text>
+                <Text key={i} {...(I.ko ? null : { numberOfLines: 1, allowFontScaling: false })} style={[S.hmDayLabel, { color: T.sub, height: HM_CELL, lineHeight: HM_CELL }]}>{d}</Text>
               ))}
             </View>
             <View style={{ flexDirection: 'row', gap: HM_GAP }}>
@@ -1174,7 +1174,7 @@ export default function StatsScreen() {
       activeOpacity={0.85}
     >
       <Ionicons name="leaf-outline" size={24} color="white" />
-      <View>
+      <View style={I.ko ? undefined : { flexShrink: 1 }}>
         <Text style={S.reportBtnTitle}>공부 기록 카드</Text>
         <Text style={S.reportBtnSub}>나의 잔디밭 자랑하기</Text>
       </View>
@@ -1196,7 +1196,7 @@ export default function StatsScreen() {
           activeOpacity={0.7}
           hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
         >
-          <Text style={[S.subjPeriodBtnT, { color: subjPeriod === val ? 'white' : T.sub }]}>{label}</Text>
+          <Text {...I.fit} style={[S.subjPeriodBtnT, { color: subjPeriod === val ? 'white' : T.sub }]}>{label}</Text>
         </TouchableOpacity>
       ))}
     </View>
@@ -1230,11 +1230,11 @@ export default function StatsScreen() {
             style={[S.summaryCard, { flex: 1, backgroundColor: isActive ? T.surface2 : T.card, borderColor: isActive ? T.accent : T.border }]}
             onPress={() => tapCard(key)} activeOpacity={0.7}
           >
-            <Text style={[S.sLabel, { color: T.sub }]}>{label}</Text>
+            <Text {...I.fit} style={[S.sLabel, { color: T.sub }]}>{label}</Text>
             <Text style={[S.sVal, { color: isActive ? activeValColor : valColor }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
               {isActive ? activeVal : val}
             </Text>
-            <Text style={[S.sSub, { color: isActive ? (activeValColor || T.sub) : T.sub }]}>
+            <Text {...I.fit} style={[S.sSub, { color: isActive ? (activeValColor || T.sub) : T.sub }]}>
               {isActive ? (activeSub || ' ') : (sub || ' ')}
             </Text>
           </TouchableOpacity>
@@ -1468,11 +1468,11 @@ export default function StatsScreen() {
         onPress={onPress || (() => tapCard(cardKey))}
         activeOpacity={0.7}
       >
-        <Text style={[S.sLabel, { color: T.sub }]}>{label}</Text>
+        <Text {...I.fit} style={[S.sLabel, { color: T.sub }]}>{label}</Text>
         <Text style={[S.sVal, { color: isActive ? activeValColor : valColor }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
           {isActive ? activeVal : val}
         </Text>
-        <Text style={[S.sSub, { color: isActive ? (activeValColor || T.sub) : (subColor || T.sub) }]}>
+        <Text {...I.fit} style={[S.sSub, { color: isActive ? (activeValColor || T.sub) : (subColor || T.sub) }]}>
           {isActive ? (activeSub || ' ') : (sub || ' ')}
         </Text>
       </TouchableOpacity>
@@ -1485,12 +1485,12 @@ export default function StatsScreen() {
         <Text style={{ fontSize: 16, fontWeight: '900', color: getTier(avg).color }}>{getTier(avg).label}</Text>
       </View>
       <Text style={{ fontSize: 13, fontWeight: '700', color: getTier(avg).color }}>{avg}점</Text>
-      <Text style={{ fontSize: 10, color: T.sub, marginTop: 2 }}>집중밀도</Text>
+      <Text {...I.fit} style={{ fontSize: 10, color: T.sub, marginTop: 2 }}>집중밀도</Text>
     </View>
   ) : (
     <View style={{ flex: 1, backgroundColor: T.surface2, borderRadius: 12, padding: 12, alignItems: 'center', justifyContent: 'center' }}>
       <Text style={{ fontSize: 16, fontWeight: '900', color: T.sub }}>-</Text>
-      <Text style={{ fontSize: 10, color: T.sub, marginTop: 2 }}>집중밀도 점수 없음</Text>
+      <Text style={{ fontSize: 10, color: T.sub, marginTop: 2, ...(I.ko ? null : { textAlign: 'center' }) }}>집중밀도 점수 없음</Text>
     </View>
   ));
   const renderSummaryCards = () => {
@@ -1707,7 +1707,7 @@ export default function StatsScreen() {
                   hitSlop={{ top: 8, bottom: 8, left: 3, right: 3 }}
                   activeOpacity={0.7}
                 >
-                  <Text style={[S.tabText, { color: tab === t.id ? 'white' : T.sub }]}>{t.l}</Text>
+                  <Text {...I.fit} style={[S.tabText, { color: tab === t.id ? 'white' : T.sub }]}>{t.l}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -1870,7 +1870,7 @@ export default function StatsScreen() {
                   {renderDensityBox(weekAvgDensity)}
                   <View style={{ flex: 1, backgroundColor: T.surface2, borderRadius: 12, padding: 12, alignItems: 'center' }}>
                     <Text style={{ fontSize: 24, fontWeight: '900', color: T.text }}>{weekStudyDays}<Text style={{ fontSize: 14, color: T.sub }}>/7</Text></Text>
-                    <Text style={{ fontSize: 10, color: T.sub, marginTop: 4 }}>공부일</Text>
+                    <Text {...I.fit} style={{ fontSize: 10, color: T.sub, marginTop: 4 }}>공부일</Text>
                   </View>
                 </View>
 
@@ -1960,33 +1960,33 @@ export default function StatsScreen() {
                 {/* 투명성 리포트 */}
                 {(weekFocusStats.screenOnSessions > 0 || weekFocusStats.screenOffSessions > 0) && (
                   <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 16, marginBottom: 12 }}>
-                    <View style={[S.reportMiniCard, { backgroundColor: '#FF6B6B10', flex: 1, alignItems: 'center' }]}>
+                    <View style={[S.reportMiniCard, { backgroundColor: '#FF6B6B10', flex: 1, alignItems: 'center' }, !I.ko && { paddingHorizontal: 4 }]}>
                       <Text style={{ fontSize: 22, fontWeight: '900', color: '#FF6B6B' }}>{weekFocusStats.screenOnSessions}</Text>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 }}>
                         <Ionicons name="flame" size={11} color="#E17055" />
-                        <Text style={{ fontSize: 11, color: T.sub, fontWeight: '600' }}>집중</Text>
+                        <Text {...I.fit} style={{ fontSize: 11, color: T.sub, fontWeight: '600', ...(I.ko ? null : { flexShrink: 1 }) }}>집중</Text>
                       </View>
                     </View>
-                    <View style={[S.reportMiniCard, { backgroundColor: '#4CAF5010', flex: 1, alignItems: 'center' }]}>
+                    <View style={[S.reportMiniCard, { backgroundColor: '#4CAF5010', flex: 1, alignItems: 'center' }, !I.ko && { paddingHorizontal: 4 }]}>
                       <Text style={{ fontSize: 22, fontWeight: '900', color: '#4CAF50' }}>{weekFocusStats.screenOffSessions}</Text>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 }}>
                         <Ionicons name="book-outline" size={11} color={T.sub} />
-                        <Text style={{ fontSize: 11, color: T.sub, fontWeight: '600' }}>일반</Text>
+                        <Text {...I.fit} style={{ fontSize: 11, color: T.sub, fontWeight: '600', ...(I.ko ? null : { flexShrink: 1 }) }}>일반</Text>
                       </View>
                     </View>
-                    <View style={[S.reportMiniCard, { backgroundColor: '#FFD70010', flex: 1, alignItems: 'center' }]}>
+                    <View style={[S.reportMiniCard, { backgroundColor: '#FFD70010', flex: 1, alignItems: 'center' }, !I.ko && { paddingHorizontal: 4 }]}>
                       <Text style={{ fontSize: 22, fontWeight: '900', color: '#FFD700' }}>{weekFocusStats.verifiedSessions}</Text>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 }}>
                         <Ionicons name="trophy" size={11} color="#F5A623" />
-                        <Text style={{ fontSize: 11, color: T.sub, fontWeight: '600' }}>Verified</Text>
+                        <Text {...I.fit} style={{ fontSize: 11, color: T.sub, fontWeight: '600', ...(I.ko ? null : { flexShrink: 1 }) }}>Verified</Text>
                       </View>
                     </View>
                     {weekFocusStats.ultraSessions > 0 && (
-                      <View style={[S.reportMiniCard, { backgroundColor: '#FF6B6B10', flex: 1, alignItems: 'center' }]}>
+                      <View style={[S.reportMiniCard, { backgroundColor: '#FF6B6B10', flex: 1, alignItems: 'center' }, !I.ko && { paddingHorizontal: 4 }]}>
                         <Text style={{ fontSize: 22, fontWeight: '900', color: '#FF6B6B' }}>{weekFocusStats.ultraSessions}</Text>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 }}>
                           <Ionicons name="flame" size={11} color="#FF6B6B" />
-                          <Text style={{ fontSize: 11, color: T.sub, fontWeight: '600' }}>울트라</Text>
+                          <Text {...I.fit} style={{ fontSize: 11, color: T.sub, fontWeight: '600', ...(I.ko ? null : { flexShrink: 1 }) }}>울트라</Text>
                         </View>
                       </View>
                     )}
@@ -2006,7 +2006,7 @@ export default function StatsScreen() {
               <TouchableOpacity style={[S.shareBtn, { backgroundColor: T.accent }]} onPress={handleShareReport} activeOpacity={0.85}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Ionicons name="trophy-outline" size={16} color="white" />
-                  <Text style={S.shareBtnT}>{weekLabels.name} 성과 자랑하기</Text>
+                  <Text {...I.fit} style={S.shareBtnT}>{weekLabels.name} 성과 자랑하기</Text>
                 </View>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => setShowReport(false)} style={[S.shareBtn, { backgroundColor: T.accent }]} activeOpacity={0.85}>
@@ -2108,7 +2108,7 @@ export default function StatsScreen() {
               <TouchableOpacity style={[S.shareBtn, { backgroundColor: T.accent }]} onPress={handleShareDayReport} activeOpacity={0.85}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Ionicons name="flame-outline" size={16} color="white" />
-                  <Text style={S.shareBtnT}>오늘의 공부 인증하기</Text>
+                  <Text {...I.fit} style={S.shareBtnT}>오늘의 공부 인증하기</Text>
                 </View>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => setShowDayReport(false)} style={[S.shareBtn, { backgroundColor: T.accent }]} activeOpacity={0.85}>
@@ -2141,14 +2141,14 @@ export default function StatsScreen() {
                     <Text style={{ fontSize: 24, fontWeight: '900', color: T.accent }}>
                       {calendarData.filter(Boolean).length > 0 ? Math.round(monthStudyDays / calendarData.filter(Boolean).length * 100) : 0}%
                     </Text>
-                    <Text style={{ fontSize: 10, color: T.sub, marginTop: 4 }}>공부 비율</Text>
+                    <Text {...I.fit} style={{ fontSize: 10, color: T.sub, marginTop: 4 }}>공부 비율</Text>
                   </View>
                   <View style={{ flex: 1, backgroundColor: '#FF7F5010', borderRadius: 12, padding: 12, alignItems: 'center' }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                       <Ionicons name="flame" size={16} color="#E17055" />
                       <Text style={{ fontSize: 20, fontWeight: '900', color: '#FF7F50' }}>{app.streak}</Text>
                     </View>
-                    <Text style={{ fontSize: 10, color: T.sub, marginTop: 4 }}>연속 공부</Text>
+                    <Text {...I.fit} style={{ fontSize: 10, color: T.sub, marginTop: 4 }}>연속 공부</Text>
                   </View>
                 </View>
 
@@ -2215,7 +2215,7 @@ export default function StatsScreen() {
               <TouchableOpacity style={[S.shareBtn, { backgroundColor: T.accent }]} onPress={handleShareMonthReport} activeOpacity={0.85}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Ionicons name="calendar-outline" size={16} color="white" />
-                  <Text style={S.shareBtnT}>한 달 기록 공유하기</Text>
+                  <Text {...I.fit} style={S.shareBtnT}>한 달 기록 공유하기</Text>
                 </View>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => setShowMonthReport(false)} style={[S.shareBtn, { backgroundColor: T.accent }]} activeOpacity={0.85}>
@@ -2245,21 +2245,21 @@ export default function StatsScreen() {
                 <View style={{ flexDirection: 'row', paddingHorizontal: 16, marginBottom: 14, gap: 8 }}>
                   <View style={{ flex: 1, backgroundColor: T.surface2, borderRadius: 12, padding: 12, alignItems: 'center' }}>
                     <Text style={{ fontSize: 22, fontWeight: '900', color: T.text }}>{totalStudyDays365}</Text>
-                    <Text style={{ fontSize: 10, color: T.sub, marginTop: 3 }}>공부일</Text>
+                    <Text {...I.fit} style={{ fontSize: 10, color: T.sub, marginTop: 3 }}>공부일</Text>
                   </View>
                   <View style={{ flex: 1, backgroundColor: '#FF7F5010', borderRadius: 12, padding: 12, alignItems: 'center' }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                       <Ionicons name="flame" size={16} color="#E17055" />
                       <Text style={{ fontSize: 22, fontWeight: '900', color: '#FF7F50' }}>{app.streak}</Text>
                     </View>
-                    <Text style={{ fontSize: 10, color: T.sub, marginTop: 3 }}>현재 연속</Text>
+                    <Text {...I.fit} style={{ fontSize: 10, color: T.sub, marginTop: 3 }}>현재 연속</Text>
                   </View>
                   <View style={{ flex: 1, backgroundColor: (T.gold || '#FFD700') + '14', borderRadius: 12, padding: 12, alignItems: 'center' }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                       <Ionicons name="trophy" size={14} color={T.gold || '#FFD700'} />
                       <Text style={{ fontSize: 22, fontWeight: '900', color: T.gold || '#F0B429' }}>{longestStreak}</Text>
                     </View>
-                    <Text style={{ fontSize: 10, color: T.sub, marginTop: 3 }}>최장 연속</Text>
+                    <Text {...I.fit} style={{ fontSize: 10, color: T.sub, marginTop: 3 }}>최장 연속</Text>
                   </View>
                 </View>
 
@@ -2313,7 +2313,7 @@ export default function StatsScreen() {
               <TouchableOpacity style={[S.shareBtn, { backgroundColor: T.accent }]} onPress={handleShareHeatReport} activeOpacity={0.85}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Ionicons name="leaf-outline" size={16} color="white" />
-                  <Text style={S.shareBtnT}>나의 잔디밭 자랑하기</Text>
+                  <Text {...I.fit} style={S.shareBtnT}>나의 잔디밭 자랑하기</Text>
                 </View>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => setShowHeatReport(false)} style={[S.shareBtn, { backgroundColor: T.accent }]} activeOpacity={0.85}>
@@ -2368,17 +2368,17 @@ export default function StatsScreen() {
                   return (
                     <View key={hour} style={{ marginBottom: 10 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <Text style={{ fontSize: 14, fontWeight: '800', color: T.sub, width: 34 }}>{String(hour).padStart(2, '0')}시</Text>
+                        <Text {...I.fit} style={{ fontSize: 14, fontWeight: '800', color: T.sub, width: I.ko ? 34 : 46 }}>{String(hour).padStart(2, '0')}시</Text>
                         <View style={{ flex: 1, height: 14, backgroundColor: T.surface2, borderRadius: 4, overflow: 'hidden', flexDirection: 'row' }}>
                           {subjects.map((subj, si) => {
                             const subjPct = Math.min(100, (subj.sec / 3600) * 100);
                             return <View key={si} style={{ width: `${subjPct}%`, height: '100%', backgroundColor: subj.color }} />;
                           })}
                         </View>
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: T.text, width: 35, textAlign: 'right' }}>{Math.round(sec / 60)}분</Text>
+                        <Text {...I.fit} style={{ fontSize: 13, fontWeight: '700', color: T.text, width: I.ko ? 35 : 54, textAlign: 'right' }}>{Math.round(sec / 60)}분</Text>
                       </View>
                       {subjects.length > 1 && (
-                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingLeft: 42, marginTop: 3 }}>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingLeft: I.ko ? 42 : 54, marginTop: 3 }}>
                           {subjects.map((subj, si) => (
                             <View key={si} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                               <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: subj.color }} />
@@ -2404,7 +2404,7 @@ export default function StatsScreen() {
           {manualForm && (
             <View style={[S.dayDetailSheet, { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <Text style={[S.modalTitle, { color: T.text, fontSize: 17, textAlign: 'left', marginBottom: 0 }]}>공부 시간 직접 넣기</Text>
+                <Text {...I.fit} style={[S.modalTitle, { color: T.text, fontSize: 17, textAlign: 'left', marginBottom: 0 }, !I.ko && { flexShrink: 1 }]}>공부 시간 직접 넣기</Text>
                 <TouchableOpacity onPress={closeManualForm} style={{ padding: 10 }} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                   <Text style={{ fontSize: 18, color: T.sub }}>✕</Text>
                 </TouchableOpacity>
@@ -2514,16 +2514,16 @@ export default function StatsScreen() {
                     {/* 요약 3개 카드 */}
                     <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
                       <View style={[S.summaryCard, { backgroundColor: T.card, borderColor: T.border, flex: 1 }]}>
-                        <Text style={[S.sLabel, { color: T.sub }]}>총 시간</Text>
-                        <Text style={[S.sVal, { color: T.accent }]}>{formatDuration(zone.totalSec)}</Text>
+                        <Text {...I.fit} style={[S.sLabel, { color: T.sub }]}>총 시간</Text>
+                        <Text {...I.fit} style={[S.sVal, { color: T.accent }]}>{formatDuration(zone.totalSec)}</Text>
                       </View>
                       <View style={[S.summaryCard, { backgroundColor: T.card, borderColor: T.border, flex: 1 }]}>
-                        <Text style={[S.sLabel, { color: T.sub }]}>세션 수</Text>
-                        <Text style={[S.sVal, { color: T.text }]}>{zone.count}회</Text>
+                        <Text {...I.fit} style={[S.sLabel, { color: T.sub }]}>세션 수</Text>
+                        <Text {...I.fit} style={[S.sVal, { color: T.text }]}>{zone.count}회</Text>
                       </View>
                       <View style={[S.summaryCard, { backgroundColor: T.card, borderColor: T.border, flex: 1 }]}>
-                        <Text style={[S.sLabel, { color: T.sub }]}>평균 밀도</Text>
-                        <Text style={[S.sVal, { color: zone.tier ? zone.tier.color : T.sub }]}>{zone.tier ? zone.tier.label : '-'}</Text>
+                        <Text {...I.fit} style={[S.sLabel, { color: T.sub }]}>평균 밀도</Text>
+                        <Text {...I.fit} style={[S.sVal, { color: zone.tier ? zone.tier.color : T.sub }]}>{zone.tier ? zone.tier.label : '-'}</Text>
                         {zone.tier && <Text style={{ fontSize: 11, color: zone.tier.color, fontWeight: '700' }}>{zone.avgDensity}점</Text>}
                       </View>
                     </View>
@@ -2640,23 +2640,23 @@ export default function StatsScreen() {
                 {/* 요약 3개 카드 */}
                 <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
                   <View style={[S.summaryCard, { backgroundColor: T.card, borderColor: T.border, flex: 1 }]}>
-                    <Text style={[S.sLabel, { color: T.sub }]}>총 시간</Text>
-                    <Text style={[S.sVal, { color: T.accent }]}>{formatDuration(subjDetailData.sec)}</Text>
+                    <Text {...I.fit} style={[S.sLabel, { color: T.sub }]}>총 시간</Text>
+                    <Text {...I.fit} style={[S.sVal, { color: T.accent }]}>{formatDuration(subjDetailData.sec)}</Text>
                   </View>
                   <View style={[S.summaryCard, { backgroundColor: T.card, borderColor: T.border, flex: 1 }]}>
-                    <Text style={[S.sLabel, { color: T.sub }]}>세션 수</Text>
-                    <Text style={[S.sVal, { color: T.text }]}>{subjDetailData.sessions}회</Text>
+                    <Text {...I.fit} style={[S.sLabel, { color: T.sub }]}>세션 수</Text>
+                    <Text {...I.fit} style={[S.sVal, { color: T.text }]}>{subjDetailData.sessions}회</Text>
                   </View>
                   <View style={[S.summaryCard, { backgroundColor: T.card, borderColor: T.border, flex: 1 }]}>
-                    <Text style={[S.sLabel, { color: T.sub }]}>평균 밀도</Text>
-                    <Text style={[S.sVal, { color: subjDetailData.avgDensity > 0 ? getTier(subjDetailData.avgDensity).color : T.sub }]}>{subjDetailData.avgDensity > 0 ? `${subjDetailData.avgDensity}점` : '-'}</Text>
+                    <Text {...I.fit} style={[S.sLabel, { color: T.sub }]}>평균 밀도</Text>
+                    <Text {...I.fit} style={[S.sVal, { color: subjDetailData.avgDensity > 0 ? getTier(subjDetailData.avgDensity).color : T.sub }]}>{subjDetailData.avgDensity > 0 ? `${subjDetailData.avgDensity}점` : '-'}</Text>
                   </View>
                 </View>
                 {/* 마지막 공부일 */}
                 {subjDetailData.lastDate && (() => {
                   const d = Math.floor((new Date(today) - new Date(subjDetailData.lastDate)) / 864e5);
                   return (
-                    <View style={{ marginBottom: 14, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <View style={{ marginBottom: 14, flexDirection: 'row', alignItems: 'center', gap: 6, ...(I.ko ? null : { flexWrap: 'wrap', rowGap: 2 }) }}>
                       <Text style={{ fontSize: 14, color: T.sub }}>마지막 공부일</Text>
                       <Text style={{ fontSize: 14, fontWeight: '700', color: T.text }}>{formatDetailDate(subjDetailData.lastDate)}</Text>
                       {d === 0
@@ -2763,7 +2763,7 @@ export default function StatsScreen() {
                     );
                   })}
                 </View>
-                <View style={{ flexDirection: 'row', gap: 16, marginTop: 12, justifyContent: 'center' }}>
+                <View style={{ flexDirection: 'row', gap: I.ko ? 16 : 10, marginTop: 12, justifyContent: 'center' }}>
                   <View style={{ alignItems: 'center' }}>
                     <Text style={{ fontSize: 18, fontWeight: '900', color: T.accent }}>{thisWeekData.filter(d => d.sec >= app.settings.dailyGoalMin * 60).length}일</Text>
                     <Text style={{ fontSize: 11, color: T.sub }}>이번 주 달성</Text>

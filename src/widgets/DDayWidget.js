@@ -70,7 +70,7 @@ export function DDayWidget({ data, width = 0, height = 0 }) {
   if (list.length === 0) {
     return (
       <FlexWidget style={rootStyle(t, 'center', isCompact ? 'center' : undefined)} clickAction="OPEN_URI" clickActionData={OPEN_PLANNER_MONTHLY}>
-        <TextWidget text={isCompact ? '시험 없음' : '시험 일정을 추가해보세요'} style={{ fontSize: isCompact ? 12 : 13, color: t.sub }} maxLines={2} />
+        <TextWidget text={isCompact ? '시험 없음' : '시험 일정을 추가해보세요'} style={{ fontSize: isCompact ? (I.ko ? 12 : 10) : 13, color: t.sub, ...(isCompact && !I.ko ? { textAlign: 'center' } : null) }} maxLines={I.ko ? 2 : 3} />
       </FlexWidget>
     );
   }

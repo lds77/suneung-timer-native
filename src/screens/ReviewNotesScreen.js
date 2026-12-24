@@ -21,6 +21,7 @@ import {
   reachedLimit, fmtClock, isTooShort, saveRecording,
   checkAudioPick, saveAudioFile,
 } from '../utils/audioNotes';
+import { I } from '../i18n/runtime';
 
 // 강조 색 라벨 팔레트 (요청#3 흡수 — 항목 전체 색 강조)
 const NOTE_COLORS = ['#E8575A', '#F5A623', '#4A90D9', '#5CB85C', '#9B6FC3'];
@@ -639,12 +640,12 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
                       <TouchableOpacity onPress={startRecording}
                         style={[S.audioRow, { flex: 1, borderColor: T.accent + '66', backgroundColor: T.card, borderStyle: 'dashed' }]}>
                         <Ionicons name="mic-outline" size={24} color={T.accent} />
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: T.accent }}>녹음하기</Text>
+                        <Text {...I.fit} style={{ fontSize: 13, fontWeight: '700', color: T.accent, ...(I.ko ? null : { flexShrink: 1 }) }}>녹음하기</Text>
                       </TouchableOpacity>
                       <TouchableOpacity onPress={attachAudioFile}
                         style={[S.audioRow, { flex: 1, borderColor: T.border, backgroundColor: T.card, borderStyle: 'dashed' }]}>
                         <Ionicons name="attach-outline" size={22} color={T.sub} />
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: T.sub }}>파일 첨부</Text>
+                        <Text {...I.fit} style={{ fontSize: 13, fontWeight: '700', color: T.sub, ...(I.ko ? null : { flexShrink: 1 }) }}>파일 첨부</Text>
                       </TouchableOpacity>
                     </View>
                   )}
@@ -712,7 +713,7 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
                           <Text style={{ fontSize: 14, fontWeight: '800', color: editorNote.mastered ? MASTERED : T.sub }}>마스터</Text>
                         </TouchableOpacity>
                       </View>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 8 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 8, ...(I.ko ? null : { flexWrap: 'wrap', rowGap: 4 }) }}>
                         <Text style={{ fontSize: 11.5, color: T.sub }}>
                           {editorNote.lastReviewedAt
                             ? `복습 ${editorNote.reviewCount || 0}회 · 마지막 ${reviewedAgo(editorNote.lastReviewedAt)}`

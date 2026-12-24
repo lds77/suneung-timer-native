@@ -1,5 +1,6 @@
 // focus/styles.js — FocusScreen 전용 스타일 (FocusScreen.js에서 분리, 코드 변경 없음)
 import { StyleSheet, Dimensions } from 'react-native';
+import { I } from '../../i18n/runtime';
 
 const SW = Dimensions.get('window').width;
 const isTablet = SW >= 600;
@@ -51,8 +52,8 @@ export function createStyles(fs, blockW = CONTENT_MAX_W_STATIC) { return StyleSh
   quickSec: { borderRadius: 14, padding: 10, borderWidth: 1, marginBottom: 8 },
   quickHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   quickTitle: { fontSize: Math.round(14 * fs), fontWeight: '800' }, quickEdit: { fontSize: Math.round(12 * fs), fontWeight: '700' },
-  favTabBtn: { paddingHorizontal: 10, paddingTop: 5, paddingBottom: 7, borderRadius: 8, borderWidth: 1 },
-  favTabBtnT: { fontSize: Math.round(12 * fs), fontWeight: '700', lineHeight: 16 },
+  favTabBtn: { paddingHorizontal: 10, paddingTop: 5, paddingBottom: 7, borderRadius: 8, borderWidth: 1, ...(I.ko ? null : { flexShrink: 1 }) },
+  favTabBtnT: { fontSize: Math.round(12 * fs), fontWeight: '700', lineHeight: I.ko ? 16 : Math.round(12 * fs * 1.5), ...(I.ko ? null : { flexShrink: 1 }) },
   quickBody: {},
   favGrid: { flexDirection: 'row', gap: 6, marginBottom: 6 },
   favCell: { flex: 1, borderRadius: 10, borderWidth: 1, paddingVertical: 10, minHeight: 62, alignItems: 'center', justifyContent: 'center' },
@@ -87,7 +88,7 @@ export function createStyles(fs, blockW = CONTENT_MAX_W_STATIC) { return StyleSh
   todoInput: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, borderWidth: 1, fontSize: Math.round(13 * fs), marginBottom: 4 },
   todoItem: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5 },
   todoCk: { width: 20, height: 20, borderRadius: 4, borderWidth: 2, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  todoCkM: { color: 'white', fontSize: Math.round(12 * fs), fontWeight: '800' }, todoText: { flex: 1, fontSize: Math.round(13 * fs), lineHeight: 16 }, todoDel: { fontSize: Math.round(15 * fs), paddingHorizontal: 3 },
+  todoCkM: { color: 'white', fontSize: Math.round(12 * fs), fontWeight: '800' }, todoText: { flex: 1, fontSize: Math.round(13 * fs), lineHeight: I.ko ? 16 : Math.round(13 * fs * 1.5) }, todoDel: { fontSize: Math.round(15 * fs), paddingHorizontal: 3 },
   todoActionBtn: { paddingHorizontal: 7, paddingVertical: 4, borderRadius: 6, borderWidth: 1, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   todoDelBtn: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   lapPanel: { position: 'absolute', bottom: 0, left: 8, right: 8, borderTopWidth: 2, borderLeftWidth: 2, borderRightWidth: 2, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 20, elevation: 10, shadowColor: '#000', shadowOffset: { width: 0, height: -3 }, shadowOpacity: 0.15, shadowRadius: 8 },
@@ -121,7 +122,7 @@ export function createStyles(fs, blockW = CONTENT_MAX_W_STATIC) { return StyleSh
   favMgrChip: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, borderWidth: 1 },
   favMgrIcon: { fontSize: Math.round(13 * fs) }, favMgrChipT: { fontSize: Math.round(12 * fs), fontWeight: '700' }, favMgrX: { fontSize: Math.round(14 * fs), fontWeight: '600' },
   favAddChip: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, borderWidth: 1 },
-  favAddIcon: { fontSize: Math.round(13 * fs) }, favAddChipT: { fontSize: Math.round(11 * fs), fontWeight: '600', maxWidth: 90 },
+  favAddIcon: { fontSize: Math.round(13 * fs) }, favAddChipT: { fontSize: Math.round(11 * fs), fontWeight: '600', maxWidth: I.ko ? 90 : 160 },
   favResetT: { fontSize: Math.round(12 * fs), fontWeight: '600' },
   favDoneBtn: { marginTop: 12, paddingVertical: 11, borderRadius: 10, alignItems: 'center' }, favDoneBtnT: { color: 'white', fontSize: Math.round(14 * fs), fontWeight: '800' },
   ms: { marginBottom: 14 }, ml: { fontSize: Math.round(12 * fs), fontWeight: '700', marginBottom: 6, textAlign: 'center' },

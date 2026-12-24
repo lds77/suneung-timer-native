@@ -18,6 +18,7 @@ import { buildDefaultSchedule, describeScheduleLoss } from '../utils/scheduleTem
 import { useApp } from '../hooks/useAppState';
 import { Ionicons } from '@expo/vector-icons';
 import TimeField from '../components/TimeField';
+import { I } from '../i18n/runtime';
 
 const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const DAY_LABELS = ['월', '화', '수', '목', '금', '토', '일'];
@@ -435,9 +436,9 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
 
         {/* 헤더 */}
         <View style={[s.header, { borderBottomColor: T.border, backgroundColor: T.bg, paddingTop: insets.top + 12 }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, ...(I.ko ? null : { flexShrink: 1 }) }}>
             <Ionicons name="calendar-outline" size={18} color={T.accent} />
-            <Text style={[s.headerTitle, { color: T.text }]}>주간 플래너 설정</Text>
+            <Text {...I.fit} style={[s.headerTitle, { color: T.text }, !I.ko && { flexShrink: 1 }]}>주간 플래너 설정</Text>
           </View>
           <TouchableOpacity onPress={onClose} style={s.closeBtn}>
             <Text style={[s.closeText, { color: T.accent }]}>닫기</Text>
@@ -473,9 +474,9 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
             <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 4, paddingTop: 2 }}>
               <TouchableOpacity
                 onPress={() => { setCopyDays({}); setShowCopy(true); }}
-                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 8, borderRadius: 10, backgroundColor: T.surface, borderWidth: 1, borderColor: T.border }}>
+                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 8, borderRadius: 10, backgroundColor: T.surface, borderWidth: 1, borderColor: T.border, ...(I.ko ? null : { paddingHorizontal: 6 }) }}>
                 <Ionicons name="copy-outline" size={13} color={T.text} />
-                <Text style={{ fontSize: 12, fontWeight: '700', color: T.text }}>다른 요일에 복사</Text>
+                <Text {...I.fit} style={{ fontSize: 12, fontWeight: '700', color: T.text, ...(I.ko ? null : { flexShrink: 1 }) }}>다른 요일에 복사</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => {
@@ -496,9 +497,9 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
                     ]
                   );
                 }}
-                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 8, borderRadius: 10, backgroundColor: T.red + '12', borderWidth: 1, borderColor: T.red + '40' }}>
+                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 8, borderRadius: 10, backgroundColor: T.red + '12', borderWidth: 1, borderColor: T.red + '40', ...(I.ko ? null : { paddingHorizontal: 6 }) }}>
                 <Ionicons name="refresh-outline" size={13} color={T.red} />
-                <Text style={{ fontSize: 12, fontWeight: '700', color: T.red }}>기본으로 초기화</Text>
+                <Text {...I.fit} style={{ fontSize: 12, fontWeight: '700', color: T.red, ...(I.ko ? null : { flexShrink: 1 }) }}>기본으로 초기화</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -517,7 +518,7 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
                         borderColor: isSel ? T.accent : T.border,
                         backgroundColor: isSel ? T.accent : T.card,
                       }]}>
-                      <Text style={[s.dayTabText, { color: isSel ? 'white' : T.text }]}>{DAY_LABELS[i]}</Text>
+                      <Text {...I.fit} style={[s.dayTabText, { color: isSel ? 'white' : T.text }]}>{DAY_LABELS[i]}</Text>
                       {isToday && <View style={[s.dayDot, { backgroundColor: isSel ? 'white' : T.accent }]} />}
                     </TouchableOpacity>
                   );
@@ -560,7 +561,7 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
               {/* 공부 계획 */}
               <View style={s.section}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, ...(I.ko ? null : { flexShrink: 1, flexWrap: 'wrap', rowGap: 0 }) }}>
                     <Text style={{ fontSize: 15, fontWeight: '800', color: T.text }}>공부 계획</Text>
                     <Text style={{ fontSize: 12, fontWeight: '600', color: T.accent }}>합계 {formatMin(planTotalMin)}</Text>
                   </View>
@@ -701,7 +702,7 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
                 {[{ id: 'subject', label: '내 과목에서 선택' }, { id: 'custom', label: '직접 입력' }].map(tab => (
                   <TouchableOpacity key={tab.id} onPress={() => setPlanTab(tab.id)}
                     style={[s.tabBtn, planTab === tab.id && { backgroundColor: T.accent }]}>
-                    <Text style={{ fontSize: 14, fontWeight: '700', color: planTab === tab.id ? 'white' : T.sub }}>
+                    <Text {...I.fit} style={{ fontSize: 14, fontWeight: '700', color: planTab === tab.id ? 'white' : T.sub }}>
                       {tab.label}
                     </Text>
                   </TouchableOpacity>
@@ -778,7 +779,7 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
                       backgroundColor: sel ? T.accent : T.surface,
                       borderWidth: 1.5, borderColor: sel ? T.accent : T.border,
                     }}>
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: sel ? '#fff' : T.sub }}>{lbl}</Text>
+                      <Text {...I.fit} style={{ fontSize: 11, fontWeight: '700', color: sel ? '#fff' : T.sub }}>{lbl}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -964,7 +965,7 @@ function createStyles(fs) { return StyleSheet.create({
   copyBtnText: { fontSize: Math.round(14 * fs), fontWeight: '700' },
 
   offHint: { alignItems: 'center', padding: 48 },
-  offHintText: { fontSize: Math.round(14 * fs), textAlign: 'center', lineHeight: 20 },
+  offHintText: { fontSize: Math.round(14 * fs), textAlign: 'center', lineHeight: I.ko ? 20 : Math.round(14 * fs * 1.5) },
 
   // Sub-modal
   sheetBg: { flex: 1, backgroundColor: '#00000065', justifyContent: 'flex-end', alignItems: 'center' },
@@ -1017,7 +1018,7 @@ function createStyles(fs) { return StyleSheet.create({
   stepperVal: { fontSize: Math.round(20 * fs), fontWeight: '800', minWidth: 64, textAlign: 'center' },
 
   emptyHint: { fontSize: Math.round(14 * fs), textAlign: 'center', padding: 20 },
-  copyHint: { fontSize: Math.round(14 * fs), textAlign: 'center', marginBottom: 16, lineHeight: 18 },
+  copyHint: { fontSize: Math.round(14 * fs), textAlign: 'center', marginBottom: 16, lineHeight: I.ko ? 18 : Math.round(14 * fs * 1.5) },
   copyDayRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center', marginBottom: 8 },
   copyDayBtn: { paddingHorizontal: 22, paddingVertical: 11, borderRadius: 10, borderWidth: 1 },
   copyDayText: { fontSize: Math.round(15 * fs), fontWeight: '700' },

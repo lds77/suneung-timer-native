@@ -63,6 +63,7 @@ export const I = {
   // 이름 칸의 글자 수 — 한글 한 글자가 알파벳 두 글자쯤 된다
   max: n => (lang === 'ko' || /^(ja|zh)/.test(lang) ? n : n * 2),
   // 다른 언어는 글이 길어 좁은 칸을 넘친다 — <Text {...I.fit}>는 한 줄로 두고 칸에 맞게 줄인다. 한국어에서는 아무것도 안 붙는다
+  // ★RN 0.85는 minimumFontScale을 보지 않아 아주 작게까지 줄어든다★ — 정해진 짧은 글에만 쓰고, 사용자가 지은 긴 이름에는 쓰지 말 것
   fit: null,
   // 짧은 길이 「2h 5m」 — h·m이 낯선 언어는 languages.js의 hm
   hm: (h, m) => {

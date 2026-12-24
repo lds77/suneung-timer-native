@@ -5,7 +5,9 @@
 
 import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
+import { FlexText } from './FlexText';
 import { fitRows, textHeight } from './fitRows';
+import { I } from '../i18n/runtime';
 
 const OPEN_FOCUS_TODOS = { uri: 'yeolgong://open?tab=focus&section=todos' };
 
@@ -62,10 +64,10 @@ export function TodayTodoWidget({ data, width = 0, height = 0 }) {
   if (isCompact) {
     return (
       <FlexWidget clickAction="OPEN_URI" clickActionData={OPEN_FOCUS_TODOS} style={{ ...rootStyle, alignItems: 'center', padding: 8 }}>
-        <TextWidget text="오늘 할 일" style={{ fontSize: 12, fontWeight: '700', color: t.text }} maxLines={1} />
+        <TextWidget text="오늘 할 일" style={{ fontSize: I.ko ? 12 : 10, fontWeight: '700', color: t.text, ...(I.ko ? null : { textAlign: 'center' }) }} maxLines={I.ko ? 1 : 2} />
         <TextWidget
           text={todoTotal > 0 ? `${todoDone}/${todoTotal}` : '없음'}
-          style={{ fontSize: 16, fontWeight: '800', color: allDone ? GOLD : accent, marginTop: 3 }}
+          style={{ fontSize: I.ko || todoTotal > 0 ? 16 : 11, fontWeight: '800', color: allDone ? GOLD : accent, marginTop: 3 }}
           maxLines={1}
         />
       </FlexWidget>
@@ -76,7 +78,7 @@ export function TodayTodoWidget({ data, width = 0, height = 0 }) {
     <FlexWidget style={rootStyle}>
       {/* 헤더: 제목(탭 → 앱) + 완료 카운트 */}
       <FlexWidget clickAction="OPEN_URI" clickActionData={OPEN_FOCUS_TODOS} style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <TextWidget text="오늘 할 일" style={{ fontSize: 12, color: t.sub, fontWeight: '600', marginLeft: 3 }} maxLines={1} />
+        {I.ko ? <TextWidget text="오늘 할 일" style={{ fontSize: 12, color: t.sub, fontWeight: '600', marginLeft: 3 }} maxLines={1} /> : <FlexText text="오늘 할 일" marginLeft={3} style={{ fontSize: 12, color: t.sub, fontWeight: '600' }} />}
         {todoTotal > 0 && (
           <TextWidget
             text={`${todoDone}/${todoTotal}`}

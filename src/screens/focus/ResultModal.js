@@ -25,6 +25,7 @@ import { isLoungeCode } from '../../utils/studyRoomCore';
 import NumberField from '../../components/NumberField';
 import Toast from '../../components/Toast';
 import { createStyles } from './styles';
+import { I } from '../../i18n/runtime';
 
 export default function ResultModal() {
   const app = useApp();
@@ -245,7 +246,7 @@ export default function ResultModal() {
                       setEditingDuration(true);
                     }} style={cell}>
                       <Ionicons name="create-outline" size={14} color={T.sub} />
-                      <Text numberOfLines={1} style={{ fontSize: 13, color: T.sub, fontWeight: '700' }}>시간 수정</Text>
+                      <Text numberOfLines={1} {...I.fit} style={{ fontSize: 13, color: T.sub, fontWeight: '700', ...(I.ko ? null : { flexShrink: 1 }) }}>시간 수정</Text>
                     </TouchableOpacity>
                   )}
                   {canFix && (
@@ -260,12 +261,12 @@ export default function ResultModal() {
                       ]);
                     }} style={cell}>
                       <Ionicons name="trash-outline" size={14} color="#E8575A" />
-                      <Text numberOfLines={1} style={{ fontSize: 13, color: '#E8575A', fontWeight: '700' }}>기록 삭제</Text>
+                      <Text numberOfLines={1} {...I.fit} style={{ fontSize: 13, color: '#E8575A', fontWeight: '700', ...(I.ko ? null : { flexShrink: 1 }) }}>기록 삭제</Text>
                     </TouchableOpacity>
                   )}
                   <TouchableOpacity onPress={closeResultModal} style={cell}>
                     <Ionicons name="play-skip-forward-outline" size={14} color={T.sub} />
-                    <Text numberOfLines={1} style={{ fontSize: 13, color: T.sub, fontWeight: '700' }}>건너뛰기</Text>
+                    <Text numberOfLines={1} {...I.fit} style={{ fontSize: 13, color: T.sub, fontWeight: '700', ...(I.ko ? null : { flexShrink: 1 }) }}>건너뛰기</Text>
                   </TouchableOpacity>
                 </View>
               );

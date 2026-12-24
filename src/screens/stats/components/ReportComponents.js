@@ -5,6 +5,7 @@ import GradientView from '../../../components/GradientView';
 import { Ionicons } from '@expo/vector-icons';
 import CharacterAvatar from '../../../components/CharacterAvatar';
 import { darkenColor } from '../helpers';
+import { I } from '../../../i18n/runtime';
 
 // 그라디언트 헤더
 export function ReportGradientHeader({ accent, icon, title, subtitle, characterId }) {
@@ -21,7 +22,7 @@ export function ReportGradientHeader({ accent, icon, title, subtitle, characterI
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
             <Ionicons name={icon} size={18} color="rgba(255,255,255,0.9)" />
-            <Text style={{ color: 'white', fontSize: 18, fontWeight: '900', letterSpacing: 0.3 }}>{title}</Text>
+            <Text {...I.fit} style={{ color: 'white', fontSize: 18, fontWeight: '900', letterSpacing: 0.3, ...(I.ko ? null : { flexShrink: 1 }) }}>{title}</Text>
           </View>
           <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 13, marginTop: 3 }}>{subtitle}</Text>
         </View>

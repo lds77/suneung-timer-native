@@ -7,6 +7,7 @@ import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Keyboard, K
 import { Ionicons } from '@expo/vector-icons';
 import { dateChipLabel, buildMonthCells, DAYS_KR, normalizeSubtasks, syncSubtaskRows } from '../../utils/todoUtils';
 import { generateId } from '../../utils/format';
+import { I } from '../../i18n/runtime';
 
 const PRIORITIES = [
   { id: 'high', label: '중요', color: '#E17055' },
@@ -26,7 +27,7 @@ const makeSubtaskId = () => generateId('sub_');
 // 라벨 + 가로스크롤 칩 한 줄 — 컴포넌트 내부 정의 금지 (렌더마다 타입이 바뀌어 리마운트됨)
 const Row = ({ T, label, children }) => (
   <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
-    <Text style={{ width: 42, fontSize: 13, fontWeight: '700', color: T.sub }}>{label}</Text>
+    <Text {...I.fit} style={{ width: I.ko ? 42 : 74, fontSize: 13, fontWeight: '700', color: T.sub }}>{label}</Text>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
       style={{ flex: 1 }} contentContainerStyle={{ gap: 6, alignItems: 'center', paddingRight: 4 }}>
       {children}
@@ -284,11 +285,11 @@ export default function TodoFormSheet({
                   );
                 })()}
                 {dueDate && (
-                  <Text style={{ fontSize: 12, color: T.accent, marginLeft: 42, marginTop: -4, marginBottom: 10 }}>날짜가 되면 오늘 할 일에 자동으로 올라와요</Text>
+                  <Text style={{ fontSize: 12, color: T.accent, marginLeft: I.ko ? 42 : 74, marginTop: -4, marginBottom: 10 }}>날짜가 되면 오늘 할 일에 자동으로 올라와요</Text>
                 )}
               </>
             ) : (
-              <Text style={{ fontSize: 12, color: T.accent, marginLeft: 42, marginBottom: 10 }}>반복 할 일은 해당 요일마다 오늘 목록에 자동 추가돼요</Text>
+              <Text style={{ fontSize: 12, color: T.accent, marginLeft: I.ko ? 42 : 74, marginBottom: 10 }}>반복 할 일은 해당 요일마다 오늘 목록에 자동 추가돼요</Text>
             )}
             {/* 접힌 옵션 요약 칩: 반복 / 우선순위 / 메모 */}
             <View style={{ flexDirection: 'row', gap: 6, marginTop: 2, marginBottom: expanded ? 8 : 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: T.border }}>
@@ -303,7 +304,7 @@ export default function TodoFormSheet({
                   <TouchableOpacity key={opt.key} onPress={() => toggleExpand(opt.key)}
                     style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4, paddingVertical: 7, borderRadius: 14, backgroundColor: open || opt.active ? tint + '15' : T.surface2, borderWidth: 1, borderColor: open ? tint : opt.active ? tint + '60' : T.border }}>
                     <Ionicons name={opt.icon} size={13} color={tint} />
-                    <Text style={{ fontSize: 12, fontWeight: opt.active || open ? '800' : '600', color: tint }} numberOfLines={1}>{opt.label}</Text>
+                    <Text style={{ fontSize: 12, fontWeight: opt.active || open ? '800' : '600', color: tint, ...(I.ko ? null : { flexShrink: 1 }) }} numberOfLines={1} {...I.fit}>{opt.label}</Text>
                     <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={11} color={tint} />
                   </TouchableOpacity>
                 );
@@ -311,11 +312,11 @@ export default function TodoFormSheet({
             </View>
             {expanded === 'repeat' && (
               <View style={{ marginBottom: 12 }}>
-                <View style={{ flexDirection: 'row', gap: 5, marginBottom: repeatType === 'custom' ? 6 : 0 }}>
+                <View style={{ flexDirection: 'row', gap: 5, marginBottom: repeatType === 'custom' ? 6 : 0, ...(I.ko ? null : { flexWrap: 'wrap' }) }}>
                   {REPEATS.map(opt => {
                     const sel = repeatType === opt.id;
                     return (
-                      <TouchableOpacity key={opt.id} onPress={() => { Keyboard.dismiss(); setRepeatType(opt.id); }} style={[chipStyle(sel), { flex: 1, paddingHorizontal: 2 }]}>
+                      <TouchableOpacity key={opt.id} onPress={() => { Keyboard.dismiss(); setRepeatType(opt.id); }} style={[chipStyle(sel), I.ko ? { flex: 1, paddingHorizontal: 2 } : { paddingHorizontal: 10 }]}>
                         <Text style={[chipText(sel), { fontSize: 12 }]} numberOfLines={1}>{opt.label}</Text>
                       </TouchableOpacity>
                     );

@@ -5,6 +5,7 @@ import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, Dimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import CharacterAvatar from './CharacterAvatar';
+import { I } from '../i18n/runtime';
 
 const { width: SW } = Dimensions.get('window');
 const isTablet = SW >= 600;
@@ -46,7 +47,7 @@ export default function Toast({ message, characterId, visible, colors }) {
       pointerEvents="none"
     >
       <CharacterAvatar characterId={characterId || 'toru'} size={28} />
-      <Text style={[styles.text, { color: T.text }]} numberOfLines={2}>
+      <Text style={[styles.text, { color: T.text }]} numberOfLines={I.ko ? 2 : 4}>
         {message}
       </Text>
     </Animated.View>

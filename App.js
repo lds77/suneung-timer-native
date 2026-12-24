@@ -274,7 +274,7 @@ function OnboardingScreen() {
                   onPress={() => setSelected(cId)}>
                   <CharacterAvatar characterId={cId} size={56} mood={active ? 'happy' : 'normal'} />
                   <Text style={[styles.charName, { color: active ? T.accent : T.text }]}>{c.name}</Text>
-                  <Text style={[styles.charDesc, { color: T.sub }]} numberOfLines={1}>{c.desc}</Text>
+                  <Text style={[styles.charDesc, { color: T.sub }]} numberOfLines={I.ko ? 1 : 3}>{c.desc}</Text>
                 </TouchableOpacity>
               );
             })}
@@ -296,10 +296,10 @@ function OnboardingScreen() {
               const active = selectedSchool === opt.school && (opt.grade !== null ? selectedElemGrade === opt.grade : true);
               return (
                 <TouchableOpacity key={opt.label}
-                  style={[styles.schoolCard, { backgroundColor: active ? T.accent + '15' : T.card, borderColor: active ? T.accent : T.border, borderWidth: active ? 2.5 : 1 }]}
+                  style={[styles.schoolCard, { backgroundColor: active ? T.accent + '15' : T.card, borderColor: active ? T.accent : T.border, borderWidth: active ? 2.5 : 1 }, !I.ko && { paddingHorizontal: 6 }]}
                   onPress={() => handleSchoolSelect(opt)}>
                   <Ionicons name={opt.icon} size={22} color={active ? T.accent : T.sub} />
-                  <Text style={[styles.schoolLabel, { color: active ? T.accent : T.text }]}>{opt.label}</Text>
+                  <Text {...I.fit} style={[styles.schoolLabel, { color: active ? T.accent : T.text }]}>{opt.label}</Text>
                 </TouchableOpacity>
               );
             })}
@@ -647,7 +647,7 @@ function LockOverlay() {
       // 마지막 터치 시각 기록 — iOS에서 '화면 꺼짐'과 '앱 나감'을 가르는 단서.
       // capture 단계에서 훔쳐보기만 하고 false를 돌려줘 슬라이드 해제 PanResponder를 방해하지 않는다
       onStartShouldSetResponderCapture={() => { try { app.noteUserTouch?.(); } catch {} return false; }}
-      style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.95)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 30, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.95)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 30, paddingTop: insets.top, paddingBottom: I.ko ? insets.bottom : insets.bottom + 60 }]}>
       {/* 컨텐츠 래퍼 — 태블릿에서 maxWidth로 중앙 정렬 */}
       <View style={{ width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignItems: 'center' }}>
         {/* 첫 사용 한 줄 가이드 */}
@@ -845,7 +845,7 @@ function MainApp() {
               paddingBottom: insets.bottom,
             },
             tabBarActiveTintColor: T.accent, tabBarInactiveTintColor: T.sub,
-            tabBarLabelStyle: { fontSize: 11, fontWeight: '700', marginTop: _isTablet ? 0 : -2 },
+            tabBarLabelStyle: { fontSize: I.ko ? 11 : 10, fontWeight: '700', marginTop: _isTablet ? 0 : -2 },
             // 태블릿: 폰트 인터셉터가 아이콘 글리프도 1.15배(25→29pt)로 키우는데,
             // 아이패드 beside-icon 레이아웃의 아이콘 래퍼는 minWidth 25뿐이라 우측이 잘림 → 래퍼를 30pt로 명시
             tabBarIconStyle: _isTablet ? { marginTop: 2, width: 30, height: 30 } : undefined,
@@ -896,7 +896,7 @@ function MainApp() {
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#00000088', justifyContent: 'center', alignItems: 'center', padding: 24, zIndex: 9999 }}>
           <View style={{ backgroundColor: T.card, borderRadius: 20, padding: 22, width: '100%', maxWidth: 380, alignItems: 'center' }}>
             <CharacterAvatar characterId={app.settings.mainCharacter} size={50} mood="happy" />
-            <Text style={{ fontSize: 18, fontWeight: '900', color: T.text, marginTop: 10, marginBottom: 3 }}>어떻게 공부할래?</Text>
+            <Text {...I.fit} style={{ fontSize: 18, fontWeight: '900', color: T.text, marginTop: 10, marginBottom: 3 }}>어떻게 공부할래?</Text>
             <Text style={{ fontSize: 12, color: T.sub, marginBottom: 16, textAlign: 'center' }}>고른 모드에 따라 집중 점수 보너스가 달라져요</Text>
 
             {/* 첫 1회 안내 — guideMode는 원래 이 설명용으로 만들어 두고 쓰지 않던 플래그 */}
@@ -919,7 +919,7 @@ function MainApp() {
                     <Ionicons name={c.icon} size={16} color={c.color} />
                     {/* OS 글꼴 크기를 키운 기기에서 오른쪽 '+N점'이 밀려나지 않도록 라벨만 줄인다 */}
                     <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 15, fontWeight: '900', color: c.color }}>{c.label}</Text>
-                    {isLast && (
+                    {isLast && I.ko && (
                       <View style={{ backgroundColor: c.color + '30', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6 }}>
                         <Text style={{ fontSize: 10, fontWeight: '800', color: c.color }}>지난번 선택</Text>
                       </View>
@@ -927,6 +927,7 @@ function MainApp() {
                     <View style={{ flex: 1 }} />
                     <Text style={{ fontSize: 13, fontWeight: '900', color: c.color }}>+{c.bonus}점</Text>
                   </View>
+                  {isLast && !I.ko && <Text style={{ fontSize: 10, fontWeight: '800', color: c.color, marginTop: 4 }}>지난번 선택</Text>}
                   <Text style={{ fontSize: 11, color: T.sub, marginTop: 4 }}>{c.desc}</Text>
                   {streak > 0 && (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>

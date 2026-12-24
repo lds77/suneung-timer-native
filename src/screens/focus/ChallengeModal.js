@@ -30,15 +30,15 @@ export default function ChallengeModal({ app, T, S }) {
             </Text>
             <Text style={{ fontSize: 12, color: T.sub, marginTop: 4 }}>총 {app.ultraFocus?.exitCount || 0}번 이탈</Text>
           </View>
-          <Text style={{ fontSize: 13, fontWeight: '700', color: T.sub, marginTop: 14 }}>다시 집중하려면 아래 문구를 따라 쓰세요</Text>
+          <Text style={{ fontSize: 13, fontWeight: '700', color: T.sub, marginTop: 14, ...(I.ko ? null : { textAlign: 'center' }) }}>다시 집중하려면 아래 문구를 따라 쓰세요</Text>
           <View style={[S.chalTargetBox, { backgroundColor: T.accent + '12', borderColor: T.accent + '40' }]}>
-            <Text style={{ fontSize: 15, fontWeight: '900', color: T.accent, letterSpacing: 0 }}>{challengeTarget}</Text>
+            <Text style={{ fontSize: 15, fontWeight: '900', color: T.accent, letterSpacing: 0, ...(I.ko ? null : { textAlign: 'center' }) }}>{challengeTarget}</Text>
           </View>
           <TextInput style={[S.chalInput, { color: T.text, borderColor: challengeMatch ? '#4CAF50' : T.border, backgroundColor: challengeMatch ? '#4CAF5010' : T.bg }]}
             value={challengeInput} onChangeText={setChallengeInput} placeholder="여기에 입력..." placeholderTextColor={T.sub} autoFocus />
           <TouchableOpacity style={[S.chalBtn, { backgroundColor: challengeMatch ? T.accent : T.border }]}
             onPress={() => { if (challengeMatch) { setChallengeInput(''); app.dismissChallenge?.(); } }} disabled={!challengeMatch} activeOpacity={0.8}>
-            <Text style={{ fontSize: 15, fontWeight: '900', color: challengeMatch ? 'white' : T.sub }}>{challengeMatch ? '다시 집중하기!' : '문구를 정확히 입력하세요'}</Text>
+            <Text style={{ fontSize: 15, fontWeight: '900', color: challengeMatch ? 'white' : T.sub, ...(I.ko ? null : { textAlign: 'center' }) }}>{challengeMatch ? '다시 집중하기!' : '문구를 정확히 입력하세요'}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={{ marginTop: 12, paddingVertical: 8 }} onPress={() => {
               // giveUpDate는 로컬 날짜(getToday)로 저장됨 — UTC(toISOString)로 비교하면 KST 새벽에 카운트가 어긋남

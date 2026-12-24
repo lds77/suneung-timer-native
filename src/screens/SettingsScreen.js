@@ -1341,7 +1341,7 @@ export default function SettingsScreen() {
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 24, marginBottom: 12 }}>
             <Ionicons name="information-circle-outline" size={13} color={T.sub} />
-            <Text style={{ fontSize: 12, color: T.sub }}>타이머를 시작할 때마다 고를 수 있어요 · 여기서 정한 건 기본 선택값</Text>
+            <Text style={{ fontSize: 12, color: T.sub, ...(I.ko ? null : { flexShrink: 1 }) }}>타이머를 시작할 때마다 고를 수 있어요 · 여기서 정한 건 기본 선택값</Text>
           </View>
           {FOCUS_LEVELS.map(lv => {
             const sel = (app.settings.ultraFocusLevel || 'normal') === lv.id;
@@ -1388,9 +1388,9 @@ export default function SettingsScreen() {
               const sel = (app.settings.accentColor || 'pink') === tc.id;
               return (
                 <TouchableOpacity key={tc.id} onPress={() => { app.updateSettings({ accentColor: tc.id }); setShowColorPicker(false); }}
-                  style={{ width: (winW - (isTablet ? (winW - tabletMaxW) : 0) - 40 - 72) / 7, alignItems: 'center', gap: 6 }}>
+                  style={{ width: I.ko ? (winW - (isTablet ? (winW - tabletMaxW) : 0) - 40 - 72) / 7 : Math.floor((winW - (isTablet ? (winW - tabletMaxW) : 0) - 40 - 36) / 4), alignItems: 'center', gap: 6 }}>
                   <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: tc.color, borderWidth: sel ? 3 : 1.5, borderColor: sel ? T.text : tc.color + '60' }} />
-                  <Text style={{ fontSize: 12, fontWeight: sel ? '800' : '500', color: sel ? T.text : T.sub }}>{tc.label}</Text>
+                  <Text {...I.fit} style={{ fontSize: 12, fontWeight: sel ? '800' : '500', color: sel ? T.text : T.sub }}>{tc.label}</Text>
                 </TouchableOpacity>
               );
             })}
@@ -1412,7 +1412,7 @@ export default function SettingsScreen() {
               return (
                 <TouchableOpacity key={preset.id}
                   onPress={() => { app.updateSettings({ headerBgPreset: preset.id }); setShowHeaderBgPicker(false); }}
-                  style={{ width: (winW - (isTablet ? (winW - tabletMaxW) : 0) - 40 - 72) / 7, alignItems: 'center', gap: 6 }}>
+                  style={{ width: I.ko ? (winW - (isTablet ? (winW - tabletMaxW) : 0) - 40 - 72) / 7 : Math.floor((winW - (isTablet ? (winW - tabletMaxW) : 0) - 40 - 36) / 4), alignItems: 'center', gap: 6 }}>
                   {preset.type === 'gradient' ? (
                     <GradientView colors={preset.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
                       style={{ width: 44, height: 44, borderRadius: 22, borderWidth: sel ? 3 : 1.5, borderColor: sel ? T.text : 'transparent' }} />
@@ -1423,7 +1423,7 @@ export default function SettingsScreen() {
                       <Text style={{ fontSize: 16, color: T.sub }}>✕</Text>
                     </View>
                   )}
-                  <Text style={{ fontSize: 12, fontWeight: sel ? '800' : '500', color: sel ? T.text : T.sub }}>{preset.label}</Text>
+                  <Text {...I.fit} style={{ fontSize: 12, fontWeight: sel ? '800' : '500', color: sel ? T.text : T.sub }}>{preset.label}</Text>
                 </TouchableOpacity>
               );
             })}

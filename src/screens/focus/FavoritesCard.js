@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { createStyles } from './styles';
 import { getSchoolDefaultFavs, resolveIcon } from './helpers';
 import { seqStartFromFav } from '../../utils/seqFav';
+import { I } from '../../i18n/runtime';
 
 export default function FavoritesCard({ app, T, onStarted }) {
   const { width: winW } = useWindowDimensions();
@@ -55,7 +56,7 @@ export default function FavoritesCard({ app, T, onStarted }) {
             style={[S.favTabBtn, { backgroundColor: favTab === 'countdown' ? T.accent : T.surface2, borderColor: favTab === 'countdown' ? T.accent : T.border }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <Ionicons name="alarm-outline" size={14} color={favTab === 'countdown' ? 'white' : T.sub} />
-              <Text style={[S.favTabBtnT, { color: favTab === 'countdown' ? 'white' : T.sub }]}>카운트다운</Text>
+              <Text {...I.fit} style={[S.favTabBtnT, { color: favTab === 'countdown' ? 'white' : T.sub }]}>카운트다운</Text>
             </View>
           </TouchableOpacity>
           <TouchableOpacity
@@ -63,7 +64,7 @@ export default function FavoritesCard({ app, T, onStarted }) {
             style={[S.favTabBtn, { backgroundColor: favTab === 'countup' ? T.accent : T.surface2, borderColor: favTab === 'countup' ? T.accent : T.border }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <Ionicons name="stopwatch-outline" size={14} color={favTab === 'countup' ? 'white' : T.sub} />
-              <Text style={[S.favTabBtnT, { color: favTab === 'countup' ? 'white' : T.sub }]}>카운트업</Text>
+              <Text {...I.fit} style={[S.favTabBtnT, { color: favTab === 'countup' ? 'white' : T.sub }]}>카운트업</Text>
             </View>
           </TouchableOpacity>
           <TouchableOpacity
@@ -90,7 +91,7 @@ export default function FavoritesCard({ app, T, onStarted }) {
                   return (
                     <TouchableOpacity key={`ecd${i}`} style={[S.favCell, { backgroundColor: T.surface2, borderColor: T.border, borderStyle: 'dashed' }]} onPress={() => setShowFavMgr(true)}>
                       <Text style={S.favCellIcon}>+</Text>
-                      <Text style={[S.favCellLabel, { color: T.sub }]}>추가</Text>
+                      <Text {...I.fit} style={[S.favCellLabel, { color: T.sub }]}>추가</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -114,7 +115,7 @@ export default function FavoritesCard({ app, T, onStarted }) {
                   return (
                     <TouchableOpacity key={`ecu${i}`} style={[S.favCell, { backgroundColor: T.surface2, borderColor: T.border, borderStyle: 'dashed' }]} onPress={() => setShowCountupFavMgr(true)}>
                       <Text style={S.favCellIcon}>+</Text>
-                      <Text style={[S.favCellLabel, { color: T.sub }]}>추가</Text>
+                      <Text {...I.fit} style={[S.favCellLabel, { color: T.sub }]}>추가</Text>
                     </TouchableOpacity>
                   );
                 })}

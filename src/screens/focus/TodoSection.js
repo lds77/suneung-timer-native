@@ -540,7 +540,7 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
           return (
             <View style={[S.todoCard, { backgroundColor: T.card, borderColor: T.border }, isTablet && !isLandscape && S.tabletBlock]}>
               {/* 헤더 */}
-              <View style={S.todoH}>
+              <View style={I.ko ? S.todoH : [S.todoH, { flexWrap: 'wrap', rowGap: 2 }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, minWidth: 0 }}>
                   <Ionicons name="checkmark-circle-outline" size={18} color={T.accent} />
                   <Text style={[S.todoTitle, { color: T.text, flexShrink: 1 }]} numberOfLines={1}>해야 할 일</Text>
@@ -552,7 +552,7 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
                 </View>
                 {/* 이 묶음이 flexShrink:0이면 글자가 커졌을 때(태블릿 ×1.15 × fs ×1.1 × 사용자
                     글자크기) 카드 밖으로 통째로 밀려나 잘린다 — 힌트 문구부터 줄어들게 둔다 */}
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, minWidth: 0 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, minWidth: 0, ...(I.ko ? null : { marginStart: 'auto' }) }}>
                   <Text style={{ fontSize: 11, color: T.border, flexShrink: 1 }} numberOfLines={1}>탭:펼치기 · 꾹:수정</Text>
                   <Text style={[S.todoCnt, { color: T.sub, flexShrink: 0 }]}>{doneCount}/{todayTodos.length}</Text>
                 </View>
@@ -751,7 +751,7 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 }}>
                       <Ionicons name="time-outline" size={13} color={T.sub} />
                       <Text style={{ fontSize: 12, fontWeight: '700', color: T.sub }}>예정 {upcoming.length}</Text>
-                      <Text style={{ fontSize: 11, color: T.border }}>날짜가 되면 자동으로 올라와요 · 꾹:수정</Text>
+                      <Text style={{ fontSize: 11, color: T.border, ...(I.ko ? null : { flexShrink: 1 }) }}>날짜가 되면 자동으로 올라와요 · 꾹:수정</Text>
                     </View>
                     {upcoming.map(t => (
                       <TouchableOpacity key={t.id} onLongPress={() => openEditTodo(t)} activeOpacity={0.7}

@@ -9,6 +9,7 @@ import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import { FlexText } from './FlexText';
 import { fitRows, textHeight } from './fitRows';
+import { I } from '../i18n/runtime';
 
 const OPEN_FOCUS_PLANS = { uri: 'yeolgong://open?tab=focus&section=plans' };
 const OPEN_PLANNER = { uri: 'yeolgong://open?tab=planner' };
@@ -24,8 +25,8 @@ const planUri = (id) => ({ uri: `yeolgong://start?planId=${encodeURIComponent(id
 
 // "45분" / 진행 중 "20/45분" / 완료 (집중탭 계획 카드와 동일 표기)
 const planTimeText = (p) => {
-  if (p.done) return '완료';
-  if (p.doneSec > 0) return `${Math.floor(p.doneSec / 60)}/${p.targetMin}분`;
+  if (p.done) return I.ko ? '완료' : '✓';
+  if (p.doneSec > 0) return I.ko ? `${Math.floor(p.doneSec / 60)}/${p.targetMin}분` : `${Math.floor(p.doneSec / 60)}/${p.targetMin}`;
   return `${p.targetMin}분`;
 };
 
@@ -74,7 +75,7 @@ export function TodayPlanWidget({ data, width = 0, height = 0 }) {
     if (!next) {
       return (
         <FlexWidget clickAction="OPEN_URI" clickActionData={plans.length > 0 ? OPEN_FOCUS_PLANS : OPEN_PLANNER} style={base}>
-          <TextWidget text={plans.length > 0 ? '계획 완료!' : '오늘 계획'} style={{ fontSize: 12, fontWeight: '700', color: t.text }} maxLines={1} />
+          <TextWidget text={plans.length > 0 ? '계획 완료!' : '오늘 계획'} style={{ fontSize: I.ko ? 12 : 10, fontWeight: '700', color: t.text, ...(I.ko ? null : { textAlign: 'center' }) }} maxLines={I.ko ? 1 : 2} />
           {planPct >= 0 && <TextWidget text={`${planPct}%`} style={{ fontSize: 15, fontWeight: '800', color: planPct >= 100 ? GOLD : accent, marginTop: 3 }} />}
         </FlexWidget>
       );
@@ -92,14 +93,14 @@ export function TodayPlanWidget({ data, width = 0, height = 0 }) {
     <FlexWidget style={rootStyle}>
       {/* 헤더: 제목 + 전체 달성률 (탭 → 집중탭 계획 카드) */}
       <FlexWidget clickAction="OPEN_URI" clickActionData={OPEN_FOCUS_PLANS} style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <TextWidget text="오늘 계획" style={{ fontSize: 12, color: t.sub, fontWeight: '600', marginLeft: 3 }} maxLines={1} />
+        {I.ko ? <TextWidget text="오늘 계획" style={{ fontSize: 12, color: t.sub, fontWeight: '600', marginLeft: 3 }} maxLines={1} /> : <FlexText text="오늘 계획" marginLeft={3} style={{ fontSize: 12, color: t.sub, fontWeight: '600' }} />}
         {planPct >= 0 && (
           <TextWidget text={`${planPct}%`} style={{ fontSize: 12, color: planPct >= 100 ? GOLD : accent, fontWeight: '800', marginLeft: 6, paddingRight: 3 }} maxLines={1} />
         )}
       </FlexWidget>
       {plans.length === 0 ? (
         <FlexWidget clickAction="OPEN_URI" clickActionData={OPEN_PLANNER} style={{ width: 'match_parent', height: 'wrap_content' }}>
-          <TextWidget text="플래너에서 오늘 계획을 세워보세요" style={{ fontSize: 13, color: t.sub, marginLeft: 3, marginTop: 6 }} maxLines={2} />
+          <TextWidget text="플래너에서 오늘 계획을 세워보세요" style={{ fontSize: 13, color: t.sub, marginLeft: 3, marginTop: 6 }} maxLines={I.ko ? 2 : 3} />
         </FlexWidget>
       ) : (() => {
         // 완료 계획은 하단으로 (남은 할 일이 먼저, 원래 순서 유지)
