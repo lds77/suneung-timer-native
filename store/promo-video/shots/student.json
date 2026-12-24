@@ -1,0 +1,32 @@
+{
+  "note": "file은 저장소 자리. top은 상태 표시줄 높이(1080 기준)만큼 내려 읽을 때. rects는 모두 너비 1080 기준",
+  "shots": {
+    "run": {"file": "screenshots/cap-focus-tab.png"},
+    "plan": {"file": "screenshots/try/timer-1.webp"},
+    "modes": {"file": "screenshots/try/timer-2.webp"},
+    "locked": {"file": "screenshots/try/timer-3.webp"},
+    "cry": {"file": "screenshots/cap-challenge.png"},
+    "done": {"file": "screenshots/try/timer-6.webp"},
+    "result": {"file": "screenshots/try/timer-4.webp"},
+    "rated": {"file": "screenshots/try/timer-5.webp"},
+    "grassBefore": {"file": "screenshots/stat-grass.jpg"},
+    "grassAfter": {"file": "screenshots/try/stats-3.webp"},
+    "week": {"file": "screenshots/cap-planner-week2.png"}
+  },
+  "rects": {
+    "chip": {"wide": {"img": "rated", "rect": [330, 806, 440, 196], "burst": true}, "tall": {"img": "plan", "rect": [64, 386, 952, 128]}},
+    "planRows": [52, 1062, 976, 408],
+    "planGo": [944, 1413],
+    "modeCards": [100, 700, 880, 818],
+    "modeGo": [540, 1088],
+    "cry": [60, 232, 960, 840],
+    "sheetTop": 495,
+    "score": [240, 720, 600, 366],
+    "rate": [44, 1290, 992, 340],
+    "rateGo": [208, 1455],
+    "ratedShift": -7,
+    "grass": [48, 740, 984, 690],
+    "today": [957, 1143],
+    "week": [0, 196, 1080, 1200]
+  }
+}
