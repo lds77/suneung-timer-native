@@ -1,5 +1,6 @@
 // stats/styles.js — StatsScreen 스타일
 import { StyleSheet, Platform } from 'react-native';
+import { I } from '../../i18n/runtime';
 
 export const HM_WEEKS = 16;
 export const HM_GAP   = 2;
@@ -84,7 +85,7 @@ export function createStyles(fs) { return StyleSheet.create({
 
   tzRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 6 },
   tzIcon: { fontSize: Math.round(15 * fs), width: 20 },
-  tzLabel: { fontSize: Math.round(12 * fs), fontWeight: '700', width: 28 },
+  tzLabel: { fontSize: Math.round(12 * fs), fontWeight: '700', width: I.ko ? 28 : Math.round(66 * fs) },
   tzBarWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
   tzBarTrack: { flex: 1, height: 7, borderRadius: 3.5, overflow: 'hidden' },
   tzBarFill: { height: '100%', borderRadius: 3.5 },

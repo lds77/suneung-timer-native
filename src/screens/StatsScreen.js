@@ -37,6 +37,7 @@ import {
 import { createStyles, HM_WEEKS, HM_GAP } from './stats/styles';
 import StudyRoomScreen from './StudyRoomScreen';
 import { isStudyRoomAvailable } from '../utils/studyRoom';
+import { I } from '../i18n/runtime';
 
 const TABLET_MAX_W = 680;
 
@@ -1057,7 +1058,7 @@ export default function StatsScreen() {
         </View>
         {Object.entries(grouped).map(([date, sess]) => {
           const d = new Date(date + 'T00:00:00');
-          const dateLabel = date === today ? '오늘' : `${d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() + '/' : ''}${d.getMonth() + 1}/${d.getDate()}(${DAYS_KR[d.getDay()]})`;
+          const dateLabel = date === today ? '오늘' : `${d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() + '/' : ''}${I.ko ? `${d.getMonth() + 1}/${d.getDate()}` : I.md(d.getMonth() + 1, d.getDate())}(${DAYS_KR[d.getDay()]})`;
           return (
             <View key={date} style={S.diaryGroup}>
               <Text style={[S.diaryDate, { color: T.accent }]}>{dateLabel}</Text>
@@ -1100,7 +1101,7 @@ export default function StatsScreen() {
           <Text style={{ fontSize: 18, fontWeight: '900', color: T.text }}>{formatDuration(personalBests.bestDaySec)}</Text>
           {personalBests.bestDayDate && (
             <Text style={{ fontSize: 10, color: T.sub, marginTop: 2 }}>
-              {(() => { const d = new Date(personalBests.bestDayDate); return `${d.getMonth()+1}/${d.getDate()}(${DAYS_KR[d.getDay()]})`; })()}
+              {(() => { const d = new Date(personalBests.bestDayDate + 'T00:00:00'); return `${I.ko ? `${d.getMonth()+1}/${d.getDate()}` : I.md(d.getMonth() + 1, d.getDate())}(${DAYS_KR[d.getDay()]})`; })()}
             </Text>
           )}
         </View>
@@ -1141,7 +1142,7 @@ export default function StatsScreen() {
           <Text style={{ fontSize: 18, fontWeight: '900', color: T.text }}>{personalBests.mostSessCount}회</Text>
           {personalBests.mostSessDate && (
             <Text style={{ fontSize: 10, color: T.sub, marginTop: 2 }}>
-              {(() => { const d = new Date(personalBests.mostSessDate); return `${d.getMonth()+1}/${d.getDate()}(${DAYS_KR[d.getDay()]})`; })()}
+              {(() => { const d = new Date(personalBests.mostSessDate + 'T00:00:00'); return `${I.ko ? `${d.getMonth()+1}/${d.getDate()}` : I.md(d.getMonth() + 1, d.getDate())}(${DAYS_KR[d.getDay()]})`; })()}
             </Text>
           )}
         </View>
@@ -2169,7 +2170,7 @@ export default function StatsScreen() {
                         </View>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 5 }}>
                           <Text style={{ fontSize: 15, fontWeight: '900', color: T.text }}>
-                            {bestDay.date.slice(5).replace('-', '/')}({DAYS_KR[new Date(bestDay.date + 'T00:00:00').getDay()]})
+                            {I.ko ? bestDay.date.slice(5).replace('-', '/') : I.md(+bestDay.date.slice(5, 7), +bestDay.date.slice(8, 10))}({DAYS_KR[new Date(bestDay.date + 'T00:00:00').getDay()]})
                           </Text>
                           <Text style={{ fontSize: 14, fontWeight: '700', color: T.accent }}>{formatShort(bestDay.sec)}</Text>
                           {bestDay.density > 0 && (
@@ -3133,7 +3134,7 @@ export default function StatsScreen() {
       </Modal>
 
       {/* 스터디룸 (같이 공부) */}
-      <StudyRoomScreen visible={showStudyRoom} onClose={() => setShowStudyRoom(false)} />
+      <StudyRoomScreen visible={showStudyRoom && (I.ko || isStudyRoomAvailable())} onClose={() => setShowStudyRoom(false)} />
     </View>
   );
 }

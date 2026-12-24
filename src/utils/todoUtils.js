@@ -3,6 +3,7 @@
 // 날짜 문자열은 전부 'YYYY-MM-DD' (KST 로컬, format.js toDateStr 규칙). UTC 파싱 금지.
 
 import { toDateStr, generateId, todoDayOf } from './format';
+import { I } from '../i18n/runtime';
 
 // 폼 전용: 끝 빈 칸 하나를 유지한다. 중간 빈 칸과 기존 행 객체/ID는 보존한다.
 // makeId를 주입해 행 생성도 테스트 가능하게 한다. 저장 시에는 normalizeSubtasks 사용.
@@ -149,7 +150,8 @@ export const isUpcoming = (t, todayStr) =>
 export const dueBadge = (t, todayStr) => {
   if (!t.dueDate) return null;
   const diff = diffDays(todayStr, t.dueDate);
-  const md = `${parseInt(t.dueDate.slice(5, 7), 10)}/${parseInt(t.dueDate.slice(8, 10), 10)}`;
+  const md = I.ko ? `${parseInt(t.dueDate.slice(5, 7), 10)}/${parseInt(t.dueDate.slice(8, 10), 10)}`
+    : I.md(parseInt(t.dueDate.slice(5, 7), 10), parseInt(t.dueDate.slice(8, 10), 10));
   if (diff < 0) return t.done ? { label: md, tone: 'normal' } : { label: `${-diff}일 지남`, tone: 'overdue' };
   if (diff === 0) return { label: '오늘까지', tone: 'due' };
   if (diff === 1) return { label: '내일까지', tone: 'normal' };
@@ -170,6 +172,7 @@ export const nextDates = (todayStr, n) => {
 export const dateChipLabel = (dateStr, todayStr) => {
   if (diffDays(todayStr, dateStr) === 1) return '내일';
   const d = new Date(dateStr + 'T00:00:00');
+  if (!I.ko) return `${I.md(d.getMonth() + 1, d.getDate())} (${DAYS_KR[d.getDay()]})`;
   return `${d.getMonth() + 1}/${d.getDate()}(${DAYS_KR[d.getDay()]})`;
 };
 

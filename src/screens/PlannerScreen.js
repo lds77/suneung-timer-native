@@ -15,6 +15,8 @@ import { getTheme } from '../constants/colors';
 import { FIXED_TYPES } from '../constants/presets';
 import { generateId, formatDDay, calcDDay, getToday, toDateStr, formatShort, getWeekStartStr } from '../utils/format';
 import { nextSuneung } from '../utils/suneungDate';
+import { I } from '../i18n/runtime';
+import { examPresets } from '../i18n/regional';
 import { isManualSession, MANUAL_LABEL } from '../utils/manualSession';
 import { useApp } from '../hooks/useAppState';
 import RunningTimersBar from '../components/RunningTimersBar';
@@ -1381,7 +1383,7 @@ export default function PlannerScreen({ navigation, route }) {
   };
 
   // ── D-Day CRUD 헬퍼 ──
-  const DDAY_PRESETS = [
+  const DDAY_PRESETS = !I.ko ? examPresets(app.settings.schoolLevel) : [
     // 수능은 오늘 기준 다음 수능 (utils/suneungDate — 해마다 손으로 바꾸던 것, 2026-12-15)
     (() => { const s = nextSuneung(getToday()); return { label: s.label, date: s.date }; })(),
     { label: '중간고사', date: null }, { label: '기말고사', date: null }, { label: '모의고사', date: null },
@@ -1404,7 +1406,7 @@ export default function PlannerScreen({ navigation, route }) {
     ? Math.round((new Date(ddEndDate + 'T00:00:00') - new Date(ddStartDate + 'T00:00:00')) / 86400000) + 1
     : 0;
   // YYYY-MM-DD → M/D 형식으로 축약
-  const fmtMD = (dateStr) => { if (!dateStr) return ''; const [, m, d] = dateStr.split('-'); return `${parseInt(m)}/${parseInt(d)}`; };
+  const fmtMD = (dateStr) => { if (!dateStr) return ''; const [, m, d] = dateStr.split('-'); return I.ko ? `${parseInt(m)}/${parseInt(d)}` : I.md(parseInt(m), parseInt(d)); };
   const ddDateLabel = ddSelectedDates.size === 0 ? '' : ddSelectedDates.size === 1 ? fmtMD(ddStartDate) : `${fmtMD(ddStartDate)} ~ ${fmtMD(ddEndDate)} (${ddComputedDays}일)`;
 
   const openAddDDay = (prefillDate) => {
@@ -2723,7 +2725,7 @@ export default function PlannerScreen({ navigation, route }) {
               </View>
 
               {/* 이름 입력 */}
-              <TextInput value={ddLabel} onChangeText={setDdLabel} placeholder="이름 (예: 중간고사)" placeholderTextColor={T.sub} maxLength={15}
+              <TextInput value={ddLabel} onChangeText={setDdLabel} placeholder="이름 (예: 중간고사)" placeholderTextColor={T.sub} maxLength={I.max(15)}
                 style={{ borderWidth: 1, borderColor: T.border, backgroundColor: T.surface, color: T.text, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, marginBottom: 8 }} />
 
               {/* 캘린더 피커 (다중 선택) */}

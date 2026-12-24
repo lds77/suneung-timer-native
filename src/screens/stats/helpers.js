@@ -3,6 +3,7 @@ import { getTier } from '../../constants/presets';
 import { formatDuration, formatShort } from '../../utils/format';
 import { calcAverageDensity } from '../../utils/density';
 import { DAY_KEYS, weekStartOf, isPlanInWeek } from '../planner/helpers';
+import { I, stripIcon } from '../../i18n/runtime';
 
 export const DAYS_KR = ['일', '월', '화', '수', '목', '금', '토'];
 export const dateStr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -358,6 +359,7 @@ export const BUILTIN_SUBJECTS = [
 
 export function stripLeadingEmoji(label) {
   if (!label) return label;
+  if (!I.ko) return stripIcon(label); // 아래 규칙은 한글·영문이 아닌 이름(数学 등)을 통째로 지운다
   return label.replace(/^[^\w\uAC00-\uD7A3]+\s*/, '');
 }
 

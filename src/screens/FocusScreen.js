@@ -30,6 +30,7 @@ import LoungeEntry from './focus/LoungeEntry';
 import { isStudyRoomAvailable } from '../utils/studyRoom';
 import { isLoungeCode } from '../utils/studyRoomCore';
 import FocusSoundCard from './focus/FocusSoundCard';
+import { I } from '../i18n/runtime';
 
 export default function FocusScreen() {
   const app = useApp();
@@ -1272,7 +1273,7 @@ export default function FocusScreen() {
                   </View>
                 ) : (
                   <TextInput value={it.label} onChangeText={(v) => setSeqItems(p => p.map((x, idx) => idx === i ? { ...x, label: v } : x))}
-                    placeholder="항목명" placeholderTextColor={T.sub} maxLength={10}
+                    placeholder="항목명" placeholderTextColor={T.sub} maxLength={I.max(10)}
                     style={{ flex: 1, fontSize: 12, fontWeight: '700', color: T.text, paddingVertical: 2, paddingHorizontal: 4, borderWidth: 1, borderColor: T.border, borderRadius: 5, backgroundColor: T.surface, minWidth: 50 }} />
                 )}
                 {/* -5/+5 버튼 제거 — 25분→90분에 13번 누르던 걸 직접 입력으로 (2026-08-02) */}

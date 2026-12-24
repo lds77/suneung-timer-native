@@ -38,6 +38,9 @@ import * as Notifications from 'expo-notifications';
 import { FONT_FAMILY_MAP } from '../constants/fonts';
 import { Ionicons } from '@expo/vector-icons';
 import TimeField from '../components/TimeField';
+import LanguageSetting from '../components/LanguageSetting';
+import { I } from '../i18n/runtime';
+import { privacyUrl } from '../i18n/links';
 
 
 // 모듈 레벨 스타일 참조 — SettingsScreen 렌더 시 갱신
@@ -811,10 +814,10 @@ export default function SettingsScreen() {
                 <Row T={T} label="알림 시각"
                   right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                     <Text style={{ fontSize: 14, fontWeight: '700', color: T.accent }}>
-                      {app.settings.dailyReminderHour > 12
+                      {!I.ko ? I.clock(app.settings.dailyReminderHour, app.settings.dailyReminderMin || 0) : app.settings.dailyReminderHour > 12
                         ? `오후 ${app.settings.dailyReminderHour - 12}시`
                         : app.settings.dailyReminderHour === 12 ? '오후 12시' : `오전 ${app.settings.dailyReminderHour}시`}
-                      {app.settings.dailyReminderMin > 0 ? ` ${app.settings.dailyReminderMin}분` : ''}
+                      {I.ko && app.settings.dailyReminderMin > 0 ? ` ${app.settings.dailyReminderMin}분` : ''}
                     </Text>
                     <Text testID="chevron" style={{ fontSize: 16, color: T.sub }}>›</Text>
                   </View>}
@@ -934,7 +937,10 @@ export default function SettingsScreen() {
             );
           })()}
 
-          {(() => {
+          <LanguageSetting T={T} running={app.timers?.some(t => t.status === 'running' || t.status === 'paused')} />
+
+          {/* 한글 글꼴이라 다른 언어에서는 숨긴다(이미 바꿔 둔 사람은 되돌릴 수 있게 남긴다) */}
+          {(I.ko || (app.settings.fontFamily || 'default') !== 'default') && (() => {
             const FONTS = [
               { id: 'default', label: '기본' }, { id: 'pretendard', label: 'Pretendard' },
               { id: 'gowunDodum', label: '고운돋움' }, { id: 'nanumSquare', label: '나눔스퀘어' },
@@ -1011,9 +1017,10 @@ export default function SettingsScreen() {
           <TouchableOpacity onPress={() => setShowGuide(true)}>
             <Row T={T} label="사용 가이드" right={<Text testID="chevron" style={{ color: T.sub }}>→</Text>} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => Linking.openURL('https://lds77.github.io/suneung-timer-native/')}>
+          {/* 웹사이트는 아직 한국어뿐이다 */}
+          {I.ko && <TouchableOpacity onPress={() => Linking.openURL('https://lds77.github.io/suneung-timer-native/')}>
             <Row T={T} label="열공메이트 웹사이트" sub="기능 소개와 활용 팁 보기" right={<Text testID="chevron" style={{ color: T.sub }}>→</Text>} />
-          </TouchableOpacity>
+          </TouchableOpacity>}
           <TouchableOpacity onPress={() => {
             Share.share({
               message: '공부 타이머 앱 "열공메이트"를 추천해요!\n집중밀도 점수로 공부의 질까지 기록하고, 플래너·통계·홈 위젯까지 전부 무료예요.\n\niPhone: https://apps.apple.com/app/id6759892516\nAndroid: https://play.google.com/store/apps/details?id=com.yeolgong.timer',
@@ -1187,10 +1194,10 @@ export default function SettingsScreen() {
         {/* 정보 */}
         <Section T={T} title="정보">
           <Row T={T} label="버전" right={<Text style={[styles.rowValue, { color: T.sub }]}>{Constants.expoConfig?.version ?? '1.0.0'}</Text>} />
-          <TouchableOpacity onPress={() => Linking.openURL('https://lds77.github.io/suneung-timer-native/privacy-policy.html')}>
+          <TouchableOpacity onPress={() => Linking.openURL(privacyUrl())}>
             <Row T={T} label="개인정보 처리방침" right={<Text testID="chevron" style={{ color: T.sub }}>→</Text>} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => Linking.openURL('mailto:dongsikl51@gmail.com?subject=열공메이트 피드백')}>
+          <TouchableOpacity onPress={() => Linking.openURL(`mailto:dongsikl51@gmail.com?subject=${'열공메이트 피드백'}`)}>
             <Row T={T} label="피드백 보내기" right={<Text testID="chevron" style={{ color: T.sub }}>→</Text>} />
           </TouchableOpacity>
         </Section>
@@ -1273,9 +1280,9 @@ export default function SettingsScreen() {
               </GuideSection>
 
               {/* 스터디룸 */}
-              <GuideSection id="studyroom" title="스터디룸 — 같이 공부" color="#0984E3" T={T} openId={openGuideId} onOpen={setOpenGuideId} scrollRef={guideScrollRef}>
+              {(I.ko || isStudyRoomAvailable()) && <GuideSection id="studyroom" title="스터디룸 — 같이 공부" color="#0984E3" T={T} openId={openGuideId} onOpen={setOpenGuideId} scrollRef={guideScrollRef}>
                 {'통계탭 상단의 스터디룸 배너로 들어가요.\n친구와 같은 방에 모여 서로의 공부 현황을 실시간으로 보는 기능이에요.\n\n시작하기:\n• 공개 라운지 — 전국의 열공메이트 유저들과 바로 같이 공부해요\n• 새 방 만들기 — 방 이름과 분위기(스터디카페/독서실/교실)를 골라요\n• 코드로 참여 — 친구가 공유한 6자리 코드를 입력해요 (한 방 최대 30명)\n\n방 안에서:\n• 타이머를 시작하면 내 자리에 공부 중 표시와 과목·경과 시간이 실시간으로 보여요\n• 공부 모드에 따라 자리 색이 달라요 — 일반(초록)/집중(주황)/울트라(빨강)\n• 화면을 끄고 공부해도 공부 중으로 보여요 (자리에 책 표시가 붙어요)\n• 빈 책상을 누르면 그 자리로 옮길 수 있어요\n• 열심히 하는 사람에게 응원을 보낼 수 있어요 (누가 보냈는지는 표시되지 않아요)\n• 다같이 집중 — 누구나 시작할 수 있고, 참여한 사람은 같은 카운트다운으로 함께 달려요 (라운지 제외)\n• 상단 공유 버튼으로 친구에게 방 코드를 보내요\n• 방 나가기를 해도 코드가 있으면 다시 들어올 수 있어요\n\n불편한 사용자가 있다면:\n• 상대 자리를 누르면 숨기거나 운영자에게 알릴 수 있어요\n• 숨긴 사용자는 내 화면에서 익명으로 바뀌어요\n\n알아두세요:\n• 닉네임·캐릭터, 지금 공부 상태(과목·타이머 이름, 공부 모드, 시작·끝 시각), 오늘 공부시간이 공유돼요\n• 지난 공부 기록·통계·플래너·할 일·메모는 공유되지 않아요\n• 별도 가입 없이 익명으로 이용해요. 방 화면 오른쪽 위 설정에서 스터디룸 데이터를 삭제할 수 있어요'}
-              </GuideSection>
+              </GuideSection>}
 
               {/* 과목 & 할 일 */}
               <GuideSection id="subject" title="과목 관리" color="#FDCB6E" T={T} openId={openGuideId} onOpen={setOpenGuideId} scrollRef={guideScrollRef}>

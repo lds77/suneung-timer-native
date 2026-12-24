@@ -15,6 +15,7 @@ import {
   buildFocusSession, buildReport, buildCheer,
 } from './studyRoomCore';
 import { getToday } from './format';
+import { I } from '../i18n/runtime';
 import { durableAuthStorage } from './durableAuthStorage';
 
 // firebase는 정적 import — 순수 JS라 번들 포함 비용뿐, 네트워크는 initApp() 전까지 없음
@@ -25,7 +26,8 @@ import {
 } from 'firebase/database';
 
 const getConfig = () => Constants.expoConfig?.extra?.firebase || null;
-export const isStudyRoomAvailable = () => !!getConfig()?.databaseURL;
+// 해외 첫 판은 스터디룸·라운지를 숨긴다 — 사람끼리 만나는 서비스에 붙는 나라별 의무(영국·유럽 등) 때문 (2026-12-24)
+export const isStudyRoomAvailable = () => I.ko && !!getConfig()?.databaseURL;
 
 // ── 내부 상태 (모듈 싱글턴) ──
 let app = null;

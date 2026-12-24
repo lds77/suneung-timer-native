@@ -40,6 +40,8 @@ import SubjectsScreen from './src/screens/SubjectsScreen';
 import StatsScreen from './src/screens/StatsScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import PlannerScreen from './src/screens/PlannerScreen';
+import { I } from './src/i18n/runtime';
+import { examPresets } from './src/i18n/regional';
 
 // 비활성 탭 화면 동결 — 타이머 실행 중 매초 Context가 갱신될 때 보이지 않는 탭
 // (StatsScreen 등 무거운 화면)까지 리렌더되는 것을 차단 (배터리/버벅임 개선)
@@ -152,11 +154,12 @@ function OnboardingScreen() {
   const ddStartDate = ddSortedDates.length > 0 ? ddSortedDates[0] : null;
   const ddEndDate = ddSortedDates.length > 0 ? ddSortedDates[ddSortedDates.length - 1] : null;
   const ddComputedDays = ddStartDate && ddEndDate ? Math.round((new Date(ddEndDate + 'T00:00:00') - new Date(ddStartDate + 'T00:00:00')) / 86400000) + 1 : 0;
-  const fmtMD = (dateStr) => { if (!dateStr) return ''; const [, m, d] = dateStr.split('-'); return `${parseInt(m)}/${parseInt(d)}`; };
+  const fmtMD = (dateStr) => { if (!dateStr) return ''; const [, m, d] = dateStr.split('-'); return I.ko ? `${parseInt(m)}/${parseInt(d)}` : I.md(parseInt(m), parseInt(d)); };
   const ddDateLabel = ddSelectedDates.size === 0 ? '' : ddSelectedDates.size === 1 ? fmtMD(ddStartDate) : `${fmtMD(ddStartDate)} ~ ${fmtMD(ddEndDate)} (${ddComputedDays}일)`;
   // 수능은 오늘 기준 다음 수능 (utils/suneungDate — 해마다 손으로 바꾸던 것, 2026-12-15)
   const suneung = nextSuneung(today);
   const DDAY_PRESETS = (() => {
+    if (!I.ko) return examPresets(selectedSchool); // 나라마다 다른 시험 이름
     if (selectedSchool === 'high') return [
       { label: suneung.label, date: suneung.date },
       { label: '중간고사', date: null },

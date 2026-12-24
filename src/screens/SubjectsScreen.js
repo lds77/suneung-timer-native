@@ -15,6 +15,7 @@ import RunningTimersBar from '../components/RunningTimersBar';
 import FavoritesCard from './focus/FavoritesCard';
 import ReviewNotesScreen from './ReviewNotesScreen';
 import { Ionicons } from '@expo/vector-icons';
+import { I } from '../i18n/runtime';
 
 // ═══ 추천 루틴 ═══
 const ROUTINES = {
@@ -164,7 +165,7 @@ export default function SubjectsScreen({ navigation }) {
   const fs = T.fontScale * (isTablet ? 1.1 : 1.0);
   const S = useMemo(() => createStyles(fs), [fs]);
   const school = app.settings.schoolLevel || 'high';
-  const isHigh = school === 'high' || school === 'nsuneung';
+  const isHigh = I.ko && (school === 'high' || school === 'nsuneung'); // 수능 탭 — 한국어에서만
   const [tab, setTab] = useState('subjects');
   const [editMode, setEditMode] = useState(false);
   const changeTab = (t) => { setTab(t); setEditMode(false); };
@@ -945,7 +946,7 @@ export default function SubjectsScreen({ navigation }) {
         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <View style={S.mo}><View style={[S.modal, { backgroundColor: T.card, borderColor: T.border }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center' }]}>
           <Text style={[S.modalTitle, { color: T.text }]}>과목 추가</Text>
-          <TextInput value={addName} onChangeText={setAddName} placeholder="과목 이름" placeholderTextColor={T.sub} maxLength={10}
+          <TextInput value={addName} onChangeText={setAddName} placeholder="과목 이름" placeholderTextColor={T.sub} maxLength={I.max(10)}
             style={[S.mInput, { borderColor: T.border, backgroundColor: T.surface, color: T.text }]} autoFocus />
           <Text style={{ fontSize: 12, fontWeight: '700', color: T.sub, marginBottom: 5 }}>색상</Text>
           <View style={S.colorRow}>{SUBJECT_COLORS.map(c => (
@@ -973,7 +974,7 @@ export default function SubjectsScreen({ navigation }) {
         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <View style={S.mo}><View style={[S.modal, { backgroundColor: T.card, borderColor: T.border }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center' }]}>
           <Text style={[S.modalTitle, { color: T.text }]}>과목 수정</Text>
-          <TextInput value={editName} onChangeText={setEditName} placeholder="과목 이름" placeholderTextColor={T.sub} maxLength={10}
+          <TextInput value={editName} onChangeText={setEditName} placeholder="과목 이름" placeholderTextColor={T.sub} maxLength={I.max(10)}
             style={[S.mInput, { borderColor: T.border, backgroundColor: T.surface, color: T.text }]} />
           <Text style={{ fontSize: 12, fontWeight: '700', color: T.sub, marginBottom: 5 }}>색상</Text>
           <View style={S.colorRow}>{SUBJECT_COLORS.map(c => (

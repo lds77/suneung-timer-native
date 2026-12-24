@@ -4,10 +4,13 @@
 //   할 일의 하루(todoDayStartHour, 기본 새벽 4시)를 쓰면 자정 넘어 공부한 시간은 내일 기록인데
 //   '오늘 안에 된다'고 말하게 된다. 휴식은 넣지 않는다(쉬지 않고 했을 때의 가장 이른 시각).
 
+import { I } from '../i18n/runtime';
+
 // 오전/오후 h시 m분 (정각이면 분 생략)
 export const formatClockKo = (d) => {
   const h = d.getHours();
   const m = d.getMinutes();
+  if (!I.ko) return I.clock(h, m); // 다른 언어의 시각 쓰는 법은 i18n/runtime.js
   const ap = h < 12 ? '오전' : '오후';
   const h12 = h % 12 === 0 ? 12 : h % 12;
   return m === 0 ? `${ap} ${h12}시` : `${ap} ${h12}시 ${m}분`;

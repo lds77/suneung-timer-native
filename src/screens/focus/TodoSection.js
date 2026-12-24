@@ -10,6 +10,7 @@ import { isTodayVisible, isUpcoming, dueBadge, nextDates, dateChipLabel, compute
 import { getTodoMessage } from '../../constants/characters';
 import TodoFormSheet from './TodoFormSheet';
 import ReviewNotesScreen from '../ReviewNotesScreen';
+import { I } from '../../i18n/runtime';
 
 export default function TodoSection({ app, T, S, isTablet, isLandscape, contentMaxW, tabletModalW, mainScrollRef, scrollYRef, onDragActive }) {
   const [expandedTodo, setExpandedTodo] = useState(null);
@@ -859,7 +860,7 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
               <TextInput
                 value={todoListName} onChangeText={setTodoListName}
                 placeholder="목록 이름 (예: 단어장, 오답노트)" placeholderTextColor={T.sub}
-                maxLength={12} autoFocus returnKeyType="done" onSubmitEditing={submitTodoListModal}
+                maxLength={I.max(12)} autoFocus returnKeyType="done" onSubmitEditing={submitTodoListModal}
                 style={[S.todoInput, { borderColor: T.accent, backgroundColor: T.surface, color: T.text, marginBottom: 8 }]}
               />
               {todoListModal?.mode === 'add' && (

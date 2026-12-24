@@ -10,6 +10,7 @@ import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import { ddayLabel } from './widgetData';
 import { FlexText } from './FlexText';
 import { textHeight } from './fitRows';
+import { I } from '../i18n/runtime';
 
 const OPEN_PLANNER_MONTHLY = { uri: 'yeolgong://open?tab=planner&view=monthly' };
 
@@ -30,6 +31,7 @@ const fmtDateFull = (dateStr) => {
 const fmtDateShort = (dateStr) => {
   const d = new Date(dateStr + 'T00:00:00');
   if (isNaN(d.getTime())) return '';
+  if (!I.ko) return `${I.md(d.getMonth() + 1, d.getDate())} (${DOW[d.getDay()]})`;
   return `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`;
 };
 const SHORT_DATE_MAX_WIDTH = 200;
