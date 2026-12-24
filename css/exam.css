@@ -87,6 +87,10 @@
 .exam-find input { width: 100%; min-height: 56px; padding: 0 18px; border-radius: 15px; border: 0; background: #fff; color: #14142a; font: inherit; font-size: 1.05rem; }
 .exam-find input::placeholder { color: #6b6b80; }
 .exam-find input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.exam-jump { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: -8px 0 28px; }
+.exam-jump a { padding: 9px 15px; min-height: 44px; display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 999px; color: rgba(255, 255, 255, 0.86); font-size: 0.95rem; font-weight: 600; text-decoration: none; }
+.exam-jump a:hover, .exam-jump a:focus-visible { border-color: var(--accent); color: #fff; }
+.exam-jump[hidden] { display: none; }
 .exam-group { margin-bottom: 30px; }
 .exam-group h2, .section .exam-group h2 { font-size: 1.2rem; margin-bottom: 12px; line-height: 1.5; }
 .exam-group[hidden], .exam-list li[hidden] { display: none; }

@@ -213,7 +213,8 @@ ${crumb()}
 <main class="section learn-body">
 ${EXAMS.length >= 8 ? `  <div class="exam-find"><label class="sr-only" for="exam-q">시험 찾기</label><input id="exam-q" type="search" autocomplete="off" enterkeyhint="search" placeholder="예: 9급, 경찰, 한국사" data-exam-find></div>
   <p data-exam-none hidden class="hempty">찾는 시험이 아직 없어요. <a class="textlink" href="${TEXTS.make.page}">직접 만들기</a>로 바로 잴 수 있어요.</p>
-` : ''}${GROUPS.filter((g) => EXAMS.some((x) => x.group === g.id)).map((g) => `  <section class="exam-group" data-exam-group>
+  <nav class="exam-jump" aria-label="시험 갈래" data-exam-jump>${GROUPS.filter((g) => EXAMS.some((x) => x.group === g.id)).map((g) => `<a href="#g-${g.id}">${esc(g.name)}</a>`).join('')}</nav>
+` : ''}${GROUPS.filter((g) => EXAMS.some((x) => x.group === g.id)).map((g) => `  <section class="exam-group" id="g-${g.id}" data-exam-group>
     <h2>${esc(g.name)}</h2>
     <ul class="exam-list">
       ${EXAMS.filter((x) => x.group === g.id).map(cardOf).join('\n      ')}

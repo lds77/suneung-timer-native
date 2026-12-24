@@ -313,6 +313,255 @@
           steps: [{ name: '관세법', min: 80, q: 4 }, { name: '쉬는 시간', min: 30, rest: true }, { name: '관세율표 및 상품학', min: 80, q: 4 }, { name: '점심시간', min: 80, rest: true }, { name: '관세평가', min: 80, q: 4 }, { name: '쉬는 시간', min: 30, rest: true }, { name: '무역실무', min: 80, q: 4 }] }
       ],
       app: '앱에서는 과목마다 공부한 시간이 쌓이고, 한 주 계획도 세울 수 있어요.'
+    },
+    {
+      id: 'comhwal', group: 'cert', page: 'comhwal.html',
+      name: '컴퓨터활용능력', short: '컴활', say: '1급 필기 60분, 실기 90분, 2급 40분',
+      find: '컴활 1급 2급 필기 실기 엑셀 액세스 스프레드시트 데이터베이스 대한상공회의소 상시시험',
+      basis: '컴퓨터활용능력 시험 안내(대한상공회의소), 2026년 확인', checked: '2026-12-24',
+      modes: [
+        { id: 'real', type: 'pick', name: '실기', note: '잴 과목을 골라 주세요. 둘을 고르면 앞 과목이 끝난 뒤 눌러서 이어 가요.',
+          subjects: [{ name: '1급 스프레드시트', min: 45, on: true }, { name: '1급 데이터베이스', min: 45, on: true }, { name: '2급 스프레드시트', min: 40 }] },
+        { id: 'w1', type: 'run', name: '1급 필기', note: '세 과목 60문항을 60분에 풀어요.',
+          steps: [{ name: '컴활 1급 필기', min: 60, q: 60 }] },
+        { id: 'w2', type: 'run', name: '2급 필기', note: '두 과목 40문항을 40분에 풀어요.',
+          steps: [{ name: '컴활 2급 필기', min: 40, q: 40 }] }
+      ],
+      app: '앱의 오답노트에 틀린 문제를 모아 두면 다시 볼 때마다 표시할 수 있어요. 시험 날 D-Day도 넣을 수 있어요.'
+    },
+    {
+      id: 'jeongcheo', group: 'cert', page: 'jeongbocheorigisa.html',
+      name: '정보처리기사', short: '정보처리기사', say: '2027년부터 필기 120분, 실기 150분',
+      find: '정처기 정보처리 필기 실기 소프트웨어 데이터베이스 프로그래밍 큐넷 기사',
+      basis: '정보처리기사 출제기준(2027년 1월 1일부터, 한국산업인력공단)', checked: '2026-12-24',
+      modes: [
+        { id: 'written', type: 'run', name: '필기', note: '2027년부터 네 과목 80문항을 120분에 풀어요.',
+          steps: [{ name: '정보처리기사 필기', min: 120, q: 80 }] },
+        { id: 'split', type: 'split', name: '필기 나눠서', total: 120, spare: '마킹과 확인', note: '과목마다 몇 분을 쓸지 정하고, 푸는 순서대로 이어서 재요.',
+          parts: [{ name: '소프트웨어 개발', min: 30, q: 20 }, { name: '데이터베이스 구축', min: 24, q: 20 }, { name: '프로그래밍 언어 활용', min: 36, q: 20 }, { name: '정보시스템 구축관리', min: 22, q: 20 }] },
+        { id: 'real', type: 'run', name: '실기', note: '필답형을 150분 동안 써요.',
+          steps: [{ name: '정보처리기사 실기', min: 150 }] }
+      ],
+      app: '앱의 오답노트에 틀린 문제를 모아 두면 다시 볼 때마다 표시할 수 있어요. 시험 날 D-Day도 넣을 수 있어요.'
+    },
+    {
+      id: 'elec', group: 'cert', page: 'jeongigisa.html',
+      name: '전기기사', short: '전기기사', say: '필기 150분, 실기 150분',
+      find: '전기자기학 전력공학 전기기기 회로이론 제어공학 전기설비기술기준 KEC 큐넷 기사',
+      basis: '전기기사 출제기준(2027년 1월 1일부터, 한국산업인력공단)', checked: '2026-12-24',
+      modes: [
+        { id: 'written', type: 'run', name: '필기', note: '다섯 과목 100문항을 150분에 풀어요.',
+          steps: [{ name: '전기기사 필기', min: 150, q: 100 }] },
+        { id: 'split', type: 'split', name: '필기 나눠서', total: 150, spare: '마킹과 확인', note: '과목마다 몇 분을 쓸지 정하고, 푸는 순서대로 이어서 재요.',
+          parts: [{ name: '전기자기학', min: 32, q: 20 }, { name: '전력공학', min: 26, q: 20 }, { name: '전기기기', min: 28, q: 20 }, { name: '회로이론·제어공학', min: 36, q: 20 }, { name: '전기설비기술기준', min: 18, q: 20 }] },
+        { id: 'real', type: 'run', name: '실기', note: '필답형을 150분 동안 써요.',
+          steps: [{ name: '전기기사 실기', min: 150 }] }
+      ],
+      app: '앱의 오답노트에 틀린 문제를 모아 두면 다시 볼 때마다 표시할 수 있어요. 시험 날 D-Day도 넣을 수 있어요.'
+    },
+    {
+      id: 'safety', group: 'cert', page: 'saneopanjeon.html',
+      name: '산업안전기사', short: '산업안전기사', say: '2027년부터 필기 150분, 필답형 90분',
+      find: '산안기 안전기사 인간공학 위험성평가 기계 전기 화학 건설안전 큐넷 기사',
+      basis: '2027년 산업안전기사 필기 개편과 과목당 30분 기준(한국산업인력공단)', checked: '2026-12-24',
+      modes: [
+        { id: 'written', type: 'run', name: '필기', note: '2027년부터 다섯 과목 100문항을 150분에 풀어요.',
+          steps: [{ name: '산업안전기사 필기', min: 150, q: 100 }] },
+        { id: 'split', type: 'split', name: '필기 나눠서', total: 150, spare: '마킹과 확인', note: '과목마다 몇 분을 쓸지 정하고, 푸는 순서대로 이어서 재요.',
+          parts: [{ name: '산업재해 예방·안전보건교육', min: 26, q: 20 }, { name: '인간공학·위험성 평가', min: 30, q: 20 }, { name: '기계·기구 및 설비', min: 28, q: 20 }, { name: '전기 및 화학설비', min: 30, q: 20 }, { name: '건설공사', min: 26, q: 20 }] },
+        { id: 'real', type: 'run', name: '실기 필답형', note: '작업형을 뺀 필답형 90분이에요.',
+          steps: [{ name: '산업안전기사 필답형', min: 90 }] }
+      ],
+      app: '앱의 오답노트에 틀린 문제를 모아 두면 다시 볼 때마다 표시할 수 있어요. 시험 날 D-Day도 넣을 수 있어요.'
+    },
+    {
+      id: 'sqld', group: 'cert', page: 'sqld.html',
+      name: 'SQL 개발자(SQLD)', short: 'SQLD', say: '50문항, 90분',
+      find: '에스큐엘디 SQL개발자 데이터 모델링 데이터자격검정',
+      basis: 'SQLD 시험 안내(한국데이터산업진흥원) 2026~2027년', checked: '2026-12-24',
+      modes: [
+        { id: 'whole', type: 'run', name: '통으로', note: '두 과목 50문항을 90분에 풀어요.',
+          steps: [{ name: 'SQLD', min: 90, q: 50 }] },
+        { id: 'split', type: 'split', name: '과목별로 나눠서', total: 90, spare: '마킹과 확인', note: '과목마다 몇 분을 쓸지 정하고, 푸는 순서대로 이어서 재요.',
+          parts: [{ name: '데이터 모델링의 이해', min: 14, q: 10 }, { name: 'SQL 기본 및 활용', min: 70, q: 40 }] }
+      ],
+      app: '앱의 오답노트에 틀린 문제를 모아 두면 다시 볼 때마다 표시할 수 있어요. 시험 날 D-Day도 넣을 수 있어요.'
+    },
+    {
+      id: 'adsp', group: 'cert', page: 'adsp.html',
+      name: '데이터분석 준전문가(ADsP)', short: 'ADsP', say: '50문항, 90분',
+      find: '에이디에스피 데이터분석준전문가 통계 데이터자격검정',
+      basis: 'ADsP 시험 안내(한국데이터산업진흥원) 2026~2027년', checked: '2026-12-24',
+      modes: [
+        { id: 'whole', type: 'run', name: '통으로', note: '세 과목 50문항을 90분에 풀어요.',
+          steps: [{ name: 'ADsP', min: 90, q: 50 }] },
+        { id: 'split', type: 'split', name: '과목별로 나눠서', total: 90, spare: '마킹과 확인', note: '과목마다 몇 분을 쓸지 정하고, 푸는 순서대로 이어서 재요.',
+          parts: [{ name: '데이터 이해', min: 12, q: 10 }, { name: '데이터분석 기획', min: 14, q: 10 }, { name: '데이터분석', min: 57, q: 30 }] }
+      ],
+      app: '앱의 오답노트에 틀린 문제를 모아 두면 다시 볼 때마다 표시할 수 있어요. 시험 날 D-Day도 넣을 수 있어요.'
+    },
+    {
+      id: 'jeonsan', group: 'cert', page: 'jeonsan.html',
+      name: '전산세무·전산회계', short: '전산세무회계', say: '전산세무 90분, 전산회계 60분',
+      find: '전산세무 1급 2급 전산회계 1급 2급 케이렙 KcLep 한국세무사회 이론 실무',
+      basis: '전산세무·전산회계 시험 안내(한국세무사회), 2026년 확인', checked: '2026-12-24',
+      modes: [
+        { id: 'tax', type: 'run', name: '전산세무', note: '1급과 2급 모두 이론과 실무를 90분에 함께 풀어요.',
+          steps: [{ name: '전산세무', min: 90 }] },
+        { id: 'taxsplit', type: 'split', name: '세무 나눠서', total: 90, spare: '마킹과 확인', note: '이론과 실무에 몇 분씩 쓸지 정하고 이어서 재요.',
+          parts: [{ name: '이론', min: 15 }, { name: '실무', min: 68 }] },
+        { id: 'acc', type: 'run', name: '전산회계', note: '1급과 2급 모두 이론과 실무를 60분에 함께 풀어요.',
+          steps: [{ name: '전산회계', min: 60 }] },
+        { id: 'accsplit', type: 'split', name: '회계 나눠서', total: 60, spare: '마킹과 확인', note: '이론과 실무에 몇 분씩 쓸지 정하고 이어서 재요.',
+          parts: [{ name: '이론', min: 12 }, { name: '실무', min: 43 }] }
+      ],
+      app: '앱의 오답노트에 틀린 문제를 모아 두면 다시 볼 때마다 표시할 수 있어요. 시험 날 D-Day도 넣을 수 있어요.'
+    },
+    {
+      id: 'housing', group: 'cert', page: 'jutaekgwanrisa.html',
+      name: '주택관리사(보)', short: '주택관리사', say: '1차 100분과 50분, 2차 100분',
+      find: '주택관리사보 회계원리 공동주택시설개론 민법 주택관리관계법규 공동주택관리실무 큐넷',
+      basis: '2026년 제29회 주택관리사보 시험(한국산업인력공단)', checked: '2026-12-24',
+      modes: [
+        { id: 'first', type: 'run', name: '1차', note: '1교시가 끝나면 쉬는 시간 30분 뒤에 2교시가 저절로 시작돼요.',
+          steps: [{ name: '1차 1교시', min: 100, q: 80 }, { name: '쉬는 시간', min: 30, rest: true }, { name: '1차 2교시', min: 50, q: 40 }] },
+        { id: 'p1split', type: 'split', name: '1교시 나눠서', total: 100, spare: '마킹과 확인', note: '과목마다 몇 분을 쓸지 정하고, 푸는 순서대로 이어서 재요.',
+          parts: [{ name: '회계원리', min: 52, q: 40 }, { name: '공동주택시설개론', min: 42, q: 40 }] },
+        { id: 'second', type: 'run', name: '2차', note: '두 과목 80문항을 100분에 이어서 풀어요.',
+          steps: [{ name: '주택관리사 2차', min: 100, q: 80 }] },
+        { id: 'p2split', type: 'split', name: '2차 나눠서', total: 100, spare: '마킹과 확인', note: '과목마다 몇 분을 쓸지 정하고, 푸는 순서대로 이어서 재요.',
+          parts: [{ name: '주택관리관계법규', min: 47, q: 40 }, { name: '공동주택관리실무', min: 47, q: 40 }] }
+      ],
+      app: '앱에서는 과목마다 공부한 시간이 쌓이고, 한 주 계획도 세울 수 있어요.'
+    },
+    {
+      id: 'logistics', group: 'cert', page: 'mulryu.html',
+      name: '물류관리사', short: '물류관리사', say: '1교시 120분, 2교시 80분',
+      find: '물류관리론 화물운송론 국제물류론 보관하역론 물류관련법규 큐넷',
+      basis: '2026년 제30회 물류관리사 시험(한국산업인력공단)', checked: '2026-12-24',
+      modes: [
+        { id: 'day', type: 'run', name: '전체', note: '쉬는 시간 30분까지 실제와 같게 이어서 재요.',
+          steps: [{ name: '1교시', min: 120, q: 120 }, { name: '쉬는 시간', min: 30, rest: true }, { name: '2교시', min: 80, q: 80 }] },
+        { id: 'p1split', type: 'split', name: '1교시 나눠서', total: 120, spare: '마킹과 확인', note: '과목마다 몇 분을 쓸지 정하고, 푸는 순서대로 이어서 재요.',
+          parts: [{ name: '물류관리론', min: 36, q: 40 }, { name: '화물운송론', min: 42, q: 40 }, { name: '국제물류론', min: 36, q: 40 }] },
+        { id: 'p2split', type: 'split', name: '2교시 나눠서', total: 80, spare: '마킹과 확인', note: '과목마다 몇 분을 쓸지 정하고, 푸는 순서대로 이어서 재요.',
+          parts: [{ name: '보관하역론', min: 36, q: 40 }, { name: '물류관련법규', min: 38, q: 40 }] }
+      ],
+      app: '앱에서는 과목마다 공부한 시간이 쌓이고, 한 주 계획도 세울 수 있어요.'
+    },
+    {
+      id: 'geomjeong', group: 'suneung', page: 'geomjeong.html',
+      name: '검정고시', short: '검정고시', say: '고졸·중졸 40분과 30분, 초졸 40분',
+      find: '고졸 중졸 초졸 고검 중검 국어 수학 영어 사회 과학 한국사 도덕 선택과목',
+      basis: '검정고시 시간표 안내(부산광역시교육청), 2026년 확인', checked: '2026-12-24',
+      modes: [
+        { id: 'one', type: 'pick', name: '과목 고르기', note: '고졸 기준이에요. 잴 과목을 골라 주세요.',
+          subjects: [{ name: '국어', min: 40, q: 25, on: true }, { name: '수학', min: 40, q: 20 }, { name: '영어', min: 40, q: 25 }, { name: '사회', min: 30, q: 25 }, { name: '과학', min: 30, q: 25 }, { name: '한국사', min: 30, q: 25 }, { name: '선택과목', min: 30, q: 25 }] },
+        { id: 'high', type: 'run', name: '고졸 하루', note: '일곱 과목을 점심과 쉬는 시간까지 이어서 재요.',
+          steps: [{ name: '국어', min: 40, q: 25 }, { name: '쉬는 시간', min: 20, rest: true }, { name: '수학', min: 40, q: 20 }, { name: '쉬는 시간', min: 20, rest: true }, { name: '영어', min: 40, q: 25 }, { name: '쉬는 시간', min: 20, rest: true }, { name: '사회', min: 30, q: 25 }, { name: '점심시간', min: 70, rest: true }, { name: '과학', min: 30, q: 25 }, { name: '쉬는 시간', min: 20, rest: true }, { name: '한국사', min: 30, q: 25 }, { name: '쉬는 시간', min: 20, rest: true }, { name: '선택과목', min: 30, q: 25 }] },
+        { id: 'mid', type: 'run', name: '중졸 하루', note: '여섯 과목을 점심과 쉬는 시간까지 이어서 재요.',
+          steps: [{ name: '국어', min: 40, q: 25 }, { name: '쉬는 시간', min: 20, rest: true }, { name: '수학', min: 40, q: 20 }, { name: '쉬는 시간', min: 20, rest: true }, { name: '영어', min: 40, q: 25 }, { name: '쉬는 시간', min: 20, rest: true }, { name: '사회', min: 30, q: 25 }, { name: '점심시간', min: 70, rest: true }, { name: '과학', min: 30, q: 25 }, { name: '쉬는 시간', min: 20, rest: true }, { name: '선택과목', min: 30, q: 25 }] },
+        { id: 'elem', type: 'run', name: '초졸 하루', note: '한 교시에 두 과목씩, 세 교시를 이어서 재요.',
+          steps: [{ name: '국어·사회', min: 40, q: 40 }, { name: '쉬는 시간', min: 20, rest: true }, { name: '수학·과학', min: 40, q: 40 }, { name: '쉬는 시간', min: 20, rest: true }, { name: '선택 두 과목', min: 40, q: 40 }] }
+      ],
+      app: '앱에서는 과목마다 공부한 시간이 쌓이고, 틀린 문제는 오답노트에 모아 둘 수 있어요.'
+    },
+    {
+      id: 'leet', group: 'suneung', page: 'leet.html',
+      name: '법학적성시험(LEET)', short: '리트', say: '언어이해 70분, 추리논증 125분, 논술 110분',
+      find: '리트 로스쿨 법학전문대학원 언어이해 추리논증 논술',
+      basis: '2027학년도 법학적성시험 시행계획을 전한 보도와 시간표', checked: '2026-12-24',
+      modes: [
+        { id: 'one', type: 'pick', name: '골라서', note: '잴 영역을 골라 주세요.',
+          subjects: [{ name: '언어이해', min: 70, q: 30, on: true }, { name: '추리논증', min: 125, q: 40 }, { name: '논술', min: 110, q: 2 }] },
+        { id: 'lang', type: 'split', name: '언어이해 나눠서', total: 70, spare: '마킹과 확인', note: '여섯 문항씩 끊어서 13분마다 알려 줘요. 분은 바꿀 수 있어요.',
+          parts: [{ name: '1~6번', min: 13, q: 6 }, { name: '7~12번', min: 13, q: 6 }, { name: '13~18번', min: 13, q: 6 }, { name: '19~24번', min: 13, q: 6 }, { name: '25~30번', min: 13, q: 6 }] },
+        { id: 'day', type: 'run', name: '하루 전체', note: '세 교시를 점심과 쉬는 시간까지 이어서 재요.',
+          steps: [{ name: '언어이해', min: 70, q: 30 }, { name: '쉬는 시간', min: 35, rest: true }, { name: '추리논증', min: 125, q: 40 }, { name: '점심시간', min: 70, rest: true }, { name: '논술', min: 110, q: 2 }] }
+      ],
+      app: '앱에서는 과목마다 공부한 시간이 쌓이고, 얼마나 집중했는지 점수로 보여 줘요. 시험 날 D-Day도 넣을 수 있어요.'
+    },
+    {
+      id: 'postal', group: 'gong', page: 'gyeri.html',
+      name: '우정 9급(계리직)', short: '계리직', say: '네 과목 80문항, 80분',
+      find: '우체국 우정사업본부 우정9급 우편일반 예금일반 보험일반 컴퓨터일반 기초영어',
+      basis: '2026년도 우정 9급(계리) 시행계획(우정인재개발원 공고 제2025-49호)', checked: '2026-12-24',
+      modes: [
+        { id: 'whole', type: 'run', name: '통으로', note: '네 과목을 한 번에 풀어요.',
+          steps: [{ name: '계리직 필기', min: 80, q: 80 }] },
+        { id: 'split', type: 'split', name: '과목별로 나눠서', total: 80, spare: '마킹과 확인', note: '과목마다 몇 분을 쓸지 정하고, 푸는 순서대로 이어서 재요.',
+          parts: [{ name: '우편일반', min: 17, q: 20 }, { name: '예금일반', min: 18, q: 20 }, { name: '보험일반', min: 18, q: 20 }, { name: '컴퓨터일반', min: 22, q: 20 }] }
+      ],
+      app: '앱에서는 과목마다 공부한 시간이 쌓이고, 얼마나 집중했는지 점수로 보여 줘요. 시험 날 D-Day도 넣을 수 있어요.'
+    },
+    {
+      id: 'elementary', group: 'teach', page: 'chodeung-imyong.html',
+      name: '초등·유치원 교원 임용', short: '초등 임용', say: '교직논술 60분, 교육과정 A·B 70분씩',
+      find: '초등임용 유치원임용 유아임용 임용고시 교직논술 교육과정A 교육과정B 교대',
+      basis: '2027학년도 초등·유치원 임용 1차 시험을 전한 보도', checked: '2026-12-24',
+      modes: [
+        { id: 'one', type: 'pick', name: '골라서', note: '잴 교시를 골라 주세요.',
+          subjects: [{ name: '교직논술', min: 60, q: 1 }, { name: '교육과정 A', min: 70, on: true }, { name: '교육과정 B', min: 70 }] },
+        { id: 'day', type: 'run', name: '하루 전체', note: '오후 1시 40분에 끝나는 하루를, 쉬는 시간을 40분씩으로 잡아 이어서 재요.',
+          steps: [{ name: '교직논술', min: 60, q: 1 }, { name: '쉬는 시간', min: 40, rest: true }, { name: '교육과정 A', min: 70 }, { name: '쉬는 시간', min: 40, rest: true }, { name: '교육과정 B', min: 70 }] }
+      ],
+      app: '앱에서는 과목마다 공부한 시간이 쌓이고, 한 주 계획도 세울 수 있어요.'
+    },
+    {
+      id: 'care', group: 'health', page: 'yoyangbohosa.html',
+      name: '요양보호사', short: '요양보호사', say: '필기와 실기 80문항, 90분',
+      find: '요양보호론 실기 국시원 CBT 컴퓨터시험',
+      basis: '2026년도 요양보호사 자격시험 안내(한국보건의료인국가시험원)', checked: '2026-12-24',
+      modes: [
+        { id: 'whole', type: 'run', name: '통으로', note: '필기 35문항과 실기 45문항을 90분에 이어서 풀어요.',
+          steps: [{ name: '요양보호사', min: 90, q: 80 }] },
+        { id: 'split', type: 'split', name: '나눠서', total: 90, spare: '마킹과 확인', note: '필기와 실기에 몇 분씩 쓸지 정하고 이어서 재요.',
+          parts: [{ name: '필기(요양보호론)', min: 36, q: 35 }, { name: '실기', min: 48, q: 45 }] }
+      ],
+      app: '앱의 오답노트에 틀린 문제를 모아 두면 다시 볼 때마다 표시할 수 있어요. 시험 날 D-Day도 넣을 수 있어요.'
+    },
+    {
+      id: 'nurseaide', group: 'health', page: 'ganhojomusa.html',
+      name: '간호조무사', short: '간호조무사', say: '105문항, 105분',
+      find: '기초간호학 보건간호학 공중보건학 실기 국시원 CBT 컴퓨터시험',
+      basis: '2025년부터 바뀐 간호조무사 국가시험 문제 수와 시간표(한국보건의료인국가시험원)', checked: '2026-12-24',
+      modes: [
+        { id: 'whole', type: 'run', name: '통으로', note: '네 과목 105문항을 105분에 이어서 풀어요.',
+          steps: [{ name: '간호조무사', min: 105, q: 105 }] },
+        { id: 'split', type: 'split', name: '과목별로 나눠서', total: 105, spare: '마킹과 확인', note: '과목마다 몇 분을 쓸지 정하고, 푸는 순서대로 이어서 재요.',
+          parts: [{ name: '기초간호학 개요', min: 33, q: 35 }, { name: '보건간호학 개요', min: 14, q: 15 }, { name: '공중보건학 개론', min: 19, q: 20 }, { name: '실기', min: 34, q: 35 }] }
+      ],
+      app: '앱의 오답노트에 틀린 문제를 모아 두면 다시 볼 때마다 표시할 수 있어요. 시험 날 D-Day도 넣을 수 있어요.'
+    },
+    {
+      id: 'nurse', group: 'health', page: 'ganhosa.html',
+      name: '간호사 국가시험', short: '간호사', say: '세 교시 95분, 95분, 80분',
+      find: '간호 국시 국가고시 간국 성인간호학 모성 아동 지역사회 정신 관리 기본 법규',
+      basis: '간호사 국가시험 시간표(한국보건의료인국가시험원), 2026년 확인', checked: '2026-12-24',
+      modes: [
+        { id: 'one', type: 'pick', name: '골라서', note: '잴 교시를 골라 주세요.',
+          subjects: [{ name: '1교시', min: 95, q: 105, on: true }, { name: '2교시', min: 95, q: 105 }, { name: '3교시', min: 80, q: 85 }] },
+        { id: 'p1split', type: 'split', name: '1교시 나눠서', total: 95, spare: '마킹과 확인', note: '과목마다 몇 분을 쓸지 정하고, 푸는 순서대로 이어서 재요.',
+          parts: [{ name: '성인간호학', min: 60, q: 70 }, { name: '모성간호학', min: 30, q: 35 }] },
+        { id: 'day', type: 'run', name: '하루 전체', note: '세 교시를 점심과 쉬는 시간까지 이어서 재요.',
+          steps: [{ name: '1교시', min: 95, q: 105 }, { name: '쉬는 시간', min: 30, rest: true }, { name: '2교시', min: 95, q: 105 }, { name: '점심시간', min: 70, rest: true }, { name: '3교시', min: 80, q: 85 }] }
+      ],
+      app: '앱에서는 과목마다 공부한 시간이 쌓이고, 얼마나 집중했는지 점수로 보여 줘요. 시험 날 D-Day도 넣을 수 있어요.'
+    },
+    {
+      id: 'social', group: 'health', page: 'sahoebokjisa.html',
+      name: '사회복지사 1급', short: '사회복지사 1급', say: '50분, 75분, 75분',
+      find: '사복 1급 사회복지기초 사회복지실천 사회복지정책과 제도 큐넷',
+      basis: '2026·2027년 사회복지사 1급 시험시간 안내(한국산업인력공단 시행)', checked: '2026-12-24',
+      modes: [
+        { id: 'one', type: 'pick', name: '골라서', note: '잴 교시를 골라 주세요.',
+          subjects: [{ name: '1교시 기초', min: 50, q: 50 }, { name: '2교시 실천', min: 75, q: 75, on: true }, { name: '3교시 정책과 제도', min: 75, q: 75 }] },
+        { id: 'p2split', type: 'split', name: '2교시 나눠서', total: 75, spare: '마킹과 확인', note: '과목마다 몇 분을 쓸지 정하고, 푸는 순서대로 이어서 재요.',
+          parts: [{ name: '사회복지실천론', min: 22, q: 25 }, { name: '사회복지실천기술론', min: 23, q: 25 }, { name: '지역사회복지론', min: 23, q: 25 }] },
+        { id: 'day', type: 'run', name: '하루 전체', note: '세 교시를 쉬는 시간 30분까지 이어서 재요.',
+          steps: [{ name: '1교시', min: 50, q: 50 }, { name: '쉬는 시간', min: 30, rest: true }, { name: '2교시', min: 75, q: 75 }, { name: '쉬는 시간', min: 30, rest: true }, { name: '3교시', min: 75, q: 75 }] }
+      ],
+      app: '앱에서는 과목마다 공부한 시간이 쌓이고, 얼마나 집중했는지 점수로 보여 줘요. 시험 날 D-Day도 넣을 수 있어요.'
     }
   ];
 

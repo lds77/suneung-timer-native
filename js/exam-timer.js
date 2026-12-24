@@ -551,7 +551,7 @@
   var q = document.querySelector('[data-exam-find]');
   if (q) {
     var cards = [].slice.call(document.querySelectorAll('[data-find]'));
-    var none = document.querySelector('[data-exam-none]');
+    var none = document.querySelector('[data-exam-none]'), jump = document.querySelector('[data-exam-jump]');
     var norm = function (s) { return String(s).toLowerCase().replace(/\s+/g, ''); };
     var filter = function () {
       var words = q.value.trim().split(/\s+/).map(norm).filter(Boolean), n = 0;
@@ -561,6 +561,7 @@
       });
       [].forEach.call(document.querySelectorAll('[data-exam-group]'), function (g) { g.hidden = !g.querySelector('[data-find]:not([hidden])'); });
       if (none) none.hidden = n > 0;
+      if (jump) jump.hidden = words.length > 0;
     };
     q.addEventListener('input', filter);
     if (q.value) filter();
