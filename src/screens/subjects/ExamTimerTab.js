@@ -122,15 +122,16 @@ export function ExamPicker({ x, T, fs, wide = false }) {
 
 function ExamBody({ x, T, S, start }) {
   const { exam, modes, mode } = x;
+  const joined = modes.length <= 3; // 넷부터는 한 줄에 붙이면 「1교시 나눠서」가 잘린다 — 떼어서 다음 줄로 넘긴다
   return (
     <View style={{ marginBottom: 6 }}>
       {modes.length > 1 && (
-        <View style={[S.modeRow, { borderColor: T.border }]}>
+        <View style={joined ? [S.modeRow, { borderColor: T.border }] : S.modeWrap}>
           {modes.map(m => {
             const on = m.id === mode.id;
             return (
               <TouchableOpacity key={m.id} onPress={() => x.setMode(m)} accessibilityRole="button" accessibilityState={{ selected: on }}
-                style={[S.modeBtn, { backgroundColor: on ? T.accent : T.surface2 }]}>
+                style={[joined ? S.modeBtn : S.modeChip, { backgroundColor: on ? T.accent : T.surface2 }]}>
                 <Text style={[S.modeT, { color: on ? 'white' : T.sub }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{m.name}</Text>
               </TouchableOpacity>
             );
@@ -335,7 +336,7 @@ export function ExamStartCard({ x, T, fs, wide = false }) {
   const parts = isPick ? [pickItems(exam, mode, picked, gap)]
     : mode.type === 'split' ? [splitItems(exam, mode, plan)] : runParts(exam, mode);
   const flow = isPick ? mode.subjects.filter(s => picked.includes(s.name)).map(s => s.name).join(' → ') : '';
-  const button = isPick ? X.simulation(exam.name) : exam.name;
+  const button = isPick ? X.simulation(exam.name) : name;
 
   return parts.map((items, i) => {
     const sum = totals(items);
@@ -372,6 +373,8 @@ const createStyles = (fs) => {
 
     modeRow: { flexDirection: 'row', marginBottom: 10, borderRadius: 10, overflow: 'hidden', borderWidth: 1 },
     modeBtn: { flex: 1, paddingVertical: 10, paddingHorizontal: 6, alignItems: 'center' },
+    modeWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 },
+    modeChip: { flexGrow: 1, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, alignItems: 'center' },
     modeT: { fontSize: f(13), fontWeight: '800' },
     note: { fontSize: f(12), fontWeight: '700', lineHeight: f(18), marginBottom: 8 },
 

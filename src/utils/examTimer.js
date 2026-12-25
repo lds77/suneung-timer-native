@@ -9,7 +9,7 @@
 import TABLE from '../constants/examTable.json';
 import { SUBJECT_COLORS } from '../constants/colors';
 import {
-  EXAM_DAY, FIRST_EXAM, EXAM_SUBJECT_COLORS, EXAM_GAPS, EXAM_GAP_DEFAULT, EXAM_TEXT,
+  EXAM_DAY, FIRST_EXAM, FIRST_GROUP, PLAIN_MODES, EXAM_SUBJECT_COLORS, EXAM_GAPS, EXAM_GAP_DEFAULT, EXAM_TEXT,
 } from '../constants/exams';
 
 export const CUSTOM_GROUP = 'custom';
@@ -59,12 +59,14 @@ export const examGroups = (table = TABLE) => [
   { id: CUSTOM_GROUP, name: EXAM_TEXT.custom, exams: [] },
 ];
 
-// 처음 펼칠 묶음과 시험 — 마지막에 시작한 시험, 없으면 학교급에 맞는 시험, 그것도 없으면 직접 만들기.
+// 처음 펼칠 묶음과 시험 — 마지막에 시작한 시험, 없으면 학교급에 맞는 시험이나 묶음, 그것도 없으면 직접 만들기.
 // 학교급을 바꾸면 옛 학교급에서 쓰던 시험은 따라오지 않는다(고3 → 공시생이면 9급이 먼저)
 export const firstExam = (school, saved, table = TABLE) => {
   const find = (id) => id && table.exams.find(e => e.id === id && examModes(e).length > 0);
   const exam = find(saved?.school === school ? saved?.exam : null) || find(FIRST_EXAM[school]);
-  return exam ? { group: exam.group, exam: exam.id } : { group: CUSTOM_GROUP, exam: null };
+  if (exam) return { group: exam.group, exam: exam.id };
+  const group = table.groups.find(g => g.id === FIRST_GROUP[school] && table.exams.some(e => e.group === g.id));
+  return { group: group ? group.id : CUSTOM_GROUP, exam: null };
 };
 
 export const gapOf = (saved) => (EXAM_GAPS.includes(saved?.gap) ? saved.gap : EXAM_GAP_DEFAULT);
@@ -157,5 +159,5 @@ export const totals = (items) => {
 export const sequenceName = (exam, mode) => {
   if (mode.type === 'day') return `${EXAM_TEXT.simulation(exam.name)} ${EXAM_TEXT.daySuffix}`;
   if (mode.type === 'pick') return EXAM_TEXT.simulation(exam.name);
-  return exam.name;
+  return PLAIN_MODES.includes(mode.name) ? exam.name : `${exam.name} ${mode.name}`;
 };

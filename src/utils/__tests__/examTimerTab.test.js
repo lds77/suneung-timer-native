@@ -114,8 +114,11 @@ describe('시작과 기억', () => {
 });
 
 describe('직접 만들기', () => {
-  it('초등·중등·대학생은 직접 만들기가 먼저 펼쳐진다', () => {
-    ['elementary_lower', 'elementary_upper', 'middle', 'university'].forEach(s => {
+  it('초등·중등은 직접 만들기가, 대학생은 자격증 목록이 먼저 펼쳐진다', () => {
+    const uni = setup('university').use();
+    expect(uni.group.id).toBe('cert');
+    expect(uni.exam).toBeNull(); // 목록만 열고 시험은 고르게 둔다
+    ['elementary_lower', 'elementary_upper', 'middle'].forEach(s => {
       const x = setup(s).use();
       expect(x.group.id).toBe('custom');
       expect(x.exam).toBeNull();
@@ -154,4 +157,24 @@ test('아이콘을 투명색으로 숨기지 않는다 — 안드로이드는 �
   expect(icons.filter((t) => t.includes('transparent'))).toEqual([]);
   // 나눠 풀기의 첫 줄에는 올리기 화살표가 없다(자리는 단추가 지킨다)
   expect(src).toMatch(/\{i > 0 && <Ionicons name="arrow-up"/);
+});
+
+// 시험 이름은 과목 이름보다 길다(「공인중개사 1차」). 기본 카드의 머리 줄이 한 줄로 굳어 있으면 「1차」가 잘린다
+test('타이머 카드의 머리 줄은 이름이 길면 보기 단추를 아랫줄로 내린다', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../../screens/FocusScreen.js'), 'utf8').replace(/\r\n/g, '\n');
+  const at = src.indexOf('testID="timer-head"');
+  const head = src.slice(at, src.indexOf('연속모드 단계 표시', at));
+  expect(at).toBeGreaterThan(0);
+  expect(head).toMatch(/^testID="timer-head" style=\{\{[^}]*flexWrap: 'wrap'/);
+  // 이름은 자기 길이만큼 자리를 달라고 해야 줄이 접힌다 — flex: 1이면 남는 자리에 맞춰 줄어들어 다시 잘린다
+  const label = head.match(/<Text style=\{\{([^}]*)\}\}[^>]*>\{t\.label\}<\/Text>/)[1];
+  expect(label).toMatch(/flexShrink: 1/);
+  expect(label).not.toMatch(/flex: 1/);
+  // 이름 묶음이 늘고 줄 수 있는 유일한 칸이면 Yoga가 길이를 0으로 쳐서 줄이 접히지 않는다(가상 폰에서 겪었다)
+  const nameBox = head.match(/<View style=\{\{([^}]*flexGrow: 1[^}]*)\}\}>/)[1];
+  expect(nameBox).toMatch(/maxWidth: '100%'/);
+  expect(nameBox).not.toMatch(/flexShrink/);
+  // 보기 단추 · 별 · 닫기는 한 묶음이라 함께 내려간다
+  const tools = head.slice(head.indexOf("marginLeft: 'auto'"));
+  for (const part of ["label: '시계'", 'handleToggleFav', 'removeTimer']) expect(tools).toContain(part);
 });

@@ -1,6 +1,7 @@
 // 시험 타이머 — 표를 읽어 이어 재기에 넘기는 항목이 맞는지, 옛 수능 탭에서 하던 일이 그대로 되는지
 import TABLE from '../../constants/examTable.json';
 import { EXAM_DAY, FIRST_EXAM } from '../../constants/exams';
+import { appTable } from '../../../scripts/exam-table-app';
 import {
   examGroups, examModes, firstExam, gapOf, pickItems, runParts, restBetween, splitPlan, splitLeft, splitItems, movePartUp,
   totals, sequenceName, examLabel, minText, CUSTOM_GROUP,
@@ -31,6 +32,30 @@ const finish = (items, startedAt = 0) => {
 };
 
 describe('시험 표 (웹과 같은 표의 사본)', () => {
+  // 웹 표(js/exams.js)만 고치고 앱 표를 안 만들면 여기서 걸린다 → node scripts/exam-table-app.js
+  it('웹 시험 타이머의 표와 똑같다', () => {
+    expect(TABLE).toEqual(appTable());
+    expect(TABLE.exams.length).toBeGreaterThanOrEqual(36);
+  });
+  it('모든 시험을 모든 방법으로 잴 수 있고, 시간이 표와 맞는다', () => {
+    TABLE.exams.forEach(e => examModes(e).forEach(m => {
+      const sets = m.type === 'run' ? runParts(e, m) : m.type === 'split' ? [splitItems(e, m, splitPlan(m, null))]
+        : [pickItems(e, m, m.subjects.map(s => s.name), 0)];
+      const items = sets.flat();
+      const work = (m.steps || m.parts || m.subjects).filter(s => !s.rest);
+      expect(items.filter(it => !it.isBreak).length).toBeGreaterThanOrEqual(work.length);
+      items.forEach(it => { expect(it.label).toBeTruthy(); expect(it.totalSec).toBeGreaterThanOrEqual(60); });
+      expect(totals(items).study).toBe(m.type === 'split' ? m.total : work.reduce((s, it) => s + it.min, 0));
+      sets.forEach(list => { expect(list[0].isBreak).toBeFalsy(); expect(list[list.length - 1].isBreak).toBeFalsy(); });
+    }));
+  });
+  it('한 시험 안의 이어 재기 이름이 겹치지 않는다 — 1차와 2차를 즐겨찾기에서 가릴 수 있게', () => {
+    expect(sequenceName(exam('realtor'), mode('realtor', examModes(exam('realtor')).find(m => m.name === '2차').id))).toBe('공인중개사 2차');
+    TABLE.exams.forEach(e => {
+      const names = examModes(e).filter(m => m.type === 'run').map(m => sequenceName(e, m));
+      expect(new Set(names).size).toBe(names.length);
+    });
+  });
   it('시험마다 묶음·근거·확인한 날이 있고, 분은 1 이상의 정수다', () => {
     const groups = TABLE.groups.map(g => g.id);
     TABLE.exams.forEach(e => {
@@ -51,8 +76,8 @@ describe('시험 표 (웹과 같은 표의 사본)', () => {
     expect(short(runParts(exam('gong9'), mode('gong9', 'whole'))[0])).toEqual(['9급 필기 110']);
   });
   it('같은 시험 안에서 과목 색이 겹치지 않는다', () => {
-    examModes(exam('gong9')).concat(examModes(exam('suneung'))).forEach(m => {
-      const colors = (m.steps || m.parts || m.subjects).map(s => s.color);
+    TABLE.exams.flatMap(examModes).forEach(m => {
+      const colors = (m.steps || m.parts || m.subjects).filter(s => !s.rest).map(s => s.color);
       expect(new Set(colors).size).toBe(colors.length);
     });
   });
@@ -69,11 +94,13 @@ describe('시험 표 (웹과 같은 표의 사본)', () => {
 });
 
 describe('처음 펼칠 시험', () => {
-  it('고등·N수생은 수능, 공시생은 9급, 나머지는 직접 만들기', () => {
+  it('고등·N수생은 수능, 공시생은 9급, 대학생은 자격증 목록, 나머지는 직접 만들기', () => {
     expect(firstExam('high').exam).toBe('suneung');
     expect(firstExam('nsuneung').exam).toBe('suneung');
     expect(firstExam('exam_prep').exam).toBe('gong9');
-    ['elementary_lower', 'elementary_upper', 'middle', 'university', undefined].forEach(s =>
+    expect(firstExam('university')).toEqual({ group: 'cert', exam: null });
+    expect(firstExam('university', null, { groups: [{ id: 'cert', name: '자격증' }], exams: [] })).toEqual({ group: CUSTOM_GROUP, exam: null });
+    ['elementary_lower', 'elementary_upper', 'middle', undefined].forEach(s =>
       expect(firstExam(s)).toEqual({ group: CUSTOM_GROUP, exam: null }));
     Object.values(FIRST_EXAM).forEach(id => expect(exam(id)).toBeTruthy());
   });

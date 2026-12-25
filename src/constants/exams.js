@@ -1,7 +1,7 @@
 // 시험 타이머 — 앱 쪽 자료와 화면 글.
 //
-// 시험마다의 과목·분은 여기 적지 않는다. 웹 시험 타이머와 같은 표(examTable.json)가 원본의 사본이고,
-// 시험을 더하거나 시간을 고칠 때는 웹 표를 먼저 고친 뒤 그 파일을 통째로 바꾼다(손으로 고치면 웹과 앱이 갈린다).
+// 시험마다의 과목·분은 여기 적지 않는다. examTable.json은 웹 시험 타이머의 표(js/exams.js)에서 만든 사본이다 —
+// 시험을 더하거나 시간을 고칠 때는 웹 표를 고친 뒤 `node scripts/exam-table-app.js`를 돌린다(손으로 고치지 않는다. 갈리면 테스트가 알린다).
 // 웹 표에 없는 하루 시간표의 시작 시각과 과목 색은 examDay.json, 화면 글과 고르는 규칙은 이 파일에 둔다.
 // ★과목 이름은 두 표를 맞추는 열쇠라 JSON에만 둔다★ — 번역할 때 이 파일의 글이 바뀌어도 짝이 어긋나지 않게
 import DAY from './examDay.json';
@@ -23,9 +23,14 @@ export const EXAM_DAY = {
   },
 };
 
-// 처음 열 때 펼칠 시험 (설정의 학교급 → 시험 id). 없는 학교급은 「직접 만들기」가 먼저다 —
-// 초등·중등·대학생은 한 가지 시험으로 정할 수 없고, 학교 시험은 학교마다 시간이 다르다.
+// 처음 열 때 펼칠 시험 (설정의 학교급 → 시험 id). 없는 학교급은 묶음만 열거나(FIRST_GROUP) 「직접 만들기」가 먼저다 —
+// 초등·중등은 한 가지 시험으로 정할 수 없고, 학교 시험은 학교마다 시간이 다르다.
 export const FIRST_EXAM = { high: 'suneung', nsuneung: 'suneung', exam_prep: 'gong9' };
+// 대학생은 자격증 목록을 열어 두고 시험은 고르게 둔다
+export const FIRST_GROUP = { university: 'cert' };
+
+// 재는 방법의 이름이 이것뿐이면 시험 이름에 붙이지 않는다(「9급 공무원」). 나머지는 붙여야 1차와 2차가 갈린다(「공인중개사 2차」)
+export const PLAIN_MODES = ['통으로', '과목별로 나눠서', '나눠서'];
 
 // 과목 색. 수능 과목은 옛 수능 탭에서 쓰던 색을 잇는다(탐구 1·2 자리가 통합사회·통합과학). 다른 시험의 같은 과목도 이 색이다
 export const EXAM_SUBJECT_COLORS = Object.fromEntries(Object.values(DAY).flat().map(s => [s.name, s.color]));
