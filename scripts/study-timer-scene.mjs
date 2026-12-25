@@ -7,6 +7,9 @@
  */
 export const SIZE = [1920, 1080], LOOP = 24, PANEL = { x: 80, y: 130, w: 990, h: 760 };
 const TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), ease = (x) => { const k = clamp(x); return k * k * (3 - 2 * k); };
+/** 때(0 한밤 → 1 아침)에 맞는 색. keys는 [때, 색] */
+const tint = (keys, p) => { let i = 0; while (i < keys.length - 2 && p > keys[i + 1][0]) i += 1; const [[a, c], [b, d]] = [keys[i], keys[i + 1]], k = clamp((p - a) / (b - a)), [x, y] = [rgb(c), rgb(d)]; return `rgb(${x.map((v, j) => Math.round(v + (y[j] - v) * k)).join(',')})`; };
 
 export function createScene({ createCanvas, bear }) {
   const [W, H] = SIZE; let seed = 20261225; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
@@ -14,9 +17,12 @@ export function createScene({ createCanvas, bear }) {
   const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
   const FLOOR = 868, WIN = { x: 1084, y: 92, w: 462, h: 404 }, FIRE = { x: 1652, y: 560, w: 236, h: 306 };
 
-  // ─────────────────── 움직이지 않는 것 (한 번만) ───────────────────
-  const base = createCanvas(W, H); {
-    const g = base.getContext('2d'); let q = g.createLinearGradient(0, 0, 0, FLOOR); [['#2B3957', 0], ['#222E4B', 0.55], ['#1D2742', 1]].forEach(([c, s]) => q.addColorStop(s, c)); g.fillStyle = q; g.fillRect(0, 0, W, FLOOR);
+  // ─────────────────── 움직이지 않는 것 (때마다 한 번) ───────────────────
+  /** 벽 색만 때를 따라 바뀐다. 벽돌 무늬가 때마다 달라지지 않게 난수를 늘 같은 자리에서 시작한다 */
+  const WALL = [[[0, '#2B3957'], [0.45, '#343C62'], [0.7, '#575C8A'], [1, '#4C6A9E']], [[0, '#222E4B'], [0.45, '#2E3457'], [0.7, '#56517C'], [1, '#446091']], [[0, '#1D2742'], [0.45, '#292D4C'], [0.7, '#524A70'], [1, '#3D5785']]];
+  function drawBase(p) {
+    seed = 20261225; const base = createCanvas(W, H);
+    const g = base.getContext('2d'); let q = g.createLinearGradient(0, 0, 0, FLOOR); [0, 0.55, 1].forEach((at, i) => q.addColorStop(at, tint(WALL[i], p))); g.fillStyle = q; g.fillRect(0, 0, W, FLOOR);
     q = g.createLinearGradient(0, FLOOR, 0, H); [['#7D5640', 0], ['#694632', 0.5], ['#523525', 1]].forEach(([c, s]) => q.addColorStop(s, c)); g.fillStyle = q; g.fillRect(0, FLOOR, W, H - FLOOR);
     g.fillStyle = '#A9795A'; g.fillRect(0, FLOOR, W, 10); g.fillStyle = 'rgba(30,16,10,.35)'; g.fillRect(0, FLOOR + 10, W, 5);
     g.strokeStyle = 'rgba(40,22,14,.34)'; g.lineWidth = 3; for (const y of [944, 1012]) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
@@ -37,15 +43,28 @@ export function createScene({ createCanvas, bear }) {
     for (const [x, y, w, h, c, e] of [[1090, 818, 190, 40, '#C9574E', '#E9DCC3'], [1108, 780, 164, 38, '#3F7FC4', '#E9DCC3'], [1098, 746, 172, 34, '#46A07C', '#E9DCC3']]) { g.save(); g.shadowColor = 'rgba(0,0,0,.28)'; g.shadowBlur = 14; g.shadowOffsetY = 7; g.fillStyle = c; rr(g, x, y + 22, w, h, 6); g.fill(); g.restore(); g.fillStyle = e; g.fillRect(x + w - 16, y + 27, 12, h - 10); g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(x + 18, y + 22, 9, h); }
     // 이름
     g.textBaseline = 'alphabetic'; g.fillStyle = '#FFF4DF'; g.font = '44px PromoBlack'; g.letterSpacing = '-1.4px'; g.fillText('열공메이트', 104, 994); const w = g.measureText('열공메이트').width; g.font = '30px PromoSemi'; g.letterSpacing = '-0.4px'; g.globalAlpha = 0.82; g.fillText('50분 공부하고 10분 쉬어요', 104 + w + 22, 992); g.globalAlpha = 1;
+    return base;
   }
+  let base = drawBase(0);
   // 창밖 — 언덕과 나무
-  const view = createCanvas(WIN.w, WIN.h); {
-    const g = view.getContext('2d'); let q = g.createLinearGradient(0, 0, 0, WIN.h); [['#0C1636', 0], ['#1D2F60', 0.55], ['#41588F', 1]].forEach(([c, s]) => q.addColorStop(s, c)); g.fillStyle = q; g.fillRect(0, 0, WIN.w, WIN.h);
-    g.fillStyle = '#FFFFFF'; for (let i = 0; i < 34; i += 1) { g.globalAlpha = 0.25 + rnd() * 0.5; g.beginPath(); g.arc(rnd() * WIN.w, rnd() * 190, 0.8 + rnd() * 1.1, 0, 7); g.fill(); } g.globalAlpha = 1;
-    q = g.createRadialGradient(112, 92, 10, 112, 92, 130); q.addColorStop(0, 'rgba(255,243,207,.6)'); q.addColorStop(1, 'rgba(255,243,207,0)'); g.fillStyle = q; g.fillRect(0, 0, 300, 260); g.fillStyle = '#FFF3CF'; g.beginPath(); g.arc(112, 92, 35, 0, 7); g.fill();
-    const hill = (x, y, a, b, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fill(); }; hill(390, 420, 330, 128, '#9FB4DC'); hill(70, 428, 300, 112, '#C4D3EF');
-    const tree = (x, y, s) => { for (const [k, w, h] of [[0, 60, 54], [32, 78, 58], [66, 96, 64]]) { g.fillStyle = '#24425A'; g.beginPath(); g.moveTo(x, y + k * s); g.lineTo(x - w * s / 2, y + (k + h) * s); g.lineTo(x + w * s / 2, y + (k + h) * s); g.closePath(); g.fill(); g.fillStyle = '#EAF1FB'; g.beginPath(); g.moveTo(x, y + k * s); g.lineTo(x - w * s * 0.27, y + (k + h * 0.55) * s); g.quadraticCurveTo(x - w * s * 0.1, y + (k + h * 0.4) * s, x, y + (k + h * 0.6) * s); g.quadraticCurveTo(x + w * s * 0.12, y + (k + h * 0.4) * s, x + w * s * 0.27, y + (k + h * 0.55) * s); g.closePath(); g.fill(); } };
-    tree(58, 236, 0.62); tree(372, 214, 0.86); tree(432, 250, 0.62); hill(250, 452, 380, 100, '#EEF4FD');
+  /** 때 p(0 한밤 → 0.6 해 뜨기 → 1 아침)의 창밖. 한밤(0)은 첫 영상과 같은 그림이다 */
+  const stars = Array.from({ length: 34 }, () => ({ o: 0.25 + rnd() * 0.5, x: rnd() * WIN.w, y: rnd() * 190, r: 0.8 + rnd() * 1.1 }));
+  const SKY = [
+    [[0, '#0C1636'], [0.3, '#142250'], [0.5, '#38508F'], [0.68, '#6C93CF'], [1, '#7DB6EA']],
+    [[0, '#1D2F60'], [0.3, '#3B4584'], [0.5, '#A4789F'], [0.68, '#F2B49B'], [1, '#C4E2F6']],
+    [[0, '#41588F'], [0.3, '#8A6A97'], [0.5, '#F0986F'], [0.68, '#FFD38C'], [1, '#FFF3D6']],
+  ];
+  function drawView(p) {
+    const view = createCanvas(WIN.w, WIN.h), g = view.getContext('2d'); let q = g.createLinearGradient(0, 0, 0, WIN.h); [0, 0.55, 1].forEach((at, i) => q.addColorStop(at, tint(SKY[i], p))); g.fillStyle = q; g.fillRect(0, 0, WIN.w, WIN.h);
+    const dark = 1 - ease(p / 0.46); g.fillStyle = '#FFFFFF'; for (const a of stars) { g.globalAlpha = a.o * dark; g.beginPath(); g.arc(a.x, a.y, a.r, 0, 7); g.fill(); }
+    const low = 40 * ease(p / 0.5); g.globalAlpha = 1 - ease((p - 0.2) / 0.34); q = g.createRadialGradient(112, 92 + low, 10, 112, 92 + low, 130); q.addColorStop(0, 'rgba(255,243,207,.6)'); q.addColorStop(1, 'rgba(255,243,207,0)'); g.fillStyle = q; g.fillRect(0, 0, 300, 300); g.fillStyle = '#FFF3CF'; g.beginPath(); g.arc(112, 92 + low, 35, 0, 7); g.fill(); g.globalAlpha = 1;
+    // 해 — 언덕 뒤에서 올라온다. 오르기 전에는 언덕 위로 빛만 번진다
+    const up = ease((p - 0.5) / 0.5), sx = 306, sy = 344 - 218 * up, glow = ease((p - 0.34) / 0.3); if (glow > 0) { q = g.createRadialGradient(sx, sy, 8, sx, sy, 300); q.addColorStop(0, `rgba(255,226,150,${0.85 * glow})`); q.addColorStop(0.35, `rgba(255,176,104,${0.42 * glow * (1 - 0.6 * up)})`); q.addColorStop(1, 'rgba(255,170,110,0)'); g.fillStyle = q; g.fillRect(0, 0, WIN.w, WIN.h); g.fillStyle = tint([[0.5, '#FFB45E'], [0.75, '#FFD987'], [1, '#FFF3C4']], p); g.beginPath(); g.arc(sx, sy, 37, 0, 7); g.fill(); }
+    const leaf = tint([[0, '#24425A'], [0.5, '#3B4560'], [0.7, '#4E6B66'], [1, '#3F7F68']], p), snow = tint([[0, '#EAF1FB'], [0.45, '#D8CEE4'], [0.65, '#FFE9DA'], [1, '#FFFFFF']], p);
+    const hill = (x, y, a, b, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fill(); }; hill(390, 420, 330, 128, tint([[0, '#9FB4DC'], [0.4, '#A79BC4'], [0.62, '#E8B7AE'], [1, '#D3E4F6']], p)); hill(70, 428, 300, 112, tint([[0, '#C4D3EF'], [0.4, '#C6B7D6'], [0.62, '#F6CFBF'], [1, '#E9F2FC']], p));
+    const tree = (x, y, s) => { for (const [k, w, h] of [[0, 60, 54], [32, 78, 58], [66, 96, 64]]) { g.fillStyle = leaf; g.beginPath(); g.moveTo(x, y + k * s); g.lineTo(x - w * s / 2, y + (k + h) * s); g.lineTo(x + w * s / 2, y + (k + h) * s); g.closePath(); g.fill(); g.fillStyle = snow; g.beginPath(); g.moveTo(x, y + k * s); g.lineTo(x - w * s * 0.27, y + (k + h * 0.55) * s); g.quadraticCurveTo(x - w * s * 0.1, y + (k + h * 0.4) * s, x, y + (k + h * 0.6) * s); g.quadraticCurveTo(x + w * s * 0.12, y + (k + h * 0.4) * s, x + w * s * 0.27, y + (k + h * 0.55) * s); g.closePath(); g.fill(); } };
+    tree(58, 236, 0.62); tree(372, 214, 0.86); tree(432, 250, 0.62); hill(250, 452, 380, 100, tint([[0, '#EEF4FD'], [0.4, '#DCD3E8'], [0.62, '#FFE6D6'], [1, '#FFFFFF']], p));
+    return view;
   }
   const flakes = Array.from({ length: 84 }, () => ({ x: rnd() * WIN.w, y: rnd(), r: 1.3 + rnd() * 3.1, k: 2 + Math.floor(rnd() * 3), a: 6 + rnd() * 16, n: 1 + Math.floor(rnd() * 3), ph: rnd(), o: 0.5 + rnd() * 0.45 }));
   const sparks = Array.from({ length: 9 }, () => ({ x: rnd() * 0.7 + 0.15, k: 5 + Math.floor(rnd() * 5), ph: rnd(), n: 9 + Math.floor(rnd() * 9), r: 1.6 + rnd() * 1.8 }));
@@ -74,13 +93,27 @@ export function createScene({ createCanvas, bear }) {
     q = g.createRadialGradient(F.x + F.w / 2, FLOOR - 60, 30, F.x + F.w / 2, FLOOR - 60, 700); const v = 0.3 * beat; q.addColorStop(0, `rgba(255,170,80,${v})`); q.addColorStop(0.35, `rgba(255,160,80,${v * 0.42})`); q.addColorStop(1, 'rgba(255,150,70,0)'); g.save(); g.globalCompositeOperation = 'soft-light'; g.fillStyle = q; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.24; g.fillRect(0, 0, W, H); g.restore();
   }
 
-  function room(g, t) {
+  let seen = null, view = null, beam = null;
+  /** 창으로 든 볕. 가장자리를 흐려 벽에 자른 듯한 선이 안 생기게 한다 — 때마다 한 번만 그린다 */
+  function drawBeam(p) {
+    const day = ease((p - 0.42) / 0.58); if (day <= 0) return null;
+    const c = createCanvas(W, H), g = c.getContext('2d'), q = g.createLinearGradient(WIN.x + WIN.w / 2, WIN.y, WIN.x - 60, H);
+    [[0, 0.8], [0.45, 0.5], [1, 0.16]].forEach(([at, a]) => q.addColorStop(at, `rgba(255,216,146,${a * day})`)); g.filter = 'blur(46px)'; g.fillStyle = q;
+    g.beginPath(); g.moveTo(WIN.x + 26, WIN.y + 40); g.lineTo(WIN.x + WIN.w - 26, WIN.y + 40); g.lineTo(WIN.x + WIN.w - 150, H + 60); g.lineTo(WIN.x - 430, H + 60); g.closePath(); g.fill(); return c;
+  }
+  /** p: 창밖의 때 (0이면 늘 한밤 — 첫 영상 그대로) */
+  function room(g, t, p = 0) {
+    if (seen !== p) { base = drawBase(p); view = drawView(p); beam = drawBeam(p); seen = p; }
     g.drawImage(base, 0, 0);
+    const day = ease((p - 0.42) / 0.58); if (day > 0) { g.save(); g.globalCompositeOperation = 'soft-light'; g.fillStyle = `rgba(255,228,186,${0.34 * day})`; g.fillRect(0, 0, W, H); g.restore(); }
     g.save(); g.translate(WIN.x, WIN.y); g.beginPath(); g.rect(0, 0, WIN.w, WIN.h); g.clip(); g.drawImage(view, 0, 0); g.fillStyle = '#FFFFFF';
-    for (const f of flakes) { const y = ((f.y + f.k * t / LOOP) % 1) * (WIN.h + 20) - 10, x = f.x + f.a * wave(f.n, t, f.ph); g.globalAlpha = f.o; g.beginPath(); g.arc(x, y, f.r, 0, 7); g.fill(); } g.globalAlpha = 1; g.restore();
+    for (const f of flakes) { const y = ((f.y + f.k * t / LOOP) % 1) * (WIN.h + 20) - 10, x = f.x + f.a * wave(f.n, t, f.ph); g.globalAlpha = f.o * (1 - ease((p - 0.2) / 0.35)); g.beginPath(); g.arc(x, y, f.r, 0, 7); g.fill(); } g.globalAlpha = 1; g.restore();
     g.strokeStyle = '#8D654A'; g.lineWidth = 18; rr(g, WIN.x - 9, WIN.y - 9, WIN.w + 18, WIN.h + 18, 10); g.stroke(); g.fillStyle = '#8D654A'; g.fillRect(WIN.x + WIN.w / 2 - 6, WIN.y, 12, WIN.h); g.fillRect(WIN.x, WIN.y + 178, WIN.w, 12);
     g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(WIN.x + WIN.w / 2 + 6, WIN.y, 4, WIN.h); g.fillRect(WIN.x, WIN.y + 190, WIN.w, 4); g.fillStyle = '#A2785A'; rr(g, WIN.x - 38, WIN.y + WIN.h + 14, WIN.w + 76, 26, 8); g.fill();
     g.fillStyle = '#F3F8FF'; g.beginPath(); g.moveTo(WIN.x, WIN.y + WIN.h); g.quadraticCurveTo(WIN.x + 90, WIN.y + WIN.h - 30, WIN.x + 190, WIN.y + WIN.h - 9); g.quadraticCurveTo(WIN.x + 340, WIN.y + WIN.h - 34, WIN.x + WIN.w, WIN.y + WIN.h - 12); g.lineTo(WIN.x + WIN.w, WIN.y + WIN.h); g.closePath(); g.fill();
+    if (beam) { // 창으로 든 볕이 바닥까지 비스듬히 떨어진다
+      g.save(); g.globalCompositeOperation = 'soft-light'; g.drawImage(beam, 0, 0); g.restore();
+    }
     drawBear(g, t); drawFire(g, t);
   }
 
@@ -97,7 +130,7 @@ export function createScene({ createCanvas, bear }) {
     } g.restore(); g.textAlign = 'left';
     if (s.big) { if (s.line) say(s.line, 46, 'PromoBold', 470, '#E8EDF8'); if (s.line2) say(s.line2, 36, 'PromoSemi', 534, '#C6D2EC'); }
     else { g.fillStyle = 'rgba(255,255,255,.15)'; rr(g, x, 482, 900, 20, 10); g.fill(); const k = clamp(1 - s.left / s.total); if (k > 0) { g.save(); rr(g, x, 482, 900, 20, 10); g.clip(); g.fillStyle = color; rr(g, x, 482, Math.max(20, 900 * k), 20, 10); g.fill(); g.restore(); } if (s.line) say(s.line, 44, 'PromoBold', 582, '#EDF1FA'); }
-    const y = s.big ? 604 : 640; for (let i = 0; i < s.sets; i += 1) { const sx = x + i * 152; g.fillStyle = 'rgba(255,255,255,.17)'; rr(g, sx, y, 136, 16, 8); g.fill(); const p = clamp(s.done - i); if (p > 0) { g.save(); rr(g, sx, y, 136, 16, 8); g.clip(); g.fillStyle = '#8DB4FF'; g.fillRect(sx, y, 136 * p, 16); g.restore(); } }
+    const y = s.big ? 604 : 640; for (let i = 0; i < s.sets; i += 1) { const sx = x + i * 152; g.fillStyle = 'rgba(255,255,255,.17)'; rr(g, sx, y, 136, 16, 8); g.fill(); const p = clamp(s.done - i); if (p > 0) { g.save(); rr(g, sx, y, 136, 16, 8); g.clip(); g.fillStyle = s.bar ?? '#8DB4FF'; g.fillRect(sx, y, 136 * p, 16); g.restore(); } }
     say(s.count, 36, 'PromoBold', y + 21, '#C6D2EC', x + s.sets * 152 + 14);
   }
   /** 썸네일 — 작은 화면에서도 읽히게 두 줄만 크게 */
