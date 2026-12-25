@@ -62,6 +62,8 @@ CANVAS=../promo-tools/node_modules/@napi-rs/canvas node scripts/promo-video.mjs 
 - 잔디 화면은 12/25 업데이트에 들어가는 판으로 찍었다. 그 전 판은 「10월」이 두 줄로 나뉘어 보인다.
 - 화면은 가상 폰에서 `scripts/promo-video-shots.cjs`와 `scripts/promo-video-flows.cjs`로 찍었다. 이름과 기록은 모두 지어낸 것이다.
 
+- 유튜브에 붙일 글, 고를 설정, 쓸 곳은 `docs/promo-video-youtube.md` (2026-12-25).
+
 ## 쓴 것과 출처
 
 - 글꼴 Pretendard: SIL Open Font License 1.1 (`store/promo-video/fonts/OFL.txt`)
