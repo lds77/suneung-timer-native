@@ -40,6 +40,14 @@ export const isPlanInWeek = (p, weekStartStr) =>
   (!p.onlyWeek || p.onlyWeek === weekStartStr) && !(p.skipWeeks && p.skipWeeks.includes(weekStartStr));
 
 /**
+ * 그날 이 계획으로 공부한 초. 매주 계획은 주마다 id가 같으므로 날짜를 꼭 함께 본다 —
+ * 빠뜨리면 지난주·다음 주 상세에 오늘 공부한 시간이 나온다 (점검 2-4)
+ */
+export const planDoneSec = (plan, sessions, date) => (sessions || [])
+  .filter(s => s.date === date && s.planId === plan.id)
+  .reduce((sum, s) => sum + (s.durationSec || 0), 0);
+
+/**
  * 저장된 시간표에서 쓸모없어진 것을 덜어낸다 — 덜어낼 것이 없으면 받은 것을 그대로 돌려준다.
  *  · 지난 주의 '이번 주만'(onlyWeek) 블록
  *  · 지지난 주까지의 '이번 주만 휴무'(skipWeeks) 표. 지난주 것은 남긴다 — 일요일의 어제(토)는 지난주라, 지우면 쉬기로 한 일정이 되살아난다

@@ -2,7 +2,7 @@
 // 미루기·자동배치 실사용 버그가 나왔던 영역의 회귀 안전망.
 import {
   parseTimeToMin, minToStr, makeTKey, tkeyWeek, tkeyPlan,
-  weekStartOf, isPlanInWeek, isMidnightCrossing, spanMinutes,
+  weekStartOf, isPlanInWeek, isMidnightCrossing, spanMinutes, planDoneSec,
   occupiedIntervalsForDay, intervalsOverlap, findFreeStartMin, tidyWeeklySchedule,
 } from '../helpers';
 
@@ -53,6 +53,25 @@ describe('isPlanInWeek — onlyWeek/skipWeeks 규칙', () => {
     expect(isPlanInWeek({ onlyWeek: '2026-07-05' }, W)).toBe(false);
     expect(isPlanInWeek({ skipWeeks: [W] }, W)).toBe(false);
     expect(isPlanInWeek({ skipWeeks: ['2026-07-05'] }, W)).toBe(true);
+  });
+});
+
+describe('planDoneSec — 그날 이 계획으로 공부한 초', () => {
+  const [LAST, TODAY] = ['2026-12-14', '2026-12-21'];
+  const sessions = [
+    { date: LAST, planId: 'a', durationSec: 600 },
+    { date: TODAY, planId: 'a', durationSec: 1200 },
+    { date: TODAY, planId: 'a', durationSec: 60 },
+    { date: TODAY, planId: 'b', durationSec: 999 },
+    { date: TODAY, planId: null, durationSec: 999 }, // 계획 없이 한 공부
+    { date: TODAY, planId: 'a' },                    // 시간이 빠진 깨진 기록
+  ];
+  test('그날, 그 계획의 기록만 더한다', () => {
+    expect(planDoneSec({ id: 'a' }, sessions, TODAY)).toBe(1260);
+    expect(planDoneSec({ id: 'a' }, sessions, LAST)).toBe(600);
+    expect(planDoneSec({ id: 'a' }, sessions, '2026-12-28')).toBe(0);
+    expect(planDoneSec({ id: 'c' }, sessions, TODAY)).toBe(0);
+    expect(planDoneSec({ id: 'a' }, undefined, TODAY)).toBe(0);
   });
 });
 

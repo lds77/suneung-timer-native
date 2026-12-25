@@ -25,6 +25,7 @@ import {
   DAY_KEYS, START_HOUR, END_HOUR, parseTimeToMin, minToStr,
   TKEY_SEP, makeTKey, tkeyWeek, tkeyPlan, weekStartOf, weekStartOfDateStr,
   isPlanInWeek, isMidnightCrossing, spanMinutes, occupiedIntervalsForDay, intervalsOverlap, findFreeStartMin,
+  planDoneSec,
 } from './planner/helpers';
 
 const TEMP_STORAGE_KEY = 'plannerTempAssignments';
@@ -428,12 +429,12 @@ function BlockModal({ visible, onClose, onSave, onDelete, initial, subjects, T, 
 }
 
 // ─── 공부계획 실행 바텀시트 ───
-function PlanActionSheet({ visible, plan, isToday, onClose, onEdit, onStart, onUnassign, onPostpone, onChangeTime, T, getPlanCompletedSec }) {
+// doneSec: 누른 그날 이 계획으로 공부한 초 (오늘 것이 아닐 수 있다)
+function PlanActionSheet({ visible, plan, isToday, doneSec, onClose, onEdit, onStart, onUnassign, onPostpone, onChangeTime, T }) {
   const { width: winW } = useWindowDimensions();
   const isTablet = winW >= 600;
   const tabletModalW = Math.min(640, Math.round(winW * 0.8));
   if (!plan) return null;
-  const doneSec = getPlanCompletedSec?.(plan.id) || 0;
   const targetSec = (plan.targetMin || 0) * 60;
   const pct = targetSec > 0 ? Math.min(1, doneSec / targetSec) : 0;
   const doneMin = Math.round(doneSec / 60);
@@ -2456,6 +2457,7 @@ export default function PlannerScreen({ navigation, route }) {
         visible={!!planSheet}
         plan={planSheet?.plan}
         isToday={planSheet?.dateStr === getToday()}
+        doneSec={planSheet ? planDoneSec(planSheet.plan, app.sessions, planSheet.dateStr) : 0}
         onClose={() => setPlanSheet(null)}
         onUnassign={() => {
           if (planSheet?.plan?.id) {
@@ -2504,7 +2506,6 @@ export default function PlannerScreen({ navigation, route }) {
           setQuickAssignPlan({ plan, dayKey, dateStr: dateStr || weekDateStrs[DAY_KEYS.indexOf(dayKey)] });
         }}
         T={T}
-        getPlanCompletedSec={app.getPlanCompletedSec}
       />
 
       <PostponeSheet
