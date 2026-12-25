@@ -973,8 +973,9 @@ export default function StatsScreen() {
               const label = heatmapMonthLabels.find(ml => ml.wi === wi);
               return (
                 <View key={wi} style={{ width: HM_CELL + HM_GAP }}>
+                  {/* 한 칸 폭에는 「10월」이 안 들어가 두 줄로 꺾였다. 달 이름은 적어도 네 칸마다 하나라 네 칸을 다 쓴다 */}
                   {label && (
-                    <Text style={[S.hmMonthLabel, { color: T.sub }]}>{label.label}</Text>
+                    <Text numberOfLines={1} style={[S.hmMonthLabel, { color: T.sub, width: (HM_CELL + HM_GAP) * 4 }]}>{label.label}</Text>
                   )}
                 </View>
               );
@@ -984,7 +985,8 @@ export default function StatsScreen() {
           <View style={S.hmGrid}>
             <View style={S.hmDayLabels}>
               {['일', '월', '화', '수', '목', '금', '토'].map((d, i) => (
-                <Text key={i} style={[S.hmDayLabel, { color: T.sub, height: HM_CELL, lineHeight: HM_CELL }]}>{d}</Text>
+                // 칸 크기가 고정이라 글자 크기 설정을 따르면 요일이 잘리고 줄이 어긋난다
+                <Text key={i} allowFontScaling={false} style={[S.hmDayLabel, { color: T.sub, height: HM_CELL, lineHeight: HM_CELL }]}>{d}</Text>
               ))}
             </View>
             <View style={{ flexDirection: 'row', gap: HM_GAP }}>

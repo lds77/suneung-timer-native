@@ -1,0 +1,27 @@
+{
+  "referenceName": "겨울방학 연속 공부 신기록 2027-01",
+  "eventName": "겨울방학 연속 공부 신기록",
+  "shortDescription": "1월 한 달, 공부를 이어서 내 최장 연속 기록을 넘겨 보세요",
+  "longDescription": "공부한 날은 통계 탭 잔디에 색이 차고, 며칠째 이어 왔는지와 최장 기록까지 며칠 남았는지 바로 보여요. 겨울방학 한 달, 빈칸 없이 이어서 나만의 신기록을 세워 보세요.",
+  "badge": "CHALLENGE",
+  "purpose": "APPROPRIATE_FOR_ALL_USERS",
+  "priority": "NORMAL",
+  "purchaseRequirement": "NO_COST_ASSOCIATED",
+  "primaryLocale": "ko",
+  "deepLink": "yeolgong://open?tab=focus",
+  "publishStart": "2026-12-28T00:00:00Z",
+  "eventStart": "2026-12-31T15:00:00Z",
+  "eventEnd": "2027-01-31T14:30:00Z",
+  "images": {
+    "card": "card.png 1920x1080",
+    "detail": "detail.png 1080x1920"
+  },
+  "facts": "현재연속·최장연속·「현재 N일 남음」·잔디는 통계 탭 잔디(무료)에 이미 있다(StatsScreen h_streak·h_best). 딥 링크는 공개된 1.0.47의 parseDeepLink가 처리한다(집중 탭)",
+  "why": "Apple은 매일 하는 과제·일반 홍보를 이벤트로 받지 않는다(developer.apple.com/app-store/in-app-events). 그래서 기간이 정해진 도전(1월 한 달, 내 최장 기록 넘기기)으로 잡았다. 에버보드의 「연말 에버리지 챌린지」가 같은 꼴로 2026-12-04에 승인됐다",
+  "status": "초안 — 사용자 확인 전, 제출 안 함 (2026-12-24)",
+  "submission": {
+    "eventId": "6851447128",
+    "submittedAt": "2026-12-24T10:44:00+09:00",
+    "state": "WAITING_FOR_REVIEW"
+  }
+}

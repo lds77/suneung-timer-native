@@ -22,6 +22,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { createStyles } from './focus/styles';
 import { hexLuminance, getSchoolDefaultFavs, resolveIcon, CalendarIcon } from './focus/helpers';
 import { seqFavFields, seqStartFromFav } from '../utils/seqFav';
+import { favNameField, privateNameField } from '../utils/privateName';
 import { inStudyBreak, isStudying, wallElapsedSec } from '../utils/timerCore';
 import { goalPaceLine } from '../utils/goalPace';
 
@@ -109,7 +110,7 @@ export default function FocusScreen() {
     if (fav.type === 'sequence' && fav.seqItems) {
       app.startSequence({ ...seqStartFromFav(fav), seqName: fav.label, seqIcon: fav.icon, seqColor: fav.color });
     } else {
-      app.addTimer({ type: fav.type, label: fav.label, color: fav.color, subjectId: fav.subjectId || null, totalSec: fav.totalSec || 0, pomoWorkMin: fav.pomoWorkMin || 25, pomoBreakMin: fav.pomoBreakMin || 5 });
+      app.addTimer({ type: fav.type, label: fav.label, color: fav.color, subjectId: fav.subjectId || null, totalSec: fav.totalSec || 0, pomoWorkMin: fav.pomoWorkMin || 25, pomoBreakMin: fav.pomoBreakMin || 5, ...favNameField(fav, app) });
     }
   };
   // 연속모드 빌더
@@ -332,11 +333,11 @@ export default function FocusScreen() {
     if (t.type === 'free' || t.type === 'lap') {
       const isFav = countupFavs.some(f => f.label === t.label);
       if (isFav) { app.showToastCustom('이미 즐겨찾기에 있어요!', 'paengi'); return; }
-      app.addCountupFav?.({ label: t.label, color: t.color, subjectId: t.subjectId || null });
+      app.addCountupFav?.({ label: t.label, color: t.color, subjectId: t.subjectId || null, ...privateNameField(t) });
     } else {
       const isFav = favs.some(f => f.label === t.label && f.type === t.type);
       if (isFav) { app.showToastCustom('이미 즐겨찾기에 있어요!', 'paengi'); return; }
-      addToFav({ label: t.label, icon: t.type === 'pomodoro' ? 'nutrition-outline' : 'alarm-outline', type: t.type, color: t.color, totalSec: t.totalSec, pomoWorkMin: t.pomoWorkMin, pomoBreakMin: t.pomoBreakMin, subjectId: t.subjectId || null });
+      addToFav({ label: t.label, icon: t.type === 'pomodoro' ? 'nutrition-outline' : 'alarm-outline', type: t.type, color: t.color, totalSec: t.totalSec, pomoWorkMin: t.pomoWorkMin, pomoBreakMin: t.pomoBreakMin, subjectId: t.subjectId || null, ...privateNameField(t) });
     }
   };
 
@@ -378,7 +379,7 @@ export default function FocusScreen() {
         } else {
           opts.push({ text: '즐겨찾기 추가', onPress: () => {
             if (countupFavs.length >= 6) { app.showToastCustom('즐겨찾기가 가득 찼어요! 기존 항목을 삭제해주세요', 'paengi'); return; }
-            app.addCountupFav?.({ label: t.label, color: t.color, subjectId: t.subjectId || null });
+            app.addCountupFav?.({ label: t.label, color: t.color, subjectId: t.subjectId || null, ...privateNameField(t) });
           }});
         }
       } else {
@@ -388,7 +389,7 @@ export default function FocusScreen() {
         } else {
           opts.push({ text: '즐겨찾기 추가', onPress: () => {
             if (favs.length >= 6) { app.showToastCustom('즐겨찾기가 가득 찼어요! 기존 항목을 삭제해주세요', 'paengi'); return; }
-            addToFav({ label: t.label, icon: t.type === 'pomodoro' ? 'nutrition-outline' : 'alarm-outline', type: t.type, color: t.color, totalSec: t.totalSec, pomoWorkMin: t.pomoWorkMin, pomoBreakMin: t.pomoBreakMin, subjectId: t.subjectId || null });
+            addToFav({ label: t.label, icon: t.type === 'pomodoro' ? 'nutrition-outline' : 'alarm-outline', type: t.type, color: t.color, totalSec: t.totalSec, pomoWorkMin: t.pomoWorkMin, pomoBreakMin: t.pomoBreakMin, subjectId: t.subjectId || null, ...privateNameField(t) });
           }});
         }
       }
