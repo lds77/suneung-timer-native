@@ -48,6 +48,25 @@ export const planDoneSec = (plan, sessions, date) => (sessions || [])
   .reduce((sum, s) => sum + (s.durationSec || 0), 0);
 
 /**
+ * 그 날짜들('YYYY-MM-DD'[])의 계획량·실행량(초)과 달성률(%). 실행은 계획마다 목표까지만 센다 —
+ * 수학을 두 배로 해도 안 한 영어가 채워지지 않는다. 주간 플래너와 통계가 같은 값을 쓴다 (점검 2-5)
+ */
+export function planTotals(dates, weeklySchedule, sessions) {
+  const linked = (sessions || []).filter(s => s.planId && dates.includes(s.date));
+  let targetSec = 0, doneSec = 0;
+  dates.forEach(date => {
+    const day = weeklySchedule?.[DAY_KEYS[new Date(date + 'T00:00:00').getDay()]];
+    (day?.plans || []).filter(p => isPlanInWeek(p, weekStartOf(date))).forEach(p => {
+      const target = (p.targetMin || 0) * 60;
+      const done = planDoneSec(p, linked, date);
+      targetSec += target;
+      doneSec += target > 0 ? Math.min(done, target) : done;
+    });
+  });
+  return { targetSec, doneSec, pct: targetSec > 0 ? Math.min(100, Math.round(doneSec / targetSec * 100)) : 0 };
+}
+
+/**
  * 저장된 시간표에서 쓸모없어진 것을 덜어낸다 — 덜어낼 것이 없으면 받은 것을 그대로 돌려준다.
  *  · 지난 주의 '이번 주만'(onlyWeek) 블록
  *  · 지지난 주까지의 '이번 주만 휴무'(skipWeeks) 표. 지난주 것은 남긴다 — 일요일의 어제(토)는 지난주라, 지우면 쉬기로 한 일정이 되살아난다

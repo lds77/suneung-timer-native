@@ -56,6 +56,7 @@ jest.mock('../../../hooks/useAppState', () => ({ useApp: () => mockApp.current }
 const React = require('react');
 const format = require('../../../utils/format');
 const planner = require('../helpers');
+const { calcWeekPlanRate } = require('../../stats/helpers');
 const PlannerScreen = require('../../PlannerScreen').default;
 
 const hookSource = fs.readFileSync(path.join(__dirname, '../../../hooks/useAppState.js'), 'utf8');
@@ -141,6 +142,26 @@ const plan = (id, extra) => ({ id, label: '수학', subjectId: 's1', targetMin: 
 const [LAST_MON, MON, WED] = ['2026-12-14', '2026-12-21', '2026-12-23'];
 const at = date => jest.useFakeTimers({ now: new Date(`${date}T15:00:00`), doNotFake: ['nextTick', 'setImmediate'] });
 afterEach(() => jest.useRealTimers());
+
+describe('주간 플래너와 통계가 같은 달성률을 말한다', () => {
+  const week = ['2026-12-20', MON, '2026-12-22', WED, '2026-12-24', '2026-12-25', '2026-12-26'];
+  const weekly = (...sessions) => {
+    at(WED);
+    const eng = plan('p2', { label: '영어', subjectId: 's2', targetMin: 30, start: '18:00', end: '18:30' });
+    const s = open({ tab: 'weekly', weeklySchedule: { mon: { fixed: [], plans: [plan('p1', { targetMin: 30, end: '16:30' }), eng] } }, sessions });
+    return { screen: s.text(), stats: calcWeekPlanRate(week, s.schedule(), s.app().sessions) };
+  };
+
+  test('수학 30분·영어 30분 계획에 수학만 60분 — 둘 다 50%', () => {
+    const { screen, stats } = weekly(did(MON, 'p1', 60));
+    expect(screen).toContain('실행 30m · 50%');
+    expect(stats).toBe(50);
+  });
+  test('계획만큼 했으면 둘 다 100%, 덜 했으면 한 만큼', () => {
+    expect(weekly(did(MON, 'p1', 30), did(MON, 'p2', 30))).toEqual({ screen: expect.stringContaining('실행 1h · 100%'), stats: 100 });
+    expect(weekly(did(MON, 'p1', 10), did(MON, 'p2', 5))).toEqual({ screen: expect.stringContaining('실행 15m · 25%'), stats: 25 });
+  });
+});
 
 describe('계획 상세는 누른 날의 공부 시간을 보여 준다', () => {
   const opened = () => open({

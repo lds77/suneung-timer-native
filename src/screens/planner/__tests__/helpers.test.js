@@ -2,7 +2,7 @@
 // 미루기·자동배치 실사용 버그가 나왔던 영역의 회귀 안전망.
 import {
   parseTimeToMin, minToStr, makeTKey, tkeyWeek, tkeyPlan,
-  weekStartOf, isPlanInWeek, isMidnightCrossing, spanMinutes, planDoneSec,
+  weekStartOf, isPlanInWeek, isMidnightCrossing, spanMinutes, planDoneSec, planTotals,
   occupiedIntervalsForDay, intervalsOverlap, findFreeStartMin, tidyWeeklySchedule,
 } from '../helpers';
 
@@ -72,6 +72,34 @@ describe('planDoneSec — 그날 이 계획으로 공부한 초', () => {
     expect(planDoneSec({ id: 'a' }, sessions, '2026-12-28')).toBe(0);
     expect(planDoneSec({ id: 'c' }, sessions, TODAY)).toBe(0);
     expect(planDoneSec({ id: 'a' }, undefined, TODAY)).toBe(0);
+  });
+});
+
+describe('planTotals — 날짜들의 계획량과 실행량', () => {
+  const [SAT, MON] = ['2026-12-19', '2026-12-21']; // 토요일은 앞 주(12-13), 월요일은 뒤 주(12-20)
+  const did = (date, planId, min) => ({ date, planId, durationSec: min * 60 });
+  const mon = (...plans) => ({ mon: { plans } });
+
+  test('실행은 계획마다 목표까지만 — 넘친 시간이 다른 계획을 채우지 않는다', () => {
+    const ws = mon({ id: 'math', targetMin: 30 }, { id: 'eng', targetMin: 30 });
+    expect(planTotals([MON], ws, [did(MON, 'math', 60)])).toEqual({ targetSec: 3600, doneSec: 1800, pct: 50 });
+    expect(planTotals([MON], ws, [did(MON, 'math', 60), did(MON, 'eng', 15)])).toEqual({ targetSec: 3600, doneSec: 2700, pct: 75 });
+  });
+  test('이번 주만·휴무는 날짜마다 그 날짜의 주로 가린다', () => {
+    const ws = {
+      sat: { plans: [{ id: 'a', targetMin: 10, onlyWeek: '2026-12-13' }, { id: 'b', targetMin: 20, onlyWeek: '2026-12-20' }] },
+      mon: { plans: [{ id: 'c', targetMin: 40, skipWeeks: ['2026-12-20'] }, { id: 'd', targetMin: 80 }] },
+    };
+    expect(planTotals([SAT, MON], ws, []).targetSec).toBe((10 + 80) * 60);
+  });
+  test('목표 시간이 없는 계획은 한 만큼 센다 (전과 같다)', () => {
+    expect(planTotals([MON], mon({ id: 'a' }), [did(MON, 'a', 7)])).toEqual({ targetSec: 0, doneSec: 420, pct: 0 });
+  });
+  test('시간표·기록이 비었거나 날짜가 깨졌으면 0', () => {
+    const none = { targetSec: 0, doneSec: 0, pct: 0 };
+    expect(planTotals([MON], null, undefined)).toEqual(none);
+    expect(planTotals([MON], { enabled: true, mon: {} }, [did(MON, 'a', 7)])).toEqual(none);
+    expect(planTotals(['깨짐'], mon({ id: 'a', targetMin: 30 }), [])).toEqual(none);
   });
 });
 

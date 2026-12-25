@@ -296,6 +296,12 @@ describe('calcWeekPlanRate — 주간 플래너 달성률 onlyWeek/skipWeeks 필
     expect(calcWeekPlanRate([WED], ws, sessions)).toBe(100);
   });
 
+  test('한 과목을 더 해도 안 한 과목이 채워지지 않는다 — 주간 플래너와 같은 값', () => {
+    const ws = wed([{ id: 'math', targetMin: 30 }, { id: 'eng', targetMin: 30 }]);
+    const sessions = [{ date: WED, planId: 'math', durationSec: 3600 }];
+    expect(calcWeekPlanRate([WED], ws, sessions)).toBe(50); // 전에는 넘친 30분이 영어로 넘어가 100이었다
+  });
+
   test('플래너 비활성/미사용이면 null', () => {
     expect(calcWeekPlanRate([WED], { enabled: false, wed: { plans: [{ id: 'p1', targetMin: 60 }] } }, [])).toBeNull();
     expect(calcWeekPlanRate([WED], null, [])).toBeNull();

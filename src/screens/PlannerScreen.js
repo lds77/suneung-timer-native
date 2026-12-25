@@ -25,7 +25,7 @@ import {
   DAY_KEYS, START_HOUR, END_HOUR, parseTimeToMin, minToStr,
   TKEY_SEP, makeTKey, tkeyWeek, tkeyPlan, weekStartOf, weekStartOfDateStr,
   isPlanInWeek, isMidnightCrossing, spanMinutes, occupiedIntervalsForDay, intervalsOverlap, findFreeStartMin,
-  planDoneSec,
+  planDoneSec, planTotals,
 } from './planner/helpers';
 
 const TEMP_STORAGE_KEY = 'plannerTempAssignments';
@@ -925,20 +925,10 @@ export default function PlannerScreen({ navigation, route }) {
   }, [app.sessions, weekDateStrs]);
 
   // 주간 요약: 계획 총량 vs 실행 총량 (계획·일자별로 목표 시간까지만 합산해 과달성 왜곡 방지)
-  const weekSummary = useMemo(() => {
-    let targetSec = 0, doneSec = 0;
-    DAY_KEYS.forEach((key, i) => {
-      const plans = (getDayData(key).plans || []).filter(p => isPlanInWeek(p, weekDateStrs[0]));
-      const dateStr = weekDateStrs[i];
-      plans.forEach(p => {
-        const t = (p.targetMin || 0) * 60;
-        targetSec += t;
-        const d = planDoneMap[`${dateStr}|${p.id}`] || 0;
-        doneSec += t > 0 ? Math.min(d, t) : d;
-      });
-    });
-    return { targetSec, doneSec, pct: targetSec > 0 ? Math.min(100, Math.round(doneSec / targetSec * 100)) : 0 };
-  }, [getDayData, weekDateStrs, planDoneMap]);
+  const weekSummary = useMemo(
+    () => planTotals(weekDateStrs, app.weeklySchedule, app.sessions),
+    [weekDateStrs, app.weeklySchedule, app.sessions]
+  );
 
   // 요일 데이터 업데이트 헬퍼
   const updateDayData = useCallback((dayKey, updater) => {
