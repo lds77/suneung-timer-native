@@ -51,6 +51,19 @@
     return s;
   }
 
+  // ── 폰 ────────────────────────────────────────
+  // 폰은 화면이 꺼지거나 다른 앱으로 가면 이 쪽을 재워서 끝나는 소리를 낼 수 없다. 미리 말하고, 되는 길(앱)을 알려 준다
+  var OS = root.getAttribute('data-os'), PHONE = OS === 'ios' || OS === 'android';
+  var CAN_HOLD = !!(navigator.wakeLock && navigator.wakeLock.request); // 화면이 저절로 꺼지는 것을 막을 수 있는가
+  function phoneGuide() {
+    return el('div', { class: 'xt-guide' }, [
+      el('strong', { text: '폰은 화면을 켜 둔 채로 재 주세요' }),
+      el('p', { text: '화면을 끄거나 다른 앱으로 가면 끝나는 알림이 울리지 않아요. ' + (CAN_HOLD ? '재는 동안에는 화면이 저절로 꺼지지 않게 해 둘게요.' : '이 브라우저는 화면이 꺼지는 것을 막지 못하니, 폰 설정에서 화면이 켜져 있는 시간을 늘려 주세요.') }),
+      el('p', { text: '화면을 끄고 재고 싶다면 열공메이트 앱에서 재 보세요. 시간을 맞춰 두면 화면이 꺼져 있어도 끝날 때 알림이 와요.' }),
+      el('a', { href: OS === 'ios' ? APPLE : PLAY, target: '_blank', rel: 'noopener', text: OS === 'ios' ? 'App Store에서 앱 받기' : 'Google Play에서 앱 받기' })
+    ]);
+  }
+
   // ── 소리 ──────────────────────────────────────
   // 아이폰은 손으로 누른 순간에만 소리를 켤 수 있어서 「시작」을 누를 때 켜 두고, 끝날 시각에 울리도록 미리 걸어 둔다.
   // 미리 걸어 두면 컴퓨터에서 다른 탭을 보고 있을 때도 제때 울린다.
@@ -163,7 +176,7 @@
       if (run.st.phase === 'run') awake.get(); else awake.drop();
       run.tick();
     },
-    set: function (st) { run.st = st; run.asked = false; run.sync(); },
+    set: function (st) { run.st = st; run.asked = false; run.late = false; run.sync(); },
 
     tick: function () {
       clearTimeout(run.timer);
@@ -294,8 +307,10 @@
       else until = run.late ? C.clock(st.doneAt, now) + '에 다 됐어요' : C.clock(st.begun, now) + '에 시작해서 ' + C.clock(st.doneAt, now) + '에 끝났어요';
       put(u.until, until); put(u.after, after); u.after.hidden = !after;
 
-      u.app.hidden = st.phase !== 'done';
-      put(u.appSay, run.opt.app);
+      // 폰에서 화면이 꺼진 사이에 끝났으면, 왜 조용했는지와 되는 길을 말한다
+      var missed = PHONE && bell.on && run.late && (st.phase === 'done' || st.phase === 'wait');
+      u.app.hidden = st.phase !== 'done' && !missed;
+      put(u.appSay, missed ? '화면이 꺼져 있거나 다른 앱에 가 계셔서 알림을 울리지 못했어요. 열공메이트 앱에서 재면 화면을 꺼 둬도 끝날 때 알림이 와요.' : run.opt.app);
 
       var hasNext = C.hasNext(plan, st);
       put(u.main, st.phase === 'done' ? '한 번 더' : st.phase === 'wait' ? s.name + ' ' + len(s.ms, quick) + ' 시작하기' : st.phase === 'pause' ? '이어서 재기' : '잠깐 멈추기');
@@ -306,12 +321,13 @@
       u.acts.hidden = u.stop.hidden = run.asked;
       u.ask.hidden = !run.asked;
 
-      var hint = '';
+      var hint = '', soft = false;
       if (st.phase === 'run') {
-        if (awake.missing) hint = '이 브라우저에서는 화면 꺼짐을 막지 못해요. 화면이 꺼지지 않게 설정해 주세요.';
+        if (awake.missing) hint = '이 브라우저에서는 화면 꺼짐을 막지 못해요. ' + (PHONE ? '꺼지면 알림이 안 울리니 ' : '') + '화면이 꺼지지 않게 설정해 주세요.';
         else if (bell.on && bell.ctx && bell.quietFor(now) > 2500) hint = '소리가 멈췄어요. 화면을 한 번 누르면 다시 켜져요.';
+        else if (PHONE && bell.on) { hint = '화면을 끄면 알림이 안 울려요. 이대로 켜 두세요.'; soft = true; }
       }
-      put(u.hint, hint); u.hint.hidden = !hint;
+      put(u.hint, hint); u.hint.hidden = !hint; u.hint.classList.toggle('soft', soft);
 
       var lab = bell.on ? '끝나는 소리 켜짐' : '끝나는 소리 꺼짐';
       if (u.sound.getAttribute('data-on') !== String(bell.on)) {
@@ -382,9 +398,9 @@
       el('label', {}, [el('input', { type: 'checkbox', checked: bell.on, 'data-xt-sound': true, on: { change: function (e) { bell.on = e.target.checked; syncSoundBoxes(); } } }), el('span', { text: '끝나면 소리로 알리기' })]),
       el('button', { type: 'button', text: '소리 들어 보기', on: { click: function () { bell.unlock(); bell.clear(); setTimeout(function () { bell.ring(0, true); }, 60); } } })
     ]);
-    f.note = el('p', { class: 'xt-fine', text: '폰에서는 이 화면을 켜 둔 동안에만 끝나는 소리가 나고, 무음이면 안 날 수 있어요. 컴퓨터에서는 다른 탭을 보고 있어도 나요. 잰 시간은 저장하지 않아서 새로 고치면 처음으로 돌아가요.' });
+    f.note = el('p', { class: 'xt-fine', text: (PHONE ? '폰이 무음이면 소리가 안 날 수 있어요.' : '다른 탭을 보고 있어도 끝나는 소리가 나요. 컴퓨터가 절전에 들어가면 나지 않아요.') + ' 잰 시간은 저장하지 않아서 새로 고치면 처음으로 돌아가요.' });
     box.textContent = '';
-    [f.body, f.sum, f.go, f.sound, f.note].forEach(function (n) { box.appendChild(n); });
+    [f.body, f.sum, f.go, PHONE ? phoneGuide() : null, f.sound, f.note].forEach(function (n) { if (n) box.appendChild(n); });
     f.go.addEventListener('click', function () {
       var plan = f.plan();
       if (!plan) return;
