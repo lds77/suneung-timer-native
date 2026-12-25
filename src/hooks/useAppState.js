@@ -39,7 +39,7 @@ import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapse
 import { syncPresence as syncStudyRoomPresence, forcePresenceResync, heartbeatPresence, subscribeRoomStatus as subscribeStudyRoomStatus, subscribeFocusSession as subscribeStudyFocusSession, subscribeMyCheers as subscribeStudyMyCheers, reconcileMembership as reconcileStudyRoomMembership, getMyUid as getMyStudyRoomUid, getCachedRoomId as getCachedStudyRoomId, saveMyEnded as saveStudyEnded, loadMyEnded as loadStudyEnded } from '../utils/studyRoom';
 import { buildPresence as buildStudyPresence, todayStudySec as studyRoomTodaySec, trackPresence as trackStudyPresence, EMPTY_PRESENCE_TRACK as EMPTY_STUDY_PRESENCE_TRACK, focusSessionView as studyFocusSessionView, cheerView as studyCheerView, isLoungeCode as isStudyLoungeCode } from '../utils/studyRoomCore';
 import { getRandomMessage } from '../constants/characters';
-import { spanMinutes, tidyWeeklySchedule } from '../screens/planner/helpers';
+import { spanMinutes, tidyWeeklySchedule, planDoneSec } from '../screens/planner/helpers';
 import { enqueueResult, nextPendingResult, resultSessionId, updatePendingResult, sequenceResultData } from '../utils/pendingResults';
 
 // 이탈 인정 최소 시간 — 플랫폼의 첫 알림 시각에서 파생된다(focusAway.awayMinMs 주석 참조).
@@ -1257,10 +1257,7 @@ export function AppProvider({ children }) {
     const dayKey = ['sun','mon','tue','wed','thu','fri','sat'][new Date().getDay()];
     const plan = ws?.[dayKey]?.plans?.find(p => p.id === t.planId);
     if (!plan) return { label: t.label };
-    const today = getToday();
-    const prevDoneSec = sessionsRef.current
-      .filter(s => s.date === today && s.planId === t.planId)
-      .reduce((sum, s) => sum + s.durationSec, 0);
+    const prevDoneSec = planDoneSec(plan, sessionsRef.current, getToday());
     return {
       label: plan.label || t.label,
       planAchieved: prevDoneSec + durationSec >= plan.targetMin * 60 * PLAN_ACHIEVED_RATIO,
@@ -2010,10 +2007,7 @@ export function AppProvider({ children }) {
   }, []);
 
   const startFromPlan = useCallback((plan, widgetIntentId) => {
-    const today = getToday();
-    const doneSec = sessionsRef.current
-      .filter(s => s.date === today && s.planId === plan.id)
-      .reduce((sum, s) => sum + (s.durationSec || 0), 0);
+    const doneSec = planDoneSec(plan, sessionsRef.current, getToday());
     const targetSec = plan.targetMin * 60;
     const remainingSec = Math.max(0, targetSec - doneSec);
     if (remainingSec < 60) {
@@ -2893,12 +2887,8 @@ export function AppProvider({ children }) {
     return { ...dayData, fixed: (dayData.fixed || []).filter(inWeek), plans: (dayData.plans || []).filter(inWeek) };
   }, [weeklySchedule, getDayKey]);
 
-  const getPlanCompletedSec = useCallback((planId) => {
-    const today = getToday();
-    return sessions
-      .filter(s => s.date === today && s.planId === planId)
-      .reduce((sum, s) => sum + (s.durationSec || 0), 0);
-  }, [sessions]);
+  // 오늘 이 계획으로 공부한 초 — id가 아니라 계획을 받는다 ('이번 주만' 고친 계획은 원래 계획의 기록도 센다)
+  const getPlanCompletedSec = useCallback((plan) => planDoneSec(plan, sessions, getToday()), [sessions]);
 
   // 할일→계획 연동(정방향 전용): 할일 타이머 시작 시 같은 과목의 오늘 계획 블록을 찾아 planId를 반환.
   // 매칭: (1) subjectId 일치 — 과목을 '선택'해 만든 계획, (2) 과목명 일치 — 계획을 과목명으로 직접 입력해
@@ -2916,7 +2906,7 @@ export function AppProvider({ children }) {
       return false;
     }).sort((a, b) => (a.order || 0) - (b.order || 0));
     for (const p of candidates) {
-      if (getPlanCompletedSec(p.id) < (p.targetMin || 0) * 60 * 0.8) return p.id;
+      if (getPlanCompletedSec(p) < (p.targetMin || 0) * 60 * 0.8) return p.id;
     }
     return null;
   }, [getTodaySchedule, getPlanCompletedSec]);
@@ -2926,7 +2916,7 @@ export function AppProvider({ children }) {
     if (!todaySched || !todaySched.plans || todaySched.plans.length === 0) return null;
     const totalTarget = todaySched.plans.reduce((sum, p) => sum + p.targetMin * 60, 0);
     if (totalTarget === 0) return null;
-    const totalDone = todaySched.plans.reduce((sum, p) => sum + getPlanCompletedSec(p.id), 0);
+    const totalDone = todaySched.plans.reduce((sum, p) => sum + getPlanCompletedSec(p), 0);
     return Math.min(100, Math.round(totalDone / totalTarget * 100));
   }, [getTodaySchedule, getPlanCompletedSec]);
 

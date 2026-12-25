@@ -2,7 +2,7 @@
 // 미루기·자동배치 실사용 버그가 나왔던 영역의 회귀 안전망.
 import {
   parseTimeToMin, minToStr, makeTKey, tkeyWeek, tkeyPlan,
-  weekStartOf, isPlanInWeek, isMidnightCrossing, spanMinutes, planDoneSec, planTotals,
+  weekStartOf, isPlanInWeek, isMidnightCrossing, spanMinutes, planOwns, planDoneSec, planTotals,
   occupiedIntervalsForDay, intervalsOverlap, findFreeStartMin, tidyWeeklySchedule,
 } from '../helpers';
 
@@ -53,6 +53,25 @@ describe('isPlanInWeek — onlyWeek/skipWeeks 규칙', () => {
     expect(isPlanInWeek({ onlyWeek: '2026-07-05' }, W)).toBe(false);
     expect(isPlanInWeek({ skipWeeks: [W] }, W)).toBe(false);
     expect(isPlanInWeek({ skipWeeks: ['2026-07-05'] }, W)).toBe(true);
+  });
+});
+
+describe('planOwns — 이 계획의 기록인가', () => {
+  const math = { id: 'a', subjectId: 's1', label: '수학' };
+  const once = (extra) => ({ id: 'b', subjectId: 's1', label: '수학', fromPlan: math, ...extra });
+
+  test('제 id, 그리고 「이번 주만」 고치기 전 계획의 id', () => {
+    expect([planOwns(math, 'a'), planOwns(math, 'b')]).toEqual([true, false]);
+    expect([planOwns(once(), 'b'), planOwns(once(), 'a'), planOwns(once(), 'c')]).toEqual([true, true, false]);
+  });
+  test('계획 없이 한 공부는 어느 계획의 것도 아니다', () => {
+    expect([null, undefined, ''].some(id => planOwns(math, id) || planOwns(once(), id) || planOwns({}, id))).toBe(false);
+  });
+  test('다른 공부로 바꿨으면 고치기 전 것은 아니다 — 과목으로, 과목이 없으면 이름으로 가린다', () => {
+    expect(planOwns(once({ subjectId: 's2', label: '영어' }), 'a')).toBe(false);
+    expect(planOwns(once({ subjectId: 's1', label: '수학 모의고사' }), 'a')).toBe(true);
+    expect(planOwns(once({ subjectId: null, label: ' 수학 ' }), 'a')).toBe(true);
+    expect(planOwns(once({ subjectId: null, label: '독서' }), 'a')).toBe(false);
   });
 });
 

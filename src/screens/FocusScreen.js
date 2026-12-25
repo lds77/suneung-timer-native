@@ -25,6 +25,7 @@ import { seqFavFields, seqStartFromFav } from '../utils/seqFav';
 import { favNameField, privateNameField } from '../utils/privateName';
 import { inStudyBreak, isStudying, wallElapsedSec } from '../utils/timerCore';
 import { goalPaceLine } from '../utils/goalPace';
+import { planOwns } from './planner/helpers';
 
 import LoungeSeats from '../components/LoungeSeats';
 import LoungeEntry from './focus/LoungeEntry';
@@ -945,9 +946,9 @@ export default function FocusScreen() {
           const fixed = (dayData.fixed || []).slice().sort((a, b) => (a.start || '').localeCompare(b.start || ''));
           const plans = (dayData.plans || []).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
           const getPlanStatus = (plan) => {
-            const completedSec = app.getPlanCompletedSec?.(plan.id) || 0;
+            const completedSec = app.getPlanCompletedSec?.(plan) || 0;
             const targetSec = (plan.targetMin || 0) * 60;
-            const activeTimer = app.timers.find(t => t.planId === plan.id && (t.status === 'running' || t.status === 'paused'));
+            const activeTimer = app.timers.find(t => planOwns(plan, t.planId) && (t.status === 'running' || t.status === 'paused'));
             const currentSec = completedSec + (activeTimer ? activeTimer.elapsedSec : 0);
             const pct = targetSec > 0 ? Math.min(1, currentSec / targetSec) : 0;
             if (activeTimer) return { type: 'running', currentSec, targetSec, pct };
@@ -957,8 +958,8 @@ export default function FocusScreen() {
           };
           const totalTargetSec = plans.reduce((sum, p) => sum + (p.targetMin || 0) * 60, 0);
           const totalDoneSec = plans.reduce((sum, p) => {
-            const completedSec = app.getPlanCompletedSec?.(p.id) || 0;
-            const activeTimer = app.timers.find(t => t.planId === p.id && (t.status === 'running' || t.status === 'paused'));
+            const completedSec = app.getPlanCompletedSec?.(p) || 0;
+            const activeTimer = app.timers.find(t => planOwns(p, t.planId) && (t.status === 'running' || t.status === 'paused'));
             return sum + completedSec + (activeTimer ? activeTimer.elapsedSec : 0);
           }, 0);
           const overallPct = totalTargetSec > 0 ? Math.min(1, totalDoneSec / totalTargetSec) : 0;

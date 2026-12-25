@@ -1,5 +1,5 @@
 // 계획 진행도 — 실제 플래너 화면을 그려 사람이 누르는 순서대로 눌러 보고, 화면에 적힌 숫자를 읽는다.
-// 대역은 작은 React · RN 부품 이름 · 앱 상태뿐이다. 진행도를 세는 함수는 useAppState의 실제 코드를 AST로 꺼내 쓴다.
+// 대역은 작은 React · RN 부품 이름 · 앱 상태뿐이다. 진행도를 세는 함수는 useAppState·FocusScreen의 실제 코드를 AST로 꺼내 쓴다.
 const fs = require('fs');
 const path = require('path');
 const parser = require('@babel/parser');
@@ -59,14 +59,29 @@ const planner = require('../helpers');
 const { calcWeekPlanRate } = require('../../stats/helpers');
 const PlannerScreen = require('../../PlannerScreen').default;
 
-const hookSource = fs.readFileSync(path.join(__dirname, '../../../hooks/useAppState.js'), 'utf8');
-const provider = parser.parse(hookSource, { sourceType: 'module', plugins: ['jsx'] }).program.body
-  .find(n => n.declaration?.id?.name === 'AppProvider').declaration.body.body.flatMap(n => n.declarations || []);
-const fromHook = (name, vars) => {
-  const { init } = provider.find(d => d.id.name === name);
-  const fn = init.type === 'CallExpression' ? init.arguments[0] : init;
-  return new Function(...Object.keys(vars), `return (${hookSource.slice(fn.start, fn.end)});`)(...Object.values(vars));
+// 앱 파일에서 이름으로 선언 하나를 찾아 그 값(함수나 식)을 주어진 이름들로 계산한다
+const declared = (node, name) => {
+  if (!node || typeof node !== 'object') return null;
+  if (node.type === 'VariableDeclarator' && node.id.name === name) return node.init;
+  for (const child of Object.values(node)) { const init = declared(child, name); if (init) return init; }
+  return null;
 };
+const from = (file) => {
+  const source = fs.readFileSync(path.join(__dirname, '../../..', file), 'utf8');
+  const { program } = parser.parse(source, { sourceType: 'module', plugins: ['jsx'] });
+  const code = {};
+  return (name, vars) => {
+    if (!code[name]) {
+      const init = declared(program, name);
+      const { start, end } = init.callee?.name === 'useCallback' ? init.arguments[0] : init;
+      code[name] = source.slice(start, end);
+    }
+    return new Function(...Object.keys(vars), `return (${code[name]});`)(...Object.values(vars));
+  };
+};
+const fromHook = from('hooks/useAppState.js');
+const fromFocus = from('screens/FocusScreen.js');
+const fromEditor = from('screens/ScheduleEditorScreen.js');
 
 // 앱 하나를 켠다. 저장된 시간표·기록에서 시작하고, 플래너 화면이 부르는 앱 함수는 실제 것이다
 function open({ weeklySchedule, sessions = [], timers = [], tab = 'today' }) {
@@ -78,13 +93,15 @@ function open({ weeklySchedule, sessions = [], timers = [], tab = 'today' }) {
   const refresh = () => {
     const vars = {
       ...format, ...planner, ...state,
-      sessionsRef: { current: state.sessions },
+      sessionsRef: { current: state.sessions }, weeklyScheduleRef: { current: state.weeklySchedule },
       addTimer: t => started.push(t), showToastCustom: m => toasts.push(m),
       settings: {}, subjects: [{ id: 's1', name: '수학', color: '#111111' }, { id: 's2', name: '영어', color: '#222222' }],
       ddays: [], getExamTodos: () => [],
-      setWeeklySchedule: (next) => { state.weeklySchedule = typeof next === 'function' ? next(state.weeklySchedule) : next; mockR.dirty = true; },
+      // 저장했다가 다시 읽은 모양으로 둔다
+      setWeeklySchedule: (next) => { state.weeklySchedule = JSON.parse(JSON.stringify(typeof next === 'function' ? next(state.weeklySchedule) : next)); mockR.dirty = true; },
     };
-    for (const name of ['getDayKey', 'getTodaySchedule', 'getPlanCompletedSec', 'getTodayPlanRate', 'findTodayPlanIdForSubject', 'startFromPlan']) vars[name] = fromHook(name, vars);
+    for (const name of ['getDayKey', 'getTodaySchedule', 'getPlanCompletedSec', 'getTodayPlanRate', 'findTodayPlanIdForSubject', 'startFromPlan',
+      'PLAN_ACHIEVED_RATIO', 'planResultExtras']) vars[name] = fromHook(name, vars);
     mockApp.current = vars;
   };
 
@@ -140,11 +157,11 @@ function open({ weeklySchedule, sessions = [], timers = [], tab = 'today' }) {
 const did = (date, planId, min) => ({ date, planId, durationSec: min * 60 });
 const plan = (id, extra) => ({ id, label: '수학', subjectId: 's1', targetMin: 60, start: '16:00', end: '17:00', ...extra });
 const [LAST_MON, MON, WED] = ['2026-12-14', '2026-12-21', '2026-12-23'];
+const week = ['2026-12-20', MON, '2026-12-22', WED, '2026-12-24', '2026-12-25', '2026-12-26'];
 const at = date => jest.useFakeTimers({ now: new Date(`${date}T15:00:00`), doNotFake: ['nextTick', 'setImmediate'] });
 afterEach(() => jest.useRealTimers());
 
 describe('주간 플래너와 통계가 같은 달성률을 말한다', () => {
-  const week = ['2026-12-20', MON, '2026-12-22', WED, '2026-12-24', '2026-12-25', '2026-12-26'];
   const weekly = (...sessions) => {
     at(WED);
     const eng = plan('p2', { label: '영어', subjectId: 's2', targetMin: 30, start: '18:00', end: '18:30' });
@@ -160,6 +177,108 @@ describe('주간 플래너와 통계가 같은 달성률을 말한다', () => {
   test('계획만큼 했으면 둘 다 100%, 덜 했으면 한 만큼', () => {
     expect(weekly(did(MON, 'p1', 30), did(MON, 'p2', 30))).toEqual({ screen: expect.stringContaining('실행 1h · 100%'), stats: 100 });
     expect(weekly(did(MON, 'p1', 10), did(MON, 'p2', 5))).toEqual({ screen: expect.stringContaining('실행 15m · 25%'), stats: 25 });
+  });
+});
+
+describe('반복 계획을 「이번 주만」 고쳐도 이미 공부한 시간이 남는다', () => {
+  // 월요일 수학 60분(16:00~17:00) 가운데 20분을 한 뒤, 이번 주만 17:10까지(70분)로 늘린다
+  const monday = (extra) => {
+    at(MON);
+    return open({ weeklySchedule: { mon: { fixed: [], plans: [plan('p1')] } }, sessions: [did(MON, 'p1', 20)], ...extra });
+  };
+  const editThisWeek = (s, change = () => s.set('종료 시간', '17:10')) => {
+    s.tap('수학');
+    s.tap('수정');
+    change();
+    s.tap('수정');
+    s.answer('이번 주만');
+    return s.schedule().mon.plans.find(p => p.onlyWeek);
+  };
+
+  test('오늘 화면과 상세는 20/70분이고, 시작하면 남은 50분만 돈다', () => {
+    const s = monday();
+    const copy = editThisWeek(s);
+    expect(s.text()).toContain('20분 / 70분 · 남은 50분');
+    s.tap('수학');
+    expect(s.text(s.find('PlanActionSheet'))).toContain('완료 20분 / 70분29%');
+    s.tap('지금 시작');
+    expect(s.started).toEqual([expect.objectContaining({ planId: copy.id, totalSec: 50 * 60 })]);
+  });
+  test('남은 50분을 채우면 다 한 것이다 — 결과 창·달성률·할 일 연결', () => {
+    const s = monday();
+    const copy = editThisWeek(s);
+    expect(s.app().planResultExtras({ planId: copy.id, label: '수학' }, 50 * 60)).toEqual({ label: '수학', planAchieved: true });
+    expect(s.app().findTodayPlanIdForSubject('s1', '수학')).toBe(copy.id);
+    s.study(copy.id, 50);
+    expect(s.app().getTodayPlanRate()).toBe(100);
+    expect(s.app().findTodayPlanIdForSubject('s1', '수학')).toBeNull();
+    expect(s.text()).toContain('70분 완료');
+  });
+  test('주간 요약·격자 막대·통계도 같은 값', () => {
+    const s = monday({ tab: 'weekly' });
+    editThisWeek(s);
+    expect(s.text()).toContain('실행 20m · 29%');
+    const block = s.all().find(n => n.props?.onPress && s.text(n) === '16:00~17:10수학');
+    expect(s.all([block]).some(n => n.props?.style?.width === '29%')).toBe(true);
+    expect(calcWeekPlanRate(week, s.schedule(), s.app().sessions)).toBe(29);
+  });
+  test('고치기 전에 시작한 타이머도 이 계획에서 돈다 (플래너·집중 탭 카드)', () => {
+    const s = monday({ timers: [{ id: 't1', planId: 'p1', status: 'running', elapsedSec: 600 }] });
+    const copy = editThisWeek(s);
+    expect(s.text()).toContain('30분 완료 · 70분 목표'); // 오늘 화면 머리
+    expect(s.text()).toContain('실행 중수학');
+    expect(s.text()).toContain('30분 / 70분 · 남은 40분');
+    const card = name => fromFocus(name, { ...planner, app: s.app(), plans: [copy] });
+    expect(card('getPlanStatus')(copy)).toMatchObject({ type: 'running', currentSec: 1800, targetSec: 4200 });
+    expect(card('totalDoneSec')).toBe(1800);
+  });
+  test('시간을 빼서 「시간 미배치」로 내려가도 이어받는다', () => {
+    const s = monday({ timers: [{ id: 't1', planId: 'p1', status: 'paused', elapsedSec: 600 }] });
+    expect(editThisWeek(s, () => s.tap('특정 시간에 배치'))).toMatchObject({ start: null, targetMin: 60 });
+    expect(s.text()).toContain('시간 미배치수학50%30분 / 60분 · 남은 30분');
+  });
+  test('다른 과목으로 바꾸면 0분부터 — 수학 20분이 영어의 진행으로 보이지 않는다', () => {
+    const s = monday();
+    expect(editThisWeek(s, () => s.tap('영어'))).toMatchObject({ label: '영어', subjectId: 's2', targetMin: 60 });
+    expect(s.text()).toContain('0분 / 60분 · 남은 60분');
+  });
+  test('한 번 고친 계획을 다시 고쳐도 — 시간만 바꾸면 그대로, 과목을 바꾸면 0분부터', () => {
+    const s = monday();
+    editThisWeek(s);
+    const again = (change) => { s.tap('16:0017:'); s.tap('수정'); change(); s.tap('수정'); };
+    again(() => s.set('종료 시간', '17:20'));
+    expect(s.text()).toContain('20분 / 80분 · 남은 60분');
+    again(() => s.tap('영어'));
+    expect(s.text()).toContain('0분 / 80분 · 남은 80분');
+    expect(s.schedule().mon.plans).toHaveLength(2);
+  });
+  test('고친 계획을 다음 주 같은 요일로 미뤄도 그날 원래 계획의 공부를 두 번 세지 않는다', () => {
+    const s = monday();
+    editThisWeek(s);
+    s.tap('수학');
+    s.tap('다른 날로');
+    s.tap('다음 주');
+    const next = '2026-12-28';
+    expect(planner.planTotals([next], s.schedule(), [did(next, 'p1', 30)])).toEqual({ targetSec: (60 + 70) * 60, doneSec: 30 * 60, pct: 23 });
+  });
+  test('그 요일을 다른 요일로 복사한 것은 새 계획이다 — 자정을 넘긴 월요일 타이머가 화요일 계획에 붙지 않는다', () => {
+    const s = monday();
+    editThisWeek(s);
+    fromEditor('handleCopy', {
+      ...format, app: s.app(), selectedDay: 'mon', copyDays: { tue: true },
+      emptyDay: fromEditor('emptyDay', {}), setCopyDays: () => {}, setShowCopy: () => {},
+    })();
+    at('2026-12-22');
+    const tue = open({ weeklySchedule: s.schedule(), timers: [{ id: 't1', planId: 'p1', status: 'running', elapsedSec: 600 }] });
+    expect(tue.text()).toContain('0분 / 70분 · 남은 70분');
+  });
+  test('전에 고쳐 둔 계획(원래 계획을 적지 않은 것)은 전처럼 보인다', () => {
+    const once = plan('x', { end: '17:10', targetMin: 70, onlyWeek: week[0] });
+    const s = monday({
+      weeklySchedule: { mon: { fixed: [], plans: [plan('p1', { skipWeeks: [week[0]] }), once] } },
+      sessions: [did(MON, 'p1', 20), did(MON, 'x', 35)],
+    });
+    expect(s.text()).toContain('35분 / 70분 · 남은 35분');
   });
 });
 
