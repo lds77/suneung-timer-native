@@ -24,7 +24,7 @@ import {
   getSessionSubject, fmtDiff, densityDiff, densityPrevLabel, getStreakTitle, stripLeadingEmoji,
   buildHeatmapWeeks, calcLongestStreak, calcPersonalBests,
   analyzeTimeZones, buildMonthCalendarCells, buildHourlyDetail, aggregateSubjectTotals,
-  calcWeekPlanRate, formatHM, formatDetailDate, todoRecordDates, weekReportLabels, buildWeekDays,
+  calcWeekPlanRate, formatHM, formatDetailDate, formatMonthDay, todoRecordDates, weekReportLabels, buildWeekDays,
 } from './stats/helpers';
 import { DayDetailContent, SubjectRatioCard, ManualBadge } from './stats/components/DayDetail';
 import { isManualSession, manualSecOf } from '../utils/manualSession';
@@ -1102,7 +1102,7 @@ export default function StatsScreen() {
           <Text style={{ fontSize: 18, fontWeight: '900', color: T.text }}>{formatDuration(personalBests.bestDaySec)}</Text>
           {personalBests.bestDayDate && (
             <Text style={{ fontSize: 10, color: T.sub, marginTop: 2 }}>
-              {(() => { const d = new Date(personalBests.bestDayDate); return `${d.getMonth()+1}/${d.getDate()}(${DAYS_KR[d.getDay()]})`; })()}
+              {formatMonthDay(personalBests.bestDayDate)}
             </Text>
           )}
         </View>
@@ -1143,7 +1143,7 @@ export default function StatsScreen() {
           <Text style={{ fontSize: 18, fontWeight: '900', color: T.text }}>{personalBests.mostSessCount}회</Text>
           {personalBests.mostSessDate && (
             <Text style={{ fontSize: 10, color: T.sub, marginTop: 2 }}>
-              {(() => { const d = new Date(personalBests.mostSessDate); return `${d.getMonth()+1}/${d.getDate()}(${DAYS_KR[d.getDay()]})`; })()}
+              {formatMonthDay(personalBests.mostSessDate)}
             </Text>
           )}
         </View>

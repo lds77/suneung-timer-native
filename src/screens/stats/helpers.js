@@ -18,6 +18,11 @@ export const formatDetailDate = (ds) => {
   const d = new Date(ds + 'T00:00:00');
   return `${d.getMonth() + 1}월 ${d.getDate()}일 (${DAYS_KR[d.getDay()]})`;
 };
+// 'YYYY-MM-DD' → "M/D(요일)" (역대 기록의 날짜). 날짜만 넘기면 UTC 자정으로 읽어, UTC보다 느린 시간대에서 하루 밀린다 (점검 5-1)
+export const formatMonthDay = (ds) => {
+  const d = new Date(ds + 'T00:00:00');
+  return `${d.getMonth() + 1}/${d.getDate()}(${DAYS_KR[d.getDay()]})`;
+};
 
 // 주간 플래너 달성률(%) — weekDates('YYYY-MM-DD'[])의 각 날짜를 그 날이 속한 일요일-주 기준으로
 // onlyWeek/skipWeeks 필터해 목표/실행을 합산한다. 셈은 주간 플래너와 같은 함수(planTotals)를 쓴다.

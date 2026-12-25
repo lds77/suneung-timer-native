@@ -1,6 +1,9 @@
 // stats/helpers.js 단위 테스트 — 날짜 경계, 과목 매칭, 표시 헬퍼
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
 import {
-  dateStr, addDays, darkenColor, stripLeadingEmoji,
+  DAYS_KR, formatMonthDay, dateStr, addDays, darkenColor, stripLeadingEmoji,
   getSessionSubject, fmtDiff, getStreakTitle, BUILTIN_SUBJECTS,
   buildHeatmapWeeks, calcLongestStreak, calcPersonalBests,
   analyzeTimeZones, buildMonthCalendarCells, buildHourlyDetail, aggregateSubjectTotals,
@@ -161,6 +164,28 @@ describe('calcLongestStreak', () => {
       { date: 'c', sec: 100, isFuture: false },
     ]];
     expect(calcLongestStreak(weeks)).toBe(2);
+  });
+});
+
+describe('역대 기록의 날짜 — 어느 시간대에서나 공부한 그날', () => {
+  // 시간대는 켤 때 정해지므로 따로 띄운 node에서, 화면에 적힌 두 식(하루 최장·최다 세션)을 그대로 돌린다
+  const shownIn = (tz) => {
+    const screen = fs.readFileSync(path.join(__dirname, '../../StatsScreen.js'), 'utf8');
+    const shown = [...screen.matchAll(/\{personalBests\.\w+Date && \(\s*<Text[^>]*>\s*\{(.+)\}\s*<\/Text>/g)].map(m => m[1]);
+    expect(shown).toHaveLength(2);
+    return JSON.parse(execFileSync(process.execPath, ['-e', `
+      process.env.TZ = '${tz}';
+      const DAYS_KR = ${JSON.stringify(DAYS_KR)};
+      const formatMonthDay = ${formatMonthDay};
+      const personalBests = { bestDayDate: '2026-12-25', mostSessDate: '2026-12-01' };
+      process.stdout.write(JSON.stringify([new Date(2026, 11, 25).getTimezoneOffset(), ${shown.join(', ')}]));`], { encoding: 'utf8' }));
+  };
+
+  test('UTC보다 느린 곳(뉴욕)에서도 하루 밀리지 않는다', () => {
+    expect(shownIn('America/New_York')).toEqual([300, '12/25(금)', '12/1(화)']);
+  });
+  test('한국에서는 전과 같다', () => {
+    expect(shownIn('Asia/Seoul')).toEqual([-540, '12/25(금)', '12/1(화)']);
   });
 });
 
