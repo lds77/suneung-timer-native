@@ -55,7 +55,7 @@
   // 아이폰은 손으로 누른 순간에만 소리를 켤 수 있어서 「시작」을 누를 때 켜 두고, 끝날 시각에 울리도록 미리 걸어 둔다.
   // 미리 걸어 두면 컴퓨터에서 다른 탭을 보고 있을 때도 제때 울린다.
   var bell = {
-    on: true, ctx: null, nodes: [], dead: 0,
+    on: true, ctx: null, nodes: [], dead: 0, base: null,
     unlock: function () {
       try {
         var AC = window.AudioContext || window.webkitAudioContext;
@@ -68,6 +68,9 @@
     },
     live: function () { return !!bell.ctx && bell.ctx.state === 'running'; },
     quietFor: function (now) { if (bell.live()) bell.dead = 0; else if (!bell.dead) bell.dead = now; return bell.dead ? now - bell.dead : 0; },
+    // 종은 소리 장치의 시계로 걸어 두는데, 그 시계는 컴퓨터가 바쁘거나 이어폰을 바꿔 끼우면 잠깐씩 밀린다. 밀린 만큼(초) 종도 늦는다
+    mark: function (now) { bell.base = bell.ctx ? { at: now, t: bell.ctx.currentTime } : null; },
+    slip: function (now) { return bell.base && bell.live() ? Math.abs((now - bell.base.at) / 1000 - (bell.ctx.currentTime - bell.base.t)) : 0; },
     clear: function () { bell.nodes.forEach(function (n) { try { n.stop(); n.disconnect(); } catch (e) { /* 이미 끝남 */ } }); bell.nodes = []; },
     tone: function (at, f, len, vol) {
       var c = bell.ctx, g = c.createGain();
@@ -155,6 +158,7 @@
       if (bell.on && run.st.phase === 'run') {
         var now = Date.now();
         C.upcoming(run.plan, run.st, now).forEach(function (u) { bell.ring((u.at - now) / 1000, u.last); });
+        bell.mark(now);
       }
       if (run.st.phase === 'run') awake.get(); else awake.drop();
       run.tick();
@@ -173,6 +177,10 @@
         if (run.st.phase === 'done') window.removeEventListener('beforeunload', run.leaving);
         if (bell.on && !late && navigator.vibrate) { try { navigator.vibrate(run.st.phase === 'done' ? [300, 150, 300, 150, 500] : [300]); } catch (e) { /* 없음 */ } }
         run.tell();
+      } else if (bell.on && run.st.phase === 'run' && bell.slip(now) > 0.3) {
+        // 막 울리고 있는 종을 끊지 않게, 칸이 바뀌고 5초 뒤부터 끝나기 1.5초 전까지만 다시 건다
+        var left = C.leftOf(run.st, now);
+        if (left > 1500 && C.stepMs(run.plan, run.st, run.st.i) - left > 5000) { run.sync(); return; }
       }
       run.paint();
       if (run.st.phase === 'run') run.timer = setTimeout(run.tick, (C.leftOf(run.st, now) % 1000 || 1000) + 8);
@@ -374,7 +382,7 @@
       el('label', {}, [el('input', { type: 'checkbox', checked: bell.on, 'data-xt-sound': true, on: { change: function (e) { bell.on = e.target.checked; syncSoundBoxes(); } } }), el('span', { text: '끝나면 소리로 알리기' })]),
       el('button', { type: 'button', text: '소리 들어 보기', on: { click: function () { bell.unlock(); bell.clear(); setTimeout(function () { bell.ring(0, true); }, 60); } } })
     ]);
-    f.note = el('p', { class: 'xt-fine', text: '소리는 이 화면이 켜져 있을 때 나요. 폰이 무음이면 안 날 수 있어요. 잰 시간은 저장하지 않아서 새로 고치면 처음으로 돌아가요.' });
+    f.note = el('p', { class: 'xt-fine', text: '폰에서는 이 화면을 켜 둔 동안에만 끝나는 소리가 나고, 무음이면 안 날 수 있어요. 컴퓨터에서는 다른 탭을 보고 있어도 나요. 잰 시간은 저장하지 않아서 새로 고치면 처음으로 돌아가요.' });
     box.textContent = '';
     [f.body, f.sum, f.go, f.sound, f.note].forEach(function (n) { box.appendChild(n); });
     f.go.addEventListener('click', function () {

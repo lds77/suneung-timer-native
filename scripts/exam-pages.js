@@ -14,7 +14,7 @@ const TEXTS = require('./exam-texts.js');
 
 const ROOT = path.join(__dirname, '..');
 const BASE = 'https://lds77.github.io/suneung-timer-native/';
-const V = '20261224c';
+const V = '20261225a';
 const SITE_V = '20261224b'; // 다른 쪽과 같은 site.css·site.js
 const UPDATED = '2026-12-24';
 const PLAY = 'https://play.google.com/store/apps/details?id=com.yeolgong.timer&referrer=utm_source%3Dexam_timer%26utm_medium%3Dweb';
@@ -229,7 +229,8 @@ ${EXAMS.length >= 8 ? `  <div class="exam-find"><label class="sr-only" for="exam
   <article class="prose">
     <section id="how">
       <h2>폰을 꺼 두거나 다른 앱을 써도 되나요?</h2>
-      <p>남은 시간은 맞아요. 끝날 시각을 기준으로 세기 때문에, 다른 탭에 다녀오거나 화면이 꺼졌다 켜져도 틀어지지 않아요. 다만 끝나는 소리는 이 화면이 켜져 있을 때만 나요. 재는 동안 화면이 저절로 꺼지지 않게 막아 두는데, 안 되는 브라우저에서는 그렇다고 알려 드려요.</p>
+      <p>남은 시간은 맞아요. 끝날 시각을 기준으로 세기 때문에, 다른 탭에 다녀오거나 화면이 꺼졌다 켜져도 틀어지지 않아요. 끝나는 소리는 컴퓨터와 폰이 달라요. 컴퓨터에서는 다른 탭을 보고 있어도 나고, 폰에서는 이 화면을 켜 둔 동안에만 나요.</p>
+      <p>그래서 재는 동안에는 폰 화면이 저절로 꺼지지 않게 막아 둬요. 안 되는 브라우저에서는 그렇다고 알려 드려요. 화면을 끄거나 다른 앱을 쓰면서도 알림을 받고 싶다면, 열공메이트 앱에서 같은 시간을 맞춰 재면 돼요.</p>
     </section>
     <section id="basis">
       <h2>시험 시간은 어디서 확인했나요?</h2>
