@@ -856,6 +856,12 @@ footer a:hover { color: var(--text); }
 html[data-os="ios"] .hero .for-android, html[data-os="android"] .hero .for-ios { display: none; }
 html[data-os="android"] .hero .store-btn.dark { background: #fff; color: #111; border-color: #fff; }
 
+/* ── 소개 영상 ───────────────────────────────── */
+.film { max-width: 860px; padding-top: 12px; text-align: center; }
+.film h2 { margin-bottom: 10px; }
+.section.film > p.lead { margin: 0 auto 22px; }
+.film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 18px; background: #14142a; border: 1px solid var(--border); }
+
 /* ── 찾는 사용법 ─────────────────────────────── */
 .find { max-width: 860px; padding-top: 28px; }
 .find h2 { text-align: center; }
