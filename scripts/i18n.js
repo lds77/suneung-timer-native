@@ -72,7 +72,8 @@ function check({ quiet = false } = {}) {
         const n = p.slice(1, -1).split('|').length - 1;
         if (n !== (forms[lang] || 2)) bad.push([k, `수에 따른 말이 ${n}개 — ${forms[lang] || 2}개여야 함`]);
       });
-      if (/[\uac00-\ud7a3]/.test(v) && lang !== 'ko') bad.push([k, '번역에 한글이 남음']);
+      // 「한국어」는 설정의 언어 목록에 적힌 그대로다 — 그 글자를 찾아 누르게 하려고 한글로 둔다
+      if (/[\uac00-\ud7a3]/.test(v.replace(/한국어/g, '')) && lang !== 'ko') bad.push([k, '번역에 한글이 남음']);
     });
     broken += bad.length;
     result[lang] = { total: msgs.length, missing: missing.length, unused: unused.length, bad: bad.length };

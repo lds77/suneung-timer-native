@@ -1741,5 +1741,6 @@
 "오후@@clock":"p.m.",
 "{0} {1}시 {2}분@@clock":"{1}:{2} {0}",
 "타임어택@@count":"Aftellen",
-"직접 입력@@mark":"Handmatig"
+"직접 입력@@mark":"Handmatig",
+"스터디룸은 한국어 화면에서만 열려요. 설정에서 언어를 한국어로 바꾼 뒤 초대 링크를 다시 눌러 주세요.":"De Studiekamer werkt alleen als de app op Koreaans staat. Zet de taal in Instellingen op 한국어 en tik daarna opnieuw op de uitnodigingslink."
 }

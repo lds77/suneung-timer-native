@@ -53,7 +53,9 @@ export const donePlansKey = ({ weeklySchedule, sessions, now = Date.now() }) => 
 
 // 취침은 끝나도 알리지 않는다 (사용자 결정 2026-12-22) — 앱을 안 연 날에도 울리므로, 늦잠 자는 날 아침을 깨운다.
 // 이름도 본다: 플래너에서 직접 넣거나 '이번 주만' 고친 고정 일정에는 type이 없다
-const isSleep = (f) => f.type === 'sleep' || (f.label || '').trim() === '취침';
+// 다른 언어에서는 기본 시간표의 이름이 그 언어로 저장된다 — SLEEP은 번역된 이름, 비교에 적은 '취침'은 언제나 한국어다
+const SLEEP = '취침';
+const isSleep = (f) => { const name = (f.label || '').trim(); return f.type === 'sleep' || name === '취침' || name === SLEEP; };
 
 /**
  * 하루치 — 그날 0시에 앱을 열었을 때 걸릴 것과 같다.

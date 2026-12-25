@@ -3,6 +3,7 @@
 // 열릴 때(visible true) 현재 설정값으로 초기화.
 import React, { useState, useEffect } from 'react';
 import { Modal, View, Text, TextInput, TouchableOpacity } from 'react-native';
+import { I } from '../../i18n/runtime';
 
 export default function NicknameModal({ visible, onClose, app, T }) {
   const [editNickname, setEditNickname] = useState('');
@@ -39,7 +40,7 @@ export default function NicknameModal({ visible, onClose, app, T }) {
               placeholderTextColor={T.sub}
               value={editMotto}
               onChangeText={setEditMotto}
-              maxLength={20}
+              maxLength={I.max(20)}
               returnKeyType="done"
             />
 

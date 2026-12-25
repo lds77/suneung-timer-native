@@ -84,6 +84,7 @@ struct StudyTimeView: View {
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                        .fitTranslated()
                 }
             }
             .padding(.horizontal, 8)

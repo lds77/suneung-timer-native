@@ -1741,5 +1741,6 @@
 "오후@@clock":"PM",
 "{0} {1}시 {2}분@@clock":"{1}:{2} {0}",
 "타임어택@@count":"Regressivo",
-"직접 입력@@mark":"Manual"
+"직접 입력@@mark":"Manual",
+"스터디룸은 한국어 화면에서만 열려요. 설정에서 언어를 한국어로 바꾼 뒤 초대 링크를 다시 눌러 주세요.":"A Sala de estudos só funciona com o app em coreano. Mude o idioma para 한국어 em Ajustes e toque de novo no link do convite."
 }

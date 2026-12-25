@@ -31,7 +31,7 @@ const fmtDateFull = (dateStr) => {
 const fmtDateShort = (dateStr) => {
   const d = new Date(dateStr + 'T00:00:00');
   if (isNaN(d.getTime())) return '';
-  if (!I.ko) return `${I.md(d.getMonth() + 1, d.getDate())} (${DOW[d.getDay()]})`;
+  if (!I.ko) return I.md(d.getMonth() + 1, d.getDate()); // 남은 날이 세 자리면 요일까지는 안 들어간다
   return `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`;
 };
 const SHORT_DATE_MAX_WIDTH = 200;

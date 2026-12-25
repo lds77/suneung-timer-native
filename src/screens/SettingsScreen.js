@@ -40,7 +40,7 @@ import { Ionicons } from '@expo/vector-icons';
 import TimeField from '../components/TimeField';
 import LanguageSetting from '../components/LanguageSetting';
 import { I } from '../i18n/runtime';
-import { privacyUrl } from '../i18n/links';
+import { privacyUrl, withPhoneName } from '../i18n/links';
 import { schoolAllowed } from '../i18n/regional';
 
 
@@ -78,7 +78,7 @@ function AppBlockSettings({ T, app }) {
     if (!v) { app.updateSettings({ appBlockEnabled: false }); return; }
     const status = await requestShieldAuth();
     if (status !== 'approved') {
-      Alert.alert('권한 필요', '앱 차단을 쓰려면 스크린 타임 접근을 허용해야 해요.\n설정 > 스크린 타임에서 열공메이트를 허용해주세요.');
+      Alert.alert('권한 필요', withPhoneName('앱 차단을 쓰려면 스크린 타임 접근을 허용해야 해요.\n설정 > 스크린 타임에서 열공메이트를 허용해주세요.'));
       return;
     }
     app.updateSettings({ appBlockEnabled: true });
@@ -317,7 +317,7 @@ const ProfileInput = React.memo(function ProfileInput({ nickname, motto, onSave,
         </View>
       </View>
       <View>
-        <Text style={{ fontSize: 12, fontWeight: '600', color: T.sub, marginBottom: 5 }}>오늘의 한마디 <Text style={{ fontWeight: '400' }}>({mot.length}/20)</Text></Text>
+        <Text style={{ fontSize: 12, fontWeight: '600', color: T.sub, marginBottom: 5 }}>오늘의 한마디 <Text style={{ fontWeight: '400' }}>({mot.length}/{I.max(20)})</Text></Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <TextInput
             style={{ flex: 1, borderWidth: 1, borderColor: T.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 14, color: T.text, backgroundColor: T.bg }}
@@ -325,7 +325,7 @@ const ProfileInput = React.memo(function ProfileInput({ nickname, motto, onSave,
             onChangeText={v => { if (!v.includes('\n')) setMot(v); }}
             placeholder="오늘의 다짐 (예: 3시간 집중!)"
             placeholderTextColor={T.sub}
-            maxLength={20}
+            maxLength={I.max(20)}
             returnKeyType="done"
             onSubmitEditing={handleSave}
           />
@@ -366,7 +366,7 @@ const ChallengeInput = React.memo(function ChallengeInput({ initial, onSave, onF
           onChangeText={(v) => { if (!v.includes('\n')) setText(v); }}
           placeholder="예: 서울대 가자!"
           placeholderTextColor={T.sub}
-          maxLength={40}
+          maxLength={I.max(40)}
           returnKeyType="done"
           onSubmitEditing={handleSave}
           blurOnSubmit={true}
@@ -990,10 +990,10 @@ export default function SettingsScreen() {
                 {(Platform.OS === 'ios' ? [
                   '홈 화면 빈 곳을 길게 누르세요',
                   '왼쪽 위 "+" 버튼을 누르세요',
-                  '"열공메이트"를 검색해 원하는 위젯을 추가하세요',
+                  withPhoneName('"열공메이트"를 검색해 원하는 위젯을 추가하세요'),
                 ] : [
                   '홈 화면 빈 곳을 길게 누르세요',
-                  '"위젯"을 누르고 목록에서 열공메이트를 찾으세요',
+                  withPhoneName('"위젯"을 누르고 목록에서 열공메이트를 찾으세요'),
                   '원하는 위젯을 홈 화면으로 끌어다 놓으세요',
                 ]).map((s, i, arr) => (
                   <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: i < arr.length - 1 ? 7 : 0 }}>
@@ -1005,7 +1005,7 @@ export default function SettingsScreen() {
                 ))}
                 {Platform.OS === 'ios' && (
                   <Text style={{ fontSize: 12, color: T.sub, lineHeight: 18, marginTop: 10 }}>
-                    잠금화면에도 넣을 수 있어요. 홈 화면이 아니라 시계가 보이는 잠금화면을 길게 누르고 사용자화 → 시계 아래 위젯 영역을 탭해 열공메이트를 추가하세요.
+                    {withPhoneName('잠금화면에도 넣을 수 있어요. 홈 화면이 아니라 시계가 보이는 잠금화면을 길게 누르고 사용자화 → 시계 아래 위젯 영역을 탭해 열공메이트를 추가하세요.')}
                   </Text>
                 )}
               </View>
@@ -1314,7 +1314,7 @@ export default function SettingsScreen() {
 
               {/* 알림 팁 */}
               <GuideSection id="notif" title="알림이 안 울려요?" color="#74B9FF" T={T} openId={openGuideId} onOpen={setOpenGuideId} scrollRef={guideScrollRef}>
-                {'타이머 완료 알림이 오지 않는다면 아래를 확인해주세요!\n\n① 알림 권한 확인\n설정 앱 > 앱 > 열공메이트 > 알림을 허용해주세요.\n\n② 정확한 알람 권한 (Android 12+)\n설정 > 앱 > 특별한 앱 권한 > 알람 및 알림에서 이 앱을 허용해주세요.\n\n③ 배터리 최적화 해제 (일부 기기)\n대부분의 기기에서는 위 설정만으로 충분해요.\n만약 그래도 알림이 안 온다면:\n• Android: 설정 > 앱 > 열공메이트 > 배터리 > "제한 없음" 선택\n• 일부 제조사(Xiaomi, Huawei 등): "자동 실행" 또는 "백그라운드 활동" 허용 필요\n• iPhone: 설정 > 알림 > 열공메이트 > 알림 허용 확인'}
+                {withPhoneName('타이머 완료 알림이 오지 않는다면 아래를 확인해주세요!\n\n① 알림 권한 확인\n설정 앱 > 앱 > 열공메이트 > 알림을 허용해주세요.\n\n② 정확한 알람 권한 (Android 12+)\n설정 > 앱 > 특별한 앱 권한 > 알람 및 알림에서 이 앱을 허용해주세요.\n\n③ 배터리 최적화 해제 (일부 기기)\n대부분의 기기에서는 위 설정만으로 충분해요.\n만약 그래도 알림이 안 온다면:\n• Android: 설정 > 앱 > 열공메이트 > 배터리 > "제한 없음" 선택\n• 일부 제조사(Xiaomi, Huawei 등): "자동 실행" 또는 "백그라운드 활동" 허용 필요\n• iPhone: 설정 > 알림 > 열공메이트 > 알림 허용 확인')}
               </GuideSection>
 
               {/* 학습법 */}

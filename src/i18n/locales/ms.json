@@ -1741,5 +1741,6 @@
 "오후@@clock":"PTG",
 "{0} {1}시 {2}분@@clock":"{1}:{2} {0}",
 "타임어택@@count":"Kira detik",
-"직접 입력@@mark":"Manual"
+"직접 입력@@mark":"Manual",
+"스터디룸은 한국어 화면에서만 열려요. 설정에서 언어를 한국어로 바꾼 뒤 초대 링크를 다시 눌러 주세요.":"Bilik Belajar hanya boleh dibuka apabila app dalam bahasa Korea. Tukar bahasa kepada 한국어 dalam Tetapan, kemudian ketik pautan jemputan sekali lagi."
 }

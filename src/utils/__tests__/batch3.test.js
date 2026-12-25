@@ -319,7 +319,7 @@ function linkRoot(url, state, native = false) {
   let pin;
   jest.isolateModules(() => { pin = require('../screenPin'); });
   let receive;
-  const deps = { useRef: ref, ...pin, loadedFont: 'default',
+  const deps = { useRef: ref, ...pin, loadedFont: 'default', isStudyRoomAvailable: () => true,
     parseDeepLink: app.evaluate(app.fn('parseDeepLink'), require('../studyRoomCore')),
     navigationRef: { isReady: () => true, navigate: jest.fn() },
     Linking: { getInitialURL, addEventListener: (_, fn) => { receive = fn; return { remove: () => { receive = null; } }; } } };

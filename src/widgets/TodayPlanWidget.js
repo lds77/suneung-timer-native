@@ -75,7 +75,7 @@ export function TodayPlanWidget({ data, width = 0, height = 0 }) {
     if (!next) {
       return (
         <FlexWidget clickAction="OPEN_URI" clickActionData={plans.length > 0 ? OPEN_FOCUS_PLANS : OPEN_PLANNER} style={base}>
-          <TextWidget text={plans.length > 0 ? '계획 완료!' : '오늘 계획'} style={{ fontSize: I.ko ? 12 : 10, fontWeight: '700', color: t.text, ...(I.ko ? null : { textAlign: 'center' }) }} maxLines={I.ko ? 1 : 2} />
+          <TextWidget text={plans.length > 0 ? '계획 완료!' : '오늘 계획'} style={{ fontSize: I.ko ? 12 : 10, fontWeight: '700', color: t.text, ...(I.ko ? null : { textAlign: 'center' }) }} maxLines={I.ko ? 1 : 3} />
           {planPct >= 0 && <TextWidget text={`${planPct}%`} style={{ fontSize: 15, fontWeight: '800', color: planPct >= 100 ? GOLD : accent, marginTop: 3 }} />}
         </FlexWidget>
       );
@@ -100,7 +100,7 @@ export function TodayPlanWidget({ data, width = 0, height = 0 }) {
       </FlexWidget>
       {plans.length === 0 ? (
         <FlexWidget clickAction="OPEN_URI" clickActionData={OPEN_PLANNER} style={{ width: 'match_parent', height: 'wrap_content' }}>
-          <TextWidget text="플래너에서 오늘 계획을 세워보세요" style={{ fontSize: 13, color: t.sub, marginLeft: 3, marginTop: 6 }} maxLines={I.ko ? 2 : 3} />
+          <TextWidget text="플래너에서 오늘 계획을 세워보세요" style={{ fontSize: 13, color: t.sub, marginLeft: 3, marginTop: 6 }} maxLines={I.ko ? 2 : 4} />
         </FlexWidget>
       ) : (() => {
         // 완료 계획은 하단으로 (남은 할 일이 먼저, 원래 순서 유지)

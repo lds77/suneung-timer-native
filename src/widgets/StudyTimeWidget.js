@@ -55,7 +55,7 @@ export function StudyTimeWidget({ data, width = 0, height = 0 }) {
   const isRunning = runningSec > 0;
   const liveTotalSec = totalSec + runningSec;
   const livePct = hasGoal ? Math.min(999, Math.round((liveTotalSec / goalSec) * 100)) : goalPct;
-  const timeText = liveTotalSec > 0 ? formatShort(liveTotalSec) : '0m';
+  const timeText = formatShort(liveTotalSec);
 
   // 1x1 컴팩트: 총시간만 (+목표%)
   if (isCompact) {

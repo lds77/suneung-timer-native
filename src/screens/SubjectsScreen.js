@@ -9,7 +9,7 @@ import { computeDropIndex } from '../utils/todoUtils';
 import { LIGHT, DARK, SUBJECT_COLORS, getTheme } from '../constants/colors';
 import { SUBJECT_PRESETS, getTier } from '../constants/presets';
 import { CHARACTERS, CHARACTER_LIST } from '../constants/characters';
-import { formatShort, formatTime, getWeekStartStr } from '../utils/format';
+import { formatShort, formatTime, getWeekStartStr, parseHours } from '../utils/format';
 import CharacterAvatar from '../components/CharacterAvatar';
 import RunningTimersBar from '../components/RunningTimersBar';
 import FavoritesCard from './focus/FavoritesCard';
@@ -1049,7 +1049,7 @@ export default function SubjectsScreen({ navigation }) {
               <TouchableOpacity
                 style={{ flex: 1, paddingVertical: 11, borderRadius: 10, backgroundColor: goalSubj?.color || T.accent, alignItems: 'center' }}
                 onPress={() => {
-                  const h = parseFloat(goalInput);
+                  const h = parseHours(goalInput);
                   if (!h || h <= 0) { Alert.alert('', '1시간 이상 입력해주세요'); return; }
                   app.updateSubject(goalSubj.id, { weeklyGoalMin: Math.round(h * 60) });
                   setGoalSubj(null);

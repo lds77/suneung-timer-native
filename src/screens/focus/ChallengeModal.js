@@ -10,7 +10,7 @@ export default function ChallengeModal({ app, T, S }) {
   const [challengeInput, setChallengeInput] = useState('');
   const challengeTarget = app.getChallengeText?.(app.settings.ultraFocusLevel || 'normal', app.ultraFocus?.challengeAwayMs || 0) || '집중';
   // 다른 언어는 대소문자·문장부호·띄어쓰기를 안 따진다 — 폰이 따옴표를 바꿔 넣어 똑같이 못 치는 일이 있다
-  const challengeMatch = I.ko ? challengeInput.trim() === challengeTarget : sameText(challengeInput, challengeTarget);
+  const challengeMatch = challengeInput.trim() === challengeTarget || (!I.ko && sameText(challengeInput, challengeTarget));
   const challengeAwayMin = Math.floor((app.ultraFocus?.challengeAwayMs || 0) / 60000);
   const challengeAwaySec = Math.floor(((app.ultraFocus?.challengeAwayMs || 0) % 60000) / 1000);
 

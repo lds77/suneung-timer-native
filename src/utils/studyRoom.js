@@ -101,6 +101,7 @@ const initApp = () => {
 
 // 익명 로그인 보장 → uid 반환 (실패/비활성 시 null)
 export const ensureSignedIn = async () => {
+  if (!isStudyRoomAvailable()) return null; // 다른 언어 — 켜 둔 채 언어를 바꿨어도 별명·캐릭터를 서버에 올리지 않는다
   if (!initApp()) return null;
   try {
     if (auth.currentUser) return auth.currentUser.uid;

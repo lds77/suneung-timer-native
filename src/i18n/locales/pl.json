@@ -1741,5 +1741,6 @@
 "오후@@clock":"po poł.",
 "{0} {1}시 {2}분@@clock":"{1}:{2} {0}",
 "타임어택@@count":"Odliczanie",
-"직접 입력@@mark":"Ręcznie"
+"직접 입력@@mark":"Ręcznie",
+"스터디룸은 한국어 화면에서만 열려요. 설정에서 언어를 한국어로 바꾼 뒤 초대 링크를 다시 눌러 주세요.":"Pokój nauki działa tylko wtedy, gdy aplikacja jest po koreańsku. Zmień język na 한국어 w Ustawieniach i jeszcze raz dotknij linku z zaproszeniem."
 }

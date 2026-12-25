@@ -205,7 +205,7 @@ export default function ResultModal() {
               placeholder="한줄 메모 (선택)"
               placeholderTextColor={T.sub}
               style={[S.memoInput, { borderColor: T.border, color: T.text, backgroundColor: T.surface }]}
-              maxLength={50}
+              maxLength={I.max(50)}
             />
             <TouchableOpacity
               style={{ width: '100%', paddingVertical: 15, borderRadius: 14, alignItems: 'center', marginTop: 8, backgroundColor: resultSelfRating ? T.accent : T.border }}

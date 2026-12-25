@@ -1014,7 +1014,9 @@ export default function PlannerScreen({ navigation, route }) {
       const targetMin = block.start
         ? Math.round(parseTimeToMin(block.end) - parseTimeToMin(block.start))
         : (block.targetMin || 60);
-      const override = { ...block, id: generateId('blk_'), onlyWeek: weekStart, skipWeeks: undefined, targetMin };
+      // 원래 칸의 종류(취침)를 물려준다 — 이름만으로 가리면 언어를 바꾼 뒤 취침이 끝났다는 알림이 울린다
+      const kind = (day[arrKey] || []).find(b => b.id === originalId)?.type;
+      const override = { ...(kind ? { type: kind } : {}), ...block, id: generateId('blk_'), onlyWeek: weekStart, skipWeeks: undefined, targetMin };
       return { ...day, [arrKey]: [...arr, override] };
     });
     setModal(null);

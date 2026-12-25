@@ -1816,7 +1816,7 @@ export default function StatsScreen() {
                 value={editMemoText}
                 onChangeText={setEditMemoText}
                 style={[S.memoEditInput, { borderColor: T.border, backgroundColor: T.surface2, color: T.text }]}
-                maxLength={50}
+                maxLength={I.max(50)}
                 returnKeyType="done"
                 onSubmitEditing={() => {
                   if (editMemo) {
@@ -1826,7 +1826,7 @@ export default function StatsScreen() {
                   setEditMemo(null);
                 }}
               />
-              <Text style={[{ fontSize: 11, color: T.sub, textAlign: 'right', marginBottom: 14 }]}>{editMemoText.length}/50</Text>
+              <Text style={[{ fontSize: 11, color: T.sub, textAlign: 'right', marginBottom: 14 }]}>{editMemoText.length}/{I.max(50)}</Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <TouchableOpacity style={[S.mCancel, { borderColor: T.border, flex: 1 }]} onPress={() => setEditMemo(null)}>
                   <Text style={[S.mCancelT, { color: T.sub }]}>취소</Text>
@@ -2981,7 +2981,7 @@ export default function StatsScreen() {
                           value={editMemoText}
                           onChangeText={setEditMemoText}
                           style={[S.memoEditInput, { borderColor: T.border, backgroundColor: T.surface2, color: T.text }]}
-                          maxLength={50}
+                          maxLength={I.max(50)}
                           autoFocus
                           returnKeyType="done"
                           onSubmitEditing={() => {
@@ -2990,7 +2990,7 @@ export default function StatsScreen() {
                             setIsEditingMemo(false);
                           }}
                         />
-                        <Text style={{ fontSize: 11, color: T.sub, textAlign: 'right', marginBottom: 10 }}>{editMemoText.length}/50</Text>
+                        <Text style={{ fontSize: 11, color: T.sub, textAlign: 'right', marginBottom: 10 }}>{editMemoText.length}/{I.max(50)}</Text>
                         <View style={{ flexDirection: 'row', gap: 8 }}>
                           <TouchableOpacity style={[S.mCancel, { borderColor: T.border, flex: 1, marginHorizontal: 0, marginBottom: 0 }]} onPress={() => setIsEditingMemo(false)}>
                             <Text style={[S.mCancelT, { color: T.sub }]}>취소</Text>

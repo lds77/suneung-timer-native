@@ -46,7 +46,7 @@ test('타이머 틱은 아이폰 배경에서 시간을 올리지 않고, 돌아
 test('스터디룸 하트비트는 아이폰 배경에서 보내지 않는다', () => {
   const appState = { currentState: 'background' };
   const heartbeatPresence = jest.fn();
-  effect('heartbeatPresence()', { loading: false, settings: { studyRoomEnabled: true }, heartbeatPresence,
+  effect('heartbeatPresence()', { loading: false, settings: { studyRoomEnabled: true }, isStudyRoomAvailable: () => true, heartbeatPresence,
     timersRef: { current: [{ type: 'free', status: 'running' }] },
     iosInBackground: gate('ios', appState), setInterval, clearInterval })();
   jest.advanceTimersByTime(30 * 60 * 1000);

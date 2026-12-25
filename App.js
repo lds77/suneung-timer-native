@@ -41,6 +41,9 @@ import StatsScreen from './src/screens/StatsScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import PlannerScreen from './src/screens/PlannerScreen';
 import { I } from './src/i18n/runtime';
+import { withPhoneName } from './src/i18n/links';
+import { isStudyRoomAvailable } from './src/utils/studyRoom';
+import LanguageSetting from './src/components/LanguageSetting';
 import { examPresets, schoolAllowed } from './src/i18n/regional';
 
 // 비활성 탭 화면 동결 — 타이머 실행 중 매초 Context가 갱신될 때 보이지 않는 탭
@@ -282,6 +285,8 @@ function OnboardingScreen() {
           <TouchableOpacity style={[styles.obBtn, { backgroundColor: T.accent }]} onPress={() => setStep(1)}>
             <Text style={styles.obBtnT}>다음 →</Text>
           </TouchableOpacity>
+          {/* 폰의 언어로 열린 앱을 다른 언어로 — 한국어 화면에서는 안 보인다 */}
+          {!I.ko && <View style={{ alignSelf: 'stretch', marginTop: 6 }}><LanguageSetting T={T} /></View>}
         </View>
       )}
 
@@ -447,7 +452,7 @@ function OnboardingScreen() {
               {notifStatus === 'granted'
                 ? '타이머가 끝나거나 딴짓할 때 알려줄게요.'
                 : notifStatus === 'denied'
-                  ? (Platform.OS === 'android'
+                  ? withPhoneName(Platform.OS === 'android'
                     ? '타이머가 끝나도 알림이 오지 않아요. 아래 버튼이나 휴대폰 설정 > 애플리케이션 > 열공메이트 > 알림에서 켤 수 있어요.'
                     : '타이머가 끝나도 알림이 오지 않아요. 아래 버튼이나 아이폰 설정 > 열공메이트 > 알림에서 켤 수 있어요.')
                   : '타이머를 처음 시작할 때 알림을 켤지 물어볼게요. 타이머가 끝나거나 딴짓할 때 알려줘요.'}
@@ -499,10 +504,10 @@ function WidgetIntroOverlay() {
   const STEPS = isIos ? [
     '홈 화면 빈 곳을 길게 누르세요',
     '왼쪽 위 "+" 버튼을 누르세요',
-    '"열공메이트"를 검색해 원하는 위젯을 추가하세요',
+    withPhoneName('"열공메이트"를 검색해 원하는 위젯을 추가하세요'),
   ] : [
     '홈 화면 빈 곳을 길게 누르세요',
-    '"위젯"을 누르고 목록에서 열공메이트를 찾으세요',
+    withPhoneName('"위젯"을 누르고 목록에서 열공메이트를 찾으세요'),
     '원하는 위젯을 홈 화면으로 끌어다 놓으세요',
   ];
 
@@ -548,7 +553,7 @@ function WidgetIntroOverlay() {
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: T.border }}>
                 <Ionicons name="lock-closed-outline" size={14} color={T.accent} style={{ marginRight: 6, marginTop: 2 }} />
                 <Text style={{ flex: 1, fontSize: 12, color: T.sub, lineHeight: 18 }}>
-                  잠금화면에도 넣을 수 있어요. 홈 화면이 아니라 시계가 보이는 잠금화면을 길게 누르고 사용자화 → 시계 아래 위젯 영역을 탭해 열공메이트를 추가하세요.
+                  {withPhoneName('잠금화면에도 넣을 수 있어요. 홈 화면이 아니라 시계가 보이는 잠금화면을 길게 누르고 사용자화 → 시계 아래 위젯 영역을 탭해 열공메이트를 추가하세요.')}
                 </Text>
               </View>
             )}
@@ -688,7 +693,7 @@ function LockOverlay() {
         )}
 
         {/* 잠금 화면은 상태만 표시하고, 방 이동은 잠금 해제 후 집중 탭에서 한다. */}
-        {app.settings.studyRoomEnabled && app.myStudyRoom && (
+        {isStudyRoomAvailable() && app.settings.studyRoomEnabled && app.myStudyRoom && (
           <LoungeSeats snapshot={app.roomSeatsSnapshot} hidden={app.blockedRoomMembers.uids} T={T}
             publicRoom={isLoungeCode(app.myStudyRoom)} arrival={app.loungeSeats.arrival}
             groupFocus={!isLoungeCode(app.myStudyRoom) && app.roomFocusActive}
@@ -1018,9 +1023,12 @@ function Root() {
       } else if (link.action === 'joinRoom') {
         // 스터디룸 초대 링크: 통계탭으로 이동 후 코드를 전역 신호로 전달 →
         // StatsScreen이 모달을 열고 StudyRoomScreen이 입장 제안 (클립보드 감지와 같은 경로)
-        go = () => {
+        go = isStudyRoomAvailable() ? () => {
           if (navigationRef.isReady()) navigationRef.navigate('Stats');
           a.setPendingStudyRoomCode?.(link.code);
+        } : () => {
+          // 다른 언어의 화면에는 스터디룸이 없다 — 통계 탭만 열고 말없이 두면 왜 안 되는지 알 수 없다
+          Alert.alert('스터디룸', '스터디룸은 한국어 화면에서만 열려요. 설정에서 언어를 한국어로 바꾼 뒤 초대 링크를 다시 눌러 주세요.');
         };
       }
       if (!go) return;

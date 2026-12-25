@@ -5,7 +5,8 @@
 //   2) 다른 언어의 폰이면, 지난번에 정한 것(작은 파일)을 읽어 바로 켠다
 //   3) 정한 적이 없으면 저장소를 한 번 확인한다 — 이미 이 앱을 쓰던 사람이면 한국어를 그대로 두고,
 //      처음 쓰는 사람이면 폰의 언어로 연다. 이 확인은 설치하고 처음 한 번뿐이다
-// 읽기에 실패하면 폰의 언어로 열되 적어 두지는 않는다(다음에 다시 확인한다).
+// 읽기에 실패하면 한 번 더 읽고, 그래도 안 되면 폰의 언어로 열되 적어 두지는 않는다(다음에 다시 확인한다).
+// 작은 파일에 모르는 글이 들어 있으면 믿지 않고 저장소를 다시 본다.
 import { matchLanguage, isKoreanTag, isReady } from './languages';
 import { setLanguage } from './runtime';
 import { tablesFor } from './tables';
@@ -14,13 +15,14 @@ const MIRROR = 'ui-language.txt';               // 켜지는 순간 기다리지
 export const CHOICE_KEY = '@yeolgong/uiLanguage'; // 'auto' 또는 언어 이름
 const SETTINGS_KEY = '@yeolgong/settings';
 
-// 폰의 첫 언어 — 안드로이드 'ko_KR', iOS 'ko-KR'
+// 폰의 첫 언어 — 안드로이드 'ko_KR', iOS 'ko-KR'. iOS에서 첫 언어의 번역이 없으면 다음 언어를 본다(카탈루냐어, 스페인어 → 스페인어) —
+// 권한 창의 글은 아이폰이 그렇게 고르므로 앱만 영어로 열리면 두 말이 섞인다
 export const phoneTag = () => {
   try {
     const { Platform, I18nManager, Settings } = require('react-native');
     if (Platform.OS === 'ios') {
-      const list = Settings.get('AppleLanguages');
-      return (Array.isArray(list) ? list[0] : list) || '';
+      const list = [].concat(Settings.get('AppleLanguages') || []);
+      return list.find(t => isKoreanTag(t) || matchLanguage(t) !== 'en' || /^en/i.test(t)) || list[0] || '';
     }
     return I18nManager.getConstants().localeIdentifier || '';
   } catch { return ''; }
@@ -65,8 +67,9 @@ export const chooseLanguage = () => {
   const tag = phoneTag();
   if (!tag || isKoreanTag(tag)) return null; // 모르면 지금처럼 한국어
   const saved = readMirror();
-  if (saved) { apply(saved, tag); return null; }
-  return firstChoice(require('@react-native-async-storage/async-storage').default).then((picked) => {
+  if (saved === 'auto' || isReady(saved)) { apply(saved, tag); return null; }
+  const storage = require('@react-native-async-storage/async-storage').default;
+  return firstChoice(storage).then(first => first || firstChoice(storage)).then((picked) => {
     apply(picked, tag);
     if (picked) return saveChoice(picked).catch(() => {});
     return null;

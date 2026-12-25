@@ -68,7 +68,7 @@ export function buildHeatmapWeeks(sessions, hmWeeks, now = new Date()) {
     for (let d = 0; d < 7; d++) {
       const ds = dateStr(cur);
       const dd = data[ds] || { sec: 0 };
-      const isFuture = cur > end;
+      const isFuture = ds > today; // 날짜로 견준다 — 서머타임이 시작된 뒤에는 같은 시각끼리 견주면 오늘이 미래가 되는 때가 있다
       week.push({ date: ds, sec: dd.sec, isFuture, isToday: ds === today });
       cur = addDays(cur, 1);
     }
@@ -135,8 +135,10 @@ export function buildHourlyDetail(sessions, subjects) {
       const midnightMs = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate()).getTime();
       const sessStartSec = (s.startedAt - midnightMs) / 1000;
       const sessEndSec = sessStartSec + (s.durationSec || 0);
-      const hStartSec = h * 3600;
-      const hEndSec = (h + 1) * 3600;
+      // 칸의 경계는 그 시각 — 서머타임이 바뀌는 날은 0시부터 흐른 초와 시각이 한 시간 어긋난다
+      const at = k => (new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate(), k).getTime() - midnightMs) / 1000;
+      const hStartSec = at(h);
+      const hEndSec = at(h + 1);
       const overlapStart = Math.max(sessStartSec, hStartSec);
       const overlapEnd = Math.min(sessEndSec, hEndSec);
       if (overlapEnd > overlapStart) {

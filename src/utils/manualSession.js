@@ -28,11 +28,8 @@ const hmToMin = (hm) => {
 };
 
 // date('YYYY-MM-DD') + 'HH:MM' → 그 날 로컬 시각의 ms
-const atLocal = (date, min) => {
-  const d = new Date(date + 'T00:00:00');
-  d.setMinutes(min);
-  return d.getTime();
-};
+// 0시에 서머타임이 시작하는 나라는 그날 0시가 없다 — 0시를 만든 뒤 분을 더하면 한 시간 늦어진다
+const atLocal = (date, min) => { const [y, m, d] = date.split('-').map(Number); return new Date(y, m - 1, d, 0, min).getTime(); };
 
 /**
  * 입력 검사 — 저장 전에 반드시 통과해야 한다.

@@ -9,7 +9,7 @@ import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import useLoungeSeats from './useLoungeSeats';
 import useBlockedRoomMembers from './useBlockedRoomMembers';
 import { workKey } from '../utils/loungeOverlap';
-import { readRoomStatus, subscribeRoomConnection, subscribeRoomLayout } from '../utils/studyRoom';
+import { isStudyRoomAvailable, readRoomStatus, subscribeRoomConnection, subscribeRoomLayout } from '../utils/studyRoom';
 import { DEFAULT_MIX, migrateSoundSettings } from '../constants/focusMixes';
 import { createFocusMixPlayer } from '../utils/focusMixPlayer';
 import { saveSettings, loadSettings, saveSubjects, loadSubjects, saveSessions, loadSessions, saveDDays, loadDDays, saveTodos, loadTodos, saveTodoLog, loadTodoLog, saveTodoMissed, loadTodoMissed, saveCountupFavs, loadCountupFavs, saveFavs, loadFavs, saveWeeklySchedule, loadWeeklySchedule, saveTimerSnapshot, loadTimerSnapshot, clearTimerSnapshot, consumeWidgetTodoDirty, saveReviewNotes, loadReviewNotes, getUnreadableKeys, isUnreadable, resetReadState, reloadWidgetTodos, holdTimerSnapshot } from '../utils/storage';
@@ -2617,7 +2617,7 @@ export function AppProvider({ children }) {
   // 스터디룸 하트비트 — 자유/뽀모처럼 끝이 정해지지 않은 타이머의 장시간 공부 유지.
   // 안드는 타이머 실행 중 포그라운드 서비스가 JS를 살려둬 백그라운드에서도 동작 (10분 간격 소량 쓰기)
   useEffect(() => {
-    if (loading || !settings.studyRoomEnabled) return;
+    if (loading || !settings.studyRoomEnabled || !isStudyRoomAvailable()) return;
     const iv = setInterval(() => {
       if (iosInBackground()) return;
       const running = timersRef.current.some(t => t.type !== 'lap' && t.status === 'running');
@@ -2629,7 +2629,8 @@ export function AppProvider({ children }) {
   // '우리 방 N명 집중 중' 구독 — 방 화면을 닫아도 방의 집중 인원을 집중탭/잠금 오버레이에 표시.
   // 켠 유저만 리스너 1개. 스테일(60분 신뢰창) 판정이 시간에 따라 바뀌므로 30초마다 재계산.
   useEffect(() => {
-    if (loading || !settings.studyRoomEnabled) { setRoomSeatsSnapshot(null); setRoomFocusActive(false); return; }
+    // 스터디룸을 켜 둔 채 다른 언어로 바꾼 사람 — 방 화면이 없어 나갈 길도 없으니 구독도 하지 않는다
+    if (loading || !settings.studyRoomEnabled || !isStudyRoomAvailable()) { setRoomSeatsSnapshot(null); setRoomFocusActive(false); return; }
     let unsub = null;
     let unsubFs = null;    // 다같이 집중 세션 (방 밖 인지)
     let unsubCheer = null; // 내가 받은 응원 (토스트)

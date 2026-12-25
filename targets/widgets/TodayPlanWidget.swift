@@ -40,7 +40,7 @@ struct TodayPlanView: View {
             Text(L("플래너에서 오늘 계획을\n세워보세요"))
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(d.subColor)
-                .lineLimit(3)
+                .lineLimit(L10n.language == "ko" ? 3 : 4)
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

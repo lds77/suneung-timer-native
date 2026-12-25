@@ -66,8 +66,8 @@ export function TodayTodoWidget({ data, width = 0, height = 0 }) {
       <FlexWidget clickAction="OPEN_URI" clickActionData={OPEN_FOCUS_TODOS} style={{ ...rootStyle, alignItems: 'center', padding: 8 }}>
         <TextWidget text="오늘 할 일" style={{ fontSize: I.ko ? 12 : 10, fontWeight: '700', color: t.text, ...(I.ko ? null : { textAlign: 'center' }) }} maxLines={I.ko ? 1 : 2} />
         <TextWidget
-          text={todoTotal > 0 ? `${todoDone}/${todoTotal}` : '없음'}
-          style={{ fontSize: I.ko || todoTotal > 0 ? 16 : 11, fontWeight: '800', color: allDone ? GOLD : accent, marginTop: 3 }}
+          text={todoTotal > 0 ? `${todoDone}/${todoTotal}` : I.ko ? '없음' : '0'}
+          style={{ fontSize: 16, fontWeight: '800', color: allDone ? GOLD : accent, marginTop: 3 }}
           maxLines={1}
         />
       </FlexWidget>
@@ -89,7 +89,7 @@ export function TodayTodoWidget({ data, width = 0, height = 0 }) {
       </FlexWidget>
       {todos.length === 0 ? (
         <FlexWidget clickAction="OPEN_URI" clickActionData={OPEN_FOCUS_TODOS} style={{ width: 'match_parent', height: 'wrap_content' }}>
-          <TextWidget text="오늘 할 일을 추가해보세요" style={{ fontSize: 13, color: t.sub, marginLeft: 3, marginTop: 6 }} maxLines={2} />
+          <TextWidget text="오늘 할 일을 추가해보세요" style={{ fontSize: 13, color: t.sub, marginLeft: 3, marginTop: 6 }} maxLines={I.ko ? 2 : 3} />
         </FlexWidget>
       ) : (() => {
         // 3칸 이상 너비면 2열 그리드 (과목바로시작/오늘계획과 동일 기준)

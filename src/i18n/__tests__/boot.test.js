@@ -51,3 +51,40 @@ test('아랍어 폰 — 영어로 열고 화면이 뒤집히지 않게 한다', 
   h.boot.chooseLanguage();
   expect([h.currentLanguage(), h.calls.rtl]).toEqual(['en', false]);
 });
+// 2026-12-26 검토에서 나온 것 — 둘째 언어, 깨진 작은 파일, 한 번 실패한 읽기
+const loadList = (list, more = {}) => {
+  const h = load({ tag: '', os: 'ios', ...more });
+  require('react-native').Settings.get = () => list;
+  return h;
+};
+test.each([
+  [['ca-ES', 'es-ES'], 'es'], [['uk-UA', 'ru-UA'], 'ru'], [['ar-MA', 'fr-MA'], 'fr'], [['ca-ES', 'gl-ES'], 'en'], [['en-US', 'ja-JP'], 'en'], [['ja-JP', 'ko-KR'], 'ja'],
+])('iOS — 번역이 없는 첫 언어면 다음 언어를 본다 %j → %s', (list, want) => {
+  const h = loadList(list, { mirror: 'auto' });
+  h.boot.chooseLanguage();
+  expect(h.currentLanguage()).toBe(want);
+});
+test('iOS — 첫 언어가 한국어면 둘째가 무엇이든 바로 한국어다', () => {
+  const h = loadList(['ko-KR', 'en-US']);
+  expect([h.boot.chooseLanguage(), h.isKorean(), h.calls.file, h.calls.storage]).toEqual([null, true, 0, 0]);
+});
+test('작은 파일에 모르는 글이 들어 있으면 저장소를 다시 본다', async () => {
+  const h = load({ tag: 'en_US', mirror: 'k\u0000', stored: { '@yeolgong/uiLanguage': 'ko' } });
+  await h.boot.chooseLanguage();
+  expect([h.isKorean(), h.calls.written]).toEqual([true, 'ko']);
+});
+test('저장소 읽기가 한 번 실패해도 쓰던 사람은 한국어로 연다', async () => {
+  const h = load({ tag: 'en_US', stored: { '@yeolgong/settings': '{"onboardingDone":true}' } });
+  const storage = require('@react-native-async-storage/async-storage').default;
+  const real = storage.getItem;
+  let n = 0;
+  storage.getItem = async (k) => { n += 1; if (n === 1) throw new Error('busy'); return real(k); };
+  await h.boot.chooseLanguage();
+  expect([h.isKorean(), h.calls.written]).toEqual([true, 'ko']);
+});
+test('앱은 한국어인데 폰은 다른 언어 — 안내에 홈 화면의 이름을 함께 적는다', () => {
+  const name = (tag, mirror) => { const h = load({ tag, mirror }); h.boot.chooseLanguage(); return require('../links').withPhoneName('목록에서 열공메이트를 찾으세요'); };
+  const { APP_NAME } = require('../languages');
+  expect(name('ko_KR')).toBe('목록에서 열공메이트를 찾으세요');
+  expect(name('en_US', 'ko')).toBe(`목록에서 열공메이트(또는 ${APP_NAME})를 찾으세요`);
+});
