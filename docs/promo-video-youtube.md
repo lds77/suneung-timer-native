@@ -126,7 +126,7 @@ https://lds77.github.io/suneung-timer-native/
 
 ---
 
-## 긴 타이머 — 눈 오는 밤 50분 10분 (2026-12-25 만듦, 비공개로 올려 둠 — 공개는 아직)
+## 긴 타이머 — 눈 오는 밤 50분 10분 (2026-12-25 13:08 공개 — https://youtu.be/jsSOXMXJsd0)
 
 만드는 법은 `scripts/study-timer-video.mjs` 머리에 있다. 장작과 바람 소리는 계산으로 만들어 바깥 음원이 없다.
 
