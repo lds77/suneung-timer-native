@@ -1,8 +1,9 @@
 #!/bin/bash
 # 맥(Codemagic)에서 위젯을 언어마다 그려 widget-shots.tar.gz로 남긴다. 앱 전체를 만들지 않아 몇 분이면 된다.
-#   bash scripts/widget-shots/run.sh ["ko en de"]      빈칸이면 열아홉 언어 모두
+#   bash scripts/widget-shots/run.sh ["ko en de"]      빈칸이나 all이면 열아홉 언어 모두
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+LANGS="${1:-}"; [ "$LANGS" = all ] && LANGS=""
 W=build-widget-shots; rm -rf "$W"; mkdir -p "$W/src" "$W/Shots.app"
 for f in SharedData L10n DDayWidget StudyTimeWidget SubjectWidget TodayPlanWidget TodayTodoWidget FocusLiveActivity; do
   sed 's/@Environment(\\\.widgetFamily)/@Environment(\\.shotFamily)/' "targets/widgets/$f.swift" > "$W/src/$f.swift"
@@ -17,7 +18,7 @@ cat > "$W/Shots.app/Info.plist" <<PLIST
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>com.yeolgong.widgetshots</string><key>CFBundleName</key><string>Shots</string><key>CFBundleExecutable</key><string>Shots</string>
 <key>CFBundlePackageType</key><string>APPL</string><key>CFBundleVersion</key><string>1</string><key>CFBundleShortVersionString</key><string>1.0</string>
-<key>MinimumOSVersion</key><string>17.0</string><key>UILaunchScreen</key><dict/><key>ShotLanguages</key><string>${1:-}</string>
+<key>MinimumOSVersion</key><string>17.0</string><key>UILaunchScreen</key><dict/><key>ShotLanguages</key><string>$LANGS</string>
 </dict></plist>
 PLIST
 codesign --force --sign - "$W/Shots.app"

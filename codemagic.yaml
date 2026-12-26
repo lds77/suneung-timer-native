@@ -36,8 +36,8 @@ workflows:
       xcode: 26.4
       vars:
         LANG: en_US.UTF-8
-        # 몇 언어만 그릴 때 여기를 고쳐 올린다 (예: "ko de"). 다 그릴 때 빈칸
-        SHOT_LANGS: ""
+        # 몇 언어만 그릴 때 여기를 고쳐 올린다 (예: "ko de"). 다 그릴 때 all — 빈칸은 Codemagic이 안 받는다
+        SHOT_LANGS: all
     scripts:
       - name: Draw the widgets in every language
         script: bash scripts/widget-shots/run.sh "$SHOT_LANGS"
