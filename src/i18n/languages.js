@@ -6,7 +6,7 @@ export const APP_NAME = 'Amiguma';
 
 // name은 그 나라 사람이 읽는 이름. clock: 시각을 읽는 방식(12 = AM/PM, 24)
 // hm: 「2h 5m」의 h·m 자리(없으면 h·m)
-// dday: 시험까지 남은 날 「D-24」의 D와, 그날을 부르는 말(없으면 D·D-Day). 프랑스 사람은 「J-24」·「Jour J」로, 독일 사람은 「T-24」·「Tag X」로 적는다 — 독일에서 「D-Day」는 노르망디 상륙이다 (2026-12-26)
+// dday: 시험까지 남은 날 「D-24」의 D와, 그날을 부르는 말(없으면 D·D-Day). 프랑스 사람은 「J-24」·「Jour J」로, 독일 사람은 「T-24」·「Tag X」로, 인도네시아 사람은 「H-24」·「Hari H」로 적는다 — 독일에서 「D-Day」는 노르망디 상륙이다 (2026-12-26)
 // ready: false는 번역은 있어도 아직 고를 수 없는 언어다(폰에서 화면 방향을 확인한 뒤 연다)
 export const LANGUAGES = [
   { id: 'ko', name: '한국어', clock: 12 },
@@ -15,7 +15,7 @@ export const LANGUAGES = [
   { id: 'zh-Hant', name: '繁體中文', clock: 12 },
   { id: 'th', name: 'ไทย', clock: 24 },
   { id: 'vi', name: 'Tiếng Việt', clock: 24, hm: ['h', 'p'] },
-  { id: 'id', name: 'Bahasa Indonesia', clock: 24, hm: ['j', 'm'] },
+  { id: 'id', name: 'Bahasa Indonesia', clock: 24, hm: ['j', 'm'], dday: ['H', 'Hari H'] },
   { id: 'tr', name: 'Türkçe', clock: 24, hm: ['sa', 'dk'] },
   { id: 'es', name: 'Español', clock: 24, dday: ['D', 'Día D'] },
   { id: 'pt', name: 'Português (Portugal)', clock: 24, dday: ['D', 'Dia D'] },

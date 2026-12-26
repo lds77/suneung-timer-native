@@ -4,6 +4,7 @@
  *
  *   node scripts/ios-shots/android.cjs <언어,…|all> [장면,…|all]      그림: <RAW>/<언어>/play/<이름>.png (RAW는 환경 변수, 없으면 shots)
  *
+ * 장면 widgets는 이름을 적었을 때만 찍는다 — 가상 폰의 홈 화면 둘째 쪽에 우리 위젯 다섯을 놓아 두어야 한다(위젯은 손으로 한 번만 놓으면 언어를 따라 바뀐다).
  * 먼저: 가상 폰에 시작 파일을 entry.js로 바꾼 시험판(com.yeolgong.timer.preview)이 깔려 있어야 한다. 그 앱의 기록은 시험 기록으로 덮인다.
  * ★ 가상 폰 전용이다. 진짜 폰이면 멈춘다. 시계는 앱 안에서만 옮긴다(tour-clock.json) — 폰의 시계는 건드리지 않는다.
  */
@@ -62,6 +63,9 @@ for (const lang of langs === 'all' ? Object.keys(DATA.words) : langs.split(','))
     const done = tour(lang, steps); sh(`input keyevent 224; input keyevent 82; monkey -p ${APP} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1`); done();
   };
   const snap = (name) => fs.writeFileSync(path.join(out, `${name}.png`), cp.execFileSync(ADB, ['exec-out', 'screencap', '-p'], { env, maxBuffer: 1 << 27 }));
+  if (only?.includes('widgets')) {
+    try { bar(DATA.now); open([{ see: w('오늘의 계획') }, { wait: 2500 }]); sh('input keyevent 3; sleep 1; input keyevent 3; sleep 2; input swipe 900 1500 150 1500 200; sleep 2'); snap('widgets'); } catch (e) { bad.push(`${lang} widgets`); console.log(`안 됨  ${lang} widgets — ${e.message.slice(0, 600)}`); }
+  }
   for (const set of scenes(w, DATA.now)) {
     if (only && !set.some(([name]) => only.includes(name))) continue;
     let at = '';

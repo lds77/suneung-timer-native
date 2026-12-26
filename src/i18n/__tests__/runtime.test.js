@@ -143,6 +143,7 @@ describe('짧은 길이와 좁은 칸', () => {
     expect(seen('ko')).toEqual(['D-24', 'D-Day', 'D+3']);
     expect(seen('en')).toEqual(['D-24', 'D-Day', 'D+3']);
     expect(seen('fr')).toEqual(['J-24', 'Jour J', 'J+3']);
+    expect(seen('id')).toEqual(['H-24', 'Hari H', 'H+3']);
     expect(seen('es')).toEqual(['D-24', 'Día D', 'D+3']);
     // 독일에서 「D-Day」는 노르망디 상륙이다 — 카운트다운은 T-24, 그날은 Tag X
     expect(seen('de')).toEqual(['T-24', 'Tag X', 'T+3']);
