@@ -200,7 +200,8 @@ describe('짧은 길이와 좁은 칸', () => {
 
   test('한국어에는 줄이는 속성이 붙지 않는다', () => {
     setLanguage('de', {}); expect(I.fit.numberOfLines).toBe(1);
-    setLanguage('ko', {}); expect(I.fit).toBe(null);
+    expect(I.fit2.numberOfLines).toBe(2); expect(I.seg).toMatchObject({ flex: undefined, flexGrow: 1, flexBasis: 'auto' });
+    setLanguage('ko', {}); expect([I.fit, I.fit2, I.seg]).toEqual([null, null, null]);
   });
 });
 
@@ -232,6 +233,14 @@ describe('다른 언어의 화면에서 걸리던 것 (2026-12-26)', () => {
     expect(weekBlockName('Math', 34, 45)).toMatchObject({ style: { fontSize: 10 }, lines: 1 });
     expect(weekBlockName('Science', 34, 45).style.fontSize).toBeLessThan(10);
     expect(weekBlockName('Social Studies', 34, 45)).toMatchObject({ lines: 2 });
+    // 아이폰 글꼴은 이 셈보다 4~12% 넓다. 화면이 폭을 1.15로 나눠 넘긴다 — 그러지 않으면 「Engli…」로 잘린다(PlannerScreen nameFit)
+    const ios = (name) => weekBlockName(name, 39 / 1.15, 60);
+    for (const [name, em] of [['English', 3.9], ['Spanish', 4.32], ['History', 3.97], ['Physics', 4.14]]) {
+      const { style, lines } = ios(name); // em: 아이폰으로 찍은 화면에서 잰 폭 ÷ 글자 크기
+      if (lines === 1) expect([name, em * style.fontSize <= 39]).toEqual([name, true]);
+    }
+    const planner = require('fs').readFileSync(require('path').resolve(__dirname, '../../screens/PlannerScreen.js'), 'utf8');
+    expect(planner).toMatch(/weekBlockName\(label, \(DAY_W - 12\) \/ \(Platform\.OS === 'ios' \? 1\.15 : 1\), h\)/);
     expect(weekBlockName('Social Studies', 34, 30)).toMatchObject({ lines: 1 }); // 낮은 칸에는 두 줄이 안 들어간다
     expect(weekBlockName('Naturwissenschaften', 34, 45).style.fontSize).toBe(7);
   });

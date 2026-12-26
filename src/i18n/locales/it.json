@@ -477,6 +477,7 @@
 "랩 기록":"Giro",
 "시작":"Avvia",
 "일시정지":"Pausa",
+"일시정지@@paused":"In pausa",
 "랩 {0}개 {1}":"{0} {0|giro|giri} {1}",
 "▼ 접기":"▼ Nascondi",
 "▲ 펼치기":"▲ Mostra",

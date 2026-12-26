@@ -49,7 +49,8 @@ const table = (l) => JSON.parse(fs.readFileSync(path.join(ROOT, `src/i18n/locale
 sh('settings put system accelerometer_rotation 0; settings put system user_rotation 0; settings put system font_scale 1.0; settings put global sysui_demo_allowed 1; settings put global hide_error_dialogs 1; wm size 1080x2316; wm density 480');
 for (const lang of langs === 'all' ? Object.keys(DATA.words) : langs.split(',')) {
   const t0 = Date.now(), own = DATA.words[lang], mine = table(lang), out = path.join(RAW, lang, 'play'); fs.mkdirSync(out, { recursive: true });
-  const w = (s) => { const v = own[s] || mine[s] || en[s]; if (!v && /[가-힣]/.test(s)) throw Error(`${lang}: 「${s}」의 번역이 없다`); return (v || s).replaceAll('%APP%', NAME); };
+  let short = null; // 위젯과 주간표에만: 좁은 칸에서 끊기지 않는 짧은 이름
+  const w = (s) => { const v = short?.[s] || own[s] || mine[s] || en[s]; if (!v && /[가-힣]/.test(s)) throw Error(`${lang}: 「${s}」의 번역이 없다`); return (v || s).replaceAll('%APP%', NAME); };
   const turn = (v) => (typeof v === 'string' ? (/[가-힣]/.test(v) ? w(v) : v) : Array.isArray(v) ? v.map(turn) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, turn(x)])) : v);
   const open = (steps) => {
     // 밀린 위젯 일감(workdb)도 지운다 — 앱을 억지로 끄면 남았다가, 옛 크기를 든 채 다음 언어의 위젯을 덮어 그린다
@@ -65,10 +66,12 @@ for (const lang of langs === 'all' ? Object.keys(DATA.words) : langs.split(','))
   };
   const snap = (name) => fs.writeFileSync(path.join(out, `${name}.png`), cp.execFileSync(ADB, ['exec-out', 'screencap', '-p'], { env, maxBuffer: 1 << 27 }));
   if (only?.includes('widgets')) {
+    short = DATA.short?.[lang]?.widgets;
     try { bar(DATA.now); open([{ see: w('오늘의 계획') }, { wait: 2500 }]); sh('input keyevent 3; sleep 1; input keyevent 3; sleep 2; input swipe 900 1500 150 1500 200; sleep 2'); snap('widgets'); } catch (e) { bad.push(`${lang} widgets`); console.log(`안 됨  ${lang} widgets — ${e.message.slice(0, 600)}`); }
   }
   for (const set of scenes(w, DATA.now)) {
     if (only && !set.some(([name]) => only.includes(name))) continue;
+    short = set.some(([name]) => name === 'week') ? DATA.short?.[lang]?.week : null;
     let at = '';
     try {
       set.forEach(([name, steps, clock], i) => { at = name; bar(clock || DATA.now); if (i === 0) open(steps); else tour(lang, steps)(); snap(name); });

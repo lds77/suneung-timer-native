@@ -33,14 +33,19 @@ const planTimeText = (p) => {
 
 // 이름이 안 들어갈 때 쓰는 짧은 시간 (50 min → 50m). 한국어 「50분」은 이미 짧다
 const shortTime = (p) => (I.ko || p.done || p.doneSec > 0 ? planTimeText(p) : I.hm(0, p.targetMin));
+// 그래도 안 들어가면 진행 중인 계획의 「분」도 뺀다 (20/50분 → 20/50)
+const bareTime = (p) => (!p.done && p.doneSec > 0 ? `${Math.floor(p.doneSec / 60)}/${p.targetMin}` : shortTime(p));
 // 폭이 cell인 줄에서 이름이 쓸 수 있는 폭: 줄의 양옆 여백 20 · 점 9 · 이름 앞 7 · 시간 앞 5 · 재생 표시를 뺀 나머지
 const nameRoom = (p, cell, time = shortTime(p), mark = !p.done) => cell - 41 - textWidth(time, 12) - (mark ? 7 + textWidth('▶', 9) : 0);
-// 이름이 안 들어가면 차례로: 시간을 짧게 → 글자를 11까지 → 재생 표시를 뺀다(줄을 누르면 시작하는 것은 같다)
+// 열 수를 정할 때 쓰는 폭 — 「50/50」이 그 계획에서 나올 수 있는 가장 긴 짧은 시간이다. 얼마를 했든 같다
+const columnRoom = (p, cell) => nameRoom(p, cell, `${p.targetMin}/${p.targetMin}`, false);
+// 이름이 안 들어가면 차례로: 시간을 짧게 → 글자를 11까지 → 재생 표시를 뺀다(줄을 누르면 시작하는 것은 같다) → 「분」을 뺀다
 const fitRow = (p, cell) => {
   const time = planTimeText(p);
   if (!(cell > 0) || textWidth(p.label, 13) <= nameRoom(p, cell, time)) return { time, mark: !p.done, size: 13 };
-  const mark = !p.done && textWidth(p.label, 11) <= nameRoom(p, cell);
-  return { time: shortTime(p), mark, size: fitSize(p.label, nameRoom(p, cell, shortTime(p), mark), 13) };
+  const tries = [[shortTime(p), !p.done], [shortTime(p), false], [bareTime(p), false]];
+  const [text, mark] = tries.find(([t, m]) => textWidth(p.label, 11) <= nameRoom(p, cell, t, m)) || tries[2];
+  return { time: text, mark, size: fitSize(p.label, nameRoom(p, cell, text, mark), 13) };
 };
 
 function PlanRow({ plan, accent, t, pad, grid = false, cell }) {
@@ -120,7 +125,7 @@ export function TodayPlanWidget({ data, width = 0, height = 0 }) {
         // 완료 계획은 하단으로 (남은 할 일이 먼저, 원래 순서 유지)
         const sorted = [...plans.filter(p => !p.done), ...plans.filter(p => p.done)];
         // 너비로 열 수 결정 (과목바로시작과 동일 기준) — 2열이면 최대 3행 = 6개
-        const cols = columns(width, sorted, p => p.label, nameRoom);
+        const cols = columns(width, sorted, p => p.label, columnRoom);
         // 줄 수와 줄 여백은 높이·글꼴 크기로
         const { rows: rowsFit, pad } = fitRows(height, {
           used: 22 + textHeight(12), line: textHeight(13), gap: cols === 1 ? 5 : 6, pad: 8, max: cols === 1 ? Infinity : 3,

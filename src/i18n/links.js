@@ -14,12 +14,15 @@ export const withPhoneName = text => (I.ko && !isKoreanTag(phoneTag() || 'ko') ?
 
 // 홈 화면의 이름이 바뀐 것을 한 번만 알린다. 폰의 말이 한국어가 아닌데 한국어로 쓰던 사람에게만(boot.js가 적어 둔다) —
 // 앱 안은 그대로인데 이름만 낯설어져 「앱이 바뀌었나」 하게 된다. 그사이 앱의 말을 바꾼 사람에게는 말하지 않는다
+// 표는 「알겠어요」를 누른 뒤에 지운다 — 먼저 지우면 다른 창과 겹쳐 못 본 사람에게 다시 말할 길이 없다. 켜 있는 동안에는 한 번만 띄운다
+let shown = false;
 export const showRenamedNotice = async (alert, storage = require('@react-native-async-storage/async-storage').default) => {
   try {
-    if (await storage.getItem(NOTICE_KEY) !== 'due') return false;
-    await storage.removeItem(NOTICE_KEY);
-    if (!I.ko) return false;
-    alert('홈 화면의 이름이 바뀌었어요', `이 폰의 언어가 한국어가 아니라서, 홈 화면과 알림에는 이제 "${APP_NAME}"라고 나와요.\n\n같은 앱이고 공부 기록도 그대로예요. 폰의 언어를 한국어로 두면 "열공메이트"로 보여요.`, [{ text: '알겠어요' }]);
+    if (shown || await storage.getItem(NOTICE_KEY) !== 'due') return false;
+    const done = () => Promise.resolve(storage.removeItem(NOTICE_KEY)).catch(() => {});
+    if (!I.ko) { await done(); return false; }
+    shown = true;
+    alert('홈 화면의 이름이 바뀌었어요', `이 폰의 언어가 한국어가 아니라서, 홈 화면과 알림에는 이제 "${APP_NAME}"라고 나와요.\n\n같은 앱이고 공부 기록도 그대로예요. 폰의 언어를 한국어로 두면 "열공메이트"로 보여요.`, [{ text: '알겠어요', onPress: done }]);
     return true;
   } catch { return false; }
 };

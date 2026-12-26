@@ -1196,7 +1196,8 @@ export default function PlannerScreen({ navigation, route }) {
         const dayData = getDayData(key);
         const isToday = isThisWeek && key === todayKey;
         const dayDateStr = weekDateStrs[di]; // 이 컬럼의 실제 날짜 (계획 달성률 계산용)
-        const nameFit = (label, h) => weekBlockName(label, DAY_W - 12, h); // 칸의 테두리와 안쪽 여백을 뺀 폭
+        // 칸의 테두리와 안쪽 여백을 뺀 폭. 아이폰 글꼴은 셈보다 4~12% 넓다(찍은 화면에서 잼) — 그대로 두면 「Engli…」로 잘린다
+        const nameFit = (label, h) => weekBlockName(label, (DAY_W - 12) / (Platform.OS === 'ios' ? 1.15 : 1), h);
         const TOTAL_ROWS = TOTAL_HOURS; // 06:00~24:00 (18행, 마지막 행 하단이 24:00)
 
         // 전날 자정 넘는 일정 → 이 날 상단에 이어서 표시
@@ -2585,7 +2586,7 @@ export default function PlannerScreen({ navigation, route }) {
               <TouchableOpacity key={m.id} onPress={() => setViewMode(m.id)} style={{
                 flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4,
                 paddingVertical: 7, borderRadius: 9,
-                backgroundColor: sel ? T.accent : 'transparent',
+                backgroundColor: sel ? T.accent : 'transparent', ...I.seg,
               }}>
                 <Ionicons name={m.icon} size={14} color={sel ? '#fff' : T.sub} />
                 <Text {...I.fit} style={{ fontSize: 12, fontWeight: '700', color: sel ? '#fff' : T.sub, ...(I.ko ? null : { flexShrink: 1 }) }}>{m.label}</Text>

@@ -243,3 +243,65 @@ test('두 줄로 서면 두 칸의 폭이 같다', () => {
     if (n.kind === 'flex' && n.style.margin === 3) expect({ W: W.name, width: n.style.width, flex: n.style.flex }).toEqual({ W: W.name, width: 0, flex: 1 });
   });
 });
+
+// ── 열 수: 공부하는 동안 누르는 자리가 바뀌지 않는다 (2026-12-27) ──
+// 세 칸 폭에서 그 순간의 시간 글자로 열 수를 정했더니 「1h 9m」에는 두 줄, 「1h 10m」부터 한 줄이 되어,
+// 늘 「수학」을 누르던 오른쪽 위가 「국어」가 되었다(다른 과목의 타이머가 시작된다)
+const grid = (W, d, width, height = 193) => draw(W, width, height, d).children.slice(1).map((line) => {
+  const cells = line.children.some((c) => c.kind === 'flex' && c.style.backgroundColor === '#F2F2F5') ? line.children : [line];
+  return cells.filter((c) => c.children.length).map((c) => textsOf(c)[0]);
+});
+const SETS = [['국어', '수학', '영어', '과학', '사회', '한자'], ['국어', '수학', '영어', '한국사', '물리', '화학'], ['국어', '수학', '영어', '한국사', '사회문화', '생활과 윤리']];
+const WIDTHS = [152, 200, 207, 214, 220, 229, 236, 243, 250, 260, 269, 270, 330];
+
+test('과목 바로 시작 — 이번 주에 얼마를 했든 과목의 자리가 같다', () => {
+  const HOURS = [0, 59, 540, 3540, 3600, 4140, 4200, 7140, 7200, 7740, 7800, 35940, 36000, 36540, 36600, 90000, 93540];
+  for (mockScale of [1, 1.15, 1.3, 1.5, 2]) for (const set of SETS) for (const width of WIDTHS) {
+    const at = (i) => grid(SubjectLauncherWidget, { ...data, launcherSubjects: set.map((name, k) => ({ id: `s${k}`, name, weekSec: HOURS[(i + k * 5) % HOURS.length], color: '#000' })) }, width);
+    for (let i = 1; i < HOURS.length; i++) expect({ mockScale, width, i, 자리: at(i) }).toEqual({ mockScale, width, i, 자리: at(0) });
+  }
+  mockScale = 1;
+});
+
+test('오늘 계획 — 시작하고 진행하는 동안 계획의 자리가 같다', () => {
+  for (mockScale of [1, 1.3, 2]) for (const set of SETS) for (const width of WIDTHS) for (const targetMin of [20, 50, 90, 120]) {
+    const at = (min) => grid(TodayPlanWidget, { ...data, plans: set.map((label, k) => ({ id: `p${k}`, label, targetMin, doneSec: k === 0 ? min * 60 : 0, done: false })) }, width);
+    for (const min of [1, 9, 10, targetMin - 1]) expect({ mockScale, width, targetMin, min, 자리: at(min) }).toEqual({ mockScale, width, targetMin, min, 자리: at(0) });
+  }
+  mockScale = 1;
+});
+
+test('세 칸 위젯 — 두 글자 과목은 여섯을 다 누를 수 있고, 이름도 시간도 잘리지 않는다', () => {
+  for (const sec of [0, 540, 4140, 4200, 36600]) {
+    const d = { ...data, launcherSubjects: SETS[0].map((name, k) => ({ id: `s${k}`, name, weekSec: sec, color: '#000' })) };
+    expect(grid(SubjectLauncherWidget, d, 236)).toEqual([['국어', '수학'], ['영어', '과학'], ['사회', '한자']]);
+    walk([draw(SubjectLauncherWidget, 236, 193, d)], (n) => {
+      if (n.kind !== 'flex' || n.style.backgroundColor !== '#F2F2F5') return;
+      const [, name, time] = n.children, label = name.children[0]; // 점 · 이름 · 시간
+      const room = (236 - 22) / 2 - 6 - 41 - textWidth(time.text, 12);
+      if (textWidth(label.text, label.style.fontSize) > room) throw new Error(`${label.text} ${time.text}: 자리 ${room.toFixed(0)}dp`);
+    });
+  }
+  const plan = (doneSec) => ({ ...data, plans: SETS[0].map((label, k) => ({ id: `p${k}`, label, targetMin: 50, doneSec: k ? 0 : doneSec, done: false })) });
+  for (const doneSec of [0, 60, 1200, 2940]) expect(grid(TodayPlanWidget, plan(doneSec), 236)).toEqual([['국어', '수학'], ['영어', '과학'], ['사회', '한자']]);
+});
+
+test('과목 바로 시작 — 두 줄에 보이지 않는 일곱째 과목의 긴 이름은 열 수를 바꾸지 않는다', () => {
+  const d = (names7) => ({ ...data, launcherSubjects: names7.map((name, k) => ({ id: `s${k}`, name, weekSec: 600, color: '#000' })) });
+  expect(grid(SubjectLauncherWidget, d([...SETS[0], '제2외국어 아랍어']), 236)).toEqual(grid(SubjectLauncherWidget, d(SETS[0]), 236));
+  // 긴 이름이 여섯 안에 있으면 한 줄로 서고, 위젯이 높으면 여섯까지 다 보인다
+  expect(grid(SubjectLauncherWidget, d(SETS[2]), 236, 300).flat()).toEqual(SETS[2]);
+});
+
+test('진행 중인 계획의 긴 이름은 「분」을 빼고라도 보인다', () => {
+  const at = (label, width) => textsOf(draw(TodayPlanWidget, width, 193, { ...data, plans: [{ id: 'p', label, targetMin: 50, doneSec: 1200, done: false }] }).children[1]);
+  expect(at('생활과 윤리', 152)).toEqual(['생활과 윤리', '20/50']);
+  expect(at('국어', 152)).toEqual(['국어', '20/50분', '▶']);
+  expect(at('생활과 윤리', 330)).toEqual(['생활과 윤리', '20/50분']);
+});
+
+test('이모지가 낀 이름도 제 폭으로 센다', () => {
+  expect(textWidth('📚', 10) / 10.2).toBeCloseTo(1.25, 2);
+  expect(textWidth('👨‍👩‍👧', 10)).toBeCloseTo(textWidth('👨👩👧', 10), 5); // 잇는 글자는 폭이 없다
+  expect(textWidth('▶', 10) / 10.2).toBeCloseTo(1, 2);
+});

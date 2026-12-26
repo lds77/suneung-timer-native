@@ -477,6 +477,7 @@
 "랩 기록":"Ronde",
 "시작":"Start",
 "일시정지":"Pauze",
+"일시정지@@paused":"Gepauzeerd",
 "랩 {0}개 {1}":"{0} {0|ronde|rondes} {1}",
 "▼ 접기":"▼ Verbergen",
 "▲ 펼치기":"▲ Tonen",

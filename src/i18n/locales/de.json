@@ -477,6 +477,7 @@
 "랩 기록":"Runde",
 "시작":"Start",
 "일시정지":"Pause",
+"일시정지@@paused":"Pausiert",
 "랩 {0}개 {1}":"{0} {0|Runde|Runden} {1}",
 "▼ 접기":"▼ Zuklappen",
 "▲ 펼치기":"▲ Aufklappen",

@@ -18,10 +18,11 @@ const EM = new Map([
 function em(ch) {
   if (/\p{Mn}/u.test(ch)) return ch === '\u094d' ? -0.25 : 0; // 위아래 부호. 힌디어 비라마는 앞뒤 자음을 붙여 좁힌다
   if (/\p{Mc}/u.test(ch)) return 0.3;                         // 옆에 서는 힌디어 모음 부호
-  const base = ch.normalize('NFD')[0];                        // é → e, й → и
+  if (ch === '\u200d' || ch === '\ufe0f') return 0;            // 이모지를 잇는 글자
+  const [base] = ch.normalize('NFD');                         // é → e, й → и (이모지는 두 칸짜리 글자라 [0]으로 자르지 않는다)
   if (HANGUL.test(base)) return 0.92;
   if (WIDE.test(base)) return 1;
-  return EM.get(base) ?? (HINDI.test(base) ? 0.74 : THAI.test(base) ? 0.69 : 0.56);
+  return EM.get(base) ?? (HINDI.test(base) ? 0.74 : THAI.test(base) ? 0.69 : /\p{Extended_Pictographic}/u.test(base) ? 1.25 : 0.56);
 }
 
 /** 한 줄의 폭(dp). 위젯 글자는 시스템 글꼴 크기를 따라 커진다. 2%는 여유 */
@@ -38,7 +39,9 @@ export function fitSize(text, room, size, min = size - 2) {
 /**
  * 목록을 몇 줄로 세울지. 두 칸(200dp 밑)은 한 줄, 네 칸(270dp부터)은 두 줄.
  * 세 칸은 이름이 다 들어갈 때만 두 줄 — 반으로 나누면 이름 자리가 20dp뿐이라 「국…」처럼 첫 글자만 남는다.
- * names: 목록 · roomFor(항목, 한 칸의 폭): 그 이름이 쓸 수 있는 폭 · nameOf(항목)
+ * items: 목록 · nameOf(항목) · roomFor(항목, 한 칸의 폭): 그 이름이 쓸 수 있는 폭
+ * ★roomFor는 공부하는 동안 바뀌지 않는 값이어야 한다★ — 그때그때의 시간 글자(1h 9m → 1h 10m)로 셈하면 두 줄과 한 줄을 오가고,
+ *   늘 누르던 자리가 다른 과목이 된다.
  */
 export function columns(width, items, nameOf, roomFor) {
   if (width < 200) return 1;

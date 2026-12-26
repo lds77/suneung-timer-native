@@ -191,10 +191,10 @@ export default function ResultModal() {
                 { icon: 'moon-outline', label: '좀 딴 짓', value: 'sleepy', bonus: '±0점', color: '#B2BEC3' },
               ].map(opt => (
                 <TouchableOpacity key={opt.value}
-                  style={[S.selfRatingBtn, { backgroundColor: T.card, borderColor: resultSelfRating === opt.value ? opt.color : T.border, borderWidth: resultSelfRating === opt.value ? 2 : 1 }]}
+                  style={[S.selfRatingBtn, !I.ko && { paddingHorizontal: 6 }, { backgroundColor: T.card, borderColor: resultSelfRating === opt.value ? opt.color : T.border, borderWidth: resultSelfRating === opt.value ? 2 : 1 }]}
                   onPress={() => setResultSelfRating(opt.value)}>
                   <Ionicons name={opt.icon} size={28} color={opt.color} style={{ marginBottom: 6 }} />
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: T.text, textAlign: 'center' }}>{opt.label}</Text>
+                  <Text {...I.fit} style={{ fontSize: 13, fontWeight: '800', color: T.text, textAlign: 'center' }}>{opt.label}</Text>
                   <Text style={{ fontSize: 11, color: opt.color, fontWeight: '700', marginTop: 3 }}>{opt.bonus}</Text>
                 </TouchableOpacity>
               ))}
@@ -235,7 +235,7 @@ export default function ResultModal() {
               // 연속모드(여러 세션 묶음)만 시간 정정 대상에서 제외 — 삭제만.
               // ※계획 타이머는 2026-08-01부터 세션 단위(sessionId)로 오므로 시간 수정도 된다
               const canEditTime = canFix && !!data.sessionId;
-              const cell = { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 };
+              const cell = { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, ...I.seg };
               return (
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                   {canEditTime && (

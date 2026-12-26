@@ -57,7 +57,8 @@ const locale = (l) => JSON.parse(fs.readFileSync(path.join(ROOT, `src/i18n/local
 for (const lang of LANGS) {
   const table = locale(lang), own = DATA.words[lang], out = path.join(OUT, lang, device);
   fs.mkdirSync(out, { recursive: true });
-  const w = (s) => { const v = own[s] || table[s] || en[s]; if (!v && /[가-힣]/.test(s)) throw Error(`${lang}: 「${s}」의 번역이 없다`); return (v || s).replaceAll('%APP%', NAME); };
+  let short = null; // 주간표에만: 좁은 칸에서 끊기지 않는 짧은 이름(안드로이드와 같다)
+  const w = (s) => { const v = short?.[s] || own[s] || table[s] || en[s]; if (!v && /[가-힣]/.test(s)) throw Error(`${lang}: 「${s}」의 번역이 없다`); return (v || s).replaceAll('%APP%', NAME); };
   const turn = (v) => (typeof v === 'string' ? (/[가-힣]/.test(v) ? w(v) : v) : Array.isArray(v) ? v.map(turn) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, turn(x)])) : v);
   let order = 0;
   /** 시킬 일을 적고, 끝났다는 답을 기다린다 */
@@ -98,7 +99,7 @@ for (const lang of LANGS) {
     if (Date.now() > UNTIL) { report.push(...set.map(([name]) => ({ lang, name, ok: false, error: '시간이 다 돼 안 찍음' }))); continue; }
     // 처음 넷이 모두 안 되면 앱이나 순서가 통째로 틀린 것이다 — 남은 시간을 아낀다
     if (report.length >= 4 && report.every((r) => !r.ok)) { console.error(`처음 넷이 모두 안 됐다: ${report[0].error}`); process.exit(1); }
-    let now = '';
+    let now = ''; short = set.some(([n]) => n === 'week') ? DATA.short?.[lang]?.week : null;
     try {
       set.forEach(([name, steps, at], i) => {
         const from = Date.now(); now = name;

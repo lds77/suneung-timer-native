@@ -123,6 +123,10 @@ describe('이름이 바뀐 것을 한 번 알린다', () => {
     const r = await run({ tag: 'en_US', stored: { ...OLD } });
     expect([await r.show(), await r.show()]).toEqual([true, false]);
     expect(r.said).toHaveLength(1);
+    // 표는 「알겠어요」를 누른 뒤에 지워진다 — 창이 못 뜬 사람은 다음에 켤 때 다시 듣는다
+    expect(r.stored['@yeolgong/nameNotice']).toBe('due');
+    await r.said[0][2][0].onPress();
+    expect(r.stored['@yeolgong/nameNotice']).toBeUndefined();
     expect(r.said[0].join(' ')).toContain(require('../languages').APP_NAME);
   });
   test('위젯이 앱보다 먼저 말을 정했어도 알린다', async () => {

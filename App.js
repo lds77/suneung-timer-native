@@ -715,9 +715,9 @@ function LockOverlay() {
 
       {/* 슬라이드 해제 */}
       <View style={{ alignItems: 'center', position: 'absolute', left: 0, right: 0, bottom: Math.max(80, insets.bottom + 40) }}>
-        <Animated.View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, opacity: slideOpacity }}>
+        <Animated.View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 14, opacity: slideOpacity }}>
           <Ionicons name="lock-open-outline" size={isTabletLock ? 16 : 13} color="rgba(255,255,255,0.5)" />
-          <Text style={{ fontSize: subFontSize, fontWeight: '700', color: 'rgba(255,255,255,0.5)', marginBottom: 14, letterSpacing: 1 }}>옆으로 밀어서 잠금 해제</Text>
+          <Text style={{ fontSize: subFontSize, fontWeight: '700', color: 'rgba(255,255,255,0.5)', letterSpacing: 1 }}>옆으로 밀어서 잠금 해제</Text>
         </Animated.View>
         <View style={{ height: 56, borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', width: SLIDE_WIDTH }}>
           <Animated.View style={{ width: 56, height: 54, borderRadius: 27, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', transform: [{ translateX: slideX }] }} {...panResponder.panHandlers}>

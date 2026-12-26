@@ -10,6 +10,8 @@ import { pluralIndex } from './plural';
 import { APP_NAME, languageOf } from './languages';
 
 const FIT = { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.7 };
+const FIT2 = { ...FIT, numberOfLines: 2 };
+const SEG = { flex: undefined, flexGrow: 1, flexShrink: 1, flexBasis: 'auto', paddingHorizontal: 5 };
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 const CTX = /@@[a-z0-9]+$/;
 
@@ -87,6 +89,10 @@ export const I = {
   // 다른 언어는 글이 길어 좁은 칸을 넘친다 — <Text {...I.fit}>는 한 줄로 두고 칸에 맞게 줄인다. 한국어에서는 아무것도 안 붙는다
   // ★RN 0.85는 minimumFontScale을 보지 않아 아주 작게까지 줄어든다★ — 정해진 짧은 글에만 쓰고, 사용자가 지은 긴 이름에는 쓰지 말 것
   fit: null,
+  // 두 줄까지 — 숫자가 붙은 조금 긴 글(「Tiempo efectivo 277h 48m」)은 한 줄로 줄이면 못 읽을 만큼 작아진다
+  fit2: null,
+  // 나란한 고르는 칸의 폭 — 똑같이 나누면 긴 말만 칸 끝에 닿는다. 글 길이에 맞춰 나누고 남는 자리를 고루 준다
+  seg: null,
   // 짧은 길이 「2h 5m」 — h·m이 낯선 언어는 languages.js의 hm
   hm: (h, m) => {
     const [uh, um] = languageOf(lang)?.hm || ['h', 'm'];
@@ -128,4 +134,6 @@ export const setLanguage = (id, tables = {}, week0 = 0) => {
   I.week0 = I.ko ? 0 : week0;
   I.to = I.ko || /^(ja|zh)/.test(id) ? ' ~ ' : ' – ';
   I.fit = I.ko ? null : FIT;
+  I.fit2 = I.ko ? null : FIT2;
+  I.seg = I.ko ? null : SEG;
 };

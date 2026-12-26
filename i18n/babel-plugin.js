@@ -43,9 +43,10 @@ module.exports = function koreanI18n({ types: t }, options = {}) {
   const DONE = new WeakSet();
 
   const isRaw = (file, text) => rules.RAW.some(r => r.file === file && r.texts.includes(text));
+  const original = (n) => (t.isConditionalExpression(n) ? n.consequent : n); // 먼저 바뀐 옆 글은 원문이 조건식의 앞에 있다
   const contextOf = (file, text, p) => rules.CONTEXT.find(c => c.text === text && c.files.includes(file)
     && (!c.beside || (p && t.isObjectExpression(p.parentPath?.parent)
-      && p.parentPath.parent.properties.some(x => t.isObjectProperty(x) && t.isStringLiteral(x.value, { value: c.beside })))))?.ctx || null;
+      && p.parentPath.parent.properties.some(x => t.isObjectProperty(x) && t.isStringLiteral(original(x.value), { value: c.beside })))))?.ctx || null;
 
   // 이 글자가 화면 글이 아니라 값·규칙으로 쓰이는 자리인가
   const isValuePosition = (p) => {

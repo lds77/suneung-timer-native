@@ -29,6 +29,7 @@ const CONTEXT = [
   { text: '보통', files: [`${F}StatsScreen.js`], ctx: 'rating' },            // 집중한 정도. 다른 자리는 할 일 중요도
   { text: '시간', files: [`${F}focus/ResultModal.js`], ctx: 'unit' },        // 단위 「시간」. 다른 자리는 이름 「시간」
   { text: '타임어택', files: [`${F}FocusScreen.js`], beside: 'countdown', ctx: 'count' }, // 커스텀 타이머의 카운트다운 칸. 다른 자리는 랩 스톱워치
+  { text: '일시정지', files: [`${F}FocusScreen.js`], beside: '랩 기록', ctx: 'paused' }, // 랩 스톱워치가 멈춰 있다는 표시. 다른 자리는 멈추는 단추
   { text: '직접 입력', files: ['src/utils/manualSession.js'], ctx: 'mark' }, // 타이머 없이 넣은 기록에 붙는 표시. 다른 자리는 과목 이름을 쓰는 칸
   { text: '분', files: ['src/components/TimeField.js'], ctx: 'time' },       // 시각 [08] 시 [30] 분. 다른 자리는 길이(몇 분)
   { text: '시', files: ['src/components/TimeField.js'], ctx: 'time' },

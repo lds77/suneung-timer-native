@@ -28,3 +28,25 @@ describe('번역표', () => {
   });
   test('화면 글 목록을 읽는다', () => { expect(collect().length).toBeGreaterThan(1500); });
 });
+
+describe('멈추는 단추와 멈춰 있다는 표시 (2026-12-27)', () => {
+  const fs2 = require('fs'), path2 = require('path'), babel = require('@babel/core'), root = path2.resolve(__dirname, '../../..');
+  const dir = path2.join(root, 'src/i18n/locales');
+
+  // 포르투갈어·튀르키예어·태국어의 멈춤 단추에 「멈춰 있음」이 적혀 나갔다 — 한국어로는 둘 다 「일시정지」다
+  test('두 말이 언어마다 갈린다', () => {
+    for (const n of fs2.readdirSync(dir).filter((x) => x.endsWith('.json'))) {
+      const d = JSON.parse(fs2.readFileSync(path2.join(dir, n), 'utf8'));
+      expect([n, d['일시정지@@paused'] && d['일시정지@@paused'] !== d['일시정지']]).toEqual([n, true]);
+    }
+    const word = (l) => JSON.parse(fs2.readFileSync(path2.join(dir, l + '.json'), 'utf8'))['일시정지'];
+    expect(['pt', 'pt-BR', 'tr', 'th'].map(word)).toEqual(['Pausar', 'Pausar', 'Duraklat', 'หยุดชั่วคราว']);
+  });
+
+  test('집중 탭의 단추는 멈추라는 말, 랩 스톱워치의 표시만 멈춰 있다는 말이다', () => {
+    const file = path2.join(root, 'src/screens/FocusScreen.js');
+    const { code } = babel.transformSync(fs2.readFileSync(file, 'utf8'), { filename: file, babelrc: false, configFile: false, compact: false, parserOpts: { plugins: ['jsx'] }, generatorOpts: { jsescOption: { minimal: true } }, plugins: [[require('../../../i18n/babel-plugin'), { root }]] });
+    expect(code.match(/"일시정지@@paused"/g)).toHaveLength(1);
+    expect(code.match(/\bt\("일시정지"\)/g).length).toBeGreaterThanOrEqual(3);
+  });
+});

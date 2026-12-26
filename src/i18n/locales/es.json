@@ -477,6 +477,7 @@
 "랩 기록":"Vuelta",
 "시작":"Empezar",
 "일시정지":"Pausar",
+"일시정지@@paused":"En pausa",
 "랩 {0}개 {1}":"{0} {0|vuelta|vueltas} {1}",
 "▼ 접기":"▼ Ocultar",
 "▲ 펼치기":"▲ Mostrar",

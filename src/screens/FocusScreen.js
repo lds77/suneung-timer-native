@@ -1204,7 +1204,8 @@ export default function FocusScreen() {
               }}
               activeOpacity={0.7}>
               <Text style={[S.lapRecordBtnT, { color: lapTimer.status === 'running' ? 'white' : lapTimer.elapsedSec === 0 ? T.accent : T.sub }]}>
-                {lapTimer.status === 'running' ? '랩 기록' : lapTimer.elapsedSec === 0 ? '시작' : '일시정지'}
+                {/* 여기의 「일시정지」는 멈춰 있다는 뜻이다(단추의 「일시정지」는 멈추라는 뜻) — 다른 언어에서는 말이 다르다(rules.js) */}
+                {({ run: '랩 기록', ready: '시작', paused: '일시정지' })[lapTimer.status === 'running' ? 'run' : lapTimer.elapsedSec === 0 ? 'ready' : 'paused']}
               </Text>
               {(lapTimer.laps || []).length > 0 && lapTimer.status === 'running' && (
                 <Text style={[S.lapRecordBtnSub, { color: 'rgba(255,255,255,0.8)' }]}>
@@ -1284,8 +1285,8 @@ export default function FocusScreen() {
           <Text style={[S.modalTitle, { color: T.text }]}>커스텀 타이머</Text>
           <View style={[S.typeRow, { backgroundColor: T.surface2 }]}>
             {[{ id: 'countdown', icon: 'alarm-outline', l: '타임어택' }, { id: 'pomodoro', icon: 'nutrition-outline', l: '뽀모도로' }, { id: 'sequence', icon: 'clipboard-outline', l: '연속모드' }].map(m => (
-              <TouchableOpacity key={m.id} style={[S.typeBtn, addType === m.id && { backgroundColor: T.card }]} onPress={() => setAddType(m.id)}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <TouchableOpacity key={m.id} style={[S.typeBtn, I.seg, addType === m.id && { backgroundColor: T.card }]} onPress={() => setAddType(m.id)}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, ...(I.ko ? null : { maxWidth: '100%' }) }}>
                   <Ionicons name={m.icon} size={13} color={addType === m.id ? T.text : T.sub} />
                   <Text {...I.fit} style={[S.typeBtnT, { color: addType === m.id ? T.text : T.sub }, !I.ko && { flexShrink: 1 }]}>{m.l}</Text>
                 </View>

@@ -477,6 +477,7 @@
 "랩 기록":"Tour",
 "시작":"Démarrer",
 "일시정지":"Pause",
+"일시정지@@paused":"En pause",
 "랩 {0}개 {1}":"{0} {0|tour|tours} {1}",
 "▼ 접기":"▼ Masquer",
 "▲ 펼치기":"▲ Afficher",

@@ -1237,7 +1237,7 @@ export default function StatsScreen() {
             <Text style={[S.sVal, { color: isActive ? activeValColor : valColor }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
               {isActive ? activeVal : val}
             </Text>
-            <Text {...I.fit} style={[S.sSub, { color: isActive ? (activeValColor || T.sub) : T.sub }]}>
+            <Text {...I.fit2} style={[S.sSub, { color: isActive ? (activeValColor || T.sub) : T.sub }, !I.ko && { textAlign: 'center' }]}>
               {isActive ? (activeSub || ' ') : (sub || ' ')}
             </Text>
           </TouchableOpacity>
@@ -1475,7 +1475,7 @@ export default function StatsScreen() {
         <Text style={[S.sVal, { color: isActive ? activeValColor : valColor }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
           {isActive ? activeVal : val}
         </Text>
-        <Text {...I.fit} style={[S.sSub, { color: isActive ? (activeValColor || T.sub) : (subColor || T.sub) }]}>
+        <Text {...I.fit2} style={[S.sSub, { color: isActive ? (activeValColor || T.sub) : (subColor || T.sub) }, !I.ko && { textAlign: 'center' }]}>
           {isActive ? (activeSub || ' ') : (sub || ' ')}
         </Text>
       </TouchableOpacity>
