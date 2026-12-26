@@ -2891,11 +2891,12 @@ export function AppProvider({ children }) {
 
   const getTodaySchedule = useCallback(() => {
     if (!weeklySchedule || !weeklySchedule.enabled) return null;
-    const dayData = weeklySchedule[getDayKey()];
+    const dayKey = getDayKey();
+    const dayData = weeklySchedule[dayKey];
     if (!dayData) return { fixed: [], plans: [] };
     // '이번 주만'(onlyWeek) 노출 + '이번 주만 삭제/휴무'(skipWeeks)된 주는 계획·고정일정 모두 제외
     const wk = getWeekStartStr(0);
-    const inWeek = (b) => isPlanInWeek(b, wk);
+    const inWeek = (b) => isPlanInWeek(b, wk, dayKey);
     return { ...dayData, fixed: (dayData.fixed || []).filter(inWeek), plans: (dayData.plans || []).filter(inWeek) };
   }, [weeklySchedule, getDayKey]);
 

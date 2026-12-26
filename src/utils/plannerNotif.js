@@ -32,11 +32,12 @@ const isPlanDone = (plan, sessions, today) => planDoneSec(plan, sessions, today)
 // 주는 그날이 든 주로 본다 — 토요일에 내일(일요일) 것을 만들면 다음 주다
 const dayOf = (weeklySchedule, ms) => {
   const d = new Date(ms);
-  const day = weeklySchedule?.enabled && weeklySchedule[DAY_KEYS[d.getDay()]];
+  const dayKey = DAY_KEYS[d.getDay()];
+  const day = weeklySchedule?.enabled && weeklySchedule[dayKey];
   if (!day) return null;
   const date = toDateStr(d);
   // 깨진 백업에서 온 시간표는 목록에 빈 칸이 섞여 있을 수 있다. 그 칸만 건너뛴다
-  const blocks = list => (Array.isArray(list) ? list : []).filter(b => b && isPlanInWeek(b, weekStartOf(date)));
+  const blocks = list => (Array.isArray(list) ? list : []).filter(b => b && isPlanInWeek(b, weekStartOf(date), dayKey));
   return { date, plans: blocks(day.plans), fixed: blocks(day.fixed) };
 };
 

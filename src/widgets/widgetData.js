@@ -205,7 +205,7 @@ export const getWidgetData = async () => {
   let planPct = -1; // -1 = 계획 없음/플래너 미사용
   if (weekly && weekly.enabled) {
     const dayKey = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date().getDay()];
-    const inWeek = (b) => isPlanInWeek(b, wkStartStr);
+    const inWeek = (b) => isPlanInWeek(b, wkStartStr, dayKey);
     const rawPlans = ((weekly[dayKey] && weekly[dayKey].plans) || [])
       .filter(p => p && p.id && inWeek(p))
       .sort((a, b) => (a.order || 0) - (b.order || 0));

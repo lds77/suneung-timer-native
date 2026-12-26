@@ -36,19 +36,28 @@ export const weekStartOf = (dateStr) => {
 // 과거 이름 호환 (PlannerScreen에 동일 구현이 두 이름으로 존재했음)
 export const weekStartOfDateStr = weekStartOf;
 
-// 저장된 주의 열쇠 → 지금 첫날로 센 주의 열쇠. 말이나 폰의 지역을 바꿔 첫날이 달라졌으면 가장 많이 겹치는 주로 본다 —
-// 그대로 견주면 이번 주에 넣은 계획이 안 보이고, 정리할 때 지난 주 것으로 읽혀 지워진다
-const weekKeyNow = (key) => {
+// 저장된 주의 열쇠 → 지금 첫날로 센 주의 열쇠. 말이나 폰의 지역을 바꿔 첫날이 달라지면 그대로 견줄 수 없다 —
+// 이번 주에 넣은 계획이 안 보이고, 정리할 때 지난 주 것으로 읽혀 지워진다.
+// ★ 그 계획이 놓인 요일(dayKey)까지 봐야 한다. 열쇠의 요일이 「적을 때의 첫날」이라 둘을 더하면 실제 날짜가 나온다.
+//   일요일부터인 주와 월요일부터인 주는 엿새가 겹치고 일요일만 다른 주에 들어, 요일을 모르면 일요일 계획이 한 주 어긋난다 (2026-12-26)
+export const weekKeyNow = (key, dayKey) => {
   const d = new Date(key + 'T00:00:00');
   if (isNaN(d) || dayOfWeekIndex(d) === 0) return key;
-  d.setDate(d.getDate() + 3);
+  d.setDate(d.getDate() + (DAY_KEYS.indexOf(dayKey) - d.getDay() + 7) % 7);
   return weekStartOf(toDateStr(d));
 };
-const sameWeek = (key, weekStartStr) => key === weekStartStr || weekKeyNow(key) === weekStartStr;
 
-// '이번 주만'(onlyWeek) 계획이 해당 주에 표시돼야 하는지 + 반복 계획의 '이번 주만 삭제'(skipWeeks) 반영
-export const isPlanInWeek = (p, weekStartStr) =>
-  (!p.onlyWeek || sameWeek(p.onlyWeek, weekStartStr)) && !(p.skipWeeks && p.skipWeeks.some(w => sameWeek(w, weekStartStr)));
+// '이번 주만'(onlyWeek) 계획이 해당 주에 표시돼야 하는지 + 반복 계획의 '이번 주만 삭제'(skipWeeks) 반영. dayKey는 그 계획이 놓인 요일
+export const isPlanInWeek = (p, weekStartStr, dayKey) =>
+  (!p.onlyWeek || weekKeyNow(p.onlyWeek, dayKey) === weekStartStr) && !(p.skipWeeks && p.skipWeeks.some(w => weekKeyNow(w, dayKey) === weekStartStr));
+
+// 전날이 든 주의 시작 — 주의 첫날의 전날은 '이전 주'다. 자정을 넘긴 전날 일정이 이어지는지는 그 주로 가린다
+export const weekOfPrevDay = (dayKey, weekStartStr) => {
+  if (dayKey !== weekOrder(DAY_KEYS)[0]) return weekStartStr;
+  const d = new Date(weekStartStr + 'T00:00:00');
+  d.setDate(d.getDate() - 7);
+  return toDateStr(d);
+};
 
 // 같은 공부인가 — 둘 다 과목을 골랐으면 과목으로, 아니면 이름으로 가린다
 const sameStudy = (a, b) => (a.subjectId && b.subjectId
@@ -78,8 +87,8 @@ export function planTotals(dates, weeklySchedule, sessions) {
   const linked = (sessions || []).filter(s => s.planId && dates.includes(s.date));
   let targetSec = 0, doneSec = 0;
   dates.forEach(date => {
-    const day = weeklySchedule?.[DAY_KEYS[new Date(date + 'T00:00:00').getDay()]];
-    (day?.plans || []).filter(p => isPlanInWeek(p, weekStartOf(date))).forEach(p => {
+    const dayKey = DAY_KEYS[new Date(date + 'T00:00:00').getDay()];
+    (weeklySchedule?.[dayKey]?.plans || []).filter(p => isPlanInWeek(p, weekStartOf(date), dayKey)).forEach(p => {
       const target = (p.targetMin || 0) * 60;
       const done = planDoneSec(p, linked, date);
       targetSec += target;
@@ -102,8 +111,8 @@ export const tidyWeeklySchedule = (ws, thisWeek, lastWeek) => {
     if (!day) continue;
     const tidy = (list) => {
       if (!Array.isArray(list)) return list ? [] : list;
-      const kept = list.filter(b => b && !(b.onlyWeek && weekKeyNow(b.onlyWeek) < thisWeek))
-        .map(b => Array.isArray(b.skipWeeks) && b.skipWeeks.some(w => weekKeyNow(w) < lastWeek) ? { ...b, skipWeeks: b.skipWeeks.filter(w => weekKeyNow(w) >= lastWeek) } : b);
+      const kept = list.filter(b => b && !(b.onlyWeek && weekKeyNow(b.onlyWeek, k) < thisWeek))
+        .map(b => Array.isArray(b.skipWeeks) && b.skipWeeks.some(w => weekKeyNow(w, k) < lastWeek) ? { ...b, skipWeeks: b.skipWeeks.filter(w => weekKeyNow(w, k) >= lastWeek) } : b);
       return kept.length === list.length && kept.every((b, i) => b === list[i]) ? list : kept;
     };
     const plans = tidy(day.plans);
@@ -131,18 +140,15 @@ export const occupiedIntervalsForDay = (ws, dayKey, weekStartStr, excludeId) => 
   const prevKey = DAY_KEYS[(DAY_KEYS.indexOf(dayKey) - 1 + 7) % 7];
   const prevDd = ws[prevKey] || { fixed: [], plans: [] };
   const toIv = (it) => ({ start: parseTimeToMin(it.start), end: isMidnightCrossing(it.start, it.end) ? 24 * 60 : parseTimeToMin(it.end) });
-  // 전날 자정 넘어온 일정 → 이 날 오전 점유.
-  // 주의 첫날(한국어는 일요일)의 전날은 '이전 주' 소속이므로 onlyWeek/skipWeeks 판정도 이전 주 기준으로
-  const carryWeekStart = dayKey === weekOrder(DAY_KEYS)[0]
-    ? toDateStr((() => { const d = new Date(weekStartStr + 'T00:00:00'); d.setDate(d.getDate() - 7); return d; })())
-    : weekStartStr;
+  // 전날 자정 넘어온 일정 → 이 날 오전 점유
+  const carryWeekStart = weekOfPrevDay(dayKey, weekStartStr);
   const carry = [...(prevDd.fixed || []), ...(prevDd.plans || [])]
-    .filter(it => it.start && it.end && isMidnightCrossing(it.start, it.end) && isPlanInWeek(it, carryWeekStart))
+    .filter(it => it.start && it.end && isMidnightCrossing(it.start, it.end) && isPlanInWeek(it, carryWeekStart, prevKey))
     .map(it => ({ start: 0, end: parseTimeToMin(it.end) }));
   return [
     ...carry,
-    ...(dd.fixed || []).filter(f => f.start && f.end && isPlanInWeek(f, weekStartStr)).map(toIv),
-    ...(dd.plans || []).filter(p => p.start && p.end && p.id !== excludeId && isPlanInWeek(p, weekStartStr)).map(toIv),
+    ...(dd.fixed || []).filter(f => f.start && f.end && isPlanInWeek(f, weekStartStr, dayKey)).map(toIv),
+    ...(dd.plans || []).filter(p => p.start && p.end && p.id !== excludeId && isPlanInWeek(p, weekStartStr, dayKey)).map(toIv),
   ];
 };
 

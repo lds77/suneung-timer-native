@@ -10,7 +10,7 @@ const { dayOfWeekIndex, weekOrder, dowAt } = require('../week');
 const { getWeekStartStr, toDateStr } = require('../format');
 const { buildMonthCells } = require('../todoUtils');
 const { buildHeatmapWeeks, buildMonthCalendarCells, buildWeekDays } = require('../../screens/stats/helpers');
-const { DAY_KEYS, weekStartOf, isPlanInWeek, tidyWeeklySchedule, occupiedIntervalsForDay } = require('../../screens/planner/helpers');
+const { DAY_KEYS, weekStartOf, weekKeyNow, weekOfPrevDay, isPlanInWeek, tidyWeeklySchedule, occupiedIntervalsForDay } = require('../../screens/planner/helpers');
 const { getWidgetData } = require('../../widgets/widgetData');
 
 const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h);
@@ -101,25 +101,73 @@ describe('월요일부터인 화면', () => {
   });
 });
 
-describe('첫날이 바뀌어도(말이나 폰의 지역을 바꾼 뒤) 이번 주 계획은 그대로다', () => {
+describe('첫날이 바뀌어도(말이나 폰의 지역을 바꾼 뒤, 다른 폰의 백업을 넣은 뒤) 계획은 제 날짜에 있다', () => {
   const plan = { id: 'p', label: 'Math', targetMin: 30 };
-  test('일요일 열쇠로 넣은 것을 월요일 화면이 본다 — 정리할 때 지워지지 않는다', () => {
-    setLanguage('nl', {}, 1);
-    const once = { ...plan, onlyWeek: '2026-12-20' }, rest = { ...plan, skipWeeks: ['2026-12-20'] };
-    expect(isPlanInWeek(once, '2026-12-21')).toBe(true);
-    expect(isPlanInWeek(once, '2026-12-14')).toBe(false);
-    expect(isPlanInWeek(once, '2026-12-28')).toBe(false);
-    expect(isPlanInWeek(rest, '2026-12-21')).toBe(false);
-    expect(isPlanInWeek(rest, '2026-12-28')).toBe(true);
-    const ws = { enabled: true, wed: { fixed: [], plans: [once, rest] } };
-    expect(tidyWeeklySchedule(ws, '2026-12-21', '2026-12-14')).toBe(ws);
-    expect(tidyWeeklySchedule(ws, '2026-12-28', '2026-12-21').wed.plans.map(p => p.onlyWeek)).toEqual([undefined]); // 지난 주가 되면 지운다
+  const addDays = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return toDateStr(d); };
+  const days = Array.from({ length: 35 }, (_, i) => addDays('2026-12-06', i));
+  const dayKeyOf = date => DAY_KEYS[new Date(date + 'T00:00:00').getDay()];
+  const first = (w) => setLanguage('en', {}, w);
+  // 첫날이 from인 화면에서 12/23이 든 주의 그 요일에 적고, to인 화면에서 다섯 주 동안 어느 날에 보이는지
+  const shown = (dayKey, from, to, make) => {
+    first(from);
+    const week = weekStartOf('2026-12-23'), meant = addDays(week, weekOrder(DAY_KEYS).indexOf(dayKey)), p = make(week);
+    first(to);
+    return { meant, on: days.filter(d => dayKeyOf(d) === dayKey && isPlanInWeek(p, weekStartOf(d), dayKey)), p };
+  };
+
+  test.each([[0, 0], [1, 1], [0, 1], [1, 0]])('%i에서 적고 %i에서 읽어도 일곱 요일 모두 — 「이번 주만」은 그날에만, 「이번 주 쉬기」는 그날만 빠진다', (from, to) => {
+    DAY_KEYS.forEach((k) => {
+      const once = shown(k, from, to, w => ({ ...plan, onlyWeek: w }));
+      expect([k, once.on]).toEqual([k, [once.meant]]);
+      const rest = shown(k, from, to, w => ({ ...plan, skipWeeks: [w] }));
+      expect([k, days.filter(d => dayKeyOf(d) === k && !rest.on.includes(d))]).toEqual([k, [rest.meant]]);
+    });
   });
-  test('월요일 열쇠로 넣은 것을 한국어(일요일) 화면이 본다', () => {
-    const once = { ...plan, onlyWeek: '2026-12-21' };
-    expect(isPlanInWeek(once, '2026-12-20')).toBe(true);
-    expect(isPlanInWeek(once, '2026-12-27')).toBe(false);
-    expect(tidyWeeklySchedule({ wed: { plans: [once] } }, '2026-12-20', '2026-12-13').wed.plans).toHaveLength(1);
+
+  test.each([[0, 1], [1, 0]])('%i에서 적은 것을 %i에서 정리해도 그날까지는 남고, 그 주가 지나면 지운다', (from, to) => {
+    DAY_KEYS.forEach((k) => {
+      const { meant, p } = shown(k, from, to, w => ({ ...plan, onlyWeek: w }));
+      const tidyOn = (date) => { const week = weekStartOf(date); return tidyWeeklySchedule({ enabled: true, [k]: { fixed: [], plans: [p] } }, week, addDays(week, -7))[k].plans.length; };
+      expect([k, tidyOn(addDays(meant, -6)), tidyOn(meant), tidyOn(addDays(weekStartOf(meant), 7))]).toEqual([k, 1, 1, 0]);
+    });
+  });
+
+  test('오늘만 옮겨 둔 계획의 열쇠도 같은 셈으로 옮긴다', () => {
+    first(0);
+    expect(weekKeyNow('2026-12-20', 'sun')).toBe('2026-12-20'); // 일요일부터면 그대로
+    expect(weekKeyNow('2026-12-21', 'sun')).toBe('2026-12-27');
+    expect(weekKeyNow('2026-12-21', 'wed')).toBe('2026-12-20');
+    first(1);
+    expect(weekKeyNow('2026-12-20', 'sun')).toBe('2026-12-14');
+    expect(weekKeyNow('2026-12-20', 'mon')).toBe('2026-12-21');
+    expect(weekKeyNow('깨진 값', 'mon')).toBe('깨진 값');
+  });
+
+  test('밤을 넘긴 일정은 전날이 든 주로 본다 — 한국어의 일요일 칸에는 지난주 토요일 것', () => {
+    setLanguage('ko');
+    expect(weekOfPrevDay('sun', '2026-12-20')).toBe('2026-12-13');
+    expect(weekOfPrevDay('mon', '2026-12-20')).toBe('2026-12-20');
+    first(1);
+    expect(weekOfPrevDay('mon', '2026-12-21')).toBe('2026-12-14');
+    expect(weekOfPrevDay('sun', '2026-12-21')).toBe('2026-12-21');
+  });
+
+  test('부르는 곳은 모두 요일을 함께 넘긴다 — 빠뜨리면 첫날을 바꾼 사람의 일요일 계획이 한 주 어긋난다', () => {
+    const src = path.resolve(__dirname, '../..'), calls = [];
+    const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).forEach((e) => {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) return e.name === '__tests__' || walk(p);
+      if (!e.name.endsWith('.js')) return null;
+      const code = fs.readFileSync(p, 'utf8');
+      return [...code.matchAll(/isPlanInWeek\(/g)].forEach((m) => {
+        let depth = 1, i = m.index + m[0].length, commas = 0;
+        for (; depth > 0; i++) { if (code[i] === '(') depth++; else if (code[i] === ')') depth--; else if (code[i] === ',' && depth === 1) commas++; }
+        calls.push([e.name, code.slice(m.index, i), commas]);
+      });
+    });
+    walk(src);
+    expect(calls.length).toBeGreaterThan(12);
+    expect(calls.filter(c => c[2] !== 2)).toEqual([]);
   });
 });
 

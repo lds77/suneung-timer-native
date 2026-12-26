@@ -28,7 +28,7 @@ import { stripLeadingEmoji } from './stats/helpers';
 import {
   DAY_KEYS, START_HOUR, END_HOUR, parseTimeToMin, minToStr,
   TKEY_SEP, makeTKey, tkeyWeek, tkeyPlan, weekStartOf, weekStartOfDateStr,
-  isPlanInWeek, isMidnightCrossing, spanMinutes, occupiedIntervalsForDay, intervalsOverlap, findFreeStartMin,
+  isPlanInWeek, weekKeyNow, weekOfPrevDay, isMidnightCrossing, spanMinutes, occupiedIntervalsForDay, intervalsOverlap, findFreeStartMin,
   planOwns, planDoneSec, planTotals,
 } from './planner/helpers';
 
@@ -868,9 +868,10 @@ export default function PlannerScreen({ navigation, route }) {
           const stored = JSON.parse(raw);
           const cutoff = getWeekStartStr(-1); // 지난 주까지만 유지
           const result = {};
-          Object.entries(stored).forEach(([weekStart, assignments]) => {
-            if (weekStart < cutoff) return; // 오래된 주 제거
+          Object.entries(stored).forEach(([savedWeek, assignments]) => {
             Object.entries(assignments).forEach(([planId, val]) => {
+              const weekStart = weekKeyNow(savedWeek, val.dayKey); // 주의 첫날이 바뀌었으면 지금 주의 열쇠로
+              if (weekStart < cutoff) return; // 오래된 주 제거
               // 복합키(주차+계획)로 복원 → 같은 계획의 여러 주 배치가 서로 덮어쓰지 않음
               result[makeTKey(weekStart, planId)] = { start: val.start, end: val.end, dayKey: val.dayKey };
             });
@@ -1200,10 +1201,10 @@ export default function PlannerScreen({ navigation, route }) {
 
         // 전날 자정 넘는 일정 → 이 날 상단에 이어서 표시
         const prevKey = weekKeys()[(di - 1 + 7) % 7];
-        const prevData = getDayData(prevKey);
+        const prevData = getDayData(prevKey), prevWeek = weekOfPrevDay(key, weekDateStrs[0]);
         const carryovers = [
-          ...(prevData.fixed || []).filter(f => f.start && f.end && isMidnightCrossing(f.start, f.end) && isPlanInWeek(f, weekDateStrs[0])),
-          ...(prevData.plans || []).filter(p => p.start && p.end && isMidnightCrossing(p.start, p.end) && isPlanInWeek(p, weekDateStrs[0])),
+          ...(prevData.fixed || []).filter(f => f.start && f.end && isMidnightCrossing(f.start, f.end) && isPlanInWeek(f, prevWeek, prevKey)),
+          ...(prevData.plans || []).filter(p => p.start && p.end && isMidnightCrossing(p.start, p.end) && isPlanInWeek(p, prevWeek, prevKey)),
         ];
 
         return (
@@ -1276,7 +1277,7 @@ export default function PlannerScreen({ navigation, route }) {
             })}
 
             {/* 고정 일정 블록 — 탭하면 정보 + 편집 화면 안내 (무반응이면 고장으로 느껴짐) */}
-            {(dayData.fixed || []).filter(f => isPlanInWeek(f, weekDateStrs[0])).map(f => {
+            {(dayData.fixed || []).filter(f => isPlanInWeek(f, weekDateStrs[0], key)).map(f => {
               const { top, height } = blockGeometry(f.start, f.end);
               if (height < 4) return null;
               const blockColor = f.color || '#95A5A6';
@@ -1311,7 +1312,7 @@ export default function PlannerScreen({ navigation, route }) {
 
             {/* 공부 계획 블록 (start 있는 것만, 이번 주 해당분만) + 오늘만 임시 배치 */}
             {[
-              ...(dayData.plans || []).filter(p => isPlanInWeek(p, weekDateStrs[0]) && p.start && p.end && tempAssignments[makeTKey(weekDateStrs[0], p.id)]?.dayKey !== key),
+              ...(dayData.plans || []).filter(p => isPlanInWeek(p, weekDateStrs[0], key) && p.start && p.end && tempAssignments[makeTKey(weekDateStrs[0], p.id)]?.dayKey !== key),
               ...Object.entries(tempAssignments)
                 .filter(([k, v]) => tkeyWeek(k) === weekDateStrs[0] && v.dayKey === key)
                 .map(([k, times]) => {
@@ -1786,7 +1787,7 @@ export default function PlannerScreen({ navigation, route }) {
   const unscheduledPlans = useMemo(() => {
     const result = {};
     DAY_KEYS.forEach(key => {
-      const plans = (getDayData(key).plans || []).filter(p => !p.start && isPlanInWeek(p, weekDateStrs[0]));
+      const plans = (getDayData(key).plans || []).filter(p => !p.start && isPlanInWeek(p, weekDateStrs[0], key));
       if (plans.length > 0) result[key] = plans;
     });
     return result;
@@ -1812,8 +1813,8 @@ export default function PlannerScreen({ navigation, route }) {
         return plan ? { ...plan, start: times.start, end: times.end, itemType: 'plan', _tempAssigned: true } : null;
       }).filter(Boolean);
     return [
-      ...(dayData.fixed || []).filter(f => isPlanInWeek(f, todayWeek)).map(f => ({ ...f, itemType: 'fixed' })),
-      ...(dayData.plans || []).filter(p => isPlanInWeek(p, todayWeek) && p.start && p.end && tempAssignments[makeTKey(todayWeek, p.id)]?.dayKey !== todayKey).map(p => ({ ...p, itemType: 'plan' })),
+      ...(dayData.fixed || []).filter(f => isPlanInWeek(f, todayWeek, todayKey)).map(f => ({ ...f, itemType: 'fixed' })),
+      ...(dayData.plans || []).filter(p => isPlanInWeek(p, todayWeek, todayKey) && p.start && p.end && tempAssignments[makeTKey(todayWeek, p.id)]?.dayKey !== todayKey).map(p => ({ ...p, itemType: 'plan' })),
       ...tempPlans,
     ].sort((a, b) => parseTimeToMin(a.start) - parseTimeToMin(b.start));
   }, [getDayData, todayKey, app.weeklySchedule, tempAssignments]);
@@ -1830,12 +1831,12 @@ export default function PlannerScreen({ navigation, route }) {
     const prevKey = DAY_KEYS[(DAY_KEYS.indexOf(dayKey) - 1 + 7) % 7];
     const prevDd = getDayData(prevKey);
     const carryItems = [...(prevDd.fixed || []), ...(prevDd.plans || [])]
-      .filter(it => it.start && it.end && isMidnightCrossing(it.start, it.end) && isPlanInWeek(it, weekDateStrs[0]))
+      .filter(it => it.start && it.end && isMidnightCrossing(it.start, it.end) && isPlanInWeek(it, weekOfPrevDay(dayKey, weekDateStrs[0]), prevKey))
       .map(it => ({ start: '00:00', end: it.end }));
     const items = [
       ...carryItems,
-      ...(dd.fixed || []).filter(f => isPlanInWeek(f, weekDateStrs[0])).map(f => ({ ...f })),
-      ...(dd.plans || []).filter(p => p.id !== excludeId && p.start && p.end && isPlanInWeek(p, weekDateStrs[0])).map(p => ({ ...p })),
+      ...(dd.fixed || []).filter(f => isPlanInWeek(f, weekDateStrs[0], dayKey)).map(f => ({ ...f })),
+      ...(dd.plans || []).filter(p => p.id !== excludeId && p.start && p.end && isPlanInWeek(p, weekDateStrs[0], dayKey)).map(p => ({ ...p })),
       ...tempItems,
     ].sort((a, b) => parseTimeToMin(a.start) - parseTimeToMin(b.start));
     const MIN_GAP = 30;
@@ -1881,10 +1882,10 @@ export default function PlannerScreen({ navigation, route }) {
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const allItems = todayAllItems;
     const curWeekStart = getWeekStartStr(0);
-    const unscheduled = (dayData.plans || []).filter(p => isPlanInWeek(p, curWeekStart) && !p.start && tempAssignments[makeTKey(curWeekStart, p.id)]?.dayKey !== todayKey);
+    const unscheduled = (dayData.plans || []).filter(p => isPlanInWeek(p, curWeekStart, todayKey) && !p.start && tempAssignments[makeTKey(curWeekStart, p.id)]?.dayKey !== todayKey);
 
     // 전체 진행률
-    const plansWithTarget = (dayData.plans || []).filter(p => isPlanInWeek(p, curWeekStart) && (p.targetMin || 0) > 0);
+    const plansWithTarget = (dayData.plans || []).filter(p => isPlanInWeek(p, curWeekStart, todayKey) && (p.targetMin || 0) > 0);
     const totalTargetSec = plansWithTarget.reduce((sum, p) => sum + p.targetMin * 60, 0);
     const totalDoneSec = plansWithTarget.reduce((sum, p) => {
       const done = app.getPlanCompletedSec?.(p) || 0;
