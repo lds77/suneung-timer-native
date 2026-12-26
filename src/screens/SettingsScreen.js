@@ -33,7 +33,7 @@ import { buildDefaultSchedule, hasScheduleTemplate, hasScheduleContent, describe
 import { usageStats, cleanupOrphans, formatBytes } from '../utils/attachments';
 import { backupFileName, buildArchive, openArchive, restoreFiles, finishRestore, filesToRestore, isZipFile } from '../utils/backupArchive';
 import { openExactAlarmSettings, openAppNotifSettings, openChannelSettings } from '../utils/permissions';
-import { ONGOING_CHANNEL_ID } from '../utils/ongoingNotif';
+import { ongoingChannelId } from '../utils/ongoingNotif';
 import * as Notifications from 'expo-notifications';
 // 폰트 미리보기용 맵
 import { FONT_FAMILY_MAP } from '../constants/fonts';
@@ -247,7 +247,7 @@ function OngoingNotifDiag({ T, diag }) {
     : null;
   const onPress = !diag ? null
     : !diag.granted ? openAppNotifSettings
-    : diag.channelOff ? () => openChannelSettings(ONGOING_CHANNEL_ID)
+    : diag.channelOff ? () => openChannelSettings(ongoingChannelId())
     : null;
   if (!blocked) {
     // 정상인데도 안 보인다면 대부분 기기의 잠금화면 알림 설정 — 앱은 이 값을 조회할 수 없다
@@ -460,7 +460,7 @@ export default function SettingsScreen() {
     try {
       const perm = await Notifications.getPermissionsAsync();
       // 채널은 타이머를 한 번 돌려야 만들어진다 → 없으면(null) 판단 보류(꺼짐으로 단정 금지)
-      const ch = await Notifications.getNotificationChannelAsync(ONGOING_CHANNEL_ID);
+      const ch = await Notifications.getNotificationChannelAsync(ongoingChannelId());
       const channelOff = !!ch && ch.importance === Notifications.AndroidImportance.NONE;
       // 권한은 있는데 앱 알림을 꺼 둔 경우(granted:true·status:'denied')도 꺼짐으로 본다 — 온보딩·시작과 같은 판단(notifPermView)
       setNotifDiag({ granted: notifPermView(perm, { platform: Platform.OS, apiLevel: Platform.Version }) === 'granted', channelOff });

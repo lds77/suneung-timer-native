@@ -39,5 +39,5 @@ finish	Gotowe
 pick_allow	Dozwolone aplikacje
 pick_block	Aplikacje do zablokowania
 ch_focus	Postęp skupienia
-ch_focus_d	Pokazuje upływający czas na pasku stanu i na ekranie blokady
+ch_focus_d	Pokazuje upływający czas w panelu powiadomień i na ekranie blokady
 ch_timer	Timer

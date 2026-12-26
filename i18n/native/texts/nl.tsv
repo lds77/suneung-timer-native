@@ -39,5 +39,5 @@ finish	Klaar
 pick_allow	Kies toegestane apps
 pick_block	Kies apps om te blokkeren
 ch_focus	Focusvoortgang
-ch_focus_d	Toont de lopende tijd in de statusbalk en op het vergrendelscherm
+ch_focus_d	Toont de lopende tijd in het meldingenpaneel en op het vergrendelscherm
 ch_timer	Timer

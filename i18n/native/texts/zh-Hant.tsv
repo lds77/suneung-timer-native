@@ -39,5 +39,5 @@ finish	完成
 pick_allow	選擇允許的 App
 pick_block	選擇要封鎖的 App
 ch_focus	專注進度
-ch_focus_d	計時的時候，在狀態列和鎖定畫面顯示經過的時間
+ch_focus_d	計時的時候，在通知面板和鎖定畫面顯示經過的時間
 ch_timer	計時通知

@@ -39,5 +39,5 @@ finish	완료	Done	button that closes a picker
 pick_allow	허용할 앱 선택	Choose allowed apps	screen title
 pick_block	차단할 앱 선택	Choose apps to block	screen title
 ch_focus	집중 진행 상황	Focus progress	Android notification channel name
-ch_focus_d	타이머 실행 중 상단바와 잠금화면에 흐르는 시간을 보여줘요	Shows the running time in the status bar and on the lock screen	Android notification channel description
+ch_focus_d	타이머 실행 중 알림창과 잠금화면에 흐르는 시간을 보여줘요	Shows the running time in the notification panel and on the lock screen	Android notification channel description
 ch_timer	타이머 알림	Timer	Android notification channel name

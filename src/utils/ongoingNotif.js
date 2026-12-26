@@ -1,5 +1,5 @@
 // src/utils/ongoingNotif.js
-// 안드로이드: 실행 중 타이머를 상단바/알림창/잠금화면에 상시 알림(chronometer)으로 표시.
+// 안드로이드: 실행 중 타이머를 알림창/잠금화면에 상시 알림(chronometer)으로 표시.
 // iOS Live Activity(src/utils/liveActivity.js)의 안드 대응물 — 표시 규칙 헬퍼를 공유한다.
 // OS가 벽시계 앵커(when) 기준으로 초를 직접 그리므로 앱이 백그라운드/도즈여도 정확하고,
 // 앱 프로세스가 죽어도 시간이 계속 맞는다 (스냅샷 복원과 같은 벽시계 원리 — 불변식 1).
@@ -17,11 +17,14 @@ if (Platform.OS === 'android') {
 
 let lastSig = null;
 
-// 알림 채널 id — Kotlin(TimerNotifModule.CHANNEL_ID)과 반드시 같아야 한다.
+// 알림 채널 id — 이름은 Kotlin(TimerNotifModule.CHANNEL_ID)이 정하고, 여기서는 물어본다.
 // 설정탭이 이 id로 채널 상태를 조회해 '잠금화면에 안 뜬다'의 원인을 짚는다
 // (채널만 꺼도 앱 토글은 켜진 채라 앱 안에 아무 단서가 없었다 — 2026-08-22 Play 리뷰).
-// ongoingNotif.test.js가 Kotlin 파일을 직접 읽어 대조한다.
-export const ONGOING_CHANNEL_ID = 'timer-ongoing';
+// 1.0.47까지의 판에는 묻는 함수가 없다 — 그 판의 채널은 아래 옛 이름이다(업데이트는 옛 판에도 나간다).
+const OLD_CHANNEL_ID = 'timer-ongoing';
+export const ongoingChannelId = () => {
+  try { return (typeof TN?.channelId === 'function' && TN.channelId()) || OLD_CHANNEL_ID; } catch { return OLD_CHANNEL_ID; }
+};
 
 // 알림 색: 타이머(과목) 색 우선, 없으면 앱 브랜드 색 (expo-notifications 플러그인 설정과 동일)
 const FALLBACK_COLOR = '#FF6B9D';

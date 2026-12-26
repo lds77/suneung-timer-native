@@ -39,5 +39,5 @@ finish	Fertig
 pick_allow	Erlaubte Apps wählen
 pick_block	Gesperrte Apps wählen
 ch_focus	Fokus-Fortschritt
-ch_focus_d	Zeigt die laufende Zeit in der Statusleiste und auf dem Sperrbildschirm
+ch_focus_d	Zeigt die laufende Zeit in der Benachrichtigungsleiste und auf dem Sperrbildschirm
 ch_timer	Timer

@@ -39,5 +39,5 @@ finish	Selesai
 pick_allow	Aplikasi yang diizinkan
 pick_block	Aplikasi yang diblokir
 ch_focus	Progres fokus
-ch_focus_d	Menampilkan waktu yang berjalan di bilah status dan layar kunci saat timer aktif
+ch_focus_d	Menampilkan waktu yang berjalan di panel notifikasi dan layar kunci saat timer aktif
 ch_timer	Timer

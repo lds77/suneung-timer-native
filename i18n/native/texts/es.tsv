@@ -39,5 +39,5 @@ finish	Listo
 pick_allow	Elegir apps permitidas
 pick_block	Elegir apps para bloquear
 ch_focus	Progreso de enfoque
-ch_focus_d	Muestra el tiempo en marcha en la barra de estado y en la pantalla de bloqueo
+ch_focus_d	Muestra el tiempo en marcha en el panel de notificaciones y en la pantalla de bloqueo
 ch_timer	Temporizador

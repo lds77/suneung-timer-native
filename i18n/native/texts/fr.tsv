@@ -39,5 +39,5 @@ finish	Terminé
 pick_allow	Choisir les apps autorisées
 pick_block	Choisir les apps à bloquer
 ch_focus	Progression du focus
-ch_focus_d	Affiche le temps qui passe dans la barre d’état et sur l’écran verrouillé quand un minuteur tourne
+ch_focus_d	Affiche le temps qui passe dans le panneau des notifications et sur l’écran verrouillé quand un minuteur tourne
 ch_timer	Minuteur

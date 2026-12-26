@@ -39,5 +39,5 @@ finish	Concluído
 pick_allow	Escolher apps permitidas
 pick_block	Escolher apps a bloquear
 ch_focus	Progresso do foco
-ch_focus_d	Mostra o tempo a correr na barra de estado e no ecrã de bloqueio
+ch_focus_d	Mostra o tempo a correr no painel de notificações e no ecrã de bloqueio
 ch_timer	Timer

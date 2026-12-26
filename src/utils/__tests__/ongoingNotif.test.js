@@ -15,17 +15,32 @@ const grab = (src, key, quote) => {
   return src.slice(a + 1, b);
 };
 
-describe('ONGOING_CHANNEL_ID ↔ Kotlin CHANNEL_ID 교차 검증', () => {
-  it('두 파일의 채널 id가 같다', () => {
-    const jsSrc = fs.readFileSync(path.join(__dirname, '../ongoingNotif.js'), 'utf8');
-    const jsId = grab(jsSrc, 'ONGOING_CHANNEL_ID =', String.fromCharCode(39));
+describe('알림 채널 ↔ Kotlin 교차 검증', () => {
+  const jsSrc = fs.readFileSync(path.join(__dirname, '../ongoingNotif.js'), 'utf8');
+  it('채널 이름은 Kotlin이 정하고, JS가 아는 옛 이름은 Kotlin이 지우는 그 채널이다', () => {
+    const jsOld = grab(jsSrc, 'OLD_CHANNEL_ID =', String.fromCharCode(39));
 
     const ktPath = path.join(
       __dirname, '../../../modules/timer-notif/android/src/main/java/expo/modules/timernotif/TimerNotifModule.kt');
     const ktSrc = fs.readFileSync(ktPath, 'utf8');
-    const ktId = grab(ktSrc, 'val CHANNEL_ID =', String.fromCharCode(34));
+    const ktId = grab(ktSrc, 'val CHANNEL_ID =', String.fromCharCode(34)), ktOld = grab(ktSrc, 'val OLD_CHANNEL_ID =', String.fromCharCode(34));
 
-    expect(jsId).toBe('timer-ongoing');
-    expect(ktId).toBe(jsId);
+    expect(jsOld).toBe('timer-ongoing'); expect(ktOld).toBe(jsOld);
+    expect(ktId).not.toBe(ktOld); // 채널의 등급은 같은 이름으로는 못 올린다
+    expect(ktSrc).toMatch(/Function\("channelId"\) \{\s*return@Function CHANNEL_ID\s*\}/);
+    // 잠금화면이 「소리 나는 알림만」이어도 보이려면 DEFAULT여야 하고, 그래도 소리와 진동은 없어야 한다
+    expect(ktSrc).toMatch(/else -> NotificationManager\.IMPORTANCE_DEFAULT/); expect(ktSrc).toContain('ch.setSound(null, null)'); expect(ktSrc).toContain('ch.enableVibration(false)');
+    // 꺼 둔 사람의 알림이 업데이트로 되살아나지 않는다
+    expect(ktSrc).toMatch(/old\.importance < NotificationManager\.IMPORTANCE_LOW -> old\.importance/);
+  });
+
+  const ask = (native) => { let id; jest.isolateModules(() => {
+    jest.doMock('react-native', () => ({ Platform: { OS: 'android' }, AppState: { currentState: 'active' } }));
+    jest.doMock('../../../modules/timer-notif', () => { if (!native) throw new Error('없음'); return { __esModule: true, default: native }; });
+    id = require('../ongoingNotif').ongoingChannelId(); }); return id; };
+  it('새 판에서는 네이티브가 말한 이름, 옛 판(함수 없음)과 모듈이 없는 곳에서는 옛 이름', () => {
+    expect(ask({ channelId: () => 'timer-ongoing-2' })).toBe('timer-ongoing-2');
+    expect(ask({ show: () => {} })).toBe('timer-ongoing'); expect(ask(null)).toBe('timer-ongoing');
+    expect(ask({ channelId: () => { throw new Error('x'); } })).toBe('timer-ongoing');
   });
 });

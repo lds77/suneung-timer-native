@@ -39,5 +39,5 @@ finish	Xong
 pick_allow	Chọn app được phép
 pick_block	Chọn app cần chặn
 ch_focus	Tiến trình tập trung
-ch_focus_d	Hiện thời gian đang chạy trên thanh trạng thái và màn hình khóa
+ch_focus_d	Hiện thời gian đang chạy trên bảng thông báo và màn hình khóa
 ch_timer	Thông báo đồng hồ

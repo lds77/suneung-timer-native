@@ -39,5 +39,5 @@ finish	完成
 pick_allow	选择允许的应用
 pick_block	选择要屏蔽的应用
 ch_focus	专注进度
-ch_focus_d	计时的时候，在状态栏和锁定屏幕上显示经过的时间
+ch_focus_d	计时的时候，在通知栏和锁定屏幕上显示经过的时间
 ch_timer	计时通知

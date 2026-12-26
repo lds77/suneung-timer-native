@@ -39,5 +39,5 @@ finish	Bitti
 pick_allow	İzinli uygulamaları seç
 pick_block	Engellenecekleri seç
 ch_focus	Odak takibi
-ch_focus_d	Geçen süreyi durum çubuğunda ve kilit ekranında gösterir
+ch_focus_d	Geçen süreyi bildirim panelinde ve kilit ekranında gösterir
 ch_timer	Sayaç

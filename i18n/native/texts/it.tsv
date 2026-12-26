@@ -39,5 +39,5 @@ finish	Fine
 pick_allow	Scegli le app consentite
 pick_block	Scegli le app da bloccare
 ch_focus	Sessione in corso
-ch_focus_d	Mostra il tempo che scorre nella barra di stato e sulla schermata di blocco mentre un timer è in corso
+ch_focus_d	Mostra il tempo che scorre nel pannello delle notifiche e sulla schermata di blocco mentre un timer è in corso
 ch_timer	Timer

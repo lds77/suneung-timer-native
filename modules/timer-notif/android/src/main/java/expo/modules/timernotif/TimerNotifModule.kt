@@ -22,7 +22,9 @@ import expo.modules.kotlin.modules.ModuleDefinition
 // 벽시계 앵커(when) 기반이라 앱 프로세스가 죽어도 표시 시간은 계속 정확하다 (불변식 1과 같은 원리).
 class TimerNotifModule : Module() {
   companion object {
-    const val CHANNEL_ID = "timer-ongoing"
+    // 채널의 등급은 만든 뒤에 앱이 올릴 수 없어서 새 이름으로 바꿨다 (2026-12-26, ensureChannel의 설명)
+    const val CHANNEL_ID = "timer-ongoing-2"
+    const val OLD_CHANNEL_ID = "timer-ongoing"
     const val NOTIF_ID = 41100
   }
 
@@ -47,15 +49,28 @@ class TimerNotifModule : Module() {
     val name = TimerNotifTexts.get(ctx, "집중 진행 상황")
     // 이름이 같은 채널이 이미 있으면 건드리지 않는다(한국어 폰은 늘 여기서 끝난다). 언어가 바뀌었으면
     // 같은 id로 다시 만든다 — 안드로이드는 이름과 설명만 바꾸고, 사용자가 고른 소리·중요도는 그대로 둔다
-    val old = nm.getNotificationChannel(CHANNEL_ID)
-    if (old != null && old.name?.toString() == name) return
-    val ch = NotificationChannel(CHANNEL_ID, name, NotificationManager.IMPORTANCE_LOW)
-    ch.description = TimerNotifTexts.get(ctx, "타이머 실행 중 상단바와 잠금화면에 흐르는 시간을 보여줘요")
+    val now = nm.getNotificationChannel(CHANNEL_ID)
+    if (now != null && now.name?.toString() == name) return
+    // 1.0.47까지의 채널은 「무음」 등급(IMPORTANCE_LOW)이었다. 폰의 잠금화면 설정이 「소리 나는 알림만 보이기」면
+    // 무음 등급은 숨으므로, 앱의 스위치가 모두 켜져 있는데도 잠금화면에 타이머가 없었다 (2026-11-04 Z폴드8 문의).
+    // 이제는 「알림」 등급(IMPORTANCE_DEFAULT)이고 소리와 진동만 없다. 화면 위로 튀어나오지도 않는다(그것은 HIGH부터).
+    // ★옛 채널에서 사용자가 고른 것은 지킨다★ — 끄거나 최소화해 둔 사람의 알림이 업데이트로 되살아나면 안 되고,
+    //   잠금화면에서 숨겨 둔 사람은 계속 숨는다. 옛 채널은 설정에 이름이 둘로 보이지 않게 지운다
+    val old = nm.getNotificationChannel(OLD_CHANNEL_ID)
+    val importance = when {
+      now != null -> now.importance
+      old != null && old.importance < NotificationManager.IMPORTANCE_LOW -> old.importance
+      else -> NotificationManager.IMPORTANCE_DEFAULT
+    }
+    val hidden = (now ?: old)?.lockscreenVisibility == Notification.VISIBILITY_SECRET
+    val ch = NotificationChannel(CHANNEL_ID, name, importance)
+    ch.description = TimerNotifTexts.get(ctx, "타이머 실행 중 알림창과 잠금화면에 흐르는 시간을 보여줘요")
     ch.setShowBadge(false)
-    ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+    ch.lockscreenVisibility = if (hidden) Notification.VISIBILITY_SECRET else Notification.VISIBILITY_PUBLIC
     ch.setSound(null, null)
     ch.enableVibration(false)
     nm.createNotificationChannel(ch)
+    if (old != null) nm.deleteNotificationChannel(OLD_CHANNEL_ID)
   }
 
   // expo-notifications 플러그인이 생성하는 흰색 실루엣 아이콘 우선, 없으면 앱 아이콘 폴백
@@ -79,6 +94,11 @@ class TimerNotifModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("TimerNotif")
+
+    // 설정 화면이 「이 알림이 꺼져 있다」를 가려낼 때 묻는다 (src/utils/ongoingNotif.js ongoingChannelId)
+    Function("channelId") {
+      return@Function CHANNEL_ID
+    }
 
     AsyncFunction("show") { raw: Map<String, Any?>, promise: Promise ->
       val ctx = appContext.reactContext
