@@ -41,7 +41,7 @@ func formatShort(_ totalSec: Int) -> String {
 // 그 나라가 달리 적으면 그대로 따른다 — src/i18n/languages.js의 dday와 같아야 한다 (2026-12-26)
 func ddayLabel(_ n: Int) -> String {
     let own: [String: (mark: String, day: String)] = [
-        "fr": ("J", "JOUR J"), "es": ("D", "DÍA D"), "pt": ("D", "DIA D"), "pl": ("D", "DZIEŃ D"), "de": ("T", "TAG X"),
+        "fr": ("J", "JOUR J"), "es": ("D", "DÍA D"), "pt": ("D", "DIA D"), "pt-BR": ("D", "DIA D"), "pl": ("D", "DZIEŃ D"), "de": ("T", "TAG X"),
     ]
     let (mark, day) = own[L10n.language] ?? ("D", "D-DAY")
     if n == 0 { return day }

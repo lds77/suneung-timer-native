@@ -18,7 +18,8 @@ export const LANGUAGES = [
   { id: 'id', name: 'Bahasa Indonesia', clock: 24, hm: ['j', 'm'] },
   { id: 'tr', name: 'Türkçe', clock: 24, hm: ['sa', 'dk'] },
   { id: 'es', name: 'Español', clock: 24, dday: ['D', 'Día D'] },
-  { id: 'pt', name: 'Português (Brasil)', clock: 24, dday: ['D', 'Dia D'] },
+  { id: 'pt', name: 'Português (Portugal)', clock: 24, dday: ['D', 'Dia D'] },
+  { id: 'pt-BR', name: 'Português (Brasil)', clock: 24, dday: ['D', 'Dia D'] },
   { id: 'de', name: 'Deutsch', clock: 24, dday: ['T', 'Tag X'] },
   { id: 'fr', name: 'Français', clock: 24, dday: ['J', 'Jour J'] },
   { id: 'it', name: 'Italiano', clock: 24 },
@@ -45,6 +46,7 @@ export const matchLanguage = (tag) => {
     if (rest.includes('hans')) return 'zh-Hans';
     return base === 'yue' || rest.some(r => ['tw', 'hk', 'mo'].includes(r)) ? 'zh-Hant' : 'zh-Hans';
   }
+  if (base === 'pt') return rest.includes('br') ? 'pt-BR' : 'pt'; // 휴대폰이 브라질은 celular, 포르투갈은 telemóvel — 한쪽 말로는 다른 쪽이 어색하다
   const id = base === 'in' ? 'id' : base; // 안드로이드의 옛 인도네시아어 표시
   return isReady(id) ? id : 'en';
 };

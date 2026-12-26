@@ -20,8 +20,8 @@ const arabic = (n) => {                       // 0 / 1 / 2 / 3~10 / 11~99 / 그 
   if (b >= 3 && b <= 10) return 3;
   return b >= 11 ? 4 : 5;
 };
-const RULES = { en: one, de: one, nl: one, es: one, it: one, tr: one, fr: zeroOne, pt: zeroOne, hi: zeroOne, ru: slavic, pl: polish, ar: arabic };
-const FORMS = { en: 2, de: 2, nl: 2, es: 2, it: 2, tr: 2, fr: 2, pt: 2, hi: 2, ru: 3, pl: 3, ar: 6 };
+const RULES = { en: one, de: one, nl: one, es: one, it: one, tr: one, fr: zeroOne, pt: one, 'pt-BR': zeroOne, hi: zeroOne, ru: slavic, pl: polish, ar: arabic };
+const FORMS = { en: 2, de: 2, nl: 2, es: 2, it: 2, tr: 2, fr: 2, pt: 2, 'pt-BR': 2, hi: 2, ru: 3, pl: 3, ar: 6 };
 
 // 수로 읽을 수 없으면 마지막 꼴(가장 일반적인 꼴)
 const pluralIndex = (lang, value) => {

@@ -48,6 +48,7 @@ internal object ScreenPinTexts {
     "tr" to mapOf("타이머 알림" to "Sayaç"),
     "es" to mapOf("타이머 알림" to "Temporizador"),
     "pt" to mapOf("타이머 알림" to "Timer"),
+    "pt-BR" to mapOf("타이머 알림" to "Timer"),
     "de" to mapOf("타이머 알림" to "Timer"),
     "fr" to mapOf("타이머 알림" to "Minuteur"),
     "it" to mapOf("타이머 알림" to "Timer"),

@@ -9,6 +9,7 @@ const TABLES = {
   tr: () => require('./locales/tr.json'),
   es: () => require('./locales/es.json'),
   pt: () => require('./locales/pt.json'),
+  'pt-BR': () => require('./locales/pt-BR.json'),
   de: () => require('./locales/de.json'),
   fr: () => require('./locales/fr.json'),
   it: () => require('./locales/it.json'),

@@ -37,6 +37,7 @@ enum L10n {
             let traditional = base == "yue" || parts.contains("tw") || parts.contains("hk") || parts.contains("mo")
             return traditional ? "zh-Hant" : "zh-Hans"
         }
+        if base == "pt" { return parts.contains("br") ? "pt-BR" : "pt" }
         return base == "in" ? "id" : base
     }
 
@@ -79,7 +80,7 @@ enum L10n {
         let b = n % 100
         let few = a >= 2 && a <= 4 && !(b >= 12 && b <= 14)
         switch language {
-        case "fr", "pt", "hi":
+        case "fr", "pt-BR", "hi":
             return n <= 1 ? 0 : 1
         case "ru":
             if a == 1 && b != 11 { return 0 }
@@ -364,6 +365,39 @@ enum L10n {
     private static let ptWords: [String: String] = [
         "오늘 공부시간": "Estudo de hoje",
         "오늘 공부한 시간과 목표 달성률을 보여줘요.": "Mostra o tempo de estudo de hoje e o progresso da meta",
+        "시험 D-Day": "Dias até ao exame",
+        "시험까지 남은 날을 임박한 순으로 보여줘요.": "Mostra quantos dias faltam para os exames, do mais próximo ao mais distante",
+        "과목 바로 시작": "Início rápido",
+        "즐겨찾는 과목을 눌러 바로 타이머를 시작해요.": "Toque numa disciplina favorita para iniciar o timer",
+        "오늘 계획": "Plano de hoje",
+        "플래너의 오늘 계획과 달성률을 보여주고, 눌러서 바로 시작해요.": "Veja o plano de hoje e toque para começar",
+        "오늘 할 일": "Tarefas de hoje",
+        "오늘 할 일과 완료 현황을 보여줘요.": "Mostra as tarefas de hoje e o progresso",
+        "오늘 공부 {0}": "Hoje {0}",
+        "오늘 공부": "Estudo de hoje",
+        "등록된 시험이 없어요": "Nenhum exame adicionado",
+        "오늘 할 일을\n추가해보세요": "Adicione uma\ntarefa para hoje",
+        "오늘 할 일 완료!": "Tudo feito por hoje!",
+        "다음 할 일": "A seguir",
+        "+{0}개 더": "Mais {0}",
+        "과목을 추가하면 여기서 바로 시작할 수 있어요": "Adicione uma disciplina para começar aqui",
+        "이번 주 공부량": "Estudo da semana",
+        "플래너에서 오늘 계획을\n세워보세요": "Crie o plano\nde hoje no Planner",
+        "오늘 계획 완료!": "Plano concluído!",
+        "완료": "Feito",
+        "{0}/{1}분": "{0}/{1} min",
+        "{0}분": "{0} min",
+        "목표 {0}%": "Meta {0}%",
+        "{0}일 연속": "{0} {0|dia seguido|dias seguidos}",
+        "이번 주": "Esta semana",
+        "누적": "Total",
+        "하루 평균": "Média diária",
+        "연속": "Sequência",
+        "{0}일째": "{0} {0|dia|dias}",
+    ]
+    private static let ptBRWords: [String: String] = [
+        "오늘 공부시간": "Estudo de hoje",
+        "오늘 공부한 시간과 목표 달성률을 보여줘요.": "Mostra o tempo de estudo de hoje e o progresso da meta",
         "시험 D-Day": "Dias até a prova",
         "시험까지 남은 날을 임박한 순으로 보여줘요.": "Mostra quantos dias faltam para suas provas, da mais próxima à mais distante",
         "과목 바로 시작": "Início rápido",
@@ -597,7 +631,7 @@ enum L10n {
         "오늘 공부한 시간과 목표 달성률을 보여줘요.": "显示今天的学习时间和目标完成率",
         "시험 D-Day": "考试倒数 D-Day",
         "시험까지 남은 날을 임박한 순으로 보여줘요.": "显示离考试还有几天，越近的排得越前",
-        "과목 바로 시작": "快速开始科目",
+        "과목 바로 시작": "快速开始",
         "즐겨찾는 과목을 눌러 바로 타이머를 시작해요.": "点一下收藏的科目，马上开始计时",
         "오늘 계획": "今日计划",
         "플래너의 오늘 계획과 달성률을 보여주고, 눌러서 바로 시작해요.": "查看计划表里的今日计划，点一下就能开始",
@@ -701,6 +735,7 @@ enum L10n {
         "tr": trWords,
         "es": esWords,
         "pt": ptWords,
+        "pt-BR": ptBRWords,
         "de": deWords,
         "fr": frWords,
         "it": itWords,

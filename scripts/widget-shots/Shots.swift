@@ -10,7 +10,7 @@ extension EnvironmentValues {
     var shotFamily: WidgetFamily { get { self[ShotFamilyKey.self] } set { self[ShotFamilyKey.self] = newValue } }
 }
 
-private let languages = ["ko", "en", "de", "fr", "es", "it", "pt", "nl", "pl", "tr", "ru", "vi", "id", "ms", "th", "hi", "ja", "zh-Hant", "zh-Hans"]
+private let languages = ["ko", "en", "de", "fr", "es", "it", "pt", "pt-BR", "nl", "pl", "tr", "ru", "vi", "id", "ms", "th", "hi", "ja", "zh-Hant", "zh-Hans"]
 
 private let small = CGSize(width: 148, height: 148), medium = CGSize(width: 321, height: 148), large = CGSize(width: 321, height: 324)
 

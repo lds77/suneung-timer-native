@@ -84,6 +84,12 @@ enum FocusShieldTexts {
     private static let ptWords: [String: String] = [
         "취소": "Cancelar",
         "완료": "Concluído",
+        "허용할 앱 선택": "Escolher apps permitidas",
+        "차단할 앱 선택": "Escolher apps a bloquear",
+    ]
+    private static let ptBRWords: [String: String] = [
+        "취소": "Cancelar",
+        "완료": "Concluído",
         "허용할 앱 선택": "Escolher apps permitidos",
         "차단할 앱 선택": "Escolher apps para bloquear",
     ]
@@ -151,6 +157,7 @@ enum FocusShieldTexts {
         "tr": trWords,
         "es": esWords,
         "pt": ptWords,
+        "pt-BR": ptBRWords,
         "de": deWords,
         "fr": frWords,
         "it": itWords,

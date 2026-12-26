@@ -1,0 +1,43 @@
+app_name	%APP%
+camera	Usada para fotografar as questões que você errou e anexar ao caderno de erros. As fotos ficam só no seu aparelho.
+photos	Usado para escolher fotos da sua fototeca e anexar ao caderno de erros. As fotos ficam só no seu aparelho.
+mic	Usado para gravar por que você errou uma questão. As gravações ficam só no seu aparelho.
+w_study	Estudo de hoje
+w_study_d	Mostra o tempo de estudo de hoje e o progresso da meta
+w_dday	Dias até a prova
+w_dday_d	Mostra quantos dias faltam para suas provas, da mais próxima à mais distante
+w_subject	Início rápido
+w_subject_d	Toque em uma matéria favorita para iniciar o timer
+w_plan	Plano de hoje
+w_plan_d	Veja o plano de hoje e toque para começar
+w_todo	Tarefas de hoje
+w_todo_d	Veja as tarefas de hoje e marque direto no widget
+w_todo_d_ios	Mostra as tarefas de hoje e o progresso
+studied_today	Hoje {0}
+today_study	Estudo de hoje
+no_exam	Nenhuma prova adicionada
+add_todo	Adicione uma\ntarefa para hoje
+todo_done	Tudo feito por hoje!
+next_todo	A seguir
+more	Mais {0}
+add_subject	Adicione uma matéria para começar por aqui
+week_amount	Estudo da semana
+make_plan	Monte o plano\nde hoje no Planner
+plan_done	Plano concluído!
+done	Feito
+min_of	{0}/{1} min
+min	{0} min
+goal	Meta {0}%
+streak	{0} {0|dia seguido|dias seguidos}
+this_week	Esta semana
+total	Total
+daily_avg	Média diária
+streak_label	Sequência
+streak_days	{0} {0|dia|dias}
+cancel	Cancelar
+finish	Concluído
+pick_allow	Escolher apps permitidos
+pick_block	Escolher apps para bloquear
+ch_focus	Progresso do foco
+ch_focus_d	Mostra o tempo correndo na barra de status e na tela de bloqueio
+ch_timer	Timer

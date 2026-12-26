@@ -52,7 +52,7 @@ describe('번역문 만들기', () => {
 
 describe('언어 정하기', () => {
   test('폰의 표시를 우리 언어로', () => {
-    const cases = { ko_KR: 'ko', 'ko-KR': 'ko', en_US: 'en', 'ja-JP': 'ja', zh_TW: 'zh-Hant', 'zh_TW_#Hant': 'zh-Hant', 'zh-Hant-HK': 'zh-Hant', 'zh-Hans-CN': 'zh-Hans', zh_CN: 'zh-Hans', 'yue-Hant-HK': 'zh-Hant', in_ID: 'id', id_ID: 'id', 'pt-BR': 'pt', es_419: 'es', sv_SE: 'en', '': 'en' };
+    const cases = { pt_BR: 'pt-BR', 'pt-PT': 'pt', pt: 'pt', 'pt-AO': 'pt', ko_KR: 'ko', 'ko-KR': 'ko', en_US: 'en', 'ja-JP': 'ja', zh_TW: 'zh-Hant', 'zh_TW_#Hant': 'zh-Hant', 'zh-Hant-HK': 'zh-Hant', 'zh-Hans-CN': 'zh-Hans', zh_CN: 'zh-Hans', 'yue-Hant-HK': 'zh-Hant', in_ID: 'id', id_ID: 'id', 'pt-BR': 'pt-BR', es_419: 'es', sv_SE: 'en', '': 'en' };
     Object.entries(cases).forEach(([tag, id]) => expect([tag, matchLanguage(tag)]).toEqual([tag, id]));
   });
   test('아랍어는 화면 방향을 확인하기 전이라 영어로 연다', () => {
@@ -213,7 +213,7 @@ describe('다른 언어의 화면에서 걸리던 것 (2026-12-26)', () => {
   });
 
   test('유럽 말의 문장은 물결표로 끝나지 않는다', () => {
-    ['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'ru', 'tr', 'hi'].forEach((id) => {
+    ['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'pt-BR', 'ru', 'tr', 'hi'].forEach((id) => {
       expect([id, Object.values(tablesFor(id)[0] || tablesFor(id)).filter((v) => typeof v === 'string' && /[^\d\s]~\s*$/m.test(v))]).toEqual([id, []]);
     });
   });
