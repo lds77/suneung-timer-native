@@ -32,6 +32,7 @@ import { buildDefaultSchedule, hasScheduleTemplate, hasScheduleContent, describe
 import { usageStats, cleanupOrphans, formatBytes } from '../utils/attachments';
 import { backupFileName, buildArchive, openArchive, restoreFiles, finishRestore, filesToRestore, isZipFile } from '../utils/backupArchive';
 import { openExactAlarmSettings, openAppNotifSettings, openChannelSettings } from '../utils/permissions';
+import { exactAlarmSwitchable } from '../utils/notifAsk';
 import { ONGOING_CHANNEL_ID } from '../utils/ongoingNotif';
 import * as Notifications from 'expo-notifications';
 // 폰트 미리보기용 맵
@@ -875,7 +876,7 @@ export default function SettingsScreen() {
               />
             </>
           )}
-          {Platform.OS === 'android' && Platform.Version >= 31 && (
+          {exactAlarmSwitchable({ platform: Platform.OS, apiLevel: Platform.Version }) && (
             <>
               <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 }}>
                 <Text style={{ fontSize: 12, fontWeight: '700', color: T.sub }}>권한 (알림이 늦게 오거나 몰려서 올 때)</Text>
@@ -1306,7 +1307,7 @@ export default function SettingsScreen() {
 
               {/* 알림 팁 */}
               <GuideSection id="notif" title="알림이 안 울려요?" color="#74B9FF" T={T} openId={openGuideId} onOpen={setOpenGuideId} scrollRef={guideScrollRef}>
-                {'타이머 완료 알림이 오지 않는다면 아래를 확인해주세요!\n\n① 알림 권한 확인\n설정 앱 > 앱 > 열공메이트 > 알림을 허용해주세요.\n\n② 정확한 알람 권한 (Android 12+)\n설정 > 앱 > 특별한 앱 권한 > 알람 및 알림에서 이 앱을 허용해주세요.\n\n③ 배터리 최적화 해제 (일부 기기)\n대부분의 기기에서는 위 설정만으로 충분해요.\n만약 그래도 알림이 안 온다면:\n• Android: 설정 > 앱 > 열공메이트 > 배터리 > "제한 없음" 선택\n• 일부 제조사(Xiaomi, Huawei 등): "자동 실행" 또는 "백그라운드 활동" 허용 필요\n• iPhone: 설정 > 알림 > 열공메이트 > 알림 허용 확인'}
+                {'타이머 완료 알림이 오지 않는다면 아래를 확인해주세요!\n\n① 알림 권한 확인\n설정 앱 > 앱 > 열공메이트 > 알림을 허용해주세요.\n\n② 정확한 알람 권한 (Android 12)\n설정 > 앱 > 특별한 앱 권한 > 알람 및 알림에서 이 앱을 허용해주세요.\n\n③ 배터리 최적화 해제 (일부 기기)\n대부분의 기기에서는 위 설정만으로 충분해요.\n만약 그래도 알림이 안 온다면:\n• Android: 설정 > 앱 > 열공메이트 > 배터리 > "제한 없음" 선택\n• 일부 제조사(Xiaomi, Huawei 등): "자동 실행" 또는 "백그라운드 활동" 허용 필요\n• iPhone: 설정 > 알림 > 열공메이트 > 알림 허용 확인'}
               </GuideSection>
 
               {/* 학습법 */}

@@ -71,6 +71,14 @@ export function notifDismissedUnanswered(pre, post, { platform, apiLevel } = {})
     && post.status !== 'granted' && post.granted !== true && post.canAskAgain === false;
 }
 
+// 「정확한 알람」을 사용자가 직접 켜야 하는 폰인가 — 안드로이드 12(API 31·32)뿐이다.
+// 13부터는 USE_EXACT_ALARM(app.config.js)이 설치할 때 저절로 허용되고, 폰 설정의 「알람 및 리마인더」 스위치는 꺼진 모양으로 잠겨 있다.
+// 그리로 보내면 「허용이 필요하다면서 켤 수는 없는」 화면을 보게 된다. 6월에 그 권한을 더하고도 3월의 안내가 남아,
+// 새로 깐 사람이 첫 화면 직후 그 창을 만났다 (2026-12-26 가상 폰 안드로이드 16에서 확인)
+export function exactAlarmSwitchable({ platform, apiLevel } = {}) {
+  return platform === 'android' && typeof apiLevel === 'number' && apiLevel >= 31 && apiLevel < 33;
+}
+
 // 묻는 중인 요청이 이만큼 지나도 끝나지 않으면 갇힌 것으로 본다 —
 // 설명 창(Alert)의 콜백이 오지 않으면(다른 창이 덮거나 화면이 사라짐) 이후 모든 시작이 막혔다(2026-12-16 아스트라 검토 P2).
 // 자동으로 풀리지는 않는다 — 다음 시작·설정 변경이 들어올 때 이 시간이 지났으면 갇힌 요청을 버린다
