@@ -11,7 +11,7 @@ const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), ease =
 /** 때(0 한밤 → 1 아침)에 맞는 색. keys는 [때, 색] */
 const tint = (keys, p) => { let i = 0; while (i < keys.length - 2 && p > keys[i + 1][0]) i += 1; const [[a, c], [b, d]] = [keys[i], keys[i + 1]], k = clamp((p - a) / (b - a)), [x, y] = [rgb(c), rgb(d)]; return `rgb(${x.map((v, j) => Math.round(v + (y[j] - v) * k)).join(',')})`; };
 
-export function createScene({ createCanvas, bear }) {
+export function createScene({ createCanvas, bear, tag = '50분 공부하고 10분 쉬어요' }) {
   const [W, H] = SIZE; let seed = 20261225; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
   const wave = (n, t, ph = 0) => Math.sin(TAU * (n * t / LOOP + ph));
   const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
@@ -42,7 +42,7 @@ export function createScene({ createCanvas, bear }) {
     // 책 더미
     for (const [x, y, w, h, c, e] of [[1090, 818, 190, 40, '#C9574E', '#E9DCC3'], [1108, 780, 164, 38, '#3F7FC4', '#E9DCC3'], [1098, 746, 172, 34, '#46A07C', '#E9DCC3']]) { g.save(); g.shadowColor = 'rgba(0,0,0,.28)'; g.shadowBlur = 14; g.shadowOffsetY = 7; g.fillStyle = c; rr(g, x, y + 22, w, h, 6); g.fill(); g.restore(); g.fillStyle = e; g.fillRect(x + w - 16, y + 27, 12, h - 10); g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(x + 18, y + 22, 9, h); }
     // 이름
-    g.textBaseline = 'alphabetic'; g.fillStyle = '#FFF4DF'; g.font = '44px PromoBlack'; g.letterSpacing = '-1.4px'; g.fillText('열공메이트', 104, 994); const w = g.measureText('열공메이트').width; g.font = '30px PromoSemi'; g.letterSpacing = '-0.4px'; g.globalAlpha = 0.82; g.fillText('50분 공부하고 10분 쉬어요', 104 + w + 22, 992); g.globalAlpha = 1;
+    g.textBaseline = 'alphabetic'; g.fillStyle = '#FFF4DF'; g.font = '44px PromoBlack'; g.letterSpacing = '-1.4px'; g.fillText('열공메이트', 104, 994); const w = g.measureText('열공메이트').width; g.font = '30px PromoSemi'; g.letterSpacing = '-0.4px'; g.globalAlpha = 0.82; g.fillText(tag, 104 + w + 22, 992); g.globalAlpha = 1;
     return base;
   }
   let base = drawBase(0);
@@ -118,7 +118,7 @@ export function createScene({ createCanvas, bear }) {
   }
 
   // ─────────────────── 시계판 (1초에 한 장) ───────────────────
-  const COLOR = { study: '#FFE066', rest: '#7FE0B0', ready: '#BFD0F5', done: '#FFE066' };
+  const COLOR = { study: '#FFE066', rest: '#7FE0B0', ready: '#BFD0F5', done: '#FFE066', last: '#FFB98F' };
   function panel(g, s) {
     const { w, h } = PANEL; g.clearRect(0, 0, w, h); const color = COLOR[s.mode]; g.textBaseline = 'alphabetic'; g.textAlign = 'left'; const x = 24;
     const say = (txt, px, font, y, c, at = x) => { g.font = `${px}px ${font}`; g.letterSpacing = `${(-px * 0.028).toFixed(2)}px`; g.fillStyle = c; g.fillText(txt, at, y); return g.measureText(txt).width; };
@@ -131,7 +131,7 @@ export function createScene({ createCanvas, bear }) {
     if (s.big) { if (s.line) say(s.line, 46, 'PromoBold', 470, '#E8EDF8'); if (s.line2) say(s.line2, 36, 'PromoSemi', 534, '#C6D2EC'); }
     else { g.fillStyle = 'rgba(255,255,255,.15)'; rr(g, x, 482, 900, 20, 10); g.fill(); const k = clamp(1 - s.left / s.total); if (k > 0) { g.save(); rr(g, x, 482, 900, 20, 10); g.clip(); g.fillStyle = color; rr(g, x, 482, Math.max(20, 900 * k), 20, 10); g.fill(); g.restore(); } if (s.line) say(s.line, 44, 'PromoBold', 582, '#EDF1FA'); }
     const y = s.big ? 604 : 640; for (let i = 0; i < s.sets; i += 1) { const sx = x + i * 152; g.fillStyle = 'rgba(255,255,255,.17)'; rr(g, sx, y, 136, 16, 8); g.fill(); const p = clamp(s.done - i); if (p > 0) { g.save(); rr(g, sx, y, 136, 16, 8); g.clip(); g.fillStyle = s.bar ?? '#8DB4FF'; g.fillRect(sx, y, 136 * p, 16); g.restore(); } }
-    say(s.count, 36, 'PromoBold', y + 21, '#C6D2EC', x + s.sets * 152 + 14);
+    if (s.count) say(s.count, 36, 'PromoBold', y + 21, '#C6D2EC', s.sets ? x + s.sets * 152 + 14 : x);
   }
   /** 썸네일 — 작은 화면에서도 읽히게 두 줄만 크게 */
   function thumb(g, s) {
