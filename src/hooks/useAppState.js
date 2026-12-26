@@ -20,7 +20,7 @@ import { makeNoteFromTodo } from '../utils/reviewNotes';
 import { deleteFiles as deleteAttachmentFiles } from '../utils/attachments';
 import { shouldNudgeBackup } from '../utils/backupNudge';
 import { validateManualEntry, buildManualSession, isManualSession, liveStudySpans, durationEditClash, durationEditMessage, MANUAL_LABEL } from '../utils/manualSession';
-import { createNotifAsker, turnsOnNotifSetting, shouldAskNotifPermission, notifDismissedUnanswered } from '../utils/notifAsk';
+import { createNotifAsker, turnsOnNotifSetting, shouldAskNotifPermission, notifDismissedUnanswered, exactAlarmSwitchable } from '../utils/notifAsk';
 import { askedHereAsync, markAskedHereAsync, clearAskedHereAsync } from '../utils/notifAskMarker';
 import { updateAllWidgets } from '../widgets/updateStudyWidget';
 import { pomoPhaseTargetSec } from '../utils/pomo';
@@ -2860,13 +2860,12 @@ export function AppProvider({ children }) {
     }
   }, [timers, loading, focusMode]);
 
-  // 정확한 알람 권한 안내 (Android 12+/API 31+, 최초 1회)
-  // 삼성 등 일부 기기는 Android 13+에서도 정확 알람 권한이 꺼져 있을 수 있어 13+도 노출
+  // 정확한 알람 권한 안내 (안드로이드 12만, 최초 1회) — 13부터는 저절로 허용되고 스위치가 잠겨 있다(utils/notifAsk.js exactAlarmSwitchable)
   // 온보딩 완료 후 첫 홈화면에서만 뜨도록 게이트 (온보딩 중 방해 방지)
   useEffect(() => {
     if (loading) return;
-    if (Platform.OS !== 'android' || !I.ko) return; // 다른 나라에서는 아무것도 하기 전에 폰 설정으로 보내지 않는다 — 설정 탭의 「알림」에 같은 줄이 있다
-    if (Platform.Version < 31) return; // Android 11 이하는 정확 알람 권한 불필요
+    if (!I.ko) return; // 다른 나라에서는 아무것도 하기 전에 폰 설정으로 보내지 않는다 — 설정 탭의 「알림」에 같은 줄이 있다
+    if (!exactAlarmSwitchable({ platform: Platform.OS, apiLevel: Platform.Version })) return;
     if (!settings.onboardingDone) return; // 온보딩 끝난 뒤에만
     if (settings.exactAlarmGuideShown) return;
     const timer = setTimeout(() => {

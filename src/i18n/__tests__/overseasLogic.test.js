@@ -164,8 +164,8 @@ describe('다른 나라 사람이 처음 여는 화면 (2026-12-26, 첫 사용 �
 
   test('아무것도 하기 전에 폰 설정으로 보내는 「정확한 알람」 창은 한국어에서만 뜬다', () => {
     const src = read('src/hooks/useAppState.js');
-    const effect = src.slice(src.indexOf('// 정확한 알람 권한 안내 (Android 12+'), src.indexOf('exactAlarmGuideShown: true'));
-    expect(effect).toMatch(/Platform\.OS !== 'android' \|\| !I\.ko\) return;/);
+    const effect = src.slice(src.indexOf('// 정확한 알람 권한 안내'), src.indexOf('exactAlarmGuideShown: true'));
+    expect(effect).toContain('if (!I.ko) return;');
   });
 
   test('한 번도 고른 적이 없으면 「지난번 선택」을 붙이지 않는다', () => {
