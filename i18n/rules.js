@@ -36,6 +36,9 @@ const CONTEXT = [
 // 다른 언어에서 버려도 되는 자리표시({n})가 든 열쇠 — 한국어 조사처럼 옮길 것이 없는 자리
 const DROP_OK = [];
 
+// 한국어 화면에만 나오는 파일 — 번역하지 않는다. 시험 타이머는 표에 한국의 시험만 있어 다른 말에서는 칸을 숨긴다(SubjectsScreen의 tabs)
+const KO_ONLY = ['src/constants/exams.js', 'src/screens/subjects/ExamTimerTab.js', 'src/utils/examTimer.js'];
+
 // 소스에는 없지만 i18n/runtime.js가 직접 찾는 글 — 번역표에 같이 있어야 한다
 const EXTRA = [
   ...Array.from({ length: 12 }, (_, i) => ({ key: `${i + 1}월@@mon`, note: '{0:mon} — 날짜 속 달 이름(짧게)' })),
@@ -45,4 +48,4 @@ const EXTRA = [
   { key: '{0} {1}시 {2}분@@clock', note: '12시간 시각. {0}=AM/PM {1}=시 {2}=두 자리 분' },
 ];
 
-module.exports = { RAW, CONTEXT, DROP_OK, EXTRA };
+module.exports = { RAW, CONTEXT, DROP_OK, KO_ONLY, EXTRA };

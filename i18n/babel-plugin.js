@@ -100,7 +100,7 @@ module.exports = function koreanI18n({ types: t }, options = {}) {
           const abs = state.file.opts.filename || state.filename || '';
           const file = path.relative(root, abs).split(path.sep).join('/');
           if (!(file === 'App.js' || file.startsWith('src/'))) return;
-          if (file.startsWith('src/i18n/') || file.includes('__tests__')) return;
+          if (file.startsWith('src/i18n/') || file.includes('__tests__') || rules.KO_ONLY.includes(file)) return;
           if (!HANGUL.test(state.file.code)) return;
 
           let used = false;

@@ -13,6 +13,8 @@ import { formatShort, formatTime, getWeekStartStr, parseHours } from '../utils/f
 import CharacterAvatar from '../components/CharacterAvatar';
 import RunningTimersBar from '../components/RunningTimersBar';
 import FavoritesCard from './focus/FavoritesCard';
+import { useExamTimer, ExamPicker, ExamStartCard } from './subjects/ExamTimerTab';
+import { EXAM_TEXT } from '../constants/exams';
 import ReviewNotesScreen from './ReviewNotesScreen';
 import { Ionicons } from '@expo/vector-icons';
 import { I } from '../i18n/runtime';
@@ -122,31 +124,6 @@ const STUDY_METHODS = {
   ],
 };
 
-// ═══ 🎯 수능 과목 ═══
-const SUNEUNG_SUBJECTS = [
-  { name: '국어', min: 80, color: '#E8575A', order: 1 },
-  { name: '수학', min: 100, color: '#4A90D9', order: 2 },
-  { name: '영어', min: 70, color: '#5CB85C', order: 3 },
-  { name: '한국사', min: 30, color: '#E17055', order: 4 },
-  { name: '탐구 1', min: 30, color: '#F5A623', order: 5 },
-  { name: '탐구 2', min: 30, color: '#9B6FC3', order: 6 },
-  { name: '제2외국어', min: 40, color: '#00B894', order: 7 },
-];
-
-// 실제 수능 시간표. 교시별 시간·쉬는시간은 해마다 사실상 동일하다.
-// ★화면 문구에 학년도를 박지 말 것★ — '2025학년도'라고 적어 뒀다가 두 해가 지나도록
-// 그대로 남아 있었다(2026-08-01 스토어 스크린샷 점검에서 발견). 매년 손대야 하는 문구는
-// 결국 낡는다 — CLAUDE.md 작업 규칙 14와 같은 계열.
-const SUNEUNG_TIMETABLE = [
-  { order: 1, period: '1교시', name: '국어',      min: 80,  start: '08:40', end: '10:00', breakMin: 30, color: '#E8575A' },
-  { order: 2, period: '2교시', name: '수학',      min: 100, start: '10:30', end: '12:10', breakMin: 60, color: '#4A90D9' },
-  { order: 3, period: '3교시', name: '영어',      min: 70,  start: '13:10', end: '14:20', breakMin: 30, color: '#5CB85C' },
-  { order: 4, period: '4교시', name: '한국사',    min: 30,  start: '14:50', end: '15:20', breakMin: 15, color: '#E17055' },
-  { order: 5, period: '4교시', name: '탐구 1',    min: 30,  start: '15:35', end: '16:05', breakMin: 2,  color: '#F5A623' },
-  { order: 6, period: '4교시', name: '탐구 2',    min: 30,  start: '16:07', end: '16:37', breakMin: 28, color: '#9B6FC3' },
-  { order: 7, period: '5교시', name: '제2외국어', min: 40,  start: '17:05', end: '17:45', breakMin: 0,  color: '#00B894' },
-];
-
 const SCHOOL_LABELS = {
   elementary_lower: '초등 저', elementary_upper: '초등 고',
   middle: '중등', high: '고등',
@@ -165,7 +142,6 @@ export default function SubjectsScreen({ navigation }) {
   const fs = T.fontScale * (isTablet ? 1.1 : 1.0);
   const S = useMemo(() => createStyles(fs), [fs]);
   const school = app.settings.schoolLevel || 'high';
-  const isHigh = I.ko && (school === 'high' || school === 'nsuneung'); // 수능 탭 — 한국어에서만
   const [tab, setTab] = useState('subjects');
   const [editMode, setEditMode] = useState(false);
   const changeTab = (t) => { setTab(t); setEditMode(false); };
@@ -174,9 +150,7 @@ export default function SubjectsScreen({ navigation }) {
   const [addName, setAddName] = useState('');
   const [addColor, setAddColor] = useState(SUBJECT_COLORS[0]);
   const [addChar, setAddChar] = useState('toru');
-  const [suneungSelected, setSuneungSelected] = useState([]);
-  const toggleSuneung = (name) => setSuneungSelected(prev => prev.includes(name) ? prev.filter(n => n !== name) : [...prev, name]);
-  const [suneungMode, setSuneungMode] = useState('timetable');
+  const exam = useExamTimer({ app, school, navigation }); // 「시험 타이머」 칸 — 화면과 동작은 subjects/ExamTimerTab.js
 
   const [goalSubj, setGoalSubj] = useState(null);
   const [goalInput, setGoalInput] = useState('');
@@ -285,9 +259,11 @@ export default function SubjectsScreen({ navigation }) {
     return map;
   }, [app.sessions]);
 
-  const tabs = isHigh
-    ? [{ id: 'subjects', icon: 'list-outline', label: '내 과목' }, { id: 'method', icon: 'bulb-outline', label: '학습법' }, { id: 'routine', icon: 'clipboard-outline', label: '추천 루틴' }, { id: 'suneung', icon: 'flag-outline', label: '수능' }]
-    : [{ id: 'subjects', icon: 'list-outline', label: '내 과목' }, { id: 'method', icon: 'bulb-outline', label: '학습법' }, { id: 'routine', icon: 'clipboard-outline', label: '추천 루틴' }];
+  const tabs = [
+    { id: 'subjects', icon: 'list-outline', label: '내 과목' }, { id: 'method', icon: 'bulb-outline', label: '학습법' },
+    { id: 'routine', icon: 'clipboard-outline', label: '추천 루틴' },
+    ...(I.ko ? [{ id: 'exam', icon: 'flag-outline', label: EXAM_TEXT.tab }] : []), // 시험 표가 한국의 시험뿐이라 다른 말에는 아직 안 보인다
+  ];
 
   const startRoutine = (routine) => {
     const items = routine.items.map(it => ({ label: it.label, color: it.color, totalSec: it.min * 60, type: 'countdown' }));
@@ -317,44 +293,6 @@ export default function SubjectsScreen({ navigation }) {
       { text: '취소', style: 'cancel' },
       { text: '삭제', style: 'destructive', onPress: () => app.removeSubject(subj.id) },
     ]);
-  };
-
-  const startSuneungSingle = (subj) => {
-    if (hasActiveTimer()) { app.showToastCustom('실행 중인 타이머가 있어요!', 'paengi'); return; }
-    if (app.addTimer({ type: 'countdown', label: `수능 ${subj.name}`, color: subj.color, totalSec: subj.min * 60 })) navigation.navigate('Focus');
-  };
-
-  const startSuneungSequence = () => {
-    if (suneungSelected.length === 0) { app.showToastCustom('과목을 선택하세요!', 'paengi'); return; }
-    const ordered = suneungSelected.map(name => SUNEUNG_SUBJECTS.find(s => s.name === name)).filter(Boolean).sort((a, b) => a.order - b.order);
-
-    if (suneungMode === 'timetable') {
-      const items = [];
-      ordered.forEach((s, i) => {
-        const tt = SUNEUNG_TIMETABLE.find(t => t.name === s.name);
-        items.push({ label: `${tt?.period || ''} ${s.name}`, color: s.color, totalSec: s.min * 60, type: 'countdown' });
-        if (i < ordered.length - 1 && tt && tt.breakMin > 0) {
-          const nextSubj = ordered[i + 1];
-          const nextTt = SUNEUNG_TIMETABLE.find(t => t.name === nextSubj.name);
-          let actualBreak = tt.breakMin;
-          if (tt && nextTt) {
-            const [eh, em] = tt.end.split(':').map(Number);
-            const [sh, sm] = nextTt.start.split(':').map(Number);
-            actualBreak = (sh * 60 + sm) - (eh * 60 + em);
-          }
-          if (actualBreak > 0) {
-            const breakLabel = actualBreak >= 40 ? '점심시간' : '쉬는시간';
-            items.push({ label: breakLabel, color: '#27AE60', totalSec: actualBreak * 60, type: 'countdown', isBreak: true });
-          }
-        }
-      });
-      const ok = app.startSequence({ items, breakSec: 0, seqName: '수능 시뮬레이션 (실제 시간표)', seqIcon: 'flag-outline', seqColor: '#E8575A' });
-      if (ok) { navigation.navigate('Focus'); setSuneungSelected([]); }
-    } else {
-      const items = ordered.map(s => ({ label: `수능 ${s.name}`, color: s.color, totalSec: s.min * 60, type: 'countdown' }));
-      const ok = app.startSequence({ items, breakSec: 20 * 60, seqName: '수능 시뮬레이션', seqIcon: 'flag-outline', seqColor: '#E8575A' });
-      if (ok) { navigation.navigate('Focus'); setSuneungSelected([]); }
-    }
   };
 
   const handleAdd = () => {
@@ -528,165 +466,6 @@ export default function SubjectsScreen({ navigation }) {
     );
   };
 
-  // 수능 탭 공통 렌더
-  const renderSuneungList = () => (
-    <>
-      {/* 모드 토글 */}
-      <View style={{ flexDirection: 'row', marginBottom: 10, borderRadius: 10, overflow: 'hidden', borderWidth: 1, borderColor: T.border }}>
-        <TouchableOpacity
-          style={{ flex: 1, paddingVertical: 9, alignItems: 'center', backgroundColor: suneungMode === 'timetable' ? T.accent : T.surface2 }}
-          onPress={() => { setSuneungMode('timetable'); setSuneungSelected([]); }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <Ionicons name="time-outline" size={14} color={suneungMode === 'timetable' ? 'white' : T.sub} />
-            <Text style={{ fontSize: 13, fontWeight: '800', color: suneungMode === 'timetable' ? 'white' : T.sub }}>실제 시간표</Text>
-          </View>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={{ flex: 1, paddingVertical: 9, alignItems: 'center', backgroundColor: suneungMode === 'free' ? T.accent : T.surface2 }}
-          onPress={() => { setSuneungMode('free'); setSuneungSelected([]); }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <Ionicons name="shuffle-outline" size={14} color={suneungMode === 'free' ? 'white' : T.sub} />
-            <Text style={{ fontSize: 13, fontWeight: '800', color: suneungMode === 'free' ? 'white' : T.sub }}>자유 선택</Text>
-          </View>
-        </TouchableOpacity>
-      </View>
-
-      {suneungMode === 'timetable' ? (
-        <>
-          <Text style={[S.secLabel, { color: T.sub }]}>실제 수능 시간표 · 쉬는시간 그대로 반영</Text>
-          {SUNEUNG_TIMETABLE.map((tt, i) => {
-            const sel = suneungSelected.includes(tt.name);
-            const prevTt = i > 0 ? SUNEUNG_TIMETABLE[i - 1] : null;
-            let breakBefore = 0;
-            if (prevTt) {
-              const [eh, em] = prevTt.end.split(':').map(Number);
-              const [sh, sm] = tt.start.split(':').map(Number);
-              breakBefore = (sh * 60 + sm) - (eh * 60 + em);
-            }
-            const showBreak = breakBefore > 0 && (i === 0 || suneungSelected.includes(prevTt?.name) || sel);
-            return (
-              <React.Fragment key={tt.order}>
-                {showBreak && i > 0 && (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, marginBottom: 4, gap: 8 }}>
-                    <View style={{ width: 1, height: 20, backgroundColor: T.border, marginLeft: 18 }} />
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: T.surface2, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }}>
-                      <Ionicons name={breakBefore >= 40 ? 'restaurant-outline' : 'cafe-outline'} size={11} color={T.sub} />
-                      <Text style={{ fontSize: 11, color: T.sub, fontWeight: '600' }}>
-                        {breakBefore >= 40 ? '점심' : '쉬는시간'} {breakBefore}분
-                      </Text>
-                    </View>
-                  </View>
-                )}
-                <TouchableOpacity
-                  style={[S.suneungCard, { backgroundColor: T.card, borderColor: sel ? T.accent : T.border }]}
-                  onPress={() => toggleSuneung(tt.name)} activeOpacity={0.7}>
-                  <View style={[S.selectDot, { borderColor: sel ? T.accent : T.border, backgroundColor: sel ? T.accent : 'transparent' }]}>
-                    {sel && <Text style={{ color: 'white', fontSize: 12, fontWeight: '800' }}>✓</Text>}
-                  </View>
-                  <View style={[S.colorBar, { backgroundColor: tt.color }]} />
-                  <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                      <Text style={{ fontSize: 14, fontWeight: '700', color: T.text }}>{tt.name}</Text>
-                      <View style={{ backgroundColor: tt.color + '18', borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 }}>
-                        <Text style={{ fontSize: 10, fontWeight: '700', color: tt.color }}>{tt.period}</Text>
-                      </View>
-                    </View>
-                    <Text style={{ fontSize: 11, color: T.sub, marginTop: 2 }}>{tt.start} ~ {tt.end}</Text>
-                  </View>
-                  <Text style={{ fontSize: 15, fontWeight: '900', color: T.accent, minWidth: 44, textAlign: 'center' }}>{tt.min}분</Text>
-                  <TouchableOpacity style={[S.playBtnSm, { backgroundColor: tt.color }]}
-                    onPress={() => startSuneungSingle({ name: tt.name, min: tt.min, color: tt.color })}>
-                    <Ionicons name="caret-forward" size={13} color="white" />
-                  </TouchableOpacity>
-                </TouchableOpacity>
-              </React.Fragment>
-            );
-          })}
-          <TouchableOpacity
-            style={{ alignSelf: 'center', marginTop: 6, marginBottom: 2, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 8, backgroundColor: T.surface2 }}
-            onPress={() => {
-              const allNames = SUNEUNG_TIMETABLE.map(t => t.name);
-              setSuneungSelected(prev => prev.length === allNames.length ? [] : allNames);
-            }}>
-            <Text style={{ fontSize: 12, fontWeight: '700', color: T.accent }}>
-              {suneungSelected.length === SUNEUNG_TIMETABLE.length ? '전체 해제' : '전체 선택'}
-            </Text>
-          </TouchableOpacity>
-        </>
-      ) : (
-        <>
-          <Text style={[S.secLabel, { color: T.sub }]}>과목별 시험시간 · 개별 또는 순차 시작</Text>
-          <View>
-          {SUNEUNG_SUBJECTS.map(subj => {
-            const sel = suneungSelected.includes(subj.name);
-            return (
-              <View key={subj.name} style={[S.suneungCard, { backgroundColor: T.card, borderColor: sel ? T.accent : T.border }]}>
-                <TouchableOpacity style={S.suneungSelect} onPress={() => toggleSuneung(subj.name)}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 6 }}>
-                  <View style={[S.selectDot, { borderColor: sel ? T.accent : T.border, backgroundColor: sel ? T.accent : 'transparent' }]}>
-                    {sel && <Text style={{ color: 'white', fontSize: 12, fontWeight: '800' }}>✓</Text>}
-                  </View>
-                </TouchableOpacity>
-                <View style={[S.colorBar, { backgroundColor: subj.color }]} />
-                <Text style={{ flex: 1, fontSize: 14, fontWeight: '700', color: T.text }}>{subj.name}</Text>
-                <Text style={{ fontSize: 15, fontWeight: '900', color: T.accent, minWidth: 44, textAlign: 'center' }}>{subj.min}분</Text>
-                <TouchableOpacity style={[S.playBtnSm, { backgroundColor: subj.color }]}
-                  onPress={() => startSuneungSingle(subj)}>
-                  <Ionicons name="caret-forward" size={13} color="white" />
-                </TouchableOpacity>
-              </View>
-            );
-          })}
-          </View>
-        </>
-      )}
-    </>
-  );
-
-  const renderSuneungSeqBar = () => suneungSelected.length > 0 ? (
-    <View style={[S.seqBar, { backgroundColor: T.card, borderColor: T.accent }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-          <Ionicons name="flag-outline" size={16} color={T.accent} />
-          <Text style={{ fontSize: 14, fontWeight: '800', color: T.text }}>{suneungSelected.length}과목 선택</Text>
-        </View>
-        {suneungMode === 'timetable' && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: T.accent + '14', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 }}>
-            <Ionicons name="time-outline" size={11} color={T.accent} />
-            <Text style={{ fontSize: 10, fontWeight: '700', color: T.accent }}>실제 시간표</Text>
-          </View>
-        )}
-      </View>
-      <Text style={{ fontSize: 11, color: T.sub, marginBottom: 4 }}>
-        {suneungSelected.map(n => (SUNEUNG_TIMETABLE.find(s => s.name === n) || SUNEUNG_SUBJECTS.find(s => s.name === n))).filter(Boolean).sort((a, b) => a.order - b.order).map(s => s.name).join(' → ')}
-      </Text>
-      {suneungMode === 'timetable' && (() => {
-        const orderedSel = suneungSelected.map(n => SUNEUNG_TIMETABLE.find(t => t.name === n)).filter(Boolean).sort((a, b) => a.order - b.order);
-        const studyMin = orderedSel.reduce((s, t) => s + t.min, 0);
-        let breakMin = 0;
-        for (let i = 0; i < orderedSel.length - 1; i++) {
-          const [eh, em] = orderedSel[i].end.split(':').map(Number);
-          const [sh, sm] = orderedSel[i + 1].start.split(':').map(Number);
-          breakMin += (sh * 60 + sm) - (eh * 60 + em);
-        }
-        const totalMin = studyMin + breakMin;
-        const h = Math.floor(totalMin / 60);
-        const m = totalMin % 60;
-        return (
-          <Text style={{ fontSize: 11, color: T.sub, marginBottom: 6 }}>
-            공부 {Math.floor(studyMin / 60)}시간{studyMin % 60 > 0 ? ` ${studyMin % 60}분` : ''} + 쉬는시간 {breakMin}분 = 총 {h}시간{m > 0 ? ` ${m}분` : ''}
-          </Text>
-        );
-      })()}
-      <TouchableOpacity style={[S.seqStartBtn, { backgroundColor: T.accent }]} onPress={startSuneungSequence}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Ionicons name="caret-forward" size={15} color="white" />
-          <Text style={{ color: 'white', fontSize: 14, fontWeight: '800' }}>수능 시뮬레이션 시작</Text>
-        </View>
-      </TouchableOpacity>
-    </View>
-  ) : null;
-
   const renderSubjectHeader = () => (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
       <Text style={[S.secLabel, { color: T.sub, marginBottom: 0, flex: 1, marginRight: 8 }]} numberOfLines={I.ko ? 1 : 2}>
@@ -767,7 +546,7 @@ export default function SubjectsScreen({ navigation }) {
           // ═══ 가로모드: 독립 스크롤 2분할 ═══
           <>
             {/* 좌측 스크롤 */}
-            <ScrollView style={{ flex: 1, borderRightWidth: 1, borderRightColor: T.border }} contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 100 }} showsVerticalScrollIndicator={false} scrollEnabled={!drag}>
+            <ScrollView style={{ flex: 1, borderRightWidth: 1, borderRightColor: T.border }} contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 100 }} showsVerticalScrollIndicator={false} scrollEnabled={!drag} keyboardShouldPersistTaps="handled">
 
               {/* 루틴 — 앞 절반 */}
               {tab === 'routine' && routines.slice(0, Math.ceil(routines.length / 2)).map(renderRoutineCard)}
@@ -780,8 +559,8 @@ export default function SubjectsScreen({ navigation }) {
                 </>
               )}
 
-              {/* 수능 — 모드 토글 + 과목 선택 리스트 */}
-              {tab === 'suneung' && isHigh && renderSuneungList()}
+              {/* 시험 타이머 — 고르는 쪽 */}
+              {tab === 'exam' && <ExamPicker x={exam} T={T} fs={fs} wide />}
 
               {/* 내 과목 — 과목 리스트 */}
               {tab === 'subjects' && (
@@ -824,7 +603,7 @@ export default function SubjectsScreen({ navigation }) {
             </ScrollView>
 
             {/* 우측 스크롤 */}
-            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 100 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
 
               {/* 루틴 — 뒤 절반 */}
               {tab === 'routine' && routines.slice(Math.ceil(routines.length / 2)).map(renderRoutineCard)}
@@ -832,15 +611,8 @@ export default function SubjectsScreen({ navigation }) {
               {/* 학습법 — 뒤 절반 */}
               {tab === 'method' && methods.slice(Math.ceil(methods.length / 2)).map(renderMethodCard)}
 
-              {/* 수능 — 순차 시작 바 또는 안내 */}
-              {tab === 'suneung' && isHigh && (
-                renderSuneungSeqBar() || (
-                  <View style={{ alignItems: 'center', paddingTop: 60, gap: 10 }}>
-                    <Ionicons name="flag-outline" size={36} color={T.border} />
-                    <Text style={{ fontSize: 13, color: T.sub, textAlign: 'center', lineHeight: 20 }}>과목을 선택하면{'\n'}시뮬레이션 설정이{'\n'}여기 표시됩니다</Text>
-                  </View>
-                )
-              )}
+              {/* 시험 타이머 — 시작하는 쪽 */}
+              {tab === 'exam' && <ExamStartCard x={exam} T={T} fs={fs} wide />}
 
               {/* 내 과목 — 빠른 추가 */}
               {tab === 'subjects' && renderQuickAdd()}
@@ -849,7 +621,7 @@ export default function SubjectsScreen({ navigation }) {
           </>
         ) : (
           // ═══ 세로모드: 기존 단일 스크롤 ═══
-          <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={[S.scroll, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center', width: '100%' }]} scrollEnabled={!drag}>
+          <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={[S.scroll, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center', width: '100%' }]} scrollEnabled={!drag} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>{/* 아이폰만 듣는다 — 「과목별로 나눠서」의 분 칸이 자판에 가리지 않게 */}
 
             {/* 헤더 + 탭바 */}
             <View style={S.header}>
@@ -870,7 +642,7 @@ export default function SubjectsScreen({ navigation }) {
                   onPress={() => changeTab(t.id)}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, justifyContent: 'center' }}>
                     <Ionicons name={t.icon} size={13} color={tab === t.id ? T.text : T.sub} />
-                    <Text {...I.fit} style={{ fontSize: isHigh ? 10 : 11, fontWeight: tab === t.id ? '900' : '600', color: tab === t.id ? T.text : T.sub, ...(I.ko ? null : { flexShrink: 1 }) }}>{t.label}</Text>
+                    <Text numberOfLines={1} maxFontSizeMultiplier={1.4} {...I.fit} style={{ fontSize: isTablet ? 12 : winW < 350 ? 10 : 11, fontWeight: tab === t.id ? '900' : '600', color: tab === t.id ? T.text : T.sub, ...(I.ko ? null : { flexShrink: 1 }) }}>{t.label}</Text>
                   </View>
                 </TouchableOpacity>
               ))}
@@ -889,13 +661,8 @@ export default function SubjectsScreen({ navigation }) {
               </>
             )}
 
-            {/* ═══ 탭: 수능 ═══ */}
-            {tab === 'suneung' && isHigh && (
-              <>
-                {renderSuneungList()}
-                {renderSuneungSeqBar()}
-              </>
-            )}
+            {/* ═══ 탭: 시험 타이머 ═══ */}
+            {tab === 'exam' && <ExamPicker x={exam} T={T} fs={fs} />}
 
             {/* ═══ 탭: 내 과목 ═══ */}
             {tab === 'subjects' && (
@@ -1082,7 +849,9 @@ function createStyles(fs) { return StyleSheet.create({
   gradeBtn: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
 
   tabRow: { flexDirection: 'row', borderRadius: 12, padding: 3, gap: 3, marginBottom: 12 },
-  tabBtn: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center' },
+  // 네 칸의 폭을 똑같이 나누지 않고 글자 길이만큼 준다 — 폰 글자를 키운 분도 「시험 타이머」가 잘리지 않게
+  // (넷이 한 줄에 드는 끝이 1.4배라 칸 이름만 거기서 멈춘다. 본문은 폰 설정대로 커진다)
+  tabBtn: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', paddingVertical: 10, borderRadius: 10, alignItems: 'center' },
 
   queueBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, marginBottom: 10 },
   secLabel: { fontSize: Math.round(13 * fs), fontWeight: '700', marginBottom: 8, marginTop: 2 },
@@ -1101,15 +870,6 @@ function createStyles(fs) { return StyleSheet.create({
   sourceBadge: { marginTop: 4, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, alignSelf: 'flex-start' },
   methodFlow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
   methodChip: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
-
-  // 수능
-  suneungCard: { borderRadius: 10, padding: 10, borderWidth: 1.5, marginBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  suneungSelect: { padding: 2 },
-  selectDot: { width: 20, height: 20, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  colorBar: { width: 4, height: 30, borderRadius: 2 },
-  playBtnSm: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  seqBar: { borderRadius: 14, padding: 14, borderWidth: 1.5, marginTop: 10 },
-  seqStartBtn: { paddingVertical: 12, borderRadius: 10, alignItems: 'center' },
 
   // 내 과목
   subjCard: { borderRadius: 10, padding: 12, borderWidth: 1, marginBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 8 },
