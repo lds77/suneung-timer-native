@@ -43,36 +43,40 @@ class TimerNotifModule : Module() {
     val color: String? = m["color"] as? String
   }
 
-  private fun ensureChannel(ctx: Context) {
-    if (Build.VERSION.SDK_INT < 26) return
+  /** 이 알림을 올릴 채널의 id. 없으면 만든다 */
+  private fun ensureChannel(ctx: Context): String {
+    if (Build.VERSION.SDK_INT < 26) return CHANNEL_ID
     val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     val name = TimerNotifTexts.get(ctx, "집중 진행 상황")
     // 이름이 같은 채널이 이미 있으면 건드리지 않는다(한국어 폰은 늘 여기서 끝난다). 언어가 바뀌었으면
     // 같은 id로 다시 만든다 — 안드로이드는 이름과 설명만 바꾸고, 사용자가 고른 소리·중요도는 그대로 둔다
     val now = nm.getNotificationChannel(CHANNEL_ID)
-    if (now != null && now.name?.toString() == name) return
+    if (now != null && now.name?.toString() == name) return CHANNEL_ID
     // 1.0.47까지의 채널은 「무음」 등급(IMPORTANCE_LOW)이었다. 폰의 잠금화면 설정이 「소리 나는 알림만 보이기」면
     // 무음 등급은 숨으므로, 앱의 스위치가 모두 켜져 있는데도 잠금화면에 타이머가 없었다 (2026-11-04 Z폴드8 문의).
     // 이제는 「알림」 등급(IMPORTANCE_DEFAULT)이고 소리와 진동만 없다. 화면 위로 튀어나오지도 않는다(그것은 HIGH부터).
     // ★옛 채널에서 사용자가 고른 것은 지킨다★ — 끄거나 최소화해 둔 사람의 알림이 업데이트로 되살아나면 안 되고,
-    //   잠금화면에서 숨겨 둔 사람은 계속 숨는다. 옛 채널은 설정에 이름이 둘로 보이지 않게 지운다
+    //   잠금화면에서 숨기거나(SECRET) 내용을 가린(PRIVATE) 사람은 옛 채널을 그대로 쓴다. 새 채널에 그 값을 옮겨 적는
+    //   것으로는 안 된다 — 잠금화면 표시는 사용자와 시스템만 정할 수 있어, 앱이 적은 값을 안드로이드가 버린다(12/26 확인).
+    //   옮겨 간 사람의 옛 채널은 설정에 이름이 둘로 보이지 않게 지운다
     val old = nm.getNotificationChannel(OLD_CHANNEL_ID)
+    val hidden = now == null && (old?.lockscreenVisibility == Notification.VISIBILITY_SECRET || old?.lockscreenVisibility == Notification.VISIBILITY_PRIVATE)
+    val id = if (hidden) OLD_CHANNEL_ID else CHANNEL_ID
+    val mine = if (hidden) old else now
+    if (hidden && old?.name?.toString() == name) return id
     val importance = when {
-      now != null -> now.importance
+      mine != null -> mine.importance
       old != null && old.importance < NotificationManager.IMPORTANCE_LOW -> old.importance
       else -> NotificationManager.IMPORTANCE_DEFAULT
     }
-    // 아예 안 보이기(SECRET)와 「민감한 내용 숨기기」(PRIVATE) 둘 다. 안 골랐으면 다른 값이라 아래에서 PUBLIC이 된다
-    val picked = (now ?: old)?.lockscreenVisibility
-    val keep = picked == Notification.VISIBILITY_SECRET || picked == Notification.VISIBILITY_PRIVATE
-    val ch = NotificationChannel(CHANNEL_ID, name, importance)
+    val ch = NotificationChannel(id, name, importance)
     ch.description = TimerNotifTexts.get(ctx, "타이머 실행 중 알림창과 잠금화면에 흐르는 시간을 보여줘요")
     ch.setShowBadge(false)
-    ch.lockscreenVisibility = if (keep && picked != null) picked else Notification.VISIBILITY_PUBLIC
     ch.setSound(null, null)
     ch.enableVibration(false)
     nm.createNotificationChannel(ch)
-    if (old != null) nm.deleteNotificationChannel(OLD_CHANNEL_ID)
+    if (!hidden && old != null) nm.deleteNotificationChannel(OLD_CHANNEL_ID)
+    return id
   }
 
   // expo-notifications 플러그인이 생성하는 흰색 실루엣 아이콘 우선, 없으면 앱 아이콘 폴백
@@ -107,8 +111,7 @@ class TimerNotifModule : Module() {
       if (ctx == null) { promise.resolve(false); return@AsyncFunction }
       try {
         val opts = ShowOptions(raw)
-        ensureChannel(ctx)
-        val builder = NotificationCompat.Builder(ctx, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(ctx, ensureChannel(ctx))
           .setSmallIcon(smallIconRes(ctx))
           .setContentTitle(opts.title)
           .setContentText(opts.subtitle)
