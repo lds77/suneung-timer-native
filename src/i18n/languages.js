@@ -6,6 +6,7 @@ export const APP_NAME = 'Moru';
 
 // name은 그 나라 사람이 읽는 이름. clock: 시각을 읽는 방식(12 = AM/PM, 24)
 // hm: 「2h 5m」의 h·m 자리(없으면 h·m)
+// dday: 시험까지 남은 날 「D-24」의 D와, 그날을 부르는 말(없으면 D·D-Day). 프랑스 사람은 「J-24」·「Jour J」로 적는다 (2026-12-26)
 // ready: false는 번역은 있어도 아직 고를 수 없는 언어다(폰에서 화면 방향을 확인한 뒤 연다)
 export const LANGUAGES = [
   { id: 'ko', name: '한국어', clock: 12 },
@@ -16,13 +17,13 @@ export const LANGUAGES = [
   { id: 'vi', name: 'Tiếng Việt', clock: 24, hm: ['h', 'p'] },
   { id: 'id', name: 'Bahasa Indonesia', clock: 24, hm: ['j', 'm'] },
   { id: 'tr', name: 'Türkçe', clock: 24, hm: ['sa', 'dk'] },
-  { id: 'es', name: 'Español', clock: 24 },
-  { id: 'pt', name: 'Português (Brasil)', clock: 24 },
+  { id: 'es', name: 'Español', clock: 24, dday: ['D', 'Día D'] },
+  { id: 'pt', name: 'Português (Brasil)', clock: 24, dday: ['D', 'Dia D'] },
   { id: 'de', name: 'Deutsch', clock: 24 },
-  { id: 'fr', name: 'Français', clock: 24 },
+  { id: 'fr', name: 'Français', clock: 24, dday: ['J', 'Jour J'] },
   { id: 'it', name: 'Italiano', clock: 24 },
   { id: 'ru', name: 'Русский', clock: 24, hm: ['ч', 'м'] },
-  { id: 'pl', name: 'Polski', clock: 24 },
+  { id: 'pl', name: 'Polski', clock: 24, dday: ['D', 'Dzień D'] },
   { id: 'nl', name: 'Nederlands', clock: 24, hm: ['u', 'm'] },
   { id: 'zh-Hans', name: '简体中文', clock: 24 },
   { id: 'ms', name: 'Bahasa Melayu', clock: 12, hm: ['j', 'm'] },

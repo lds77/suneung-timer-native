@@ -4,11 +4,11 @@ photos	Dùng để chọn ảnh trong thư viện và đính kèm vào Sổ lỗ
 mic	Dùng để ghi âm lý do vì sao bạn làm sai. Bản ghi âm chỉ lưu trên máy của bạn.
 w_study	Thời gian học hôm nay
 w_study_d	Hiện thời gian đã học hôm nay và tiến độ mục tiêu
-w_dday	D-Day kỳ thi
+w_dday	Đếm ngược kỳ thi
 w_dday_d	Hiện số ngày còn lại đến các kỳ thi, gần nhất lên trước
 w_subject	Bắt đầu nhanh
 w_subject_d	Chạm vào môn yêu thích để chạy đồng hồ ngay
-w_plan	Kế hoạch hôm nay
+w_plan	Kế hoạch ngày
 w_plan_d	Xem kế hoạch hôm nay và chạm để bắt đầu ngay
 w_todo	Việc hôm nay
 w_todo_d	Xem việc cần làm hôm nay và tick ngay trên tiện ích
@@ -23,10 +23,10 @@ more	+{0} việc nữa
 add_subject	Thêm môn học để bắt đầu ngay từ đây
 week_amount	Học tuần này
 make_plan	Lên kế hoạch hôm nay\ntrong tab Kế hoạch nhé
-plan_done	Xong kế hoạch hôm nay!
+plan_done	Đã xong\nkế hoạch!
 done	Xong
-min_of	{0}/{1} phút
-min	{0} phút
+min_of	{0}/{1}p
+min	{0}p
 goal	Mục tiêu {0}%
 streak	Chuỗi {0} ngày
 this_week	Tuần này

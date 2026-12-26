@@ -114,6 +114,26 @@ describe('짧은 길이와 좁은 칸', () => {
     setLanguage('en', {}); expect([I.hm(2, 5), I.hm(2, 0), I.hm(0, 0)]).toEqual(['2h 5m', '2h', '0m']);
     setLanguage('ru', {}); expect(I.hm(2, 5)).toBe('2ч 5м');
   });
+  // 프랑스 사람은 시험까지 남은 날을 「J-24」로 적는다. D-24로 나오면 무슨 말인지 모른다 (2026-12-26)
+  test('남은 날은 그 나라가 적는 대로 — 한국어는 그대로', () => {
+    const seen = (lang) => { setLanguage(lang, {}); return [24, 0, -3].map(I.dday); };
+    expect(seen('ko')).toEqual(['D-24', 'D-Day', 'D+3']);
+    expect(seen('en')).toEqual(['D-24', 'D-Day', 'D+3']);
+    expect(seen('fr')).toEqual(['J-24', 'Jour J', 'J+3']);
+    expect(seen('es')).toEqual(['D-24', 'Día D', 'D+3']);
+    setLanguage('ko', {});
+  });
+  test('화면·위젯은 남은 날을 스스로 만들지 않고, 아이폰 위젯의 표도 같다', () => {
+    const fs = require('fs'), path = require('path');
+    const root = path.resolve(__dirname, '../../..');
+    const { LANGUAGES } = require('../languages');
+    const files = fs.readdirSync(path.join(root, 'src'), { recursive: true }).map(String).filter(n => n.endsWith('.js') && !/__tests__|i18n/.test(n));
+    const own = files.filter(n => /`\s?D[-+]\$\{/.test(fs.readFileSync(path.join(root, 'src', n), 'utf8')));
+    expect(own).toEqual([]);
+    const swift = fs.readFileSync(path.join(root, 'targets/widgets/SharedData.swift'), 'utf8');
+    const table = [...swift.matchAll(/"([\w-]+)": \("(.)", "([^"]+)"\)/g)].map(m => [m[1], m[2], m[3]]).sort();
+    expect(table).toEqual(LANGUAGES.filter(l => l.dday).map(l => [l.id, l.dday[0], l.dday[1].toUpperCase()]).sort());
+  });
   test('한국어에는 줄이는 속성이 붙지 않는다', () => {
     setLanguage('de', {}); expect(I.fit.numberOfLines).toBe(1);
     setLanguage('ko', {}); expect(I.fit).toBe(null);

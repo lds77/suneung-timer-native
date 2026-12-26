@@ -126,10 +126,7 @@ export const calcDDay = (dateStr) => {
  */
 export const formatDDay = (dateStr) => {
   const days = calcDDay(dateStr);
-  if (days === null) return '';
-  if (days === 0) return 'D-Day';
-  if (days > 0) return `D-${days}`;
-  return `D+${Math.abs(days)}`;
+  return days === null ? '' : I.dday(days);
 };
 
 /**

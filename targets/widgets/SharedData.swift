@@ -38,9 +38,14 @@ func formatShort(_ totalSec: Int) -> String {
     return "\(m)\(unit.minute)"
 }
 
+// 그 나라가 달리 적으면 그대로 따른다 — src/i18n/languages.js의 dday와 같아야 한다 (2026-12-26)
 func ddayLabel(_ n: Int) -> String {
-    if n == 0 { return "D-DAY" }
-    return n > 0 ? "D-\(n)" : "D+\(-n)"
+    let own: [String: (mark: String, day: String)] = [
+        "fr": ("J", "JOUR J"), "es": ("D", "DÍA D"), "pt": ("D", "DIA D"), "pl": ("D", "DZIEŃ D"),
+    ]
+    let (mark, day) = own[L10n.language] ?? ("D", "D-DAY")
+    if n == 0 { return day }
+    return n > 0 ? "\(mark)-\(n)" : "\(mark)+\(-n)"
 }
 
 // 잠금화면 원형 등 아주 좁은 자리용: "3h" / "45m" (1시간 이상이면 분 생략)

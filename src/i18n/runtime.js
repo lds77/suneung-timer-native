@@ -71,6 +71,11 @@ export const I = {
     if (h > 0 && m > 0) return `${h}${uh} ${m}${um}`;
     return h > 0 ? `${h}${uh}` : `${m}${um}`;
   },
+  // 시험까지 남은 날 — D-24 · D-Day · D+3. 그 나라가 달리 적으면 languages.js의 dday(프랑스어 J-24 · Jour J)
+  dday: (n) => {
+    const [mark, day] = languageOf(lang)?.dday || ['D', 'D-Day'];
+    return n === 0 ? day : n > 0 ? `${mark}-${n}` : `${mark}+${-n}`;
+  },
   wd: i => lookup(`${WEEK[i]}@@wd`),
   week: () => WEEK.map(d => lookup(`${d}@@wd`)),
   // 시각 — 12시간을 쓰는 언어는 AM/PM 자리를 번역표가 정한다

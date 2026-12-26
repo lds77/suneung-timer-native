@@ -85,8 +85,7 @@ const daysUntil = (dateStr) => {
 // D-Day 라벨: D-142 / D-DAY / D+3
 export const ddayLabel = (n) => {
   if (n === null || n === undefined) return '';
-  if (n === 0) return 'D-DAY';
-  return n > 0 ? `D-${n}` : `D+${-n}`;
+  return I.dday(n).toUpperCase();
 };
 
 /**

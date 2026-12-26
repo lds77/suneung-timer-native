@@ -1609,7 +1609,7 @@ export default function PlannerScreen({ navigation, route }) {
                     {ddayInfo && ddayInfo.isStart && daysLeft !== null && daysLeft >= 0 && daysLeft <= 14 && (
                       <View style={{ backgroundColor: daysLeft <= 3 ? T.red : T.accent, borderRadius: 4, paddingHorizontal: 3, alignSelf: 'center', marginTop: 1 }}>
                         <Text style={{ fontSize: 7, fontWeight: '800', color: '#fff' }}>
-                          {daysLeft === 0 ? 'D-Day' : `D-${daysLeft}`}
+                          {I.dday(daysLeft)}
                         </Text>
                       </View>
                     )}

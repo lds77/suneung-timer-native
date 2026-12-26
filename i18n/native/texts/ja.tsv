@@ -4,7 +4,7 @@ photos	間違いノートに添付する写真をアルバムから選ぶため�
 mic	問題を間違えた理由を音声で残すために使います。録音はこの端末にだけ保存されます。
 w_study	今日の勉強時間
 w_study_d	今日勉強した時間と目標達成率を表示します
-w_dday	試験カウントダウン（D-Day）
+w_dday	試験までの日数
 w_dday_d	試験まであと何日かを、近い順に表示します
 w_subject	科目をすぐ開始
 w_subject_d	お気に入りの科目をタップして、すぐにタイマーを始められます
@@ -15,15 +15,15 @@ w_todo_d	今日のやることを確認し、ウィジェットからチェッ�
 w_todo_d_ios	今日のやることと進み具合を表示します
 studied_today	今日の勉強 {0}
 today_study	今日の勉強
-no_exam	登録された試験はありません
+no_exam	試験が未登録です
 add_todo	今日のやることを\n追加しましょう
-todo_done	今日のやること完了！
+todo_done	今日のやること\n完了！
 next_todo	次のやること
 more	+あと{0}件
 add_subject	科目を追加すると、ここからすぐ始められます
 week_amount	今週の勉強時間
-make_plan	プランナーで今日の計画を\n立てましょう
-plan_done	今日の計画完了！
+make_plan	プランナーで\n今日の計画を\n立てましょう
+plan_done	今日の計画\n完了！
 done	完了
 min_of	{0}/{1}分
 min	{0}分

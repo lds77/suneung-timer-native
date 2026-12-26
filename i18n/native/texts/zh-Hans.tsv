@@ -17,13 +17,13 @@ studied_today	今天 {0}
 today_study	今日学习
 no_exam	还没有添加考试
 add_todo	添加今天的\n待办吧
-todo_done	今日待办完成！
+todo_done	今日待办\n完成！
 next_todo	下一项待办
 more	+{0} 项
 add_subject	添加科目后，就能从这里直接开始
 week_amount	本周学习
 make_plan	到计划表安排\n今天的计划吧
-plan_done	今日计划完成！
+plan_done	今日计划\n完成！
 done	完成
 min_of	{0}/{1} 分钟
 min	{0} 分钟
