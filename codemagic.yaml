@@ -26,3 +26,45 @@ workflows:
           test -s "$CM_BUILD_DIR/artifacts/yeolgong.ipa"
     artifacts:
       - artifacts/*.ipa
+  # 해외판 확인용 — 스토어에 올리는 것이 아니다. 서명도 비밀 값도 쓰지 않는다
+  ios-widget-shots:
+    name: yeolgong widget pictures (iPhone simulator)
+    instance_type: mac_mini_m2
+    max_build_duration: 20
+    environment:
+      node: 24.13.0
+      xcode: 26.4
+      vars:
+        LANG: en_US.UTF-8
+        # 몇 언어만 그릴 때 여기를 고쳐 올린다 (예: "ko de"). 다 그릴 때 빈칸
+        SHOT_LANGS: ""
+    scripts:
+      - name: Draw the widgets in every language
+        script: bash scripts/widget-shots/run.sh "$SHOT_LANGS"
+    artifacts:
+      - widget-shots.tar.gz
+  ios-sim-check:
+    name: yeolgong compile check (iPhone simulator)
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      node: 24.13.0
+      xcode: 26.4
+      vars:
+        EXPO_NO_TELEMETRY: "1"
+        LANG: en_US.UTF-8
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+      - name: Build the app and its widgets for the simulator
+        script: |
+          set -eu
+          npx expo prebuild --platform ios --no-install
+          (cd ios && pod install)
+          app="$(basename "$(ls -d ios/*.xcworkspace)" .xcworkspace)"
+          xcodebuild -workspace "ios/$app.xcworkspace" -scheme "$app" -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO -quiet
+          ls -d build/Build/Products/Release-iphonesimulator/*.app/PlugIns/*.appex
+          (cd build/Build/Products/Release-iphonesimulator && zip -qry "$CM_BUILD_DIR/yeolgong-sim.zip" *.app)
+    artifacts:
+      - yeolgong-sim.zip
