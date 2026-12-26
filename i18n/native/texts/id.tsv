@@ -6,6 +6,9 @@ w_study	Waktu belajar hari ini
 w_study_d	Menampilkan waktu belajar dan progres target hari ini
 w_dday	Hitung mundur ujian
 w_dday_d	Menampilkan sisa hari menuju ujian, mulai dari yang terdekat
+dday_left	H-{0}
+dday_today	Hari H
+dday_past	H+{0}
 w_subject	Mulai cepat
 w_subject_d	Ketuk mapel favorit untuk langsung memulai timernya
 w_plan	Rencana

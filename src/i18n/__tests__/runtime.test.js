@@ -137,29 +137,51 @@ describe('짧은 길이와 좁은 칸', () => {
     setLanguage('en', {}); expect([I.hm(2, 5), I.hm(2, 0), I.hm(0, 0)]).toEqual(['2h 5m', '2h', '0m']);
     setLanguage('ru', {}); expect(I.hm(2, 5)).toBe('2ч 5м');
   });
-  // 프랑스 사람은 시험까지 남은 날을 「J-24」로 적는다. D-24로 나오면 무슨 말인지 모른다 (2026-12-26)
-  test('남은 날은 그 나라가 적는 대로 — 한국어는 그대로', () => {
-    const seen = (lang) => { setLanguage(lang, {}); return [24, 0, -3].map(I.dday); };
-    expect(seen('ko')).toEqual(['D-24', 'D-Day', 'D+3']);
-    expect(seen('en')).toEqual(['D-24', 'D-Day', 'D+3']);
-    expect(seen('fr')).toEqual(['J-24', 'Jour J', 'J+3']);
-    expect(seen('id')).toEqual(['H-24', 'Hari H', 'H+3']);
-    expect(seen('es')).toEqual(['D-24', 'Día D', 'D+3']);
-    // 독일에서 「D-Day」는 노르망디 상륙이다 — 카운트다운은 T-24, 그날은 Tag X
-    expect(seen('de')).toEqual(['T-24', 'Tag X', 'T+3']);
-    expect(Object.values(JSON.parse(require('fs').readFileSync(require('path').resolve(__dirname, '../locales/de.json'), 'utf8'))).filter(v => /D-?Day/i.test(v))).toEqual([]);
+  // 「D-24」는 한국과 K팝을 아는 사람의 표기다 — 일본·대만 화면을 읽은 교정자들이 모두 낯설다고 했다 (2026-12-27)
+  test('시험까지 남은 날은 그 나라 말로 — 한국어는 그대로', () => {
+    const { tablesFor } = require('../tables');
+    const seen = (lang) => { setLanguage(lang, tablesFor(lang)); return [324, 1, 0, -3].map(I.dday); };
+    expect(seen('ko')).toEqual(['D-324', 'D-1', 'D-Day', 'D+3']);
+    expect(I.examList()).toBe('D-Day');
+    expect(seen('en')).toEqual(['324 days', '1 day', 'Today', '3 days ago']);
+    expect(I.examList()).toBe('Exams');
+    // 글자-숫자 꼴이 그 나라의 보통 표기인 곳은 그대로다
+    expect(seen('fr')).toEqual(['J-324', 'J-1', 'Jour J', 'J+3']);
+    expect(seen('id')).toEqual(['H-324', 'H-1', 'Hari H', 'H+3']);
+    expect(seen('ru')).toEqual(['324 дня', '1 день', 'Сегодня', '3 дня назад']);
+    const { LANGUAGES } = require('../languages');
+    LANGUAGES.filter(l => l.id !== 'ko').forEach(({ id }) => {
+      const [far, near, today, past] = seen(id);
+      expect([id, /324/.test(far), /1/.test(near), /\d/.test(today), /3/.test(past)]).toEqual([id, true, true, false, true]);
+      expect([id, new Set([far.replace('324', '3'), past]).size]).toEqual([id, 2]); // 남은 날과 지난 날이 같은 글이면 안 된다
+      expect([id, [far, near, today, past, I.examList()].filter(s => /D-?Day|[\uac00-\ud7a3]|[{}|]/i.test(s))]).toEqual([id, []]);
+    });
     setLanguage('ko', {});
   });
-  test('화면·위젯은 남은 날을 스스로 만들지 않고, 아이폰 위젯의 표도 같다', () => {
+  test('번역문과 위젯 이름에 한국식 D-Day·D-14가 남지 않는다', () => {
+    const fs = require('fs'), path = require('path'), root = path.resolve(__dirname, '../../..');
+    const left = [];
+    const look = (name, text) => text.split(/\r?\n/).forEach((line) => { const m = /\bD-?Day\b|\bD[-+]\d+/i.exec(line.replace(/^"[^"]*":/, '').replace(/^(source|[\w-]+)\t/, '')); if (m) left.push(`${name}: …${line.slice(Math.max(0, m.index - 20), m.index + 40)}`); });
+    for (const f of fs.readdirSync(path.join(root, 'src/i18n/locales')).filter((x) => x.endsWith('.json'))) Object.values(JSON.parse(fs.readFileSync(path.join(root, 'src/i18n/locales', f), 'utf8'))).forEach((v) => look(f, v));
+    for (const f of fs.readdirSync(path.join(root, 'i18n/native/texts')).filter((x) => x.endsWith('.tsv') && x !== 'source.tsv')) look(f, fs.readFileSync(path.join(root, 'i18n/native/texts', f), 'utf8'));
+    expect(left).toEqual([]);
+  });
+  test('화면·위젯은 남은 날을 스스로 만들지 않고, 아이폰 위젯도 같은 글을 쓴다', () => {
     const fs = require('fs'), path = require('path');
     const root = path.resolve(__dirname, '../../..');
     const { LANGUAGES } = require('../languages');
     const files = fs.readdirSync(path.join(root, 'src'), { recursive: true }).map(String).filter(n => n.endsWith('.js') && !/__tests__|i18n/.test(n));
     const own = files.filter(n => /`\s?D[-+]\$\{/.test(fs.readFileSync(path.join(root, 'src', n), 'utf8')));
     expect(own).toEqual([]);
-    const swift = fs.readFileSync(path.join(root, 'targets/widgets/SharedData.swift'), 'utf8');
-    const table = [...swift.matchAll(/"([\w-]+)": \("(.)", "([^"]+)"\)/g)].map(m => [m[1], m[2], m[3]]).sort();
-    expect(table).toEqual(LANGUAGES.filter(l => l.dday).map(l => [l.id, l.dday[0], l.dday[1].toUpperCase()]).sort());
+    const swift = fs.readFileSync(path.join(root, 'targets/widgets/L10n.swift'), 'utf8').replace(/\r/g, '');
+    LANGUAGES.filter(l => l.id !== 'ko' && l.ready !== false).forEach(({ id }) => {
+      const block = swift.split(`let ${id.replace('-', '')}Words: [String: String] = [`)[1].split('\n    ]')[0];
+      const words = JSON.parse(fs.readFileSync(path.join(root, 'src/i18n/locales', `${id}.json`), 'utf8'));
+      const app = ['D-{0}@@dday', 'D-Day@@dday', 'D+{0}@@dday'].map(k => words[k]);
+      const phone = ['D-{0}', 'D-DAY', 'D+{0}'].map(k => (block.split('\n').find(l => l.trim().startsWith(`"${k}": `)) || '').replace(/^\s*"[^"]*": "/, '').replace(/",$/, ''));
+      expect([id, phone]).toEqual([id, app]);
+    });
+    expect(fs.readFileSync(path.join(root, 'targets/widgets/SharedData.swift'), 'utf8')).toMatch(/func ddayLabel[\s\S]{0,120}L\("D-DAY"\)[\s\S]{0,80}L\("D-\{0\}", n\) : L\("D\+\{0\}", -n\)/);
   });
   test('해까지 있는 날짜도 그 나라 순서로 — 한국어와 모르는 글은 그대로', () => {
     const { tablesFor } = require('../tables');

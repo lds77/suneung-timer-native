@@ -6,6 +6,9 @@ w_study	Czas nauki dziś
 w_study_d	Pokazuje dzisiejszy czas nauki i postęp do celu
 w_dday	Dni do egzaminu
 w_dday_d	Pokazuje dni do egzaminów, od najbliższego
+dday_left	Za {0} {0|dzień|dni|dni}
+dday_today	Dziś
+dday_past	{0} {0|dzień|dni|dni} temu
 w_subject	Szybki start
 w_subject_d	Dotknij ulubionego przedmiotu, żeby uruchomić jego timer
 w_plan	Plan na dziś

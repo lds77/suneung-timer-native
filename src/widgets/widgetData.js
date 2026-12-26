@@ -86,7 +86,7 @@ const daysUntil = (dateStr) => {
 // D-Day 라벨: D-142 / D-DAY / D+3
 export const ddayLabel = (n) => {
   if (n === null || n === undefined) return '';
-  return I.dday(n).toUpperCase();
+  return I.ko ? I.dday(n).toUpperCase() : I.dday(n); // 「24 DAYS」처럼 외치지 않는다
 };
 
 /**

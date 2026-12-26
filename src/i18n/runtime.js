@@ -52,7 +52,9 @@ const fill = (text, args) => {
 
 export const I = {
   ko: true,
-  to: ' ~ ', // 「08:00 ~ 16:30」의 물결 — 다른 언어는 줄표로 잇는다(중국어·일본어는 물결 그대로)
+  to: ' ~ ', // 「08:00 ~ 16:30」의 물결 — 다른 언어는 줄표로 잇는다. 일본어·중국어는 빈칸 없는 전각 물결(08:00〜16:30)
+  // 괄호 — 일본어·중국어는 전각을 쓴다. 번역표에 없는, 코드가 값만 싸는 자리에 쓴다
+  paren: s => (/^(ja|zh)/.test(lang) ? `（${s}）` : `(${s})`),
   week0: 0, // 한 주의 첫날(0 일요일 · 1 월요일) — 한국어는 언제나 일요일. 셈은 utils/week.js
   // 글자 — 템플릿 문자열과 같은 규칙으로 값을 글자로 바꾼다
   t: (key, ...args) => fill(lookup(key), args).map(String).join(''),
@@ -101,11 +103,13 @@ export const I = {
   },
   // 「Effective 277h 48m」이 두 줄로 나뉠 때 시간이 가운데서 끊기지 않게 — 숫자와 숫자 사이의 빈칸을 붙은 빈칸으로. 한국어는 그대로
   whole: s => (lang === 'ko' ? s : s.replace(/(\d\S*) (?=\d)/g, '$1\u00a0')),
-  // 시험까지 남은 날 — D-24 · D-Day · D+3. 그 나라가 달리 적으면 languages.js의 dday(프랑스어 J-24 · Jour J)
-  dday: (n) => {
-    const [mark, day] = languageOf(lang)?.dday || ['D', 'D-Day'];
-    return n === 0 ? day : n > 0 ? `${mark}-${n}` : `${mark}+${-n}`;
-  },
+  // 시험까지 남은 날 — 한국어는 D-24 · D-Day · D+3. 다른 나라 학생에게는 낯선 꼴이라 번역표가 그 나라 말로 적는다
+  // (24 days · Today · 3 days ago — 프랑스어 J-24, 인도네시아어 H-24는 그 나라의 보통 표기다). 아이폰 위젯의 ddayLabel과 같아야 한다
+  dday: (n) => (I.ko
+    ? (n === 0 ? 'D-Day' : n > 0 ? `D-${n}` : `D+${-n}`)
+    : fill(lookup(n === 0 ? 'D-Day@@dday' : n > 0 ? 'D-{0}@@dday' : 'D+{0}@@dday'), [Math.abs(n)]).join('')),
+  // 시험에 딸린 할 일 목록의 이름 — 한국어는 「D-Day」
+  examList: () => (I.ko ? 'D-Day' : lookup('D-Day@@list')),
   wd: i => lookup(`${WEEK[i]}@@wd`),
   week: () => WEEK.map(d => lookup(`${d}@@wd`)),
   // 시각 — 12시간을 쓰는 언어는 AM/PM 자리를 번역표가 정한다
@@ -134,7 +138,7 @@ export const setLanguage = (id, tables = {}, week0 = 0) => {
   fallback = tables.fallback || null;
   I.ko = id === 'ko';
   I.week0 = I.ko ? 0 : week0;
-  I.to = I.ko || /^(ja|zh)/.test(id) ? ' ~ ' : ' – ';
+  I.to = I.ko ? ' ~ ' : id === 'ja' ? '〜' : /^zh/.test(id) ? '～' : ' – ';
   I.fit = I.ko ? null : FIT;
   I.fit2 = I.ko ? null : FIT2;
   I.seg = I.ko ? null : SEG;

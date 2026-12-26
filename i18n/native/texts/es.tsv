@@ -6,6 +6,9 @@ w_study	Estudio de hoy
 w_study_d	Muestra tu tiempo de estudio de hoy y el avance de tu meta
 w_dday	Días para el examen
 w_dday_d	Muestra los días que faltan para tus exámenes, primero el más cercano
+dday_left	{0} {0|día|días}
+dday_today	Hoy
+dday_past	Hace {0} {0|día|días}
 w_subject	Inicio rápido
 w_subject_d	Toca una materia favorita para empezar su temporizador
 w_plan	Plan de hoy

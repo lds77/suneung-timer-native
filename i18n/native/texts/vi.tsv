@@ -6,6 +6,9 @@ w_study	Thời gian học hôm nay
 w_study_d	Hiện thời gian đã học hôm nay và tiến độ mục tiêu
 w_dday	Đếm ngược kỳ thi
 w_dday_d	Hiện số ngày còn lại đến các kỳ thi, gần nhất lên trước
+dday_left	Còn {0} ngày
+dday_today	Hôm nay
+dday_past	Qua {0} ngày
 w_subject	Bắt đầu nhanh
 w_subject_d	Chạm vào môn yêu thích để chạy đồng hồ ngay
 w_plan	Kế hoạch

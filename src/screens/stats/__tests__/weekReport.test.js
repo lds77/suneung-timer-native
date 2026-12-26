@@ -72,3 +72,16 @@ describe('화면이 그 값을 쓴다', () => {
     expect(src).toMatch(/const thisWeekData = useMemo\(\(\) => buildWeekDays\(app\.sessions, getWeekStartStr\(0\), today\)/);
   });
 });
+
+// 리포트 카드는 그림으로 친구에게 간다 — 「2026-12-20 ~ 2026-12-26」은 한국에서만 자연스럽다 (2026-12-27, 일본어 화면 검토)
+describe('주간 리포트의 기간은 그 나라 날짜로', () => {
+  const { setLanguage } = require('../../../i18n/runtime');
+  const range = (lang) => {
+    setLanguage(lang, lang === 'ko' ? {} : { dict: require(`../../../i18n/locales/${lang}.json`) });
+    return weekReportLabels(buildWeekDays(SESSIONS, '2026-12-20', '2026-12-23'), 0).range;
+  };
+  afterEach(() => setLanguage('ko'));
+  test.each([['ko', '2026-12-20 ~ 2026-12-26'], ['ja', '2026/12/20〜2026/12/26'], ['en', 'Dec 20, 2026 – Dec 26, 2026'], ['de', '20.12.2026 – 26.12.2026']])('%s', (lang, want) => {
+    expect(range(lang)).toBe(want);
+  });
+});

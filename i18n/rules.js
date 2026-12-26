@@ -49,6 +49,10 @@ const EXTRA = [
   { key: '오전@@clock', note: '12시간 시각의 AM' },
   { key: '오후@@clock', note: '12시간 시각의 PM' },
   { key: '{0} {1}시 {2}분@@clock', note: '12시간 시각. {0}=AM/PM {1}=시 {2}=두 자리 분' },
+  { key: 'D-{0}@@dday', note: '시험까지 남은 날. 시험 이름 밑·위젯에 홀로 서므로 짧게(24 days)' },
+  { key: 'D-Day@@dday', note: '시험 당일' },
+  { key: 'D+{0}@@dday', note: '시험이 지난 날수' },
+  { key: 'D-Day@@list', note: '시험에 딸린 할 일 목록의 이름(칩). 한국어 화면은 D-Day' },
 ];
 
 module.exports = { RAW, CONTEXT, DROP_OK, KO_ONLY, EXTRA };

@@ -951,7 +951,7 @@ export default function FocusScreen() {
                 { text: '플래너에서 관리', onPress: () => navigation.navigate('Planner', { tab: 'monthly' }) },
               ])}>
               <Text style={[S.ddayCellLabel, { color: T.text }]} numberOfLines={1} {...(I.ko || dd.label?.length > 18 ? null : I.fit)}>{dd.label}</Text>
-              <Text style={[S.ddayCellVal, { color: isUrgent ? T.red : T.accent }]}>{formatDDay(dd.date)}</Text></TouchableOpacity>);
+              <Text style={[S.ddayCellVal, { color: isUrgent ? T.red : T.accent }]} {...I.fit}>{formatDDay(dd.date)}</Text></TouchableOpacity>);
           })}</View>
         )}
 

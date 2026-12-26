@@ -54,7 +54,7 @@ struct DDayView: View {
                         .minimumScaleFactor(0.7)
                     Text(ddayLabel(dd.n))
                         .font(.system(size: 16, weight: .heavy))
-                        .minimumScaleFactor(0.5)
+                        .minimumScaleFactor(ddayScale(0.5))
                         .lineLimit(1)
                 }
                 .padding(.horizontal, 3)
@@ -85,7 +85,7 @@ struct DDayView: View {
                         .lineLimit(1)
                     Text(ddayLabel(dd.n))
                         .font(.system(size: 20, weight: .heavy))
-                        .minimumScaleFactor(0.7)
+                        .minimumScaleFactor(ddayScale(0.7))
                         .lineLimit(1)
                     Group {
                         if let anchor = d.runningAnchor {
@@ -144,7 +144,7 @@ struct DDayView: View {
             Text(ddayLabel(dd.n))
                 .font(.system(size: 34, weight: .heavy))
                 .foregroundColor(d.accent)
-                .minimumScaleFactor(0.6)
+                .minimumScaleFactor(ddayScale(0.6))
                 .lineLimit(1)
             Text(dd.label)
                 .font(.system(size: 14, weight: .semibold))
@@ -174,6 +174,7 @@ struct DDayView: View {
                     Text(ddayLabel(dd.n))
                         .font(.system(size: 15, weight: .heavy))
                         .foregroundColor(dd.isPrimary ? d.accent : d.textColor)
+                        .fixedSize() // 이름이 길어도 줄어드는 쪽은 이름이다
                 }
             }
             Spacer(minLength: 0)

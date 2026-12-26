@@ -5,7 +5,10 @@ mic	Hiermee neem je op waarom je een vraag fout had. Opnames worden op je toeste
 w_study	Studietijd vandaag
 w_study_d	Toont je studietijd van vandaag en hoe ver je bent met je doel
 w_dday	Aftellen tot examen
-w_dday_d	Toont hoeveel dagen je nog hebt tot je examens (D-Day), het eerste bovenaan
+w_dday_d	Toont hoeveel dagen je nog hebt tot je examens, het eerste bovenaan
+dday_left	{0} {0|dag|dagen}
+dday_today	Vandaag
+dday_past	{0} {0|dag|dagen} geleden
 w_subject	Snel starten
 w_subject_d	Tik op een favoriet vak om de timer te starten
 w_plan	Dagplanning

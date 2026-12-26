@@ -172,10 +172,26 @@ describe('다른 나라 사람이 처음 여는 화면 (2026-12-26, 첫 사용 �
     expect(appJs).toMatch(/const isLast = !!app\.settings\.guideMode && /);
   });
 
-  test('시각 사이는 줄표로, 한국어·중국어·일본어는 물결로', () => {
-    expect(LANGS.map((l) => loadInLanguage(l).I.to)).toEqual([' ~ ', ' – ', ' – ', ' ~ ', ' – ', ' – ']);
+  test('시각 사이는 줄표로, 한국어는 물결로, 일본어·중국어는 빈칸 없는 전각 물결로', () => {
+    expect(LANGS.map((l) => loadInLanguage(l).I.to)).toEqual([' ~ ', ' – ', ' – ', '〜', ' – ', ' – ']);
+    expect(['zh-Hant', 'zh-Hans'].map((l) => loadInLanguage(l).I.to)).toEqual(['～', '～']);
+    expect(['ko', 'en', 'ja', 'zh-Hant'].map((l) => loadInLanguage(l).I.paren('x'))).toEqual(['(x)', '(x)', '（x）', '（x）']);
     for (const f of ['src/screens/PlannerScreen.js', 'src/screens/ScheduleEditorScreen.js', 'src/screens/StatsScreen.js', 'src/screens/stats/components/DayDetail.js']) {
       expect([f, read(f).match(/(?:start\}|startH\}|Str\})\s?~\s?(?:\{|\$\{)(?!plan\.end)/g)]).toEqual([f, null]);
+    }
+  });
+
+  // 통계 월간과 시험 날짜 고르기가 스무 언어에서 모두 「2026.12」라고 적었다 (2026-12-27, 화면을 언어마다 읽다가)
+  test('한국식 달 이름 「2026.12」은 한국어 화면에만 나온다', () => {
+    for (const f of ['App.js', 'src/screens/StatsScreen.js', 'src/screens/PlannerScreen.js']) {
+      const lines = read(f).split(/\r?\n/);
+      const makers = lines.filter((l) => /getFullYear\(\)\}\.\$\{/.test(l));
+      expect([f, makers.length]).toEqual([f, 1]);
+      if (/= I\.ko \? /.test(makers[0])) continue; // 만드는 자리에서 이미 가른다
+      const name = /const (\w+) =/.exec(makers[0])[1];
+      // 그 밖의 쓰임은 기록을 고르는 자리(하이픈으로 바꿔 견주기·의존성)와 I.ko로 가르는 한 줄뿐이다
+      const shown = lines.filter((l) => l.includes(name) && l !== makers[0] && !new RegExp(`${name}\\.replace\\('\\.', '-'\\)|, ${name}\\]|I\\.ko \\? ${name} :`).test(l));
+      expect([f, shown]).toEqual([f, []]);
     }
   });
 });

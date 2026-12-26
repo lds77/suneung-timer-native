@@ -38,14 +38,15 @@ func formatShort(_ totalSec: Int) -> String {
     return "\(m)\(unit.minute)"
 }
 
-// 그 나라가 달리 적으면 그대로 따른다 — src/i18n/languages.js의 dday와 같아야 한다 (2026-12-26)
+// 시험까지 남은 날. 한국어는 D-24, 다른 언어는 그 나라 말로(24 days · Today · 3 days ago) — 표의 글은 src/i18n/runtime.js의 I.dday와 같아야 한다
 func ddayLabel(_ n: Int) -> String {
-    let own: [String: (mark: String, day: String)] = [
-        "fr": ("J", "JOUR J"), "id": ("H", "HARI H"), "es": ("D", "DÍA D"), "pt": ("D", "DIA D"), "pt-BR": ("D", "DIA D"), "pl": ("D", "DZIEŃ D"), "de": ("T", "TAG X"),
-    ]
-    let (mark, day) = own[L10n.language] ?? ("D", "D-DAY")
-    if n == 0 { return day }
-    return n > 0 ? "\(mark)-\(n)" : "\(mark)+\(-n)"
+    if n == 0 { return L("D-DAY") }
+    return n > 0 ? L("D-{0}", n) : L("D+{0}", -n)
+}
+
+// 그 글을 줄일 수 있는 만큼 — 숫자 끝이 「…」로 잘리면 다른 날수로 읽힌다. 한국어는 늘 짧아 그대로 둔다
+func ddayScale(_ korean: CGFloat) -> CGFloat {
+    return L10n.language == "ko" ? korean : 0.35
 }
 
 // 백분율 — src/i18n/runtime.js의 I.pct와 같아야 한다 (튀르키예어 %75 · 프랑스어 75 %)

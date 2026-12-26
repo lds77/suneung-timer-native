@@ -142,7 +142,8 @@ export default function StatsScreen() {
   const viewMonth = useMemo(() => {
     const now = new Date(); return new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
   }, [monthOffset, today]);
-  const viewMonthStr = `${viewMonth.getFullYear()}.${String(viewMonth.getMonth() + 1).padStart(2, '0')}`;
+  const viewMonthStr = `${viewMonth.getFullYear()}.${String(viewMonth.getMonth() + 1).padStart(2, '0')}`; // 「2026.12」 — 기록을 고를 때도 쓴다
+  const viewMonthLabel = I.ko ? viewMonthStr : `${viewMonth.getFullYear()}년 ${viewMonth.getMonth() + 1}월`; // 화면에 적는 달 — 다른 언어는 그 나라 순서로(Dec 2026 · 2026年12月)
 
   // 리포트 카드 모달
   const [showReport, setShowReport] = useState(false);
@@ -852,7 +853,7 @@ export default function StatsScreen() {
         <TouchableOpacity onPress={() => setMonthOffset(p => p - 1)} activeOpacity={0.6} hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}>
           <Text style={[S.monthArrow, { color: T.accent }]}>◀</Text>
         </TouchableOpacity>
-        <Text style={[S.monthTitle, { color: T.text }]}>{viewMonthStr}</Text>
+        <Text style={[S.monthTitle, { color: T.text }]}>{viewMonthLabel}</Text>
         <TouchableOpacity onPress={() => setMonthOffset(p => Math.min(0, p + 1))} disabled={monthOffset >= 0} activeOpacity={0.6} hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}>
           <Text style={[S.monthArrow, { color: monthOffset >= 0 ? T.border : T.accent }]}>▶</Text>
         </TouchableOpacity>
@@ -892,7 +893,7 @@ export default function StatsScreen() {
 
   const renderMonthTimeZoneCard = () => (
     <View style={[S.card, { backgroundColor: T.card, borderColor: T.border }]}>
-      <Text style={[S.secLabel, { color: T.sub }]}>시간대별 집중력 패턴 <Text style={{ fontSize: 11 }}>({viewMonthStr})</Text></Text>
+      <Text style={[S.secLabel, { color: T.sub }]}>시간대별 집중력 패턴 <Text style={{ fontSize: 11 }}>{I.paren(viewMonthLabel)}</Text></Text>
       {monthTimeZoneAnalysis.every(z => z.count === 0) ? (
         <Text style={[S.emptyText, { color: T.sub }]}>데이터가 더 쌓이면 패턴을 알 수 있어요</Text>
       ) : (
@@ -901,7 +902,7 @@ export default function StatsScreen() {
             const maxSec = Math.max(...monthTimeZoneAnalysis.map(z => z.totalSec), 1);
             const barW = zone.count > 0 ? Math.max(8, (zone.totalSec / maxSec) * 100) : 4;
             return (
-              <TouchableOpacity key={i} style={S.tzRow} onPress={() => zone.count > 0 && setTzDetail({ zone, periodLabel: viewMonthStr })} activeOpacity={zone.count > 0 ? 0.7 : 1}>
+              <TouchableOpacity key={i} style={S.tzRow} onPress={() => zone.count > 0 && setTzDetail({ zone, periodLabel: viewMonthLabel })} activeOpacity={zone.count > 0 ? 0.7 : 1}>
                 <Ionicons name={zone.icon} size={14} color={T.sub} style={{ width: 20 }} />
                 <Text style={[S.tzLabel, { color: T.sub }]}>{zone.label}</Text>
                 <View style={S.tzBarWrap}>
@@ -942,7 +943,7 @@ export default function StatsScreen() {
     >
       <Ionicons name="clipboard-outline" size={24} color="white" />
       <View style={I.ko ? undefined : { flexShrink: 1 }}>
-        <Text style={S.reportBtnTitle}>{viewMonthStr} 월간 리포트 카드</Text>
+        <Text style={S.reportBtnTitle}>{viewMonthLabel} 월간 리포트 카드</Text>
         <Text style={S.reportBtnSub}>한 달 기록 공유하기</Text>
       </View>
       <Text style={S.reportBtnArrow}>→</Text>
@@ -1424,7 +1425,7 @@ export default function StatsScreen() {
       }
     } catch (e) {}
     const text = buildMonthReportText({
-      monthStr: viewMonthStr, totalSec: monthTotalSec, studyDays: monthStudyDays,
+      monthStr: viewMonthLabel, totalSec: monthTotalSec, studyDays: monthStudyDays,
       totalDays: calendarData.filter(Boolean).length, avgDensity: monthAvgDensity,
       topSubject: monthSubjects[0]?.name || '',
     });
@@ -1538,7 +1539,7 @@ export default function StatsScreen() {
       const d2 = fmtDiff(monthStudyDays - prevMonthData.studyDays, n => `${n}일`);
       const d3 = densityDiff(monthAvgDensity, prevMonthData.avgDensity);
       return (<>
-        <SCard cardKey="m_time" label={viewMonthStr} val={formatDuration(monthTotalSec)} valColor={T.accent}
+        <SCard cardKey="m_time" label={viewMonthLabel} val={formatDuration(monthTotalSec)} valColor={T.accent}
           sub={monthAvgDensity > 0 && monthTotalSec > 0 ? `순공 ${formatShort(pureStudySec(monthTotalSec, monthAvgDensity))}` : null}
           activeVal={d1.text} activeValColor={diffColor(d1)} activeSub={`전달 ${formatShort(prevMonthData.sec)}`} />
         <SCard cardKey="m_days" label="공부일" val={`${monthStudyDays}/${monthTotalDays}일`} valColor={T.text}
@@ -1674,7 +1675,7 @@ export default function StatsScreen() {
 
             {/* ── 월간 RIGHT (카드 렌더러는 세로모드와 공유) ── */}
             {tab === 'monthly' && (<>
-              <SubjectRatioCard data={monthSubjects} label={`${viewMonthStr} 과목 비율`} T={T} S={S} />
+              <SubjectRatioCard data={monthSubjects} label={`${viewMonthLabel} 과목 비율`} T={T} S={S} />
               {renderMonthTimeZoneCard()}
               {renderInsightCard()}
               {renderMonthReportBtn()}
@@ -1772,7 +1773,7 @@ export default function StatsScreen() {
           {tab === 'monthly' && (<>
             {/* 카드 렌더러는 가로모드 LEFT/RIGHT 컬럼과 공유 */}
             {renderMonthCalendarCard()}
-            <SubjectRatioCard data={monthSubjects} label={`${viewMonthStr} 과목 비율`} T={T} S={S} />
+            <SubjectRatioCard data={monthSubjects} label={`${viewMonthLabel} 과목 비율`} T={T} S={S} />
             {renderMonthTimeZoneCard()}
             {renderMonthReportBtn()}
           </>)}
@@ -2129,7 +2130,7 @@ export default function StatsScreen() {
             <ScrollView style={{ maxHeight: winH * 0.88 - 130 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
             <View ref={monthReportRef} collapsable={false}>
               <View style={[S.reportCard, { backgroundColor: T.card, borderColor: T.border }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center' }]}>
-                <ReportGradientHeader accent={T.accent} icon="calendar-outline" title={`${viewMonthStr} 월간 리포트`} subtitle={`공부일 ${monthStudyDays}일 / ${calendarData.filter(Boolean).length}일`} characterId={app.settings.mainCharacter} />
+                <ReportGradientHeader accent={T.accent} icon="calendar-outline" title={`${viewMonthLabel} 월간 리포트`} subtitle={`공부일 ${monthStudyDays}일 / ${calendarData.filter(Boolean).length}일`} characterId={app.settings.mainCharacter} />
 
                 {/* 히어로 — 총 공부시간 */}
                 <View style={{ alignItems: 'center', paddingTop: 18, paddingBottom: 6 }}>
@@ -3058,7 +3059,7 @@ export default function StatsScreen() {
                     <View key={tier.id} style={{ flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 10, backgroundColor: isCurrentTier ? tier.color + '25' : T.card, borderWidth: isCurrentTier ? 2 : 1, borderColor: isCurrentTier ? tier.color : T.border }}>
                       <Text style={{ fontSize: 13, fontWeight: '900', color: tier.color }}>{tier.label}</Text>
                       <Text style={{ fontSize: 11, color: isCurrentTier ? tier.color : T.sub, marginTop: 2 }}>
-                        {tier.max >= 120 ? `${tier.min}+` : `${tier.min}~`}
+                        {tier.max >= 120 || !I.ko ? `${tier.min}+` : `${tier.min}~`}
                       </Text>
                     </View>
                   );

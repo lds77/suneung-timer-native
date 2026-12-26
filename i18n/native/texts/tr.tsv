@@ -6,6 +6,9 @@ w_study	Bugünkü çalışma süresi
 w_study_d	Bugünkü çalışma süreni ve hedef ilerlemeni gösterir
 w_dday	Sınav geri sayımı
 w_dday_d	Sınavlarına kaç gün kaldığını en yakından başlayarak gösterir
+dday_left	{0} gün
+dday_today	Bugün
+dday_past	{0} gün önce
 w_subject	Hızlı başlat
 w_subject_d	Favori dersine dokun, sayacını başlat
 w_plan	Bugünün planı

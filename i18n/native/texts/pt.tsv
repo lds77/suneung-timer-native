@@ -6,6 +6,9 @@ w_study	Estudo de hoje
 w_study_d	Mostra o tempo de estudo de hoje e o progresso da meta
 w_dday	Dias até ao exame
 w_dday_d	Mostra quantos dias faltam para os exames, do mais próximo ao mais distante
+dday_left	{0} {0|dia|dias}
+dday_today	Hoje
+dday_past	Há {0} {0|dia|dias}
 w_subject	Início rápido
 w_subject_d	Toque numa disciplina favorita para iniciar o timer
 w_plan	Plano de hoje

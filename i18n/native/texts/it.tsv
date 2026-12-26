@@ -6,6 +6,9 @@ w_study	Studio di oggi
 w_study_d	Mostra il tempo di studio di oggi e i progressi verso l’obiettivo
 w_dday	Giorni all’esame
 w_dday_d	Mostra quanti giorni mancano ai tuoi esami, dal più vicino
+dday_left	{0} {0|giorno|giorni}
+dday_today	Oggi
+dday_past	{0} {0|giorno|giorni} fa
 w_subject	Avvio rapido
 w_subject_d	Tocca una materia preferita per avviare il suo timer
 w_plan	Piano di oggi

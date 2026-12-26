@@ -6,6 +6,9 @@ w_study	Temps d’étude du jour
 w_study_d	Affiche ton temps d’étude du jour et ta progression vers l’objectif
 w_dday	Compte à rebours
 w_dday_d	Affiche les jours restants avant tes examens, du plus proche au plus lointain
+dday_left	J-{0}
+dday_today	Jour J
+dday_past	J+{0}
 w_subject	Démarrage rapide
 w_subject_d	Touche une matière favorite pour lancer son minuteur
 w_plan	Programme du jour

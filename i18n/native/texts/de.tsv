@@ -6,6 +6,9 @@ w_study	Lernzeit heute
 w_study_d	Zeigt deine Lernzeit heute und den Fortschritt zum Tagesziel
 w_dday	Prüfungscountdown
 w_dday_d	Zeigt, wie viele Tage es noch bis zu deinen Prüfungen sind, die nächste zuerst
+dday_left	{0} {0|Tag|Tage}
+dday_today	Heute
+dday_past	Vor {0} {0|Tag|Tagen}
 w_subject	Schnellstart
 w_subject_d	Tippe auf ein Lieblingsfach und starte den Timer
 w_plan	Tagesplan

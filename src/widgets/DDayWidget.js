@@ -9,7 +9,8 @@ import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import { ddayLabel } from './widgetData';
 import { FlexText } from './FlexText';
-import { textHeight } from './fitRows';
+import { textHeight, fontScale } from './fitRows';
+import { textWidth } from './fitText';
 import { I } from '../i18n/runtime';
 
 const OPEN_PLANNER_MONTHLY = { uri: 'yeolgong://open?tab=planner&view=monthly' };
@@ -44,17 +45,24 @@ function rootStyle(t, justify = 'center', align) {
   };
 }
 
+// 남은 날의 글자 크기 — 한국어는 그대로. 다른 언어는 「24 days」·「Còn 324 ngày」처럼 길어서 들어갈 만큼 줄인다.
+// min은 화면에 그려지는 크기(dp) — 글꼴을 키운 폰에서는 그만큼 더 줄여도 같은 크기로 보인다
+const labelSize = (label, room, size, min) => (I.ko || room === null ? size
+  : Math.max(Math.ceil((min * 2) / fontScale()) / 2, Math.min(size, Math.floor((size * 2 * Math.max(room, 0)) / textWidth(label, size)) / 2)));
+
 // 시험 한 항목: 윗줄 이름 / 아랫줄 날짜(왼쪽) · D-n(오른쪽). 모든 항목 동일 크기.
 // ★D-n은 어떤 폭에서도 잘리면 안 된다 — 「D-330」이 「D-3」으로 보이면 다른 날짜가 된다. 줄어드는 쪽은 날짜다
-function DDayItem({ item, accent, t, gap, showDate, shortDate }) {
+function DDayItem({ item, accent, t, gap, showDate, shortDate, room }) {
+  const label = ddayLabel(item.n);
+  const date = showDate ? (shortDate ? fmtDateShort(item.date) : fmtDateFull(item.date)) : '';
   return (
     <FlexWidget style={{ width: 'match_parent', flexDirection: 'column', marginTop: gap }}>
       <TextWidget text={item.label || '시험'} style={{ fontSize: 14, color: t.text, fontWeight: '700' }} maxLines={1} truncate="END" />
       <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
         {showDate
-          ? <FlexText text={shortDate ? fmtDateShort(item.date) : fmtDateFull(item.date)} style={{ fontSize: 12, color: t.sub }} />
+          ? <FlexText text={date} style={{ fontSize: 12, color: t.sub }} />
           : <FlexWidget style={{ flex: 1 }} />}
-        <TextWidget text={ddayLabel(item.n)} style={{ fontSize: 19, color: accent, fontWeight: '800', marginLeft: 8 }} maxLines={1} />
+        <TextWidget text={label} style={{ fontSize: labelSize(label, room === null ? null : room - 8 - textWidth(date, 12), 19, 10.5), color: accent, fontWeight: '800', marginLeft: 8 }} maxLines={1} />
       </FlexWidget>
     </FlexWidget>
   );
@@ -77,7 +85,9 @@ export function DDayWidget({ data, width = 0, height = 0 }) {
 
   // 1x1: 라벨 + D-n. 패딩 최소화 + 작은 고정 폰트로 'D-141' 잘림 방지.
   if (isCompact) {
-    const d = list[0];
+    const d = list[0], label = ddayLabel(d.n);
+    const size = labelSize(label, width - 12, 15, 10);
+    const oneLine = I.ko || textWidth(label, size) <= width - 12; // 10으로도 안 들어가면 낱말에서 나눠 두 줄로 — 끝을 자르면 다른 날수로 읽힌다
     return (
       <FlexWidget
         clickAction="OPEN_URI"
@@ -85,7 +95,7 @@ export function DDayWidget({ data, width = 0, height = 0 }) {
         style={{ height: 'match_parent', width: 'match_parent', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', backgroundColor: t.bg, borderRadius: 20, padding: 6 }}
       >
         <TextWidget text={d.label || '시험'} style={{ fontSize: 9, color: t.sub, fontWeight: '600', textAlign: 'center', width: 'match_parent' }} maxLines={1} truncate="END" />
-        <TextWidget text={ddayLabel(d.n)} style={{ fontSize: 15, color: accent, fontWeight: '800', marginTop: 1, textAlign: 'center', width: 'match_parent' }} maxLines={1} />
+        <TextWidget text={label} style={{ fontSize: oneLine ? size : Math.ceil(12 / fontScale()), color: accent, fontWeight: '800', marginTop: 1, textAlign: 'center', width: 'match_parent' }} maxLines={oneLine ? 1 : 2} />
       </FlexWidget>
     );
   }
@@ -103,7 +113,7 @@ export function DDayWidget({ data, width = 0, height = 0 }) {
   return (
     <FlexWidget style={rootStyle(t, 'center', 'flex-start')} clickAction="OPEN_URI" clickActionData={OPEN_PLANNER_MONTHLY}>
       {shown.map((d, i) => (
-        <DDayItem key={i} item={d} accent={accent} t={t} gap={i === 0 ? 0 : gap} showDate={showDate} shortDate={shortDate} />
+        <DDayItem key={i} item={d} accent={accent} t={t} gap={i === 0 ? 0 : gap} showDate={showDate} shortDate={shortDate} room={width > 0 ? width - 28 : null} />
       ))}
     </FlexWidget>
   );

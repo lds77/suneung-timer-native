@@ -6,6 +6,9 @@ w_study	今日の勉強時間
 w_study_d	今日勉強した時間と目標達成率を表示します
 w_dday	試験までの日数
 w_dday_d	試験まであと何日かを、近い順に表示します
+dday_left	あと{0}日
+dday_today	当日
+dday_past	{0}日経過
 w_subject	科目をすぐ開始
 w_subject_d	お気に入りの科目をタップして、すぐにタイマーを始められます
 w_plan	今日の計画

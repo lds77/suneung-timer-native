@@ -21,6 +21,7 @@ const SOURCE = new Map(rows(path.join(TEXTS, 'source.tsv')).map(([name, ko, en])
 const WIDGET = [
   ['w_study'], ['w_study_d', '오늘 공부한 시간과 목표 달성률을 보여줘요.'],
   ['w_dday'], ['w_dday_d', '시험까지 남은 날을 임박한 순으로 보여줘요.'],
+  ['dday_left'], ['dday_today'], ['dday_past'], // 앱의 표(D-{0}@@dday …)와 같은 글 — src/i18n/__tests__/runtime.test.js가 견준다
   ['w_subject'], ['w_subject_d', '즐겨찾는 과목을 눌러 바로 타이머를 시작해요.'],
   ['w_plan'], ['w_plan_d', '플래너의 오늘 계획과 달성률을 보여주고, 눌러서 바로 시작해요.'],
   ['w_todo'], ['w_todo_d_ios', '오늘 할 일과 완료 현황을 보여줘요.'],
@@ -137,7 +138,7 @@ function check() {
   const used = new Set(); let bad = 0, n = 0;
   [...walk('targets'), ...walk('modules')].filter(f => /\.(swift|kt)$/.test(f)).forEach(f => {
     if (FILES.some(x => x.file === f)) return;
-    literals(read(at(f))).filter(l => HANGUL.test(l.text)).forEach(l => {
+    literals(read(at(f))).filter(l => HANGUL.test(l.text) || keysFor(f).has(l.text)).forEach(l => { // 한글이 없는 열쇠(D-{0})도 센다
       n++;
       const wrapped = /(\bL\(|\bLSplit\(|Texts\.text\((isAllow \? |isAllow \? "[^"]*" : )?|Texts\.get\(ctx, )$/.test(l.before);
       const key = JSON.parse(`"${l.text}"`);

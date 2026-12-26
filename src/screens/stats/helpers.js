@@ -257,7 +257,7 @@ export function weekReportLabels(weekData, weekOffset) {
   return {
     name: weekOffset === 0 ? '이번 주' : weekOffset === -1 ? '지난 주' : `${Math.abs(weekOffset)}주 전`,
     prev: weekOffset === 0 ? '지난주' : '전주',
-    range: `${weekData[0].date} ~ ${weekData[weekData.length - 1].date}`,
+    range: `${I.ymd(weekData[0].date)}${I.to}${I.ymd(weekData[weekData.length - 1].date)}`, // 다른 언어는 그 나라 날짜로 — 한국어는 「2026-12-20 ~ 2026-12-26」 그대로
   };
 }
 

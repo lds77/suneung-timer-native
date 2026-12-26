@@ -156,7 +156,7 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
   // 커스텀 목록(기본 '이번주')은 추가/이름변경/삭제 자유 — 항목은 매일 초기화 없이 유지
   const todoLists = app.settings.todoLists ?? [{ id: 'week', name: '이번주' }];
   const todayLabel = app.settings.todoLabelToday || '오늘';
-  const examLabel = (app.settings.todoLabelExam || 'D-Day') === 'D-Day' ? I.dday(0) : app.settings.todoLabelExam; // 'D-Day'는 이름을 안 바꾼 사람의 처음 값
+  const examLabel = (app.settings.todoLabelExam || 'D-Day') === 'D-Day' ? I.examList() : app.settings.todoLabelExam; // 'D-Day'는 이름을 안 바꾼 사람의 처음 값
   const todoScopeName = (scope) =>
     scope === 'exam' ? examLabel
       : (scope === 'today' || scope == null) ? todayLabel
@@ -670,7 +670,7 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
                       const group = ddayMap[key];
                       const dd = (app.ddays || []).find(d => d.id === key);
                       const days = dd?.date ? calcDDay(dd.date) : null;
-                      const dStr = days === null ? '' : ` ${I.dday(days)}`;
+                      const dStr = days === null ? '' : `${I.ko ? ' ' : ' · '}${I.dday(days)}`;
                       const sorted = sortTodos(group.todos);
                       const doneCnt = group.todos.filter(t => t.done).length;
                       const pct = group.todos.length > 0 ? doneCnt / group.todos.length : 0;
@@ -707,7 +707,7 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
                           return (
                             <View key={key} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
                               <Text style={{ fontSize: 13, color: T.sub, flex: 1 }}>
-                                {dd?.label || '시험'}{days !== null ? ` ${I.dday(days)}` : ''}
+                                {dd?.label || '시험'}{days !== null ? `${I.ko ? ' ' : ' · '}${I.dday(days)}` : ''}
                               </Text>
                               <Text style={{ fontSize: 12, color: T.sub }}>{doneCnt}/{group.todos.length} ({I.pct(pct)})</Text>
                             </View>

@@ -1451,7 +1451,7 @@ export default function PlannerScreen({ navigation, route }) {
   };
 
   // ── 월간 캘린더 데이터 ──
-  const ddPickerStr = `${ddPickerMonth.getFullYear()}.${String(ddPickerMonth.getMonth() + 1).padStart(2, '0')}`;
+  const ddPickerStr = I.ko ? `${ddPickerMonth.getFullYear()}.${String(ddPickerMonth.getMonth() + 1).padStart(2, '0')}` : `${ddPickerMonth.getFullYear()}년 ${ddPickerMonth.getMonth() + 1}월`;
   const ddPickerCells = useMemo(() => {
     const y = ddPickerMonth.getFullYear(), m = ddPickerMonth.getMonth();
     const first = new Date(y, m, 1), last = new Date(y, m + 1, 0);
@@ -1615,7 +1615,7 @@ export default function PlannerScreen({ navigation, route }) {
                     {/* D-Day 임박 뱃지 */}
                     {ddayInfo && ddayInfo.isStart && daysLeft !== null && daysLeft >= 0 && daysLeft <= 14 && (
                       <View style={{ backgroundColor: daysLeft <= 3 ? T.red : T.accent, borderRadius: 4, paddingHorizontal: 3, alignSelf: 'center', marginTop: 1 }}>
-                        <Text style={{ fontSize: 7, fontWeight: '800', color: '#fff' }}>
+                        <Text style={{ fontSize: 7, fontWeight: '800', color: '#fff' }} {...I.fit}>
                           {I.dday(daysLeft)}
                         </Text>
                       </View>

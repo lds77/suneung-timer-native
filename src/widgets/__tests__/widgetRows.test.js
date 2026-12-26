@@ -314,6 +314,25 @@ test('위젯의 제목은 어느 말에서도 끊기지 않는다 — 두 칸, �
   expect(cut).toEqual([]);
 });
 
+// 다른 언어의 남은 날은 「24 days」·「Còn 324 ngày」처럼 길다 — 끝이 잘리면 다른 날수로 읽힌다 (2026-12-27)
+test('시험 위젯의 남은 날은 어느 말에서도, 어느 폭에서도 잘리지 않는다', () => {
+  const cut = [], langs = ['ko', ...require('fs').readdirSync(require('path').resolve(__dirname, '../../i18n/locales')).map((f) => f.replace('.json', ''))];
+  for (const lang of langs) {
+    const { load } = loadInLanguage(lang, { 'react-native': require('react-native'), 'react-native-android-widget': { FlexWidget, TextWidget }, '@react-native-async-storage/async-storage': require('@react-native-async-storage/async-storage') });
+    const W = load('src/widgets/DDayWidget.js').DDayWidget, label = load('src/widgets/widgetData.js').ddayLabel;
+    for (const scale of [1, 1.3, 1.8]) for (const width of [66, 74, 96, 130, 152, 180, 236, 330]) for (const n of [324, 24, 1, 0, -3, -45]) {
+      mockScale = scale;
+      const texts = []; walk([draw(W, width, 193, { ...data, ddays: [{ label: '시험', date: '2027-11-18', n }] })], (x) => { if (x.kind === 'text') texts.push(x); });
+      const it = texts.find((x) => x.text === label(n)), small = width < 110, room = small ? width - 12 : width - 28 - (it.style.marginLeft || 0);
+      const parts = it.style && small && textWidth(it.text, it.style.fontSize) > room ? it.text.split(' ') : [it.text]; // 가장 작은 위젯은 낱말에서 두 줄로 나뉜다
+      if (parts.length > 3 || parts.some((p) => textWidth(p, it.style.fontSize) > room) || it.style.fontSize * scale < 10) cut.push(`${lang} ${width}dp ×${scale} 「${it.text}」 ${it.style.fontSize}`);
+      if (lang === 'ko') expect([width, it.style.fontSize]).toEqual([width, small ? 15 : 19]);
+    }
+  }
+  mockScale = 1;
+  expect(cut.filter((x) => !x.startsWith('ko '))).toEqual([]); // 한국어는 글자 크기를 바꾸지 않는다(D-330은 늘 짧다)
+});
+
 test('이모지가 낀 이름도 제 폭으로 센다', () => {
   expect(textWidth('📚', 10) / 10.2).toBeCloseTo(1.25, 2);
   expect(textWidth('👨‍👩‍👧', 10)).toBeCloseTo(textWidth('👨👩👧', 10), 5); // 잇는 글자는 폭이 없다
