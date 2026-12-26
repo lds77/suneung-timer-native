@@ -21,7 +21,7 @@ let lastSig = null;
 // 설정탭이 이 id로 채널 상태를 조회해 '잠금화면에 안 뜬다'의 원인을 짚는다
 // (채널만 꺼도 앱 토글은 켜진 채라 앱 안에 아무 단서가 없었다 — 2026-08-22 Play 리뷰).
 // 1.0.47까지의 판에는 묻는 함수가 없다 — 그 판의 채널은 아래 옛 이름이다(업데이트는 옛 판에도 나간다).
-const OLD_CHANNEL_ID = 'timer-ongoing';
+export const OLD_CHANNEL_ID = 'timer-ongoing';
 export const ongoingChannelId = () => {
   try { return (typeof TN?.channelId === 'function' && TN.channelId()) || OLD_CHANNEL_ID; } catch { return OLD_CHANNEL_ID; }
 };

@@ -62,11 +62,13 @@ class TimerNotifModule : Module() {
       old != null && old.importance < NotificationManager.IMPORTANCE_LOW -> old.importance
       else -> NotificationManager.IMPORTANCE_DEFAULT
     }
-    val hidden = (now ?: old)?.lockscreenVisibility == Notification.VISIBILITY_SECRET
+    // 아예 안 보이기(SECRET)와 「민감한 내용 숨기기」(PRIVATE) 둘 다. 안 골랐으면 다른 값이라 아래에서 PUBLIC이 된다
+    val picked = (now ?: old)?.lockscreenVisibility
+    val keep = picked == Notification.VISIBILITY_SECRET || picked == Notification.VISIBILITY_PRIVATE
     val ch = NotificationChannel(CHANNEL_ID, name, importance)
     ch.description = TimerNotifTexts.get(ctx, "타이머 실행 중 알림창과 잠금화면에 흐르는 시간을 보여줘요")
     ch.setShowBadge(false)
-    ch.lockscreenVisibility = if (hidden) Notification.VISIBILITY_SECRET else Notification.VISIBILITY_PUBLIC
+    ch.lockscreenVisibility = if (keep && picked != null) picked else Notification.VISIBILITY_PUBLIC
     ch.setSound(null, null)
     ch.enableVibration(false)
     nm.createNotificationChannel(ch)

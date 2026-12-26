@@ -44,3 +44,26 @@ describe('알림 채널 ↔ Kotlin 교차 검증', () => {
     expect(ask({ channelId: () => { throw new Error('x'); } })).toBe('timer-ongoing');
   });
 });
+
+// 새 이름의 채널은 타이머를 한 번 돌려야 생긴다. 그전에는 1.0.47까지 쓰던 이름을 봐야 꺼 둔 것을 짚는다 (2026-12-26 검토)
+describe('설정 탭 — 알림이 꺼져 있다고 짚는 자리', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../screens/SettingsScreen.js'), 'utf8').replace(/\r\n/g, '\n');
+  const from = src.indexOf('const refreshNotifDiag = useCallback(') + 'const refreshNotifDiag = useCallback('.length;
+  const body = src.slice(from, src.indexOf('\n  }, []);', from) + 4);
+  const run = async (channels) => {
+    let said; const asked = [];
+    const Notifications = { AndroidImportance: { NONE: 0 }, getPermissionsAsync: async () => ({}), getNotificationChannelAsync: async (id) => { asked.push(id); return channels[id] ?? null; } };
+    await new Function('Platform', 'Notifications', 'ongoingChannelId', 'OLD_CHANNEL_ID', 'notifPermView', 'setNotifDiag', `return (${body})()`)(
+      { OS: 'android', Version: 34 }, Notifications, () => 'new', 'old', () => 'granted', (v) => { said = v; });
+    return said;
+  };
+  test.each([
+    ['새 채널이 있으면 그것만 본다', { new: { importance: 3 }, old: { importance: 0 } }, false, 'new'],
+    ['새 채널을 껐다', { new: { importance: 0 } }, true, 'new'],
+    ['★옛 채널을 꺼 둔 채 업데이트했다', { old: { importance: 0 } }, true, 'old'],
+    ['둘 다 없으면 단정하지 않는다', {}, false, 'old'],
+  ])('%s', async (_, channels, channelOff, channelId) => {
+    expect(await run(channels)).toEqual({ granted: true, channelOff, channelId });
+  });
+  test('바로가기는 꺼진 그 채널로 간다', () => { expect(src).toContain('openChannelSettings(diag.channelId)'); });
+});

@@ -108,3 +108,40 @@ test('앱은 한국어인데 폰은 다른 언어 — 안내에 홈 화면의 �
   expect(name('ko_KR')).toBe('목록에서 열공메이트를 찾으세요');
   expect(name('en_US', 'ko')).toBe(`목록에서 열공메이트(또는 ${APP_NAME})를 찾으세요`);
 });
+// 홈 화면의 이름은 운영체제가 폰의 말로 고른다 — 한국어로 쓰던 영어 폰 사용자는 이 판부터 해외 이름을 본다 (2026-12-26)
+describe('이름이 바뀐 것을 한 번 알린다', () => {
+  const OLD = { '@yeolgong/settings': '{"onboardingDone":true}' };
+  const run = async (o) => {
+    const stored = o.stored || {}; const h = load({ ...o, stored });
+    const storage = require('@react-native-async-storage/async-storage').default;
+    storage.setItem = async (k, v) => { stored[k] = v; }; storage.removeItem = async (k) => { delete stored[k]; };
+    await h.boot.chooseLanguage();
+    const said = []; const { showRenamedNotice } = require('../links');
+    return { h, stored, said, show: () => showRenamedNotice((...a) => said.push(a), storage) };
+  };
+  test('영어 폰에서 한국어로 쓰던 사람 — 한 번만', async () => {
+    const r = await run({ tag: 'en_US', stored: { ...OLD } });
+    expect([await r.show(), await r.show()]).toEqual([true, false]);
+    expect(r.said).toHaveLength(1);
+    expect(r.said[0].join(' ')).toContain(require('../languages').APP_NAME);
+  });
+  test('위젯이 앱보다 먼저 말을 정했어도 알린다', async () => {
+    const first = await run({ tag: 'en_US', stored: { ...OLD } }); // 위젯이 한 번 지나갔다
+    const app = await run({ tag: 'en_US', mirror: 'ko', stored: first.stored });
+    expect(await app.show()).toBe(true);
+  });
+  test.each([
+    ['한국어 폰', { tag: 'ko_KR', stored: { ...OLD } }],
+    ['영어 폰에서 새로 깐 사람', { tag: 'en_US' }],
+    ['영어 폰에서 한국어를 직접 고른 사람', { tag: 'en_US', stored: { ...OLD, '@yeolgong/uiLanguage': 'ko' } }],
+  ])('%s에게는 말하지 않는다', async (_, o) => {
+    const r = await run(o);
+    expect([await r.show(), r.said]).toEqual([false, []]);
+  });
+});
+test('언어를 저장소에 못 적었으면 작은 파일도 되돌린다 — 다음에 켜도 전의 말이다', async () => {
+  const h = load({ tag: 'ja_JP', mirror: 'auto' });
+  require('@react-native-async-storage/async-storage').default.setItem = async () => { throw new Error('disk full'); };
+  await expect(h.boot.saveChoice('de')).rejects.toThrow('disk full');
+  expect(h.calls.written).toBe('auto');
+});

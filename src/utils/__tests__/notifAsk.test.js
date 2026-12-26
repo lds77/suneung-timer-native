@@ -1,6 +1,6 @@
 // 알림 권한 묻기 판단 (첫 타이머·설정 알림 토글·온보딩 안내 공용)
 import {
-  NOTIF_SETTING_KEYS, turnsOnNotifSetting, notifPermView, shouldAskNotifPermission, createNotifAsker, notifDismissedUnanswered, exactAlarmSwitchable,
+  NOTIF_SETTING_KEYS, turnsOnNotifSetting, notifPermView, shouldAskNotifPermission, createNotifAsker, notifDismissedUnanswered, exactAlarmSwitchable, notifGuideFor,
 } from '../notifAsk';
 
 const fs = require('fs');
@@ -471,4 +471,21 @@ describe('정확한 알람 — 직접 켜야 하는 폰에만 안내한다', () 
   it('저절로 허용되는 권한(USE_EXACT_ALARM)이 앱에 들어 있다', () => {
     expect(read('../../../app.config.js')).toContain("'android.permission.USE_EXACT_ALARM'");
   });
+});
+
+describe('「알림이 안 울려요?」 — 이 폰에 맞는 줄만', () => {
+  const fs = require('fs'), path = require('path');
+  const dir = path.join(__dirname, '../../i18n/locales');
+  const settings = read('../../screens/SettingsScreen.js');
+  const ko = /withPhoneName\('(타이머 완료 알림이 오지 않는다면[^']*)'\)/.exec(settings)[1].replace(/\\n/g, '\n');
+  const all = [['ko', ko], ...fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => [f, JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))[ko]])];
+  it.each(all)('%s — 아이폰에는 안드로이드 메뉴가, 안드로이드에는 아이폰 메뉴가 없다', (_, text) => {
+    expect(text.split('\n')).toHaveLength(14);
+    const ios = notifGuideFor('ios', text), android = notifGuideFor('android', text);
+    expect(ios).not.toMatch(/android|xiaomi|huawei|小米|华为|華為|①|②|③/i);
+    expect(ios).toMatch(/iPhone/);
+    expect(ios.split('\n')).toHaveLength(3);
+    expect(android).toMatch(/Android 12/); expect(android).toMatch(/xiaomi|小米/i); expect(android).not.toMatch(/iPhone/);
+  });
+  it('설정 화면이 이 함수를 거친다', () => { expect(settings).toContain("{notifGuideFor(Platform.OS, withPhoneName('타이머 완료 알림이 오지 않는다면"); });
 });

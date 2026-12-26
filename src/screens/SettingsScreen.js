@@ -33,8 +33,8 @@ import { buildDefaultSchedule, hasScheduleTemplate, hasScheduleContent, describe
 import { usageStats, cleanupOrphans, formatBytes } from '../utils/attachments';
 import { backupFileName, buildArchive, openArchive, restoreFiles, finishRestore, filesToRestore, isZipFile } from '../utils/backupArchive';
 import { openExactAlarmSettings, openAppNotifSettings, openChannelSettings } from '../utils/permissions';
-import { exactAlarmSwitchable } from '../utils/notifAsk';
-import { ongoingChannelId } from '../utils/ongoingNotif';
+import { exactAlarmSwitchable, notifGuideFor } from '../utils/notifAsk';
+import { OLD_CHANNEL_ID, ongoingChannelId } from '../utils/ongoingNotif';
 import * as Notifications from 'expo-notifications';
 // 폰트 미리보기용 맵
 import { FONT_FAMILY_MAP } from '../constants/fonts';
@@ -248,7 +248,7 @@ function OngoingNotifDiag({ T, diag }) {
     : null;
   const onPress = !diag ? null
     : !diag.granted ? openAppNotifSettings
-    : diag.channelOff ? () => openChannelSettings(ongoingChannelId())
+    : diag.channelOff ? () => openChannelSettings(diag.channelId)
     : null;
   if (!blocked) {
     // 정상인데도 안 보인다면 대부분 기기의 잠금화면 알림 설정 — 앱은 이 값을 조회할 수 없다
@@ -455,16 +455,19 @@ export default function SettingsScreen() {
   // 조용히 false를 반환할 뿐이라 앱 안에 아무 단서가 없었다 — "잠금화면에 안 뜬다"는
   // 문의가 그래서 나온다(2026-08-22 Play 리뷰). 실제 상태를 읽어 원인과 바로가기를 준다.
   // ※기기 설정의 "잠금화면에 알림 내용 숨김"은 앱이 조회할 수 없다 → 안내 문구로만 다룬다.
-  const [notifDiag, setNotifDiag] = useState(null); // { granted, channelOff } | null(조회 전/실패)
+  const [notifDiag, setNotifDiag] = useState(null); // { granted, channelOff, channelId } | null(조회 전/실패)
   const refreshNotifDiag = useCallback(async () => {
     if (Platform.OS !== 'android') return;
     try {
       const perm = await Notifications.getPermissionsAsync();
-      // 채널은 타이머를 한 번 돌려야 만들어진다 → 없으면(null) 판단 보류(꺼짐으로 단정 금지)
-      const ch = await Notifications.getNotificationChannelAsync(ongoingChannelId());
+      // 채널은 타이머를 한 번 돌려야 만들어진다 → 없으면(null) 판단 보류(꺼짐으로 단정 금지).
+      // 새 이름의 채널이 아직 없으면 1.0.47까지 쓰던 이름을 본다 — 그것을 꺼 둔 사람은 새 채널도 꺼진 채 만들어진다
+      let channelId = ongoingChannelId();
+      let ch = await Notifications.getNotificationChannelAsync(channelId);
+      if (!ch) { channelId = OLD_CHANNEL_ID; ch = await Notifications.getNotificationChannelAsync(channelId); }
       const channelOff = !!ch && ch.importance === Notifications.AndroidImportance.NONE;
       // 권한은 있는데 앱 알림을 꺼 둔 경우(granted:true·status:'denied')도 꺼짐으로 본다 — 온보딩·시작과 같은 판단(notifPermView)
-      setNotifDiag({ granted: notifPermView(perm, { platform: Platform.OS, apiLevel: Platform.Version }) === 'granted', channelOff });
+      setNotifDiag({ granted: notifPermView(perm, { platform: Platform.OS, apiLevel: Platform.Version }) === 'granted', channelOff, channelId });
     } catch { setNotifDiag(null); }
   }, []);
   useEffect(() => {
@@ -1319,7 +1322,7 @@ export default function SettingsScreen() {
 
               {/* 알림 팁 */}
               <GuideSection id="notif" title="알림이 안 울려요?" color="#74B9FF" T={T} openId={openGuideId} onOpen={setOpenGuideId} scrollRef={guideScrollRef}>
-                {withPhoneName('타이머 완료 알림이 오지 않는다면 아래를 확인해주세요!\n\n① 알림 권한 확인\n설정 앱 > 앱 > 열공메이트 > 알림을 허용해주세요.\n\n② 정확한 알람 권한 (Android 12)\n설정 > 앱 > 특별한 앱 권한 > 알람 및 알림에서 이 앱을 허용해주세요.\n\n③ 배터리 최적화 해제 (일부 기기)\n대부분의 기기에서는 위 설정만으로 충분해요.\n만약 그래도 알림이 안 온다면:\n• Android: 설정 > 앱 > 열공메이트 > 배터리 > "제한 없음" 선택\n• 일부 제조사(Xiaomi, Huawei 등): "자동 실행" 또는 "백그라운드 활동" 허용 필요\n• iPhone: 설정 > 알림 > 열공메이트 > 알림 허용 확인')}
+                {notifGuideFor(Platform.OS, withPhoneName('타이머 완료 알림이 오지 않는다면 아래를 확인해주세요!\n\n① 알림 권한 확인\n설정 앱 > 앱 > 열공메이트 > 알림을 허용해주세요.\n\n② 정확한 알람 권한 (Android 12)\n설정 > 앱 > 특별한 앱 권한 > 알람 및 알림에서 이 앱을 허용해주세요.\n\n③ 배터리 최적화 해제 (일부 기기)\n대부분의 기기에서는 위 설정만으로 충분해요.\n만약 그래도 알림이 안 온다면:\n• Android: 설정 > 앱 > 열공메이트 > 배터리 > "제한 없음" 선택\n• 일부 제조사(Xiaomi, Huawei 등): "자동 실행" 또는 "백그라운드 활동" 허용 필요\n• iPhone: 설정 > 알림 > 열공메이트 > 알림 허용 확인'))}
               </GuideSection>
 
               {/* 학습법 */}

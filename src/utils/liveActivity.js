@@ -22,6 +22,7 @@ if (Platform.OS === 'ios') {
 let currentId = null; // 현재 activity id
 let lastSig = null;
 let lastProps = null; // 종료 시 최종 상태에 테마 색을 재사용하기 위한 마지막 props
+let sentProps = null; // 잠금화면에 실제로 간 마지막 내용 — 보내다 실패하면 비운다
 // 🔥모드 이탈 상태 — true면 잠금화면/Dynamic Island 부제를 '이탈 중' 문구로 교체
 let awayMode = false;
 
@@ -157,7 +158,8 @@ export const syncLiveActivity = (timer, themeOpts = {}) => {
   const props = buildProps(timer, T);
   // Skip identical content even when the foreground/background signature changes.
   // Avoid redundant ActivityKit updates during app resume.
-  const unchanged = lastProps != null && Object.keys(props).every(key => props[key] === lastProps[key]);
+  // 「실제로 간 것」(sentProps)과 견준다 — 보내다 실패한 내용을 간 것으로 치면 다음에도 안 보낸다
+  const unchanged = sentProps != null && Object.keys(props).every(key => props[key] === sentProps[key]);
   lastProps = props;
   try {
     // 잔존 id 생존 확인 — 사용자가 지웠거나 수명 만료면 새로 시작
@@ -165,10 +167,12 @@ export const syncLiveActivity = (timer, themeOpts = {}) => {
     if (currentId) {
       // Check survival first: a dismissed activity must still be recreated.
       if (unchanged) return;
-      LA.update(currentId, props).catch(() => {});
+      sentProps = props;
+      LA.update(currentId, props).catch(() => { if (sentProps === props) sentProps = null; });
       return;
     }
     currentId = LA.start(props) || null;
+    sentProps = currentId ? props : null;
   } catch {
     // Live Activity 비활성화 등 — 조용히 무시
     currentId = null;
@@ -183,6 +187,7 @@ export const endLiveActivity = () => {
   lastSig = null;
   const fin = finalState();
   lastProps = null;
+  sentProps = null;
   if (!id) return;
   try {
     // 즉시 제거 — 완료 피드백은 완료 알림/앱 내 결과 모달이 담당

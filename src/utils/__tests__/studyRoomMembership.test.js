@@ -80,7 +80,7 @@ jest.mock('firebase/app', () => ({
 jest.mock('firebase/auth', () => ({
   initializeAuth: () => ({
     get currentUser() { return mockDb.session ? { uid: mockDb.me } : null; },
-    onAuthStateChanged: (cb) => { if (!mockDb.session) Promise.resolve().then(() => cb(null)); return () => {}; },
+    onAuthStateChanged: (cb) => { if (!mockDb.session && !mockDb.silent) Promise.resolve().then(() => cb(null)); return () => {}; },
   }),
   getAuth: () => ({}),
   getReactNativePersistence: () => ({}),
@@ -462,6 +462,17 @@ describe('끄고 삭제', () => {
     mockDb.keepAccount = true;
     await expect(api.deleteMyData()).resolves.toEqual({ ok: true });
     expect(mockRead('users/kid')).toBeUndefined();
+  });
+
+  // 로그인 상태를 4초 안에 못 읽은 것은 「계정이 없다」가 아니다 (2026-12-26 검토)
+  test('★계정이 있는지 못 봤으면 지웠다고 하지 않는다', async () => {
+    mockDb.session = false; mockDb.silent = true;
+    jest.useFakeTimers();
+    try {
+      const wait = api.deleteMyData();
+      await jest.advanceTimersByTimeAsync(5000);
+      await expect(wait).resolves.toEqual({ ok: false });
+    } finally { jest.useRealTimers(); mockDb.silent = false; }
   });
 
   test('이 폰에 계정이 없으면 지울 것도 없다', async () => {

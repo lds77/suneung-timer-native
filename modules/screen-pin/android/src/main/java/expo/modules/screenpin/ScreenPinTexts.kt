@@ -34,6 +34,7 @@ internal object ScreenPinTexts {
       val traditional = base == "yue" || parts.contains("tw") || parts.contains("hk") || parts.contains("mo")
       return if (traditional) "zh-Hant" else "zh-Hans"
     }
+    if (base == "pt") return if (parts.contains("br")) "pt-BR" else "pt"
     return if (base == "in") "id" else base
   }
 

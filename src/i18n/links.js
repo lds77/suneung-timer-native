@@ -1,6 +1,6 @@
 // 언어에 따라 다른 주소. 영어 방침 페이지를 사이트에 올리면 EN_PRIVACY에 주소를 넣는다 —
 // 그 전까지는 한국어 방침으로 간다(없는 페이지로 보내지 않는다).
-import { phoneTag } from './boot';
+import { NOTICE_KEY, phoneTag } from './boot';
 import { APP_NAME, isKoreanTag } from './languages';
 import { I } from './runtime';
 
@@ -11,3 +11,15 @@ export const privacyUrl = () => (I.ko ? KO_PRIVACY : EN_PRIVACY || KO_PRIVACY);
 // 앱은 한국어인데 폰이 다른 언어인 사람 — 홈 화면과 폰 설정에는 해외 이름으로 적혀 있다(운영체제가 폰의 언어로 고른다).
 // 「목록에서 열공메이트를 찾으세요」라고만 하면 그 이름이 없다. 한국어 폰과 다른 언어의 화면에서는 글이 그대로다
 export const withPhoneName = text => (I.ko && !isKoreanTag(phoneTag() || 'ko') ? text.replace(/열공메이트/g, `열공메이트(또는 ${APP_NAME})`) : text);
+
+// 홈 화면의 이름이 바뀐 것을 한 번만 알린다. 폰의 말이 한국어가 아닌데 한국어로 쓰던 사람에게만(boot.js가 적어 둔다) —
+// 앱 안은 그대로인데 이름만 낯설어져 「앱이 바뀌었나」 하게 된다. 그사이 앱의 말을 바꾼 사람에게는 말하지 않는다
+export const showRenamedNotice = async (alert, storage = require('@react-native-async-storage/async-storage').default) => {
+  try {
+    if (await storage.getItem(NOTICE_KEY) !== 'due') return false;
+    await storage.removeItem(NOTICE_KEY);
+    if (!I.ko) return false;
+    alert('홈 화면의 이름이 바뀌었어요', `이 폰의 언어가 한국어가 아니라서, 홈 화면과 알림에는 이제 "${APP_NAME}"라고 나와요.\n\n같은 앱이고 공부 기록도 그대로예요. 폰의 언어를 한국어로 두면 "열공메이트"로 보여요.`, [{ text: '알겠어요' }]);
+    return true;
+  } catch { return false; }
+};

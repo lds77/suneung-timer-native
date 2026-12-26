@@ -15,7 +15,9 @@ enum FocusShieldTexts {
     let shared = UserDefaults(suiteName: "group.com.yeolgong.timer")
     if let saved = shared?.string(forKey: "uiLang"), !saved.isEmpty { return saved }
     if shared?.string(forKey: "widgetData") != nil { return "ko" } // 번역이 들어가기 전부터 쓰던 사람
-    return match(Locale.preferredLanguages.first ?? "")
+    // 앱과 같은 규칙 — 번역이 있는 첫 언어(src/i18n/boot.js phoneTag). 하나도 없으면 첫 언어(표에 없으니 영어가 된다)
+    let ids = Locale.preferredLanguages.map(match)
+    return ids.first { $0 == "ko" || $0 == "en" || tables[$0] != nil } ?? ids.first ?? "ko"
   }
 
   // 폰의 언어 표시 → 우리 언어 (src/i18n/languages.js matchLanguage와 같은 규칙)
@@ -29,6 +31,7 @@ enum FocusShieldTexts {
       let traditional = base == "yue" || parts.contains("tw") || parts.contains("hk") || parts.contains("mo")
       return traditional ? "zh-Hant" : "zh-Hans"
     }
+    if base == "pt" { return parts.contains("br") ? "pt-BR" : "pt" }
     return base == "in" ? "id" : base
   }
 

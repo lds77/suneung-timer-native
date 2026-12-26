@@ -23,7 +23,9 @@ enum L10n {
         if let saved = shared?.string(forKey: languageKey), !saved.isEmpty { return saved }
         // 언어는 없는데 위젯 자료가 있다 = 번역이 들어가기 전부터 쓰던 사람. 그 사람의 앱은 한국어로 남는다(src/i18n/boot.js)
         if shared?.string(forKey: WIDGET_DATA_KEY) != nil { return "ko" }
-        return match(Locale.preferredLanguages.first ?? "")
+        // 앱을 켜기 전에 위젯부터 놓은 사람 — 앱과 같은 규칙으로, 번역이 있는 첫 언어(src/i18n/boot.js phoneTag)
+        let ids = Locale.preferredLanguages.map(match)
+        return ids.first { $0 == "ko" || $0 == "en" || tables[$0] != nil } ?? ids.first ?? "ko"
     }
 
     // 폰의 언어 표시 → 우리 언어 (src/i18n/languages.js matchLanguage와 같은 규칙)

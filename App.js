@@ -42,7 +42,7 @@ import StatsScreen from './src/screens/StatsScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import PlannerScreen from './src/screens/PlannerScreen';
 import { I } from './src/i18n/runtime';
-import { withPhoneName } from './src/i18n/links';
+import { showRenamedNotice, withPhoneName } from './src/i18n/links';
 import { isStudyRoomAvailable } from './src/utils/studyRoom';
 import LanguageSetting from './src/components/LanguageSetting';
 import { examPresets, schoolAllowed } from './src/i18n/regional';
@@ -981,6 +981,8 @@ function Root() {
   appRef.current = app;
   const initialUrlRead = useRef(false);
   const linksReady = !app.loading && app.settings.onboardingDone;
+  // 폰의 말이 한국어가 아닌데 한국어로 쓰던 사람 — 홈 화면의 이름이 해외 이름으로 바뀐 것을 한 번 알린다
+  useEffect(() => { if (linksReady) showRenamedNotice((...a) => Alert.alert(...a)); }, [linksReady]);
   useEffect(() => {
     if (!linksReady) return;
     const handleUrl = (url, initial = false) => {

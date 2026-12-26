@@ -43,10 +43,12 @@ struct FocusBannerView: View {
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(Color(hexString: state.textColor))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75) // 한국어보다 긴 말은 잘리는 대신 조금 작아진다
                 Text(state.subtitle)
                     .font(.system(size: 13))
                     .foregroundColor(Color(hexString: state.subColor))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
             Spacer()
             if state.mode != "none" {
@@ -76,10 +78,12 @@ struct FocusLiveActivity: Widget {
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundColor(.white)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                         Text(context.state.subtitle)
                             .font(.system(size: 12))
                             .foregroundColor(Color(hexString: "#B0B0B8"))
                             .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {

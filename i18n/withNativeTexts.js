@@ -89,6 +89,9 @@ module.exports = function withNativeTexts(config) {
   // 3) 위젯 이름을 글자 대신 @string/…으로
   return withAndroidManifest(config, (cfg) => {
     const app = cfg.modResults.manifest.application && cfg.modResults.manifest.application[0];
+    // 오른쪽에서 왼쪽으로 쓰는 말은 아직 없다. 켜 두면 아랍어·히브리어 폰에서 영어 화면이 통째로 뒤집힌다 — 앱이 막는 것은
+    // 두 번째로 켤 때부터이고(src/i18n/boot.js), 위젯은 그것을 보지도 않는다. 아랍어를 열 때 'true'로 (시험이 짝을 지킨다)
+    if (app) app.$ = { ...app.$, 'android:supportsRtl': 'false' };
     ((app && app.receiver) || []).forEach((receiver) => {
       const m = /\.widget\.(\w+)$/.exec(receiver.$['android:name'] || '');
       const name = m && `${widgetKey(m[1])}_label`;

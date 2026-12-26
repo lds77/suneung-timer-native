@@ -11,6 +11,7 @@ import { matchLanguage, isKoreanTag, isReady, regionOf, weekStartFor } from './l
 import { setLanguage } from './runtime';
 import { tablesFor } from './tables';
 
+export const NOTICE_KEY = '@yeolgong/nameNotice'; // 홈 화면의 이름이 바뀐 것을 아직 안 알렸다('due')
 const MIRROR = 'ui-language.txt';               // 켜지는 순간 기다리지 않고 읽는 사본
 export const CHOICE_KEY = '@yeolgong/uiLanguage'; // 'auto' 또는 언어 이름
 const SETTINGS_KEY = '@yeolgong/settings';
@@ -60,8 +61,12 @@ export const firstChoice = async (storage) => {
 };
 
 export const saveChoice = async (choice) => {
+  const before = readMirror();
   const ok = writeMirror(choice);
-  await require('@react-native-async-storage/async-storage').default.setItem(CHOICE_KEY, choice);
+  try { await require('@react-native-async-storage/async-storage').default.setItem(CHOICE_KEY, choice); } catch (e) {
+    if (before) writeMirror(before); // 화면은 「저장하지 못했어요」라고 한다 — 다음에 켰을 때 바뀌어 있으면 안 된다
+    throw e;
+  }
   return ok;
 };
 
@@ -83,9 +88,12 @@ export const chooseLanguage = () => {
   const saved = readMirror();
   if (saved === 'auto' || isReady(saved)) { apply(saved, tag); return null; }
   const storage = require('@react-native-async-storage/async-storage').default;
-  return firstChoice(storage).then(first => first || firstChoice(storage)).then((picked) => {
+  return firstChoice(storage).then(first => first || firstChoice(storage)).then(async (picked) => {
     apply(picked, tag);
-    if (picked) return saveChoice(picked).catch(() => {});
-    return null;
+    if (!picked) return null;
+    // 고른 적이 없는데 'ko'면 한국어만 있던 때부터 쓰던 사람이다. 홈 화면의 이름은 운영체제가 폰의 말로 고르므로 이 판부터 해외 이름이 된다.
+    // 여기서는 적어 두기만 한다 — 위젯이 앱보다 먼저 이 길을 지나갈 수 있다. 알리는 것은 화면이 열린 뒤(links.js showRenamedNotice)
+    try { if (picked === 'ko' && !(await storage.getItem(CHOICE_KEY))) await storage.setItem(NOTICE_KEY, 'due'); } catch { /* 안내만 빠진다 */ }
+    return saveChoice(picked).catch(() => {});
   });
 };

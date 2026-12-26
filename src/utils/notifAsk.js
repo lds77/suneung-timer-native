@@ -52,6 +52,16 @@ export function notifPermView(perm, { platform, apiLevel, askedHere } = {}) {
   return perm.status === 'undetermined' ? 'askable' : 'denied';
 }
 
+// 설정의 「알림이 안 울려요?」 안내에서 이 폰에 맞는 줄만 남긴다. 글은 어느 언어나 같은 열네 줄이다(notifAsk.test가 지킨다) —
+// 0 첫 문장 · 2~3 ① · 5~6 ②(안드로이드 12) · 8~12 ③과 안드로이드 메뉴 · 13 아이폰 메뉴.
+// 아이폰 화면에 안드로이드 메뉴를 적으면 찾을 수 없는 메뉴를 찾게 되고, 애플 심사 지침(2.3.10)도 다른 기기 이름을 쓰지 말라고 한다
+export function notifGuideFor(os, text) {
+  const L = text.split('\n');
+  if (L.length !== 14) return text;
+  if (os === 'ios') return [L[0], '', L[13].replace(/^•\s*/, '')].join('\n');
+  return L.slice(0, 13).join('\n');
+}
+
 // OS 허용 창을 띄울 차례인가
 export function shouldAskNotifPermission(perm, opts) {
   return notifPermView(perm, opts) === 'askable';

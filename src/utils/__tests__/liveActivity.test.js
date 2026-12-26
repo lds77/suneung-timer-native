@@ -91,3 +91,16 @@ test('ending clears cached content so a new activity can start', () => {
   expect(native.end).toHaveBeenCalledTimes(1);
   expect(native.start).toHaveBeenCalledTimes(2);
 });
+
+test('보내다 실패한 내용은 간 것으로 치지 않는다 — 다음 전환에서 다시 보낸다', async () => {
+  const value = timer();
+  transition('active', value);
+  native.update.mockImplementationOnce(() => Promise.reject(new Error('busy')));
+  const paused = { ...value, status: 'paused', elapsedSec: 20 };
+  transition('active', paused);
+  await new Promise((r) => setImmediate(r));
+  transition('background', paused);
+  expect(native.update).toHaveBeenCalledTimes(2);
+  transition('active', paused);
+  expect(native.update).toHaveBeenCalledTimes(2);
+});
