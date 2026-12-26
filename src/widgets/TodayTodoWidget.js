@@ -7,7 +7,7 @@ import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import { FlexText } from './FlexText';
 import { fitRows, textHeight } from './fitRows';
-import { columns, fitSize } from './fitText';
+import { columns, fitSize, textWidth } from './fitText';
 import { I } from '../i18n/runtime';
 
 const OPEN_FOCUS_TODOS = { uri: 'yeolgong://open?tab=focus&section=todos' };
@@ -78,11 +78,13 @@ export function TodayTodoWidget({ data, width = 0, height = 0 }) {
     );
   }
 
+  // 제목은 자르기 전에 줄인다(9.5까지) — 25 = 바깥 여백 22 + 글자 앞 3, 9 = 숫자의 앞뒤
+  const title = '오늘 할 일', titleRoom = width > 0 ? width - 25 - (todoTotal > 0 ? 9 + textWidth(`${todoDone}/${todoTotal}`, 12) : 0) : 0;
   return (
     <FlexWidget style={rootStyle}>
       {/* 헤더: 제목(탭 → 앱) + 완료 카운트 */}
       <FlexWidget clickAction="OPEN_URI" clickActionData={OPEN_FOCUS_TODOS} style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center' }}>
-        <FlexText text="오늘 할 일" marginLeft={3} style={{ fontSize: 12, color: t.sub, fontWeight: '600' }} />
+        <FlexText text={title} marginLeft={3} style={{ fontSize: fitSize(title, titleRoom, 12, 9.5), color: t.sub, fontWeight: '600' }} />
         {todoTotal > 0 && (
           <TextWidget
             text={`${todoDone}/${todoTotal}`}

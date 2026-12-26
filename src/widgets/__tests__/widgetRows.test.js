@@ -300,6 +300,20 @@ test('진행 중인 계획의 긴 이름은 「분」을 빼고라도 보인다'
   expect(at('생활과 윤리', 330)).toEqual(['생활과 윤리', '20/50분']);
 });
 
+test('위젯의 제목은 어느 말에서도 끊기지 않는다 — 두 칸, 보통 글꼴', () => {
+  const cut = [], langs = ['ko', ...require('fs').readdirSync(require('path').resolve(__dirname, '../../i18n/locales')).map((f) => f.replace('.json', ''))];
+  for (const lang of langs) {
+    const { load } = loadInLanguage(lang, { 'react-native': require('react-native'), 'react-native-android-widget': { FlexWidget, TextWidget }, '@react-native-async-storage/async-storage': require('@react-native-async-storage/async-storage') });
+    for (const [name, outer] of [['TodayPlanWidget', 25], ['TodayTodoWidget', 25], ['StudyTimeWidget', 24]]) {
+      const texts = []; walk([draw(load(`src/widgets/${name}.js`)[name], 152, 193, { ...data, planPct: 75, todoDone: 2, todoTotal: 6, totalSec: 12000, goalSec: 18000 }).children[0]], (n) => { if (n.kind === 'text') texts.push(n); });
+      const [title, side] = texts, room = 152 - outer - 9 - textWidth(side.text, 12);
+      if (textWidth(title.text, title.style.fontSize) > room || title.style.fontSize < 9.5) cut.push(`${lang} ${name} ${title.text}`);
+      if (lang === 'ko') expect(title.style.fontSize).toBe(name === 'StudyTimeWidget' ? 13 : 12);
+    }
+  }
+  expect(cut).toEqual([]);
+});
+
 test('이모지가 낀 이름도 제 폭으로 센다', () => {
   expect(textWidth('📚', 10) / 10.2).toBeCloseTo(1.25, 2);
   expect(textWidth('👨‍👩‍👧', 10)).toBeCloseTo(textWidth('👨👩👧', 10), 5); // 잇는 글자는 폭이 없다

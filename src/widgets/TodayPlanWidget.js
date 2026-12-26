@@ -108,11 +108,13 @@ export function TodayPlanWidget({ data, width = 0, height = 0 }) {
     );
   }
 
+  // 제목도 이름처럼 자르기 전에 줄인다(9.5까지) — 다른 말의 긴 제목이 「Programme du …」로 끊겼다. 25 = 바깥 여백 22 + 글자 앞 3, 9 = 숫자의 앞뒤
+  const title = '오늘 계획', titleRoom = width > 0 ? width - 25 - (planPct >= 0 ? 9 + textWidth(I.pct(planPct), 12) : 0) : 0;
   return (
     <FlexWidget style={rootStyle}>
       {/* 헤더: 제목 + 전체 달성률 (탭 → 집중탭 계획 카드) */}
       <FlexWidget clickAction="OPEN_URI" clickActionData={OPEN_FOCUS_PLANS} style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center' }}>
-        <FlexText text="오늘 계획" marginLeft={3} style={{ fontSize: 12, color: t.sub, fontWeight: '600' }} />
+        <FlexText text={title} marginLeft={3} style={{ fontSize: fitSize(title, titleRoom, 12, 9.5), color: t.sub, fontWeight: '600' }} />
         {planPct >= 0 && (
           <TextWidget text={I.pct(planPct)} style={{ fontSize: 12, color: planPct >= 100 ? GOLD : accent, fontWeight: '800', marginLeft: 6, paddingRight: 3 }} maxLines={1} />
         )}
