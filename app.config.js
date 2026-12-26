@@ -26,6 +26,9 @@ module.exports = {
     updates: {
       url: 'https://u.expo.dev/ff1ee02a-77f5-4799-96d9-accb8eab8b36',
       fallbackToCacheTimeout: 0, // OTA 확인이 느려도 기존 번들로 즉시 시작 (시작 지연 없음)
+      // ★켤 때 네이티브가 스스로 묻지 않는다 (2026-12-26)★ — 물을 때마다 설치 번호가 Expo로 간다. 한국어 화면일 때만
+      //   src/utils/updateCheck.js가 대신 묻는다. 시작하다 오류로 꺼진 뒤에는 이 설정이어도 네이티브가 한 번 묻는다
+      checkAutomatically: 'ON_ERROR_RECOVERY',
     },
     orientation: 'portrait',
     icon: './assets/icons/app-icon.png',
@@ -131,7 +134,8 @@ module.exports = {
         'android.permission.RECORD_AUDIO', // 오답노트 음성 메모 (expo-audio 녹음)
                                            // ※마이크를 필수 하드웨어로 암시하므로 withMicrophoneNotRequired 필수 (규칙 12)
       ],
-      blockedPermissions: ['android.permission.ACTIVITY_RECOGNITION'],
+      // 뒤의 둘은 라이브러리가 끌고 오는데 앱은 쓰지 않는다(다른 앱 위에 표시 · 시스템 밝기 바꾸기 — 우리는 앱 창의 밝기만 바꾼다)
+      blockedPermissions: ['android.permission.ACTIVITY_RECOGNITION', 'android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.WRITE_SETTINGS'],
     },
     plugins: [
       // 안드로이드 앱 이름·위젯 이름을 폰의 언어로. ★맨 앞에 둘 것★ — 앞에 적은 것이 나중에 돌아,
