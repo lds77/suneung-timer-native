@@ -177,6 +177,7 @@ export default function FavoritesCard({ app, T, onStarted }) {
               <Ionicons name="book-outline" size={12} color={T.text} />
               <Text style={[S.favSecLabel, { color: T.text, marginBottom: 0 }]}>과목 추가</Text>
             </View>
+            {/* 탐구1·제2외국어 같은 수능 나눔은 한국에서만 — 다른 나라는 아래 「내 과목」에서 고른다 */}
             <View style={S.favMgrGrid}>{[
               { id: 'cp_kor', label: '국어', icon: 'book-outline', color: '#E8575A' },
               { id: 'cp_math', label: '수학', icon: 'calculator-outline', color: '#4A90D9' },
@@ -186,7 +187,7 @@ export default function FavoritesCard({ app, T, onStarted }) {
               { id: 'cp_exp2', label: '탐구2', icon: 'flask-outline', color: '#9B6FC3' },
               { id: 'cp_sec', label: '제2외국어', icon: 'language-outline', color: '#00B894' },
               { id: 'cp_free', label: '자유공부', icon: 'pencil-outline', color: '#6C5CE7' },
-            ].map(item => { const ex = countupFavs.some(f => f.label === item.label); return (
+            ].filter(item => I.ko || item.id === 'cp_free').map(item => { const ex = countupFavs.some(f => f.label === item.label); return (
               <TouchableOpacity key={item.id} style={[S.favAddChip, { borderColor: ex ? T.border : item.color + '60', backgroundColor: ex ? T.surface2 : item.color + '08' }]} onPress={() => !ex && app.addCountupFav(item)} disabled={ex}>
                 <Ionicons name={resolveIcon(item.icon) || 'book-outline'} size={13} color={ex ? T.sub : item.color} />
                 <Text style={[S.favAddChipT, { color: ex ? T.sub : item.color }]}>{item.label}</Text>

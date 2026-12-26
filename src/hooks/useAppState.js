@@ -42,6 +42,7 @@ import { buildPresence as buildStudyPresence, todayStudySec as studyRoomTodaySec
 import { getRandomMessage } from '../constants/characters';
 import { spanMinutes, tidyWeeklySchedule, planDoneSec, isPlanInWeek } from '../screens/planner/helpers';
 import { dayOfWeekIndex } from '../utils/week';
+import { I } from '../i18n/runtime';
 import { enqueueResult, nextPendingResult, resultSessionId, updatePendingResult, sequenceResultData } from '../utils/pendingResults';
 
 // 이탈 인정 최소 시간 — 플랫폼의 첫 알림 시각에서 파생된다(focusAway.awayMinMs 주석 참조).
@@ -2864,7 +2865,7 @@ export function AppProvider({ children }) {
   // 온보딩 완료 후 첫 홈화면에서만 뜨도록 게이트 (온보딩 중 방해 방지)
   useEffect(() => {
     if (loading) return;
-    if (Platform.OS !== 'android') return;
+    if (Platform.OS !== 'android' || !I.ko) return; // 다른 나라에서는 아무것도 하기 전에 폰 설정으로 보내지 않는다 — 설정 탭의 「알림」에 같은 줄이 있다
     if (Platform.Version < 31) return; // Android 11 이하는 정확 알람 권한 불필요
     if (!settings.onboardingDone) return; // 온보딩 끝난 뒤에만
     if (settings.exactAlarmGuideShown) return;

@@ -38,11 +38,14 @@ export const SCHOOL_DEFAULT_SUBJECTS = {
   ],
   university: [
     { name: '전공', color: '#4A90D9' }, { name: '교양', color: '#5CB85C' }, { name: '영어', color: '#E8575A' },
-    { name: '자격증', color: '#9B6FC3' },
+    ...(I.ko ? [{ name: '자격증', color: '#9B6FC3' }] : []),
   ],
-  exam_prep: [
+  // 다른 나라에서는 무슨 시험인지 모른다 — 공무원 시험 과목 대신 어느 시험에나 있는 셋
+  exam_prep: I.ko ? [
     { name: '국어', color: '#E8575A' }, { name: '영어', color: '#5CB85C' }, { name: '한국사', color: '#E17055' },
     { name: '행정학', color: '#4A90D9' }, { name: '행정법', color: '#9B6FC3' },
+  ] : [
+    { name: '이론', color: '#4A90D9' }, { name: '문제풀이', color: '#5CB85C' }, { name: '모의고사', color: '#E8575A' },
   ],
 };
 
@@ -245,7 +248,8 @@ export const DEFAULT_SCHEDULES = {
       plans: [
         { label: '전공',   icon: 'book-outline',      color: '#4A90D9', targetMin: 90 },
         { label: '교양',   icon: 'library-outline',   color: '#5CB85C', targetMin: 60 },
-        { label: '자격증', icon: 'ribbon-outline',    color: '#9B6FC3', targetMin: 60 },
+        I.ko ? { label: '자격증', icon: 'ribbon-outline', color: '#9B6FC3', targetMin: 60 }
+          : { label: '영어', icon: 'globe-outline', color: '#E8575A', targetMin: 60 },
       ],
     },
   },
@@ -258,11 +262,14 @@ export const DEFAULT_SCHEDULES = {
         { label: '점심 식사', start: '12:00', end: '12:30', type: 'meal',  icon: 'nutrition-outline', color: '#FDCB6E' },
         { label: '저녁 식사', start: '18:30', end: '19:00', type: 'meal',  icon: 'nutrition-outline', color: '#FDCB6E' },
       ],
-      plans: [
+      plans: I.ko ? [
         { label: '국어',  icon: 'book-outline',          color: '#E8575A', targetMin: 90 },
         { label: '영어',  icon: 'globe-outline',         color: '#5CB85C', targetMin: 60 },
         { label: '한국사', icon: 'library-outline',       color: '#E17055', targetMin: 50 },
         { label: '행정학', icon: 'layers-outline',        color: '#4A90D9', targetMin: 90 },
+      ] : [
+        { label: '이론', icon: 'book-outline', color: '#4A90D9', targetMin: 60 },
+        { label: '문제풀이', icon: 'pencil-outline', color: '#5CB85C', targetMin: 60 },
       ],
     },
     weekend: {
@@ -270,11 +277,14 @@ export const DEFAULT_SCHEDULES = {
         { label: '취침',     start: '23:30', end: '07:00', type: 'sleep', icon: 'moon-outline',       color: '#636E72' },
         { label: '저녁 식사', start: '18:30', end: '19:00', type: 'meal',  icon: 'nutrition-outline', color: '#FDCB6E' },
       ],
-      plans: [
+      plans: I.ko ? [
         { label: '국어',  icon: 'book-outline',          color: '#E8575A', targetMin: 90 },
         { label: '한국사', icon: 'library-outline',       color: '#E17055', targetMin: 50 },
         { label: '행정학', icon: 'layers-outline',        color: '#4A90D9', targetMin: 90 },
         { label: '행정법', icon: 'document-text-outline', color: '#9B6FC3', targetMin: 90 },
+      ] : [
+        { label: '모의고사', icon: 'document-text-outline', color: '#E8575A', targetMin: 90 },
+        { label: '문제풀이', icon: 'pencil-outline', color: '#5CB85C', targetMin: 60 },
       ],
     },
   },

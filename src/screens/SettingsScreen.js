@@ -1051,7 +1051,7 @@ export default function SettingsScreen() {
               runBackup(false);
             }
           }}>
-            <Row T={T} label="데이터 백업" sub={backupRowSub(app.settings)} right={<Ionicons name="cloud-upload-outline" size={18} color={T.accent} />} />
+            <Row T={T} label="데이터 백업" sub={backupRowSub(app.settings)} right={<Ionicons name="download-outline" size={18} color={T.accent} />} />
           </TouchableOpacity>
           <TouchableOpacity onPress={async () => {
             try {
@@ -1168,7 +1168,7 @@ export default function SettingsScreen() {
               Alert.alert('복원 실패', '파일을 읽는 중 오류가 발생했습니다.');
             }
           }}>
-            <Row T={T} label="데이터 복원" sub="백업 파일에서 불러오기" right={<Ionicons name="cloud-download-outline" size={18} color={T.accent} />} />
+            <Row T={T} label="데이터 복원" sub="백업 파일에서 불러오기" right={<Ionicons name="folder-open-outline" size={18} color={T.accent} />} />
           </TouchableOpacity>
           <TouchableOpacity onPress={async () => {
             // 노트를 못 읽었으면 모든 사진이 「안 쓰는 파일」로 보인다 — 지우지 않는다

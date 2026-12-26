@@ -138,7 +138,7 @@ export default function ResultModal() {
                   {inputs && resultShowBreakdown && (() => {
                     const bd = getDensityBreakdown({ ...inputs, selfRating: resultSelfRating });
                     const rows = [
-                      { label: '완료', val: `${bd.completionScore}/40` },
+                      { label: I.ko ? '완료' : '끝까지 한 정도', val: `${bd.completionScore}/40` }, // 단추의 「완료」와 같은 말로 옮기면 「끝남 40/40」이 된다
                       { label: `습관 · 일시정지 ${inputs.pausedCount || 0}회`, val: `${bd.habitScore}/30` },
                       { label: '지속력', val: `${bd.persistenceBonus}/15` },
                       { label: inputs.focusMode === 'screen_on' ? `집중모드 · 이탈 ${inputs.exitCount || 0}회` : '일반모드', val: `+${bd.declarationBonus}` },

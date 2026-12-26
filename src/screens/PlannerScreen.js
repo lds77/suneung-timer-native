@@ -726,7 +726,7 @@ function QuickAssignSheet({ visible, plan, freeSlots, nowMin, notifOn, onClose, 
                   }}>
                     <View style={{ flex: 1 }}>
                       <Text style={{ fontSize: 15, fontWeight: '800', color: fits ? T.accent : T.text }}>
-                        {slot.start} ~ {assignEnd}
+                        {slot.start}{I.to}{assignEnd}
                       </Text>
                       <Text style={{ fontSize: 11, color: T.sub, marginTop: 2 }}>
                         빈 시간 {slot.durationMin >= 60 ? `${Math.floor(slot.durationMin/60)}시간${slot.durationMin%60>0?` ${slot.durationMin%60}분`:''}` : `${slot.durationMin}분`}
@@ -1286,7 +1286,7 @@ export default function PlannerScreen({ navigation, route }) {
                   activeOpacity={0.75}
                   onPress={() => Alert.alert(
                     f.label,
-                    `${f.start} ~ ${f.end}${isMidnightCrossing(f.start, f.end) ? ' (익일)' : ''}`,
+                    `${f.start}${I.to}${f.end}${isMidnightCrossing(f.start, f.end) ? ' (익일)' : ''}`,
                     [
                       { text: '닫기', style: 'cancel' },
                       { text: '이번 주만 휴무', onPress: () => handleDeleteThisWeek(key, f.id, weekDateStrs[0], 'fixed') },
@@ -2050,7 +2050,7 @@ export default function PlannerScreen({ navigation, route }) {
               <TouchableOpacity
                 activeOpacity={0.75}
                 onPress={isFixed
-                  ? () => Alert.alert(item.label, `${item.start} ~ ${item.end}${isMidnightCrossing(item.start, item.end) ? ' (익일)' : ''}`, [
+                  ? () => Alert.alert(item.label, `${item.start}${I.to}${item.end}${isMidnightCrossing(item.start, item.end) ? ' (익일)' : ''}`, [
                       { text: '닫기', style: 'cancel' },
                       { text: '이번 주만 휴무', onPress: () => handleDeleteThisWeek(todayKey, item.id, getWeekStartStr(0), 'fixed') },
                       { text: '수정', onPress: () => setModal({ dayKey: todayKey, fixedEdit: true, weekStart: getWeekStartStr(0), initial: { ...item, blockType: 'fixed' } }) },

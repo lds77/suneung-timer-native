@@ -540,7 +540,7 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
                     <Ionicons name={resolveIcon(f.icon) || 'calendar-outline'} size={18} color={T.sub} style={{ marginRight: 8 }} />
                     <View style={{ flex: 1 }}>
                       <Text style={[s.itemLabel, { color: T.text }]}>{f.label}</Text>
-                      <Text style={[s.itemSub, { color: T.sub }]}>{f.start} ~ {f.end}{(() => { const [sh,sm]=f.start.split(':').map(Number); const [eh,em]=f.end.split(':').map(Number); return eh*60+em < sh*60+sm ? ' (익일)' : ''; })()}</Text>
+                      <Text style={[s.itemSub, { color: T.sub }]}>{f.start}{I.to}{f.end}{(() => { const [sh,sm]=f.start.split(':').map(Number); const [eh,em]=f.end.split(':').map(Number); return eh*60+em < sh*60+sm ? ' (익일)' : ''; })()}</Text>
                     </View>
                     <TouchableOpacity onPress={() => openEditFixed(f)} style={s.editBtn}>
                       <Ionicons name="pencil-outline" size={14} color={T.sub} />

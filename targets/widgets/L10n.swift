@@ -101,7 +101,7 @@ enum L10n {
     private static let enWords: [String: String] = [
         "오늘 공부시간": "Study time today",
         "오늘 공부한 시간과 목표 달성률을 보여줘요.": "Shows today's study time and goal progress",
-        "시험 D-Day": "Exam D-Day",
+        "시험 D-Day": "Exam countdown",
         "시험까지 남은 날을 임박한 순으로 보여줘요.": "Shows days left until your exams, soonest first",
         "과목 바로 시작": "Quick start",
         "즐겨찾는 과목을 눌러 바로 타이머를 시작해요.": "Tap a favorite subject to start its timer",
@@ -662,7 +662,7 @@ enum L10n {
     private static let msWords: [String: String] = [
         "오늘 공부시간": "Masa belajar hari ini",
         "오늘 공부한 시간과 목표 달성률을 보여줘요.": "Tunjukkan masa belajar hari ini dan kemajuan sasaran",
-        "시험 D-Day": "D-Day peperiksaan",
+        "시험 D-Day": "Kira detik peperiksaan",
         "시험까지 남은 날을 임박한 순으로 보여줘요.": "Tunjukkan baki hari sebelum peperiksaan, yang terdekat dahulu",
         "과목 바로 시작": "Mula pantas",
         "즐겨찾는 과목을 눌러 바로 타이머를 시작해요.": "Ketik subjek kegemaran untuk mulakan pemasanya",
@@ -695,7 +695,7 @@ enum L10n {
     private static let hiWords: [String: String] = [
         "오늘 공부시간": "आज की पढ़ाई का समय",
         "오늘 공부한 시간과 목표 달성률을 보여줘요.": "आज की पढ़ाई का समय और टारगेट की प्रोग्रेस दिखाता है",
-        "시험 D-Day": "परीक्षा D-Day",
+        "시험 D-Day": "परीक्षा काउंटडाउन",
         "시험까지 남은 날을 임박한 순으로 보여줘요.": "परीक्षाओं में बाकी दिन दिखाता है, सबसे पास वाली पहले",
         "과목 바로 시작": "क्विक स्टार्ट",
         "즐겨찾는 과목을 눌러 바로 타이머를 시작해요.": "फ़ेवरेट विषय पर टैप करें और टाइमर तुरंत शुरू करें",

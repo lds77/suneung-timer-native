@@ -123,3 +123,59 @@ describe('서머타임이 있는 나라의 셈', () => {
     expect(JSON.parse(out)).toEqual({ grid: 0, hour: [], manual: [] });
   }, 60000);
 });
+
+describe('다른 나라 사람이 처음 여는 화면 (2026-12-26, 첫 사용 검토)', () => {
+  const LEVELS = ['middle', 'high', 'nsuneung', 'university', 'exam_prep'];
+  const names = (list) => list.map((x) => x.name || x.label);
+  const appJs = read('App.js');
+
+  test.each(LANGS)('%s — 견본 시간표의 계획은 그 학교급의 기본 과목 이름과 같다', (lang) => {
+    const { load } = loadInLanguage(lang);
+    const { SCHOOL_DEFAULT_SUBJECTS: subjects, DEFAULT_SCHEDULES: plans } = load('src/constants/presets.js');
+    for (const level of LEVELS) for (const day of ['weekday', 'weekend']) {
+      expect([level, day, names(plans[level][day].plans).filter((x) => !names(subjects[level]).includes(x))]).toEqual([level, day, []]);
+    }
+  });
+
+  test('자격증 공부에 한국 공무원 시험 과목이, 대학 과목에 「자격증」이 없다 — 한국어는 그대로다', () => {
+    const of = (lang) => loadInLanguage(lang).load('src/constants/presets.js').SCHOOL_DEFAULT_SUBJECTS;
+    expect(names(of('en').exam_prep)).toEqual(['Theory', 'Practice questions', 'Mock exam']);
+    expect(names(of('en').university)).toHaveLength(3);
+    expect(names(of('ko').exam_prep)).toEqual(['국어', '영어', '한국사', '행정학', '행정법']);
+    expect(names(of('ko').university)).toEqual(['전공', '교양', '영어', '자격증']);
+  });
+
+  test('하루 목표의 처음 값 — 다른 나라는 1~4시간, 한국은 전과 같다', () => {
+    const src = appJs.slice(appJs.indexOf('const SCHOOL_OPTIONS = ['), appJs.indexOf('];', appJs.indexOf('const SCHOOL_OPTIONS = [')) + 2);
+    const goals = (ko) => Object.fromEntries(new Function('I', src + ' return SCHOOL_OPTIONS;')({ ko }).filter((o) => LEVELS.includes(o.school)).map((o) => [o.school, o.goal]));
+    expect(goals(false)).toEqual({ middle: 60, high: 120, nsuneung: 240, university: 180, exam_prep: 240 });
+    expect(goals(true)).toEqual({ middle: 240, high: 360, nsuneung: 480, university: 300, exam_prep: 480 });
+    const [, ko, other] = /useState\(I\.ko \? (\d+) : (\d+)\);/.exec(appJs);   // 처음 골라진 고등학생과 같아야 한다
+    expect([+ko, +other]).toEqual([goals(true).high, goals(false).high]);
+  });
+
+  test('곰이 맨 앞이고 처음 고른 친구다 — 이름도 아이콘도 곰인 앱이다', () => {
+    const list = (lang) => loadInLanguage(lang).load('src/constants/characters.js').CHARACTER_LIST;
+    expect(list('en')[0]).toBe('totoru');
+    expect(list('ko')).toEqual(['toru', 'paengi', 'taco', 'totoru']);
+    expect([...list('en')].sort()).toEqual([...list('ko')].sort());
+    expect(appJs).toContain('useState(CHARACTER_LIST[0])');
+  });
+
+  test('아무것도 하기 전에 폰 설정으로 보내는 「정확한 알람」 창은 한국어에서만 뜬다', () => {
+    const src = read('src/hooks/useAppState.js');
+    const effect = src.slice(src.indexOf('// 정확한 알람 권한 안내 (Android 12+'), src.indexOf('exactAlarmGuideShown: true'));
+    expect(effect).toMatch(/Platform\.OS !== 'android' \|\| !I\.ko\) return;/);
+  });
+
+  test('한 번도 고른 적이 없으면 「지난번 선택」을 붙이지 않는다', () => {
+    expect(appJs).toMatch(/const isLast = !!app\.settings\.guideMode && /);
+  });
+
+  test('시각 사이는 줄표로, 한국어·중국어·일본어는 물결로', () => {
+    expect(LANGS.map((l) => loadInLanguage(l).I.to)).toEqual([' ~ ', ' – ', ' – ', ' ~ ', ' – ', ' – ']);
+    for (const f of ['src/screens/PlannerScreen.js', 'src/screens/ScheduleEditorScreen.js', 'src/screens/StatsScreen.js', 'src/screens/stats/components/DayDetail.js']) {
+      expect([f, read(f).match(/(?:start\}|startH\}|Str\})\s?~\s?(?:\{|\$\{)(?!plan\.end)/g)]).toEqual([f, null]);
+    }
+  });
+});

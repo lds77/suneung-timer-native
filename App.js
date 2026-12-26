@@ -121,12 +121,12 @@ function OnboardingScreen() {
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') read(); });
     return () => sub.remove();
   }, [step]);
-  const [selected, setSelected] = useState('toru');
+  const [selected, setSelected] = useState(CHARACTER_LIST[0]);
   // 테마 색 단계는 뺐다(2026-12-15, 5장→4장) — 새 사용자는 기본 로즈핑크로 시작하고 설정 > 테마에서 바꾼다
   const selectedAccent = 'pink';
   const [selectedSchool, setSelectedSchool] = useState('high');
   const [selectedElemGrade, setSelectedElemGrade] = useState('upper');
-  const [selectedGoalMin, setSelectedGoalMin] = useState(360);
+  const [selectedGoalMin, setSelectedGoalMin] = useState(I.ko ? 360 : 120);
   const T = getTheme(false, selectedAccent, 'medium'); // 온보딩은 기본 테마 색으로 보인다
 
 
@@ -134,12 +134,12 @@ function OnboardingScreen() {
   const SCHOOL_OPTIONS = [
     { school: 'elementary', grade: 'lower', label: '초등 1~3학년', icon: 'leaf-outline', goal: 60 },
     { school: 'elementary', grade: 'upper', label: '초등 4~6학년', icon: 'flower-outline', goal: 120 },
-    { school: 'middle',     grade: null,    label: '중학생',        icon: 'book-outline', goal: 240 },
-    { school: 'high',       grade: null,    label: '고등학생',      icon: 'flame-outline', goal: 360 },
-    { school: 'nsuneung',   grade: null,    label: 'N수생',         icon: 'library-outline', goal: 480 },
-    { school: 'university', grade: null,    label: '대학생',        icon: 'school-outline', goal: 300 },
-    { school: 'exam_prep',  grade: null,    label: '공시생/자격증', icon: 'document-text-outline', goal: 480 },
-  ];
+    { school: 'middle',     grade: null,    label: '중학생',        icon: 'book-outline', goal: I.ko ? 240 : 60 },
+    { school: 'high',       grade: null,    label: '고등학생',      icon: 'flame-outline', goal: I.ko ? 360 : 120 },
+    { school: 'nsuneung',   grade: null,    label: 'N수생',         icon: 'library-outline', goal: I.ko ? 480 : 240 },
+    { school: 'university', grade: null,    label: '대학생',        icon: 'school-outline', goal: I.ko ? 300 : 180 },
+    { school: 'exam_prep',  grade: null,    label: '공시생/자격증', icon: 'document-text-outline', goal: I.ko ? 480 : 240 },
+  ]; // 하루 목표의 처음 값 — 한국 수험생의 6~8시간을 다른 나라에 그대로 내밀면 첫 화면이 「오늘 안에는 어려워요」다 (2026-12-26)
   const handleSchoolSelect = (opt) => {
     setSelectedSchool(opt.school);
     setSelectedElemGrade(opt.grade || 'upper');
@@ -196,7 +196,7 @@ function OnboardingScreen() {
       { label: '경시대회', date: null },
     ];
   })();
-  const pickerStr = `${pickerMonth.getFullYear()}.${String(pickerMonth.getMonth() + 1).padStart(2, '0')}`;
+  const pickerStr = I.ko ? `${pickerMonth.getFullYear()}.${String(pickerMonth.getMonth() + 1).padStart(2, '0')}` : `${pickerMonth.getFullYear()}년 ${pickerMonth.getMonth() + 1}월`;
   const pickerCells = React.useMemo(() => {
     const y = pickerMonth.getFullYear(), m = pickerMonth.getMonth();
     const first = new Date(y, m, 1), last = new Date(y, m + 1, 0);
@@ -332,7 +332,7 @@ function OnboardingScreen() {
         <View style={styles.obStep}>
           <Ionicons name="calendar-outline" size={36} color={T.accent} />
           <Text style={[styles.obTitle, { color: T.text }]}>시험 D-Day를 설정해!</Text>
-          <Text style={[styles.obSub, { color: T.sub }]}>나중에 설정에서 추가/수정할 수 있어</Text>
+          <Text style={[styles.obSub, { color: T.sub }]}>나중에 플래너 &gt; 월간에서 추가·수정할 수 있어</Text>
           <View style={styles.obPresetRow}>
             {DDAY_PRESETS.map(p => (
               <TouchableOpacity key={p.label} style={[styles.obPreset, { borderColor: ddLabel === p.label ? T.accent : T.border, backgroundColor: ddLabel === p.label ? T.accent + '15' : T.card }]}
@@ -397,7 +397,7 @@ function OnboardingScreen() {
               {app.ddays.map(dd => (
                 <View key={dd.id} style={[styles.obDDayItem, { backgroundColor: T.card, borderColor: T.border }]}>
                   <Text style={{ fontSize: 12, fontWeight: '700', color: T.text }}>{dd.label}</Text>
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: T.accent }}>{dd.date}{dd.days > 1 ? ` (${dd.days}일간)` : ''}</Text>
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: T.accent }}>{I.ymd(dd.date)}{dd.days > 1 ? ` (${dd.days}일간)` : ''}</Text>
                 </View>
               ))}
             </View>
@@ -914,7 +914,7 @@ function MainApp() {
             )}
 
             {MODE_CHOICES.map(c => {
-              const isLast = (app.settings.ultraFocusLevel || 'focus') === c.id;
+              const isLast = !!app.settings.guideMode && (app.settings.ultraFocusLevel || 'focus') === c.id; // 처음 여는 창에는 지난번이 없다
               const streak = c.id === 'exam' ? (app.settings.ultraStreak || 0) : 0;
               return (
                 <TouchableOpacity key={c.id}

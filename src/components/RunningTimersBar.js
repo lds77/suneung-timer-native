@@ -37,8 +37,8 @@ export default function RunningTimersBar() {
                   <Text style={styles.chipBtnT}>▶</Text>
                 </TouchableOpacity>
               ) : (
-                <TouchableOpacity style={[styles.chipBtn, { backgroundColor: T.surface2 }]} onPress={() => app.pauseTimer(t.id)}>
-                  <Text style={[styles.chipBtnT, { color: T.text }]}>⏸</Text>
+                <TouchableOpacity style={[styles.chipBtn, { backgroundColor: T.surface2 }]} onPress={() => app.pauseTimer(t.id)} accessibilityLabel="일시정지">
+                  <Ionicons name="pause" size={12} color={T.text} />
                 </TouchableOpacity>
               )}
             </View>
@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
   container: { borderBottomWidth: 1, paddingVertical: 5, paddingHorizontal: 8 },
   scroll: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 8, borderWidth: 1, flexBasis: '47%', flexGrow: 1 },
-  chipLabel: { fontSize: 9, fontWeight: '700', maxWidth: 50 },
+  chipLabel: { fontSize: 9, fontWeight: '700', flexShrink: 1 }, // 자리가 남으면 이름을 다 보인다(50으로 묶어 두면 한 줄을 혼자 써도 잘렸다)
   chipTime: { fontSize: 12, fontWeight: '900', fontVariant: ['tabular-nums'], minWidth: 38 },
   chipBtn: { width: 20, height: 20, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
   chipBtnT: { color: 'white', fontSize: 9, fontWeight: '800' },

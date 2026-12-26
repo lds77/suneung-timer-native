@@ -4,7 +4,7 @@ photos	오답노트에 첨부할 사진을 앨범에서 고를 때 사용해요.
 mic	오답 문제를 왜 틀렸는지 음성으로 남길 때 사용해요. 녹음은 이 기기에 저장돼요.	Used to record why you got a question wrong. Recordings are saved on your device.	iOS permission dialog
 w_study	오늘 공부시간	Study time today	widget name in the widget gallery
 w_study_d	오늘 공부한 시간과 목표 달성률을 보여줘요	Shows today's study time and goal progress	widget description
-w_dday	시험 D-Day	Exam D-Day	widget name
+w_dday	시험 D-Day	Exam countdown	widget name
 w_dday_d	시험까지 남은 날을 임박한 순으로 보여줘요	Shows days left until your exams, soonest first	widget description
 w_subject	과목 바로 시작	Quick start	widget name (start a subject timer)
 w_subject_d	즐겨찾는 과목을 눌러 바로 타이머를 시작해요	Tap a favorite subject to start its timer	widget description

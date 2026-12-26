@@ -1,11 +1,14 @@
 // src/constants/characters.js
+import { I } from '../i18n/runtime';
+
 export const CHARACTERS = {
   toru: { id: 'toru', name: '토루', emoji: '🐰', desc: '따뜻하고 다정한 분홍 토끼', bgColor: '#FDDCCC', image: require('../../assets/characters/toru.png') },
   paengi: { id: 'paengi', name: '팽이', emoji: '🐧', desc: '진지하고 걱정 많은 펭귄', bgColor: '#D6EDFF', image: require('../../assets/characters/paengi.png') },
   taco: { id: 'taco', name: '타코', emoji: '🐰', desc: '활발하고 긍정적인 토끼', bgColor: '#E2F5D3', image: require('../../assets/characters/taco.png') },
   totoru: { id: 'totoru', name: '토토루', emoji: '🐰', desc: '묵직하고 듬직한 회색 토끼', bgColor: '#E4D8F0', image: require('../../assets/characters/totoru.png') },
 };
-export const CHARACTER_LIST = ['toru', 'paengi', 'taco', 'totoru'];
+// 해외판은 이름(Amiguma)도 아이콘도 곰이다 — 곰을 맨 앞에 두고 처음 고른 친구로 한다
+export const CHARACTER_LIST = I.ko ? ['toru', 'paengi', 'taco', 'totoru'] : ['totoru', 'toru', 'paengi', 'taco'];
 export const MESSAGES = {
   start: [{ char: 'toru', text: '오늘도 화이팅!' },{ char: 'paengi', text: '시작이 반이야~ 화이팅!' },{ char: 'taco', text: '집중 모드 ON!' },{ char: 'totoru', text: '차분하게 시작해보자~' }],
   pause: [{ char: 'toru', text: '잠시 쉬는 것도 전략이야! 물 한 잔' },{ char: 'paengi', text: '안 쉬면 혼낸다고 했지? 스트레칭 해~' },{ char: 'taco', text: '물 한 잔 마시고 와~' },{ char: 'totoru', text: '잠깐 눈 감고 쉬었다 가자' }],

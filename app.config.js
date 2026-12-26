@@ -108,6 +108,7 @@ module.exports = {
       softwareKeyboardLayoutMode: 'pan',
       adaptiveIcon: {
         foregroundImage: './assets/icons/adaptive-icon.png',
+        monochromeImage: './assets/icons/monochrome-icon.png', // 안드로이드 13+ 「테마 아이콘」
         backgroundColor: '#E4ECF7',
       },
       package: IS_PREVIEW ? 'com.yeolgong.timer.preview' : 'com.yeolgong.timer',
@@ -155,7 +156,7 @@ module.exports = {
       [
         'expo-notifications',
         {
-          icon: './assets/icons/app-icon.png',
+          icon: './assets/icons/notification-icon.png', // 흰 그림 + 투명 바탕이어야 한다 — 앱 아이콘을 넣으면 상태 줄에 회색 네모로 보인다
           color: '#FF6B9D',
         },
       ],

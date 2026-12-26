@@ -50,6 +50,7 @@ const fill = (text, args) => {
 
 export const I = {
   ko: true,
+  to: ' ~ ', // 「08:00 ~ 16:30」의 물결 — 다른 언어는 줄표로 잇는다(중국어·일본어는 물결 그대로)
   week0: 0, // 한 주의 첫날(0 일요일 · 1 월요일) — 한국어는 언제나 일요일. 셈은 utils/week.js
   // 글자 — 템플릿 문자열과 같은 규칙으로 값을 글자로 바꾼다
   t: (key, ...args) => fill(lookup(key), args).map(String).join(''),
@@ -125,5 +126,6 @@ export const setLanguage = (id, tables = {}, week0 = 0) => {
   fallback = tables.fallback || null;
   I.ko = id === 'ko';
   I.week0 = I.ko ? 0 : week0;
+  I.to = I.ko || /^(ja|zh)/.test(id) ? ' ~ ' : ' – ';
   I.fit = I.ko ? null : FIT;
 };
