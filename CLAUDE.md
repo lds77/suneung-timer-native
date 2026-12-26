@@ -122,8 +122,9 @@ src/
 App.js                    앱 진입점 (~1,000줄), 온보딩, 네비게이션, 잠금화면 오버레이, 결과 모달, 위젯 딥링크
 targets/widgets/          iOS 홈/잠금화면 위젯 (SwiftUI · WidgetKit) — index.swift(번들), SharedData.swift(파서/공용),
                           StudyTime/DDay/Subject/TodayPlan/TodayTodo 5종. EAS 빌드로만 검증 가능
-modules/                  로컬 Expo 네이티브 모듈 4개 — live-activity(iOS ActivityKit),
-                          timer-notif(안드 상시 알림), screen-pin(안드 화면 고정), focus-shield(iOS 앱 차단)
+modules/                  로컬 Expo 네이티브 모듈 5개 — live-activity(iOS ActivityKit),
+                          timer-notif(안드 상시 알림), screen-pin(안드 화면 고정), focus-shield(iOS 앱 차단),
+                          ask-review(iOS 별점 창 — ★아이폰에서는 이것만 쓴다. 심사 지침 5.6.1이 앱이 만든 별점 창을 막는다)
 plugins/                  config 플러그인 — withAndroidWorkManagerFix(중복 클래스),
                           withCameraNotRequired(CAMERA 권한이 카메라를 필수로 암시해 Play 대상 기기가 줄던 문제)
 docs/                     설계·릴리스 문서. release-next-build-checklist.md(릴리스 단일 진입점),

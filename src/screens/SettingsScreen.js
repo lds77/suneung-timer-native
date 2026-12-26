@@ -28,6 +28,7 @@ import { getToday } from '../utils/format';
 import { TODO_DAY_START_HOURS, DEFAULT_TODO_DAY_START_HOUR, todoDayStartHourOf, todoDayStartLabel } from '../utils/todoUtils';
 import { backupRowSub } from '../utils/backupNudge';
 import { isStudyRoomAvailable } from '../utils/studyRoom';
+import { openStoreReview } from '../utils/reviewAsk';
 import { buildDefaultSchedule, hasScheduleTemplate, hasScheduleContent, describeScheduleLoss } from '../utils/scheduleTemplate';
 import { usageStats, cleanupOrphans, formatBytes } from '../utils/attachments';
 import { backupFileName, buildArchive, openArchive, restoreFiles, finishRestore, filesToRestore, isZipFile } from '../utils/backupArchive';
@@ -1028,6 +1029,9 @@ export default function SettingsScreen() {
             }).catch(() => {});
           }}>
             <Row T={T} label="친구에게 추천하기" sub="같이 공부할 친구에게 앱 알려주기" right={<Ionicons name="share-outline" size={18} color={T.accent} />} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => { app.updateSettings({ reviewAskDone: true }); openStoreReview(); }}>
+            <Row T={T} label="리뷰 남기기" right={<Ionicons name="star-outline" size={18} color={T.accent} />} />
           </TouchableOpacity>
         </Section>
 
