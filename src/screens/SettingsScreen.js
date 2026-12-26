@@ -275,7 +275,7 @@ function OngoingNotifDiag({ T, diag }) {
 function Row({ label, sub, right, onPress, T }) {
   return (
     <TouchableOpacity
-      style={_styles.row}
+      style={[_styles.row, !I.ko && { gap: 10 }]} // 일본어·중국어는 아무 글자에서나 줄이 바뀌어 설명이 오른쪽 그림에 붙는다
       onPress={onPress}
       disabled={!onPress}
       activeOpacity={onPress ? 0.6 : 1}
