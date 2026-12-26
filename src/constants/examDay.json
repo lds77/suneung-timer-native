@@ -1,0 +1,11 @@
+{
+  "suneung": [
+    { "name": "국어", "period": "1교시", "start": "08:40", "color": "#E8575A" },
+    { "name": "수학", "period": "2교시", "start": "10:30", "color": "#4A90D9" },
+    { "name": "영어", "period": "3교시", "start": "13:10", "color": "#5CB85C" },
+    { "name": "한국사", "period": "4교시", "start": "14:50", "color": "#E17055" },
+    { "name": "통합사회", "period": "4교시", "start": "15:35", "color": "#F5A623" },
+    { "name": "통합과학", "period": "4교시", "start": "16:30", "color": "#9B6FC3" },
+    { "name": "제2외국어/한문", "period": "5교시", "start": "17:35", "color": "#00B894" }
+  ]
+}
