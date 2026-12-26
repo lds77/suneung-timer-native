@@ -47,6 +47,18 @@ describe('stripLeadingEmoji', () => {
   });
 });
 
+test('과목 이름이 더 긴 낱말의 한 토막이면 그 과목으로 세지 않는다', () => {
+  const mine = [{ id: 'k', name: '국어', color: '#111' }, { id: 's', name: '사회', color: '#222' }];
+  const nameOf = (label, list = []) => getSessionSubject({ label }, list).name;
+  expect([nameOf('수능 제2외국어/한문'), nameOf('수능 제2외국어/한문', mine)]).toEqual(['제2외국어', '제2외국어']);
+  for (const label of ['사회복지사 1급 1교시', '사회복지사 1급 지역사회복지론', '산업안전기사 전기 및 화학설비']) {
+    expect(nameOf(label)).toBe(label);
+    expect(nameOf(label, mine)).toBe(label);
+  }
+  expect([nameOf('수능 국어'), nameOf('수능 통합사회'), nameOf('4교시 화학')]).toEqual(['국어', '사회', '화학']);
+  expect(nameOf('수능 국어', mine)).toBe('국어');
+});
+
 describe('getSessionSubject — 세션→과목 매칭 우선순위', () => {
   const subjects = [
     { id: 's1', name: '국어', color: '#E8575A' },

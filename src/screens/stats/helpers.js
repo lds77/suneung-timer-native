@@ -349,6 +349,10 @@ export function stripLeadingEmoji(label) {
   return label.replace(/^[^\w\uAC00-\uD7A3]+\s*/, '');
 }
 
+// 과목 이름이 더 긴 낱말의 한 토막이면 그 과목이 아니다 — 「제2외국어」의 국어, 「사회복지사」의 사회, 「지역사회」의 역사, 「화학설비」의 화학 (2026-12-26)
+const PART_OF_A_WORD = { 국어: '외국어', 사회: '사회복지', 역사: '지역사회', 화학: '화학설비' };
+const mentions = (label, name) => (PART_OF_A_WORD[name] ? label.split(PART_OF_A_WORD[name]).join(' ') : label).includes(name);
+
 export function getSessionSubject(sess, subjects) {
   const subj = subjects.find(s => s.id === sess.subjectId);
   if (subj) return { id: sess.subjectId, name: subj.name, color: subj.color };
@@ -358,9 +362,9 @@ export function getSessionSubject(sess, subjects) {
     const exact = subjects.find(s => s.name === cleanLabel);
     if (exact) return { id: exact.id, name: exact.name, color: exact.color };
     const sortedUser = [...subjects].sort((a, b) => b.name.length - a.name.length);
-    const partial = sortedUser.find(s => cleanLabel.includes(s.name));
+    const partial = sortedUser.find(s => mentions(cleanLabel, s.name));
     if (partial) return { id: partial.id, name: partial.name, color: partial.color };
-    const builtin = BUILTIN_SUBJECTS.find(s => cleanLabel.includes(s.name));
+    const builtin = BUILTIN_SUBJECTS.find(s => mentions(cleanLabel, s.name));
     if (builtin) return { id: `builtin_${builtin.name}`, name: builtin.name, color: builtin.color };
     return { id: `lbl_${cleanLabel}`, name: cleanLabel, color: hashLabelColor(cleanLabel) };
   }

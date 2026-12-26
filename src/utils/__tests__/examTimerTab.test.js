@@ -18,8 +18,8 @@ jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }), { virtual: tru
 const React = require('react');
 const fs = require('fs');
 const path = require('path');
-const { useExamTimer } = require('../../screens/subjects/ExamTimerTab');
-const { pickItems, runParts, splitItems, sequenceName } = require('../examTimer');
+const { useExamTimer, savedMin } = require('../../screens/subjects/ExamTimerTab');
+const { pickItems, runParts, splitItems, sequenceName, examGroups, examModes } = require('../examTimer');
 
 const setup = (school, settings = {}, started = true) => {
   React.__reset();
@@ -111,6 +111,41 @@ describe('시작과 기억', () => {
     expect(use('high').exam.id).toBe('gong9');
     expect(use('nsuneung').exam.id).toBe('suneung');
   });
+});
+
+// 「나눠서」가 둘 이상인 시험 — 법무사(1·2교시), 전산세무회계(회계·세무), 군무원(9급·7급) 따위
+describe('나눠서 재는 방법이 둘인 시험은 시간을 따로 기억한다', () => {
+  const twins = examGroups().flatMap(g => g.exams.map(e => ({ g, e, splits: examModes(e).filter(m => m.type === 'split') }))).filter(x => x.splits.length > 1);
+  it('그런 시험이 여섯이다', () => expect(twins.map(x => x.e.id)).toHaveLength(6));
+
+  it.each(twins.map(x => [x.e.name, x]))('%s: 한쪽에서 고친 시간이 다른 쪽에 나오지 않는다 — 재고 나서 앱을 다시 켜도', (_, { g, e, splits }) => {
+    const { app, use } = setup('university');
+    use().openGroup(g); if (use().exam?.id !== e.id) use().toggleExam(e);
+    const [a, b] = splits;
+    use().setMode(a);
+    use().setPlan([...use().plan].reverse().map((p, i) => ({ ...p, min: i + 3 })));
+    use().setMode(b);
+    expect(use().plan).toEqual(b.parts); // 고치기 전: 한쪽의 과목 이름과 시간이 그대로 나왔다
+    use().setMode(a);
+    const x = use();
+    expect(x.plan.map(p => p.min)).toEqual(a.parts.map((_p, i) => i + 3));
+    x.begin(splitItems(x.exam, x.mode, x.plan), sequenceName(x.exam, x.mode));
+    const later = setup('university', JSON.parse(JSON.stringify(app.settings)));
+    later.use().openGroup(g); if (later.use().exam?.id !== e.id) later.use().toggleExam(e);
+    later.use().setMode(b);
+    expect(later.use().plan).toEqual(b.parts);
+    later.use().setMode(a);
+    expect(later.use().plan.map(p => p.min)).toEqual(a.parts.map((_p, i) => i + 3));
+  });
+});
+
+it('저장해 둔 이어 재기의 시간에는 칸 사이의 휴식도 든다', () => {
+  const work = (min) => ({ label: '1과목', color: '#4A90D9', min, isBreak: false });
+  expect(savedMin({ seqItems: [work(30), work(30), work(30)], seqBreak: 10 })).toBe(110);
+  expect(savedMin({ seqItems: [work(30), { label: '쉬는시간', color: '#27AE60', min: 5, isBreak: true }, work(30)], seqBreak: 0 })).toBe(65);
+  expect(savedMin({ seqItems: [work(80)], seqBreak: 10 })).toBe(80);
+  const src = fs.readFileSync(path.join(__dirname, '../../screens/subjects/ExamTimerTab.js'), 'utf8');
+  expect(src).toContain('{minText(savedMin(f))}');
 });
 
 describe('직접 만들기', () => {
