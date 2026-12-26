@@ -7,6 +7,7 @@ import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import { FlexText } from './FlexText';
 import { fitRows, textHeight } from './fitRows';
+import { columns, fitSize } from './fitText';
 import { I } from '../i18n/runtime';
 
 const OPEN_FOCUS_TODOS = { uri: 'yeolgong://open?tab=focus&section=todos' };
@@ -18,7 +19,10 @@ const theme = (darkMode) => darkMode
 const DONE_GREEN = '#4CAF50';
 const GOLD = '#E6B800';
 
-function TodoRow({ todo, accent, t, pad, grid = false }) {
+// 폭이 cell인 줄에서 글이 쓸 수 있는 폭: 양옆 여백 20 · 체크박스 18 · 과목 점 14 · 글 앞 7을 뺀 나머지
+const textRoom = (todo, cell) => cell - 45 - (todo.color !== '' ? 14 : 0);
+
+function TodoRow({ todo, accent, t, pad, grid = false, cell }) {
   return (
     <FlexWidget
       clickAction="TODO_TOGGLE"
@@ -26,7 +30,7 @@ function TodoRow({ todo, accent, t, pad, grid = false }) {
       style={{
         height: 'wrap_content', flexDirection: 'row', alignItems: 'center',
         backgroundColor: t.chip, borderRadius: 11, paddingVertical: pad, paddingHorizontal: 10,
-        ...(grid ? { flex: 1, margin: 3 } : { width: 'match_parent', marginTop: 5 }),
+        ...(grid ? { width: 0, flex: 1, margin: 3 } : { width: 'match_parent', marginTop: 5 }),
       }}
     >
       {/* 체크박스 */}
@@ -42,7 +46,7 @@ function TodoRow({ todo, accent, t, pad, grid = false }) {
       )}
       <TextWidget
         text={todo.text}
-        style={{ fontSize: 13, color: todo.done ? t.sub : t.text, fontWeight: '600', marginLeft: 7 }}
+        style={{ fontSize: fitSize(todo.text, cell > 0 ? textRoom(todo, cell) : 0, 13), color: todo.done ? t.sub : t.text, fontWeight: '600', marginLeft: 7 }}
         maxLines={1}
         truncate="END"
       />
@@ -92,8 +96,8 @@ export function TodayTodoWidget({ data, width = 0, height = 0 }) {
           <TextWidget text="오늘 할 일을 추가해보세요" style={{ fontSize: 13, color: t.sub, marginLeft: 3, marginTop: 6 }} maxLines={I.ko ? 2 : 3} />
         </FlexWidget>
       ) : (() => {
-        // 3칸 이상 너비면 2열 그리드 (과목바로시작/오늘계획과 동일 기준)
-        const cols = width >= 200 ? 2 : 1;
+        // 넓으면 2열 그리드 (과목바로시작/오늘계획과 동일 기준)
+        const cols = columns(width, todos, d => d.text, textRoom);
         // 줄 수와 줄 여백은 높이·글꼴 크기로 (체크박스가 18dp)
         const { rows: rowsFit, pad } = fitRows(height, {
           used: 22 + textHeight(12), line: Math.max(18, textHeight(13)), gap: cols === 1 ? 5 : 6, pad: 8,
@@ -101,15 +105,15 @@ export function TodayTodoWidget({ data, width = 0, height = 0 }) {
         if (cols === 1) {
           return todos
             .slice(0, rowsFit)
-            .map((todo) => <TodoRow key={todo.id} todo={todo} accent={accent} t={t} pad={pad} />);
+            .map((todo) => <TodoRow key={todo.id} todo={todo} accent={accent} t={t} pad={pad} cell={width - 22} />);
         }
         const shown = todos.slice(0, cols * rowsFit);
         const rows = [];
         for (let i = 0; i < shown.length; i += cols) rows.push(shown.slice(i, i + cols));
         return rows.map((row, ri) => (
           <FlexWidget key={ri} style={{ width: 'match_parent', flexDirection: 'row' }}>
-            {row.map((todo) => <TodoRow key={todo.id} todo={todo} accent={accent} t={t} pad={pad} grid />)}
-            {row.length < cols && <FlexWidget style={{ flex: 1, margin: 3 }} />}
+            {row.map((todo) => <TodoRow key={todo.id} todo={todo} accent={accent} t={t} pad={pad} grid cell={(width - 22) / cols - 6} />)}
+            {row.length < cols && <FlexWidget style={{ width: 0, flex: 1, margin: 3 }} />}
           </FlexWidget>
         ));
       })()}
