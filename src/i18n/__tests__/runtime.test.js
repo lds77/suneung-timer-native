@@ -121,6 +121,9 @@ describe('짧은 길이와 좁은 칸', () => {
     expect(seen('en')).toEqual(['D-24', 'D-Day', 'D+3']);
     expect(seen('fr')).toEqual(['J-24', 'Jour J', 'J+3']);
     expect(seen('es')).toEqual(['D-24', 'Día D', 'D+3']);
+    // 독일에서 「D-Day」는 노르망디 상륙이다 — 카운트다운은 T-24, 그날은 Tag X
+    expect(seen('de')).toEqual(['T-24', 'Tag X', 'T+3']);
+    expect(Object.values(JSON.parse(require('fs').readFileSync(require('path').resolve(__dirname, '../locales/de.json'), 'utf8'))).filter(v => /D-?Day/i.test(v))).toEqual([]);
     setLanguage('ko', {});
   });
   test('화면·위젯은 남은 날을 스스로 만들지 않고, 아이폰 위젯의 표도 같다', () => {
