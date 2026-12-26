@@ -163,6 +163,7 @@ struct TodayPlanView: View {
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundColor(p.done ? d.subColor : d.accent)
                                 .lineLimit(1)
+                                .layoutPriority(1) // 이름이 길면 이름이 줄어든다
                         }
                         .padding(.horizontal, 7)
                         .padding(.vertical, 6)
@@ -204,6 +205,8 @@ struct TodayPlanView: View {
                         Text(p.done ? "완료" : planTimeText(p))
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundColor(p.done ? d.subColor : d.accent)
+                            .lineLimit(1)
+                            .layoutPriority(1)
                         if !p.done {
                             Image(systemName: "play.fill")
                                 .font(.system(size: 9))

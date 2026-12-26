@@ -80,6 +80,7 @@ struct SubjectView: View {
                                 .font(.system(size: 12, weight: studied ? .bold : .medium))
                                 .foregroundColor(studied ? d.accent : d.subColor.opacity(0.6))
                                 .lineLimit(1)
+                                .layoutPriority(1) // 이름이 길면 이름이 줄어든다 — 시간이 「5h 3…」로 잘리지 않게
                         }
                         .padding(.horizontal, 10)
                         .padding(.vertical, compact ? 6 : 10)
