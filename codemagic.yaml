@@ -68,3 +68,42 @@ workflows:
           (cd build/Build/Products/Release-iphonesimulator && zip -qry "$CM_BUILD_DIR/yeolgong-sim.zip" *.app)
     artifacts:
       - yeolgong-sim.zip
+  # 해외 스토어에 쓸 아이폰·아이패드 화면 — 앱이 스스로 화면을 넘기고 맥은 사진만 찍는다(scripts/ios-shots). 서명도 비밀 값도 쓰지 않는다
+  ios-shots:
+    name: yeolgong store pictures (iPhone and iPad simulators)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    cache:
+      cache_paths:
+        - $CM_BUILD_DIR/sim-app
+        - $HOME/.npm
+    environment:
+      node: 24.13.0
+      xcode: 26.4
+      vars:
+        EXPO_NO_TELEMETRY: "1"
+        LANG: en_US.UTF-8
+        TZ: Asia/Seoul
+        APP_NAME: Amiguma
+        # 몇 언어, 몇 장만 다시 찍을 때 여기를 고쳐 올린다 (예: "en,ja" · "ring,lock"). 다 찍을 때 all — 빈칸은 Codemagic이 안 받는다
+        SHOT_LANGS: all
+        SHOT_NAMES: all
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+      - name: Build the app for the simulator
+        script: bash scripts/ios-shots/build.sh
+      - name: Take the pictures
+        ignore_failure: true
+        script: |
+          set -u
+          app="$(ls -d sim-app/*.app)"
+          node scripts/ios-shots/run.cjs "$app" iphone "$SHOT_LANGS" "$SHOT_NAMES" > iphone.log 2>&1 & a=$!
+          node scripts/ios-shots/run.cjs "$app" ipad "$SHOT_LANGS" "$SHOT_NAMES" > ipad.log 2>&1 & b=$!
+          wait $a; x=$?; wait $b; y=$?
+          tail -40 iphone.log; echo ----; tail -40 ipad.log
+          [ "$x$y" = 00 ]
+      - name: Pack
+        script: tar czf shots-ios.tar.gz shots iphone.log ipad.log
+    artifacts:
+      - shots-ios.tar.gz
