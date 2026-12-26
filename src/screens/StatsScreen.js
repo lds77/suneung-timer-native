@@ -1238,7 +1238,7 @@ export default function StatsScreen() {
               {isActive ? activeVal : val}
             </Text>
             <Text {...I.fit2} style={[S.sSub, { color: isActive ? (activeValColor || T.sub) : T.sub }, !I.ko && { textAlign: 'center' }]}>
-              {isActive ? (activeSub || ' ') : (sub || ' ')}
+              {I.whole(isActive ? (activeSub || ' ') : (sub || ' '))}
             </Text>
           </TouchableOpacity>
         );
@@ -1476,7 +1476,7 @@ export default function StatsScreen() {
           {isActive ? activeVal : val}
         </Text>
         <Text {...I.fit2} style={[S.sSub, { color: isActive ? (activeValColor || T.sub) : (subColor || T.sub) }, !I.ko && { textAlign: 'center' }]}>
-          {isActive ? (activeSub || ' ') : (sub || ' ')}
+          {I.whole(isActive ? (activeSub || ' ') : (sub || ' '))}
         </Text>
       </TouchableOpacity>
     );

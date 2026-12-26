@@ -99,6 +99,8 @@ export const I = {
     if (h > 0 && m > 0) return `${h}${uh} ${m}${um}`;
     return h > 0 ? `${h}${uh}` : `${m}${um}`;
   },
+  // 「Effective 277h 48m」이 두 줄로 나뉠 때 시간이 가운데서 끊기지 않게 — 숫자와 숫자 사이의 빈칸을 붙은 빈칸으로. 한국어는 그대로
+  whole: s => (lang === 'ko' ? s : s.replace(/(\d\S*) (?=\d)/g, '$1\u00a0')),
   // 시험까지 남은 날 — D-24 · D-Day · D+3. 그 나라가 달리 적으면 languages.js의 dday(프랑스어 J-24 · Jour J)
   dday: (n) => {
     const [mark, day] = languageOf(lang)?.dday || ['D', 'D-Day'];

@@ -144,7 +144,8 @@ export const generateId = (prefix = '') => {
 
 // 주간 계획 칸의 이름 — 폰에서는 한 칸이 34dp 남짓이라 다른 언어의 긴 낱말이 「Scien…」으로 잘렸다 (2026-12-26)
 // 가장 긴 낱말이 드는 크기로 줄이고(7까지), 두 낱말이 넘고 칸이 높으면 두 줄로. 한국어는 그대로다
-const emOf = (word) => [...word].reduce((n, c) => n + (/[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7a3\uf900-\ufaff\uff00-\uffef]/.test(c) ? 1 : /[MWmwШЩЖЮФшщжюфЫы]/.test(c) ? 0.86 : /[iljtfIr.,:;'’!|()[\]]/.test(c) ? 0.38 : 0.6), 0);
+// 태국어·힌디어의 위아래 부호는 옆으로 자리를 차지하지 않는다 — 글자로 세면 이름이 읽기 힘들 만큼 작아진다
+const emOf = (word) => [...word].reduce((n, c) => n + (/\p{Mn}/u.test(c) ? 0 : /\p{Mc}/u.test(c) ? 0.35 : /[\u0900-\u097f]/.test(c) ? 0.78 : /[\u0e00-\u0e7f]/.test(c) ? 0.68 : /[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7a3\uf900-\ufaff\uff00-\uffef]/.test(c) ? 1 : /[MWmwШЩЖЮФшщжюфЫы]/.test(c) ? 0.86 : /[iljtfIr.,:;'’!|()[\]]/.test(c) ? 0.38 : 0.6), 0);
 export const weekBlockName = (label, width, height) => {
   if (I.ko) return { style: null, lines: 1 };
   const words = String(label || '').trim().split(/\s+/);

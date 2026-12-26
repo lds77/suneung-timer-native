@@ -201,7 +201,10 @@ describe('짧은 길이와 좁은 칸', () => {
   test('한국어에는 줄이는 속성이 붙지 않는다', () => {
     setLanguage('de', {}); expect(I.fit.numberOfLines).toBe(1);
     expect(I.fit2.numberOfLines).toBe(2); expect(I.seg).toMatchObject({ flex: undefined, flexGrow: 1, flexBasis: 'auto' });
+    // 두 줄로 나뉘어도 「277h 48m」은 한 덩이다
+    expect([I.whole('Effective 277h 48m'), I.whole('Эффективно 277ч 48м'), I.whole('21 days to go')]).toEqual(['Effective 277h\u00a048m', 'Эффективно 277ч\u00a048м', '21 days to go']);
     setLanguage('ko', {}); expect([I.fit, I.fit2, I.seg]).toEqual([null, null, null]);
+    expect(I.whole('순공 277h 48m')).toBe('순공 277h 48m');
   });
 });
 
@@ -239,6 +242,12 @@ describe('다른 언어의 화면에서 걸리던 것 (2026-12-26)', () => {
       const { style, lines } = ios(name); // em: 아이폰으로 찍은 화면에서 잰 폭 ÷ 글자 크기
       if (lines === 1) expect([name, em * style.fontSize <= 39]).toEqual([name, true]);
     }
+    // 태국어·힌디어 — 위아래 부호를 글자로 세면 7까지 작아졌다. 숫자는 안드로이드 굵은 글씨에서 잰 폭 ÷ 글자 크기
+    for (const [name, em] of [['फ़िज़िक्स', 3.55], ['इंग्लिश', 2.61], ['ภาษาไทย', 4.31], ['ฟิสิกส์', 2.65], ['อังกฤษ', 3.17]]) {
+      const { fontSize } = weekBlockName(name, 39, 60).style;
+      expect([name, fontSize >= 8, em * fontSize <= 39]).toEqual([name, true, true]);
+    }
+    expect(weekBlockName('फ़िज़िक्स', 39, 60).style.fontSize).toBe(10);
     const planner = require('fs').readFileSync(require('path').resolve(__dirname, '../../screens/PlannerScreen.js'), 'utf8');
     expect(planner).toMatch(/weekBlockName\(label, \(DAY_W - 12\) \/ \(Platform\.OS === 'ios' \? 1\.15 : 1\), h\)/);
     expect(weekBlockName('Social Studies', 34, 30)).toMatchObject({ lines: 1 }); // 낮은 칸에는 두 줄이 안 들어간다
