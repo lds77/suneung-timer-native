@@ -1025,7 +1025,7 @@
 "과목 미지정 {0}은 위 합계에 들어 있지 않아요":"{0} with no subject isn't included above",
 "과목별 비율":"By subject",
 "균형 지표":"Balance",
-"가장 집중한 과목":"Most focused subject",
+"가장 집중한 과목":"Most studied subject",
 "가장 소홀한 과목":"Most neglected subject",
 "  ({0}일째 미공부)":"  (not studied for {0} {0|day|days})",
 "  (오늘 공부함)":"  (studied today)",

@@ -6,7 +6,7 @@ w_study	今日学习时间
 w_study_d	显示今天的学习时间和目标完成率
 w_dday	考试倒数 D-Day
 w_dday_d	显示离考试还有几天，越近的排得越前
-w_subject	快速开始科目
+w_subject	快速开始
 w_subject_d	点一下收藏的科目，马上开始计时
 w_plan	今日计划
 w_plan_d	查看计划表里的今日计划，点一下就能开始
