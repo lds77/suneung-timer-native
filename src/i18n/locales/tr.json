@@ -822,6 +822,7 @@
 "고정 일정(학교 등) 끝나고 공부 시작 시간을 알려줘요":"Okul gibi sabit etkinlikler bitince ders vaktinin geldiğini haber verir",
 "주간 공부 리포트":"Haftalık çalışma raporu",
 "매주 토요일 밤 이번 주 공부 리포트를 보내줘요":"Her cumartesi gecesi haftalık raporun gelir",
+"매주 일요일 밤 이번 주 공부 리포트를 보내줘요":"Her pazar gecesi haftalık raporun gelir",
 "월간 공부 리포트":"Aylık çalışma raporu",
 "매월 마지막 날 밤 이번 달 공부 리포트를 보내줘요":"Her ayın son gecesi aylık raporun gelir",
 "권한 (알림이 늦게 오거나 몰려서 올 때)":"İzinler (bildirimler geç ya da topluca geliyorsa)",

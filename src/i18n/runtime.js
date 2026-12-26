@@ -50,6 +50,7 @@ const fill = (text, args) => {
 
 export const I = {
   ko: true,
+  week0: 0, // 한 주의 첫날(0 일요일 · 1 월요일) — 한국어는 언제나 일요일. 셈은 utils/week.js
   // 글자 — 템플릿 문자열과 같은 규칙으로 값을 글자로 바꾼다
   t: (key, ...args) => fill(lookup(key), args).map(String).join(''),
   // 화면 자식 — 값에 굵은 글자나 아이콘 같은 요소가 들어 있을 수 있다. null·false는 React처럼 아무것도 안 그린다
@@ -118,10 +119,11 @@ export const currentLanguage = () => lang;
 export const isKorean = () => I.ko;
 
 // 앱을 켤 때 boot.js가 한 번 부른다
-export const setLanguage = (id, tables = {}) => {
+export const setLanguage = (id, tables = {}, week0 = 0) => {
   lang = id;
   dict = tables.dict || null;
   fallback = tables.fallback || null;
   I.ko = id === 'ko';
+  I.week0 = I.ko ? 0 : week0;
   I.fit = I.ko ? null : FIT;
 };

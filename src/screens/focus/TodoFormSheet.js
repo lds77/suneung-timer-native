@@ -6,6 +6,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Keyboard, KeyboardAvoidingView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { dateChipLabel, buildMonthCells, DAYS_KR, normalizeSubtasks, syncSubtaskRows } from '../../utils/todoUtils';
+import { weekOrder } from '../../utils/week';
 import { generateId } from '../../utils/format';
 import { I } from '../../i18n/runtime';
 
@@ -263,7 +264,7 @@ export default function TodoFormSheet({
                         </TouchableOpacity>
                       </View>
                       <View style={{ flexDirection: 'row', marginBottom: 2 }}>
-                        {DAYS_KR.map(d => <Text key={d} style={{ flex: 1, textAlign: 'center', fontSize: 11, color: T.sub, fontWeight: '600' }}>{d}</Text>)}
+                        {weekOrder(DAYS_KR).map((d, i) => <Text key={i} style={{ flex: 1, textAlign: 'center', fontSize: 11, color: T.sub, fontWeight: '600' }}>{d}</Text>)}
                       </View>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
                         {cells.map((cell, i) => {

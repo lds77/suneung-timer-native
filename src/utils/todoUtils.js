@@ -4,6 +4,7 @@
 
 import { toDateStr, generateId, todoDayOf } from './format';
 import { I } from '../i18n/runtime';
+import { dayOfWeekIndex } from './week';
 
 // 폼 전용: 끝 빈 칸 하나를 유지한다. 중간 빈 칸과 기존 행 객체/ID는 보존한다.
 // makeId를 주입해 행 생성도 테스트 가능하게 한다. 저장 시에는 normalizeSubtasks 사용.
@@ -327,10 +328,10 @@ export const applyDailyTodoReset = (list, { today, needsReset, endedDay = null, 
   return { todos, changed, missed };
 };
 
-// 월 캘린더 셀: 앞쪽 빈칸(null) + { date: 'YYYY-MM-DD', day: n } — 일요일 시작
+// 월 캘린더 셀: 앞쪽 빈칸(null) + { date: 'YYYY-MM-DD', day: n } — 한국어는 일요일 시작(utils/week.js)
 export const buildMonthCells = (year, monthIdx) => {
   const first = new Date(year, monthIdx, 1);
-  const cells = Array.from({ length: first.getDay() }, () => null);
+  const cells = Array.from({ length: dayOfWeekIndex(first) }, () => null);
   const lastDay = new Date(year, monthIdx + 1, 0).getDate();
   for (let d = 1; d <= lastDay; d++) {
     cells.push({ date: toDateStr(new Date(year, monthIdx, d)), day: d });

@@ -1,6 +1,7 @@
 // src/utils/format.js
 // 시간 포맷 헬퍼
 import { I } from '../i18n/runtime';
+import { dayOfWeekIndex } from './week';
 
 /**
  * 초를 HH:MM:SS 또는 MM:SS 형태로 변환
@@ -100,12 +101,12 @@ export const liveStreak = (count, lastDate, today = getToday()) => {
 };
 
 /**
- * 주 시작일(일요일, 로컬)을 YYYY-MM-DD로 — weekOffset만큼 주 단위 이동
+ * 주 시작일(한국어는 일요일 — utils/week.js, 로컬)을 YYYY-MM-DD로 — weekOffset만큼 주 단위 이동
  * 플래너의 주 식별자('이번 주만' 계획, 임시 배치 저장 키)로 사용
  */
 export const getWeekStartStr = (weekOffset = 0) => {
   const d = new Date();
-  d.setDate(d.getDate() - d.getDay() + weekOffset * 7);
+  d.setDate(d.getDate() - dayOfWeekIndex(d) + weekOffset * 7);
   return toDateStr(d);
 };
 

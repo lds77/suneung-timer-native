@@ -40,7 +40,8 @@ import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapse
 import { syncPresence as syncStudyRoomPresence, forcePresenceResync, heartbeatPresence, subscribeRoomStatus as subscribeStudyRoomStatus, subscribeFocusSession as subscribeStudyFocusSession, subscribeMyCheers as subscribeStudyMyCheers, reconcileMembership as reconcileStudyRoomMembership, getMyUid as getMyStudyRoomUid, getCachedRoomId as getCachedStudyRoomId, saveMyEnded as saveStudyEnded, loadMyEnded as loadStudyEnded } from '../utils/studyRoom';
 import { buildPresence as buildStudyPresence, todayStudySec as studyRoomTodaySec, trackPresence as trackStudyPresence, EMPTY_PRESENCE_TRACK as EMPTY_STUDY_PRESENCE_TRACK, focusSessionView as studyFocusSessionView, cheerView as studyCheerView, isLoungeCode as isStudyLoungeCode } from '../utils/studyRoomCore';
 import { getRandomMessage } from '../constants/characters';
-import { spanMinutes, tidyWeeklySchedule, planDoneSec } from '../screens/planner/helpers';
+import { spanMinutes, tidyWeeklySchedule, planDoneSec, isPlanInWeek } from '../screens/planner/helpers';
+import { dayOfWeekIndex } from '../utils/week';
 import { enqueueResult, nextPendingResult, resultSessionId, updatePendingResult, sequenceResultData } from '../utils/pendingResults';
 
 // 이탈 인정 최소 시간 — 플랫폼의 첫 알림 시각에서 파생된다(focusAway.awayMinMs 주석 참조).
@@ -1837,7 +1838,7 @@ export function AppProvider({ children }) {
     specs: (now) => buildStudyReminderSpecs({ settings: settingsRef.current, sessions: sessionsRef.current, now }),
   }), []);
 
-  // 주간 공부 리포트 알림 예약 — 이번 주(일~토) 토요일 밤 11시 발송 (설정 문구도 「토요일 밤」, 2026-11-24 정정)
+  // 주간 공부 리포트 알림 예약 — 이번 주의 마지막 날(한국어는 토요일) 밤 11시 발송 (설정 문구도 「토요일 밤」, 2026-11-24 정정)
   const scheduleWeeklyReport = useCallback(async () => {
     // 고정 identifier로 취소 — 리마운트로 세션이 바뀌어도 정리됨
     await Notifications.cancelScheduledNotificationAsync('report-weekly').catch(() => {});
@@ -1845,14 +1846,14 @@ export function AppProvider({ children }) {
     if (!sett.weeklyReportEnabled || !sett.notifEnabled) return;
 
     const now = new Date();
-    const thisSunday = new Date(now);
-    thisSunday.setDate(now.getDate() - now.getDay()); // 이번 주 일요일(주 시작) — 앱 전반 일요일 기준 통일
-    thisSunday.setHours(0, 0, 0, 0);
+    const weekFirst = new Date(now);
+    weekFirst.setDate(now.getDate() - dayOfWeekIndex(now)); // 이번 주의 첫날 — 한국어는 일요일(utils/week.js)
+    weekFirst.setHours(0, 0, 0, 0);
 
-    const thisWeekDates = []; // 일~토
+    const thisWeekDates = [];
     for (let i = 0; i < 7; i++) {
-      const d = new Date(thisSunday);
-      d.setDate(thisSunday.getDate() + i);
+      const d = new Date(weekFirst);
+      d.setDate(weekFirst.getDate() + i);
       thisWeekDates.push(toDateStr(d));
     }
 
@@ -1862,8 +1863,8 @@ export function AppProvider({ children }) {
 
     const lastWeekDates = [];
     for (let i = 0; i < 7; i++) {
-      const d = new Date(thisSunday);
-      d.setDate(thisSunday.getDate() - 7 + i);
+      const d = new Date(weekFirst);
+      d.setDate(weekFirst.getDate() - 7 + i);
       lastWeekDates.push(toDateStr(d));
     }
     const lastWeekSessions = sessionsRef.current.filter(sess => lastWeekDates.includes(sess.date));
@@ -1883,9 +1884,9 @@ export function AppProvider({ children }) {
       else if (diffMins < 0) compStr = ` · 지난주보다 ${Math.abs(diffMins)}분 ↓`;
     }
 
-    const fireAt = new Date(thisSunday);       // 주 시작(일) + 6 = 이번 주 토요일
-    fireAt.setDate(thisSunday.getDate() + 6);
-    fireAt.setHours(23, 0, 0, 0);              // 토요일 밤 23시 발송 (주 마지막 날)
+    const fireAt = new Date(weekFirst);        // 주의 첫날 + 6 = 마지막 날 (한국어는 토요일)
+    fireAt.setDate(weekFirst.getDate() + 6);
+    fireAt.setHours(23, 0, 0, 0);              // 그 밤 23시 발송
     if (fireAt.getTime() <= Date.now()) return;
 
     try {
@@ -2894,7 +2895,7 @@ export function AppProvider({ children }) {
     if (!dayData) return { fixed: [], plans: [] };
     // '이번 주만'(onlyWeek) 노출 + '이번 주만 삭제/휴무'(skipWeeks)된 주는 계획·고정일정 모두 제외
     const wk = getWeekStartStr(0);
-    const inWeek = (b) => (!b.onlyWeek || b.onlyWeek === wk) && !(b.skipWeeks && b.skipWeeks.includes(wk));
+    const inWeek = (b) => isPlanInWeek(b, wk);
     return { ...dayData, fixed: (dayData.fixed || []).filter(inWeek), plans: (dayData.plans || []).filter(inWeek) };
   }, [weeklySchedule, getDayKey]);
 

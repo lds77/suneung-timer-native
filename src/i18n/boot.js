@@ -7,7 +7,7 @@
 //      처음 쓰는 사람이면 폰의 언어로 연다. 이 확인은 설치하고 처음 한 번뿐이다
 // 읽기에 실패하면 한 번 더 읽고, 그래도 안 되면 폰의 언어로 열되 적어 두지는 않는다(다음에 다시 확인한다).
 // 작은 파일에 모르는 글이 들어 있으면 믿지 않고 저장소를 다시 본다.
-import { matchLanguage, isKoreanTag, isReady } from './languages';
+import { matchLanguage, isKoreanTag, isReady, weekStartFor } from './languages';
 import { setLanguage } from './runtime';
 import { tablesFor } from './tables';
 
@@ -57,7 +57,7 @@ export const currentChoice = () => choice;
 const apply = (picked, tag) => {
   choice = picked || 'auto';
   const id = resolveChoice(choice, tag);
-  setLanguage(id, tablesFor(id));
+  setLanguage(id, tablesFor(id), weekStartFor(tag, id));
   // 번역이 왼쪽→오른쪽 글인데 폰이 아랍어·히브리어면 화면만 뒤집힌다 — 막는다(다음 실행부터)
   if (/^(ar|he|iw|fa|ur)/i.test(tag)) { try { require('react-native').I18nManager.allowRTL(id === 'ar'); } catch { /* 옛 폰 */ } }
 };

@@ -51,5 +51,20 @@ export const matchLanguage = (tag) => {
   return isReady(id) ? id : 'en';
 };
 
+// 한 주가 무슨 요일부터인가 (0 일요일 · 1 월요일). 폰에서 사람이 고른 값(안드로이드 14의 지역 설정) → 폰의 지역 → 언어 순서로 본다.
+// 아래는 일요일부터인 지역 — 유니코드 CLDR 47의 주간 자료에서 뽑았다. 토요일부터인 중동과 몰디브는 일요일로 둔다.
+// 중남미 스페인어(419)는 나라마다 다르지만 멕시코·콜롬비아·페루가 일요일이라 일요일로 본다
+const SUNDAY_FIRST = new Set(('AE AF AG AS BD BH BR BS BT BW BZ CA CO DJ DM DO DZ EG ET GT GU HK HN ID IL IN IQ IR JM JO JP KE KH KR KW LA LY MH MM MO MT MV MX MZ '
+  + 'NI NP OM PA PE PH PK PR PT PY QA SA SD SG SV SY TH TT TW UM US VE VI WS YE ZA ZW 419').split(' '));
+const MONDAY_LANGUAGES = ['vi', 'tr', 'es', 'de', 'fr', 'it', 'ru', 'pl', 'nl', 'ms', 'zh-Hans'];
+export const weekStartFor = (tag, id) => {
+  if (id === 'ko') return 0;
+  const text = String(tag || '').replace(/#/g, '');
+  const picked = /[-_]fw[-_]([a-z]{3})/i.exec(text);
+  if (picked) return picked[1].toLowerCase() === 'mon' ? 1 : 0;
+  const region = text.split(/[-_]u[-_]/i)[0].split(/[-_]/).slice(1).find(p => /^([a-z]{2}|\d{3})$/i.test(p));
+  return region ? (SUNDAY_FIRST.has(region.toUpperCase()) ? 0 : 1) : (MONDAY_LANGUAGES.includes(id) ? 1 : 0);
+};
+
 // 폰의 첫 언어가 한국어인가 — 한국어 폰은 언제나 지금과 같은 한국어 화면이다
 export const isKoreanTag = tag => /^ko([-_]|$)/i.test(String(tag || ''));

@@ -1,6 +1,7 @@
 // planner/helpers.js — PlannerScreen 순수 배치/시간 로직 (코드 무변경 이동, 테스트 대상)
 // 미루기/자동배치 버그가 나왔던 영역이라 회귀 안전망 목적.
 import { toDateStr } from '../../utils/format';
+import { dayOfWeekIndex, weekOrder } from '../../utils/week';
 
 export const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 export const START_HOUR = 6;      // 06:00 부터
@@ -26,18 +27,28 @@ export const makeTKey = (weekStart, planId) => `${weekStart}${TKEY_SEP}${planId}
 export const tkeyWeek = (k) => k.slice(0, k.indexOf(TKEY_SEP));
 export const tkeyPlan = (k) => k.slice(k.indexOf(TKEY_SEP) + TKEY_SEP.length);
 
-// 임의 날짜('YYYY-MM-DD')가 속한 주의 시작(일요일) 문자열
+// 임의 날짜('YYYY-MM-DD')가 속한 주의 시작 문자열 — 한국어는 일요일
 export const weekStartOf = (dateStr) => {
   const d = new Date(dateStr + 'T00:00:00');
-  d.setDate(d.getDate() - d.getDay());
+  d.setDate(d.getDate() - dayOfWeekIndex(d));
   return toDateStr(d);
 };
 // 과거 이름 호환 (PlannerScreen에 동일 구현이 두 이름으로 존재했음)
 export const weekStartOfDateStr = weekStartOf;
 
+// 저장된 주의 열쇠 → 지금 첫날로 센 주의 열쇠. 말이나 폰의 지역을 바꿔 첫날이 달라졌으면 가장 많이 겹치는 주로 본다 —
+// 그대로 견주면 이번 주에 넣은 계획이 안 보이고, 정리할 때 지난 주 것으로 읽혀 지워진다
+const weekKeyNow = (key) => {
+  const d = new Date(key + 'T00:00:00');
+  if (isNaN(d) || dayOfWeekIndex(d) === 0) return key;
+  d.setDate(d.getDate() + 3);
+  return weekStartOf(toDateStr(d));
+};
+const sameWeek = (key, weekStartStr) => key === weekStartStr || weekKeyNow(key) === weekStartStr;
+
 // '이번 주만'(onlyWeek) 계획이 해당 주에 표시돼야 하는지 + 반복 계획의 '이번 주만 삭제'(skipWeeks) 반영
 export const isPlanInWeek = (p, weekStartStr) =>
-  (!p.onlyWeek || p.onlyWeek === weekStartStr) && !(p.skipWeeks && p.skipWeeks.includes(weekStartStr));
+  (!p.onlyWeek || sameWeek(p.onlyWeek, weekStartStr)) && !(p.skipWeeks && p.skipWeeks.some(w => sameWeek(w, weekStartStr)));
 
 // 같은 공부인가 — 둘 다 과목을 골랐으면 과목으로, 아니면 이름으로 가린다
 const sameStudy = (a, b) => (a.subjectId && b.subjectId
@@ -91,8 +102,8 @@ export const tidyWeeklySchedule = (ws, thisWeek, lastWeek) => {
     if (!day) continue;
     const tidy = (list) => {
       if (!Array.isArray(list)) return list ? [] : list;
-      const kept = list.filter(b => b && !(b.onlyWeek && b.onlyWeek < thisWeek))
-        .map(b => Array.isArray(b.skipWeeks) && b.skipWeeks.some(w => w < lastWeek) ? { ...b, skipWeeks: b.skipWeeks.filter(w => w >= lastWeek) } : b);
+      const kept = list.filter(b => b && !(b.onlyWeek && weekKeyNow(b.onlyWeek) < thisWeek))
+        .map(b => Array.isArray(b.skipWeeks) && b.skipWeeks.some(w => weekKeyNow(w) < lastWeek) ? { ...b, skipWeeks: b.skipWeeks.filter(w => weekKeyNow(w) >= lastWeek) } : b);
       return kept.length === list.length && kept.every((b, i) => b === list[i]) ? list : kept;
     };
     const plans = tidy(day.plans);
@@ -121,8 +132,8 @@ export const occupiedIntervalsForDay = (ws, dayKey, weekStartStr, excludeId) => 
   const prevDd = ws[prevKey] || { fixed: [], plans: [] };
   const toIv = (it) => ({ start: parseTimeToMin(it.start), end: isMidnightCrossing(it.start, it.end) ? 24 * 60 : parseTimeToMin(it.end) });
   // 전날 자정 넘어온 일정 → 이 날 오전 점유.
-  // 일요일의 전날(토)은 '이전 주' 소속이므로 onlyWeek/skipWeeks 판정도 이전 주 기준으로
-  const carryWeekStart = dayKey === 'sun'
+  // 주의 첫날(한국어는 일요일)의 전날은 '이전 주' 소속이므로 onlyWeek/skipWeeks 판정도 이전 주 기준으로
+  const carryWeekStart = dayKey === weekOrder(DAY_KEYS)[0]
     ? toDateStr((() => { const d = new Date(weekStartStr + 'T00:00:00'); d.setDate(d.getDate() - 7); return d; })())
     : weekStartStr;
   const carry = [...(prevDd.fixed || []), ...(prevDd.plans || [])]

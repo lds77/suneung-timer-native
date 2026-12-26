@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { getTheme } from '../constants/colors';
 import { FIXED_TYPES } from '../constants/presets';
 import { generateId, formatDDay, calcDDay, getToday, toDateStr, formatShort, getWeekStartStr, weekBlockName } from '../utils/format';
+import { dayOfWeekIndex, weekOrder, dowAt } from '../utils/week';
 import { nextSuneung } from '../utils/suneungDate';
 import { I } from '../i18n/runtime';
 import { examPresets } from '../i18n/regional';
@@ -42,6 +43,9 @@ const HOUR_H = 60;         // 1시간 = 60px
 const GRID_H = TOTAL_HOURS * HOUR_H;
 const TIME_COL_W = 42;
 const DAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'];
+// 그 주의 순서로 늘어놓은 요일 열쇠와, 그 열쇠가 몇 번째 칸인지 (한국어는 일요일부터 — utils/week.js)
+const weekKeys = () => weekOrder(DAY_KEYS);
+const columnOf = key => weekKeys().indexOf(key);
 
 // ─── 헬퍼 ───
 const getTodayKey = () => {
@@ -51,17 +55,16 @@ const getTodayKey = () => {
 
 const getWeekDates = (weekOffset = 0) => {
   const today = new Date();
-  const dow = today.getDay(); // 0=일
-  const sunday = new Date(today);
-  sunday.setDate(today.getDate() - dow + weekOffset * 7); // 이번 주 일요일
+  const first = new Date(today);
+  first.setDate(today.getDate() - dayOfWeekIndex(today) + weekOffset * 7); // 이번 주의 첫날
   return DAY_KEYS.map((_, i) => {
-    const d = new Date(sunday);
-    d.setDate(sunday.getDate() + i);
+    const d = new Date(first);
+    d.setDate(first.getDate() + i);
     return d;
   });
 };
 
-// getWeekStartStr는 utils/format에서 import (일요일 시작, 로컬 기준)
+// getWeekStartStr는 utils/format에서 import (로컬 기준)
 const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
 
 // 현재 시간 → 그리드 상의 Y 위치 (px)
@@ -587,7 +590,7 @@ function PostponeSheet({ visible, plan, originDateStr, onClose, onPick, T }) {
   const monthStr = `${pickerMonth.getFullYear()}년 ${pickerMonth.getMonth() + 1}월`;
   const y = pickerMonth.getFullYear(), m = pickerMonth.getMonth();
   const first = new Date(y, m, 1), last = new Date(y, m + 1, 0);
-  const cells = Array(first.getDay()).fill(null);
+  const cells = Array(dayOfWeekIndex(first)).fill(null);
   for (let d = 1; d <= last.getDate(); d++) {
     cells.push({ day: d, date: `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}` });
   }
@@ -632,8 +635,8 @@ function PostponeSheet({ visible, plan, originDateStr, onClose, onPick, T }) {
 
           {/* 요일 헤더 */}
           <View style={{ flexDirection: 'row', marginBottom: 4 }}>
-            {['일', '월', '화', '수', '목', '금', '토'].map((w, i) => (
-              <Text key={w} style={{ flex: 1, textAlign: 'center', fontSize: 11, fontWeight: '700', color: i === 0 ? T.red : (i === 6 ? T.accent : T.sub) }}>{w}</Text>
+            {weekOrder(['일', '월', '화', '수', '목', '금', '토']).map((w, i) => (
+              <Text key={i} style={{ flex: 1, textAlign: 'center', fontSize: 11, fontWeight: '700', color: dowAt(i) === 0 ? T.red : (dowAt(i) === 6 ? T.accent : T.sub) }}>{w}</Text>
             ))}
           </View>
 
@@ -817,8 +820,7 @@ export default function PlannerScreen({ navigation, route }) {
   const isPastDay = useCallback((dayKey) => {
     if (weekOffset < 0) return true;
     if (weekOffset > 0) return false;
-    const todayIdx = DAY_KEYS.indexOf(todayKey);
-    return DAY_KEYS.indexOf(dayKey) < todayIdx;
+    return columnOf(dayKey) < columnOf(todayKey);
   }, [weekOffset, todayKey]);
 
   // 지난 시간 여부 (오늘 기준, 분 단위)
@@ -1141,13 +1143,13 @@ export default function PlannerScreen({ navigation, route }) {
       {/* 요일 + 날짜 헤더 */}
       <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: T.border }}>
         <View style={{ width: TIME_COL_W }} />
-        {DAY_KEYS.map((key, i) => {
+        {weekKeys().map((key, i) => {
           const date = weekDates[i];
           const isToday = isThisWeek && key === todayKey;
           return (
             <View key={key} style={{ width: DAY_W, alignItems: 'center', paddingVertical: 4, borderLeftWidth: 1, borderLeftColor: T.border + '60' }}>
               <Text style={{ fontSize: 10, fontWeight: '700', color: key === 'sat' ? T.accent : key === 'sun' ? T.red : T.sub }}>
-                {DAY_LABELS[i]}
+                {DAY_LABELS[DAY_KEYS.indexOf(key)]}
               </Text>
               <View style={{
                 width: 22, height: 22, borderRadius: 11, marginTop: 2,
@@ -1189,7 +1191,7 @@ export default function PlannerScreen({ navigation, route }) {
       </View>
 
       {/* 요일별 컬럼 */}
-      {DAY_KEYS.map((key, di) => {
+      {weekKeys().map((key, di) => {
         const dayData = getDayData(key);
         const isToday = isThisWeek && key === todayKey;
         const dayDateStr = weekDateStrs[di]; // 이 컬럼의 실제 날짜 (계획 달성률 계산용)
@@ -1197,7 +1199,7 @@ export default function PlannerScreen({ navigation, route }) {
         const TOTAL_ROWS = TOTAL_HOURS; // 06:00~24:00 (18행, 마지막 행 하단이 24:00)
 
         // 전날 자정 넘는 일정 → 이 날 상단에 이어서 표시
-        const prevKey = DAY_KEYS[(di - 1 + 7) % 7];
+        const prevKey = weekKeys()[(di - 1 + 7) % 7];
         const prevData = getDayData(prevKey);
         const carryovers = [
           ...(prevData.fixed || []).filter(f => f.start && f.end && isMidnightCrossing(f.start, f.end) && isPlanInWeek(f, weekDateStrs[0])),
@@ -1451,7 +1453,7 @@ export default function PlannerScreen({ navigation, route }) {
   const ddPickerCells = useMemo(() => {
     const y = ddPickerMonth.getFullYear(), m = ddPickerMonth.getMonth();
     const first = new Date(y, m, 1), last = new Date(y, m + 1, 0);
-    const cells = Array(first.getDay()).fill(null);
+    const cells = Array(dayOfWeekIndex(first)).fill(null);
     for (let d = 1; d <= last.getDate(); d++) {
       const ds = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       cells.push({ day: d, date: ds });
@@ -1492,7 +1494,7 @@ export default function PlannerScreen({ navigation, route }) {
     const targetYear = targetDate.getFullYear();
     const targetMonth = targetDate.getMonth();
     const daysInMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
-    const firstDow = targetDate.getDay();
+    const firstDow = dayOfWeekIndex(targetDate);
 
     const cells = [];
     for (let i = 0; i < firstDow; i++) cells.push(null);
@@ -1535,9 +1537,9 @@ export default function PlannerScreen({ navigation, route }) {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={[{ paddingHorizontal: 8, paddingTop: 8, paddingBottom: insets.bottom + 80 }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center', width: '100%' }]}>
         {/* 요일 헤더 */}
         <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: T.border }}>
-          {DAY_LABELS.map((l, i) => (
-            <View key={l} style={{ width: cellPct, alignItems: 'center', paddingVertical: 6 }}>
-              <Text style={{ fontSize: isTablet ? 13 : 11, fontWeight: '700', color: i === 0 ? T.red : i === 6 ? T.accent : T.sub }}>{l}</Text>
+          {weekOrder(DAY_LABELS).map((l, i) => (
+            <View key={i} style={{ width: cellPct, alignItems: 'center', paddingVertical: 6 }}>
+              <Text style={{ fontSize: isTablet ? 13 : 11, fontWeight: '700', color: dowAt(i) === 0 ? T.red : dowAt(i) === 6 ? T.accent : T.sub }}>{l}</Text>
             </View>
           ))}
         </View>
@@ -2343,7 +2345,7 @@ export default function PlannerScreen({ navigation, route }) {
                 {/* 요일별 미배치 칩 행 */}
                 <View style={{ flexDirection: 'row' }}>
                 <View style={{ width: TIME_COL_W }} />
-                {DAY_KEYS.map((key) => {
+                {weekKeys().map((key) => {
                   const plans = (unscheduledPlans[key] || []).filter(p => tempAssignments[makeTKey(weekDateStrs[0], p.id)]?.dayKey !== key);
                   const past = isPastDay(key);
                   return (
@@ -2368,7 +2370,7 @@ export default function PlannerScreen({ navigation, route }) {
                         ) : (
                           // 오늘·미래 요일: 빈 시간 추천
                           <TouchableOpacity key={p.id}
-                            onPress={() => setQuickAssignPlan({ plan: p, dayKey: key, dateStr: weekDateStrs[DAY_KEYS.indexOf(key)] })}
+                            onPress={() => setQuickAssignPlan({ plan: p, dayKey: key, dateStr: weekDateStrs[columnOf(key)] })}
                             style={{
                               paddingHorizontal: 3, paddingVertical: 3, borderRadius: 4,
                               backgroundColor: (p.color || T.accent) + '22',
@@ -2456,7 +2458,7 @@ export default function PlannerScreen({ navigation, route }) {
         onClose={() => setPlanSheet(null)}
         onUnassign={() => {
           if (planSheet?.plan?.id) {
-            const uws = weekStartOfDateStr(planSheet.dateStr || weekDateStrs[DAY_KEYS.indexOf(planSheet.dayKey)]);
+            const uws = weekStartOfDateStr(planSheet.dateStr || weekDateStrs[columnOf(planSheet.dayKey)]);
             setTempAssignments(prev => {
               const next = { ...prev };
               delete next[makeTKey(uws, planSheet.plan.id)];
@@ -2491,14 +2493,14 @@ export default function PlannerScreen({ navigation, route }) {
         onPostpone={() => {
           const { plan, dayKey, dateStr } = planSheet;
           setPlanSheet(null);
-          setPostponeSheet({ plan, dayKey, dateStr: dateStr || weekDateStrs[DAY_KEYS.indexOf(dayKey)] });
+          setPostponeSheet({ plan, dayKey, dateStr: dateStr || weekDateStrs[columnOf(dayKey)] });
         }}
         onChangeTime={() => {
           const { plan, dayKey, dateStr } = planSheet;
           setPlanSheet(null);
           // 임시 배치는 유지한 채 빈 시간 시트 재오픈 (취소해도 원래 배치 보존)
           // freeSlots 계산에서 본인 자리는 제외 → 현재 위치도 다시 고를 수 있음
-          setQuickAssignPlan({ plan, dayKey, dateStr: dateStr || weekDateStrs[DAY_KEYS.indexOf(dayKey)] });
+          setQuickAssignPlan({ plan, dayKey, dateStr: dateStr || weekDateStrs[columnOf(dayKey)] });
         }}
         T={T}
       />
@@ -2512,7 +2514,7 @@ export default function PlannerScreen({ navigation, route }) {
           const p = postponeSheet.plan;
           // 임시 배치된 계획은 원래 날의 임시 배치를 먼저 해제 (안 그러면 옮긴 뒤에도 원래 날에 남음)
           if (p._tempAssigned) {
-            const ows = weekStartOfDateStr(postponeSheet.dateStr || weekDateStrs[DAY_KEYS.indexOf(postponeSheet.dayKey)]);
+            const ows = weekStartOfDateStr(postponeSheet.dateStr || weekDateStrs[columnOf(postponeSheet.dayKey)]);
             setTempAssignments(prev => { const n = { ...prev }; delete n[makeTKey(ows, p.id)]; return n; });
           }
           postponePlan(p, postponeSheet.dayKey, postponeSheet.dateStr, targetDateStr);
@@ -2532,7 +2534,7 @@ export default function PlannerScreen({ navigation, route }) {
         onClose={() => setQuickAssignPlan(null)}
         onAssignToday={(plan, start, end) => {
           if (start && end) {
-            const aws = weekStartOfDateStr(quickAssignPlan.dateStr || weekDateStrs[DAY_KEYS.indexOf(quickAssignPlan.dayKey)]);
+            const aws = weekStartOfDateStr(quickAssignPlan.dateStr || weekDateStrs[columnOf(quickAssignPlan.dayKey)]);
             setTempAssignments(prev => ({ ...prev, [makeTKey(aws, plan.id)]: { start, end, dayKey: quickAssignPlan.dayKey } }));
           }
           setQuickAssignPlan(null);
@@ -2551,7 +2553,7 @@ export default function PlannerScreen({ navigation, route }) {
         onPostpone={() => {
           const { plan, dayKey, dateStr } = quickAssignPlan;
           setQuickAssignPlan(null);
-          setPostponeSheet({ plan, dayKey, dateStr: dateStr || weekDateStrs[DAY_KEYS.indexOf(dayKey)] });
+          setPostponeSheet({ plan, dayKey, dateStr: dateStr || weekDateStrs[columnOf(dayKey)] });
         }}
         T={T}
       />
@@ -2734,7 +2736,7 @@ export default function PlannerScreen({ navigation, route }) {
                   </TouchableOpacity>
                 </View>
                 <View style={{ flexDirection: 'row', marginBottom: 2 }}>
-                  {'일월화수목금토'.split('').map(d => <Text key={d} style={{ flex: 1, textAlign: 'center', fontSize: 11, color: T.sub, fontWeight: '600' }}>{d}</Text>)}
+                  {weekOrder('일월화수목금토'.split('')).map((d, i) => <Text key={i} style={{ flex: 1, textAlign: 'center', fontSize: 11, color: T.sub, fontWeight: '600' }}>{d}</Text>)}
                 </View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
                   {ddPickerCells.map((cell, i) => {

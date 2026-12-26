@@ -11,6 +11,7 @@ import { getTheme } from '../constants/colors';
 import { CHARACTERS } from '../constants/characters';
 import { getTier, TIERS } from '../constants/presets';
 import { formatDuration, formatShort, formatDDay, getToday, getWeekStartStr } from '../utils/format';
+import { weekOrder } from '../utils/week';
 import RunningTimersBar from '../components/RunningTimersBar';
 import TimeField from '../components/TimeField';
 import { calcAverageDensity, countsForDensity, getDensityBreakdown, pureStudySec } from '../utils/density';
@@ -857,7 +858,7 @@ export default function StatsScreen() {
         </TouchableOpacity>
       </View>
       <View style={S.calWeekRow}>
-        {DAYS_KR.map(d => <Text key={d} style={[S.calWeekDay, { color: T.sub }]}>{d}</Text>)}
+        {weekOrder(DAYS_KR).map((d, i) => <Text key={i} style={[S.calWeekDay, { color: T.sub }]}>{d}</Text>)}
       </View>
       <View style={S.calGrid}>
         {Array.from({ length: calendarData.length / 7 }, (_, ri) => (
@@ -985,7 +986,7 @@ export default function StatsScreen() {
 
           <View style={S.hmGrid}>
             <View style={S.hmDayLabels}>
-              {['일', '월', '화', '수', '목', '금', '토'].map((d, i) => (
+              {weekOrder(['일', '월', '화', '수', '목', '금', '토']).map((d, i) => (
                 // 칸 크기가 고정이라 글자 크기 설정을 따르면 요일이 잘리고 줄이 어긋난다
                 <Text key={i} {...(I.ko ? null : { numberOfLines: 1 })} allowFontScaling={false} style={[S.hmDayLabel, { color: T.sub, height: HM_CELL, lineHeight: HM_CELL }]}>{d}</Text>
               ))}
@@ -2188,12 +2189,12 @@ export default function StatsScreen() {
                           <Text style={{ fontSize: 11, fontWeight: '700', color: T.sub }}>요일별 공부량</Text>
                         </View>
                         <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 56 }}>
-                          {DAYS_KR.map((label, i) => {
+                          {weekOrder([0, 1, 2, 3, 4, 5, 6]).map((i) => {
                             const barH = wdSecs[i] > 0 ? Math.max(8, Math.round((wdSecs[i] / wdMax) * 40)) : 4;
                             return (
                               <View key={i} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: 56 }}>
                                 <View style={{ width: '72%', height: barH, backgroundColor: wdSecs[i] > 0 ? T.accent : T.surface2, borderRadius: 4 }} />
-                                <Text style={{ fontSize: 10, color: T.sub, marginTop: 3, fontWeight: (i === 0 || i === 6) ? '700' : '400' }}>{label}</Text>
+                                <Text style={{ fontSize: 10, color: T.sub, marginTop: 3, fontWeight: (i === 0 || i === 6) ? '700' : '400' }}>{DAYS_KR[i]}</Text>
                               </View>
                             );
                           })}

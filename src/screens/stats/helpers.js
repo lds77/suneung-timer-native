@@ -4,6 +4,7 @@ import { formatDuration, formatShort } from '../../utils/format';
 import { calcAverageDensity } from '../../utils/density';
 import { planTotals } from '../planner/helpers';
 import { I, stripIcon } from '../../i18n/runtime';
+import { dayOfWeekIndex } from '../../utils/week';
 
 export const DAYS_KR = ['일', '월', '화', '수', '목', '금', '토'];
 export const dateStr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -35,7 +36,7 @@ export function calcWeekPlanRate(weekDates, weeklySchedule, sessions) {
 
 // ─── 잔디(히트맵) 계산 — StatsScreen에서 코드 무변경 이동 (순수 함수, 테스트 대상) ───
 
-// 최근 hmWeeks주(끝은 이번 주 토요일) 히트맵 주 배열: [[{date, sec, isFuture, isToday} ×7] ×hmWeeks]
+// 최근 hmWeeks주(끝은 이번 주의 마지막 날 — 한국어는 토요일) 히트맵 주 배열: [[{date, sec, isFuture, isToday} ×7] ×hmWeeks]
 export function buildHeatmapWeeks(sessions, hmWeeks, now = new Date()) {
   const data = {};
   (sessions || []).forEach(s => {
@@ -45,12 +46,11 @@ export function buildHeatmapWeeks(sessions, hmWeeks, now = new Date()) {
   });
   const today = dateStr(now);
   const end = now;
-  const endDow = end.getDay();
-  const endSat = addDays(end, 6 - endDow);
-  const startSun = addDays(endSat, -hmWeeks * 7 + 1);
+  const lastDay = addDays(end, 6 - dayOfWeekIndex(end));
+  const firstDay = addDays(lastDay, -hmWeeks * 7 + 1);
   const weeks = [];
-  let cur = new Date(startSun);
-  while (cur <= endSat) {
+  let cur = new Date(firstDay);
+  while (cur <= lastDay) {
     const week = [];
     for (let d = 0; d < 7; d++) {
       const ds = dateStr(cur);
@@ -87,9 +87,9 @@ export function analyzeTimeZones(sessions) {
   });
 }
 
-// 월간 캘린더 히트맵 셀 (앞뒤 null 패딩으로 7의 배수, 일요일 시작)
+// 월간 캘린더 히트맵 셀 (앞뒤 null 패딩으로 7의 배수, 한국어는 일요일 시작)
 export function buildMonthCalendarCells(sessions, year, month, todayStr) {
-  const firstDay = new Date(year, month, 1).getDay();
+  const firstDay = dayOfWeekIndex(new Date(year, month, 1));
   const dim = new Date(year, month + 1, 0).getDate();
   const cells = [];
   for (let i = 0; i < firstDay; i++) cells.push(null);

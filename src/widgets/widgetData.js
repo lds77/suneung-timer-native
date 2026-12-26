@@ -5,10 +5,11 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isTodayVisible, currentTodoDay, todoDayStartHourOf } from '../utils/todoUtils'; // 순수 함수 — 헤드리스 안전
-import { liveStreak, todoDayOf } from '../utils/format'; // 순수 함수
+import { liveStreak, todoDayOf, getWeekStartStr } from '../utils/format'; // 순수 함수
+import { dayOfWeekIndex } from '../utils/week';
 import { COUNTUP_MAX_SEC, inStudyBreak, runAlreadyEnded, wallElapsedSec } from '../utils/timerCore'; // 순수 모듈
 import { I } from '../i18n/runtime';
-import { planOwns } from '../screens/planner/helpers'; // 순수 모듈
+import { planOwns, isPlanInWeek } from '../screens/planner/helpers'; // 순수 모듈
 
 const K = {
   SETTINGS: '@yeolgong/settings',
@@ -179,9 +180,8 @@ export const getWidgetData = async () => {
     .slice(0, 6);
   const dday = ddSorted[0] || null;
 
-  // 이번 주(일요일 시작) 합계 — 총량/하루평균 + 과목별
-  const wkStart = new Date(); wkStart.setHours(0, 0, 0, 0); wkStart.setDate(wkStart.getDate() - wkStart.getDay());
-  const wkStartStr = `${wkStart.getFullYear()}-${String(wkStart.getMonth() + 1).padStart(2, '0')}-${String(wkStart.getDate()).padStart(2, '0')}`;
+  // 이번 주(한국어는 일요일 시작 — utils/week.js) 합계 — 총량/하루평균 + 과목별
+  const wkStartStr = getWeekStartStr(0);
   const weekSecBySubj = {};
   let weekTotalSec = 0;
   sessArr.forEach(s => {
@@ -190,7 +190,7 @@ export const getWidgetData = async () => {
     const sid = sessionSubjectId(s);
     if (sid) weekSecBySubj[sid] = (weekSecBySubj[sid] || 0) + (s.durationSec || 0);
   });
-  const daysElapsed = new Date().getDay() + 1;          // 일=1 … 토=7 (이번 주 경과 일수)
+  const daysElapsed = dayOfWeekIndex(new Date()) + 1;   // 첫날=1 … 마지막 날=7 (이번 주 경과 일수)
   const weekAvgSec = Math.round(weekTotalSec / daysElapsed);
 
   // 과목 바로 시작: 즐겨찾기 우선, 없으면 앞에서부터 (최대 6개, 2열×3행). 순서 고정(탭 위치 안정).
@@ -205,7 +205,7 @@ export const getWidgetData = async () => {
   let planPct = -1; // -1 = 계획 없음/플래너 미사용
   if (weekly && weekly.enabled) {
     const dayKey = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date().getDay()];
-    const inWeek = (b) => (!b.onlyWeek || b.onlyWeek === wkStartStr) && !(b.skipWeeks && b.skipWeeks.includes(wkStartStr));
+    const inWeek = (b) => isPlanInWeek(b, wkStartStr);
     const rawPlans = ((weekly[dayKey] && weekly[dayKey].plans) || [])
       .filter(p => p && p.id && inWeek(p))
       .sort((a, b) => (a.order || 0) - (b.order || 0));
