@@ -1,6 +1,6 @@
 {
   "ios": {
-    "CFBundleDisplayName": "Moru",
+    "CFBundleDisplayName": "Amiguma",
     "NSCameraUsageDescription": "用來拍下寫錯的題目，附加到錯題本。照片只會儲存在這台裝置上。",
     "NSPhotoLibraryUsageDescription": "用來從相簿選擇照片，附加到錯題本。照片只會儲存在這台裝置上。",
     "NSMicrophoneUsageDescription": "用來錄下題目答錯的原因。錄音只會儲存在這台裝置上。"

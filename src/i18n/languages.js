@@ -2,7 +2,7 @@
 // 순수 계산만 — 네이티브를 부르지 않는다(시험에서 그대로 쓴다).
 
 // 해외에서 쓰는 앱 이름 — 번역문의 %APP% 자리에 들어간다. 한국어 화면은 늘 「열공메이트」다
-export const APP_NAME = 'Moru';
+export const APP_NAME = 'Amiguma';
 
 // name은 그 나라 사람이 읽는 이름. clock: 시각을 읽는 방식(12 = AM/PM, 24)
 // hm: 「2h 5m」의 h·m 자리(없으면 h·m)

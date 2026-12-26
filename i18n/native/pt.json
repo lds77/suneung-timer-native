@@ -1,6 +1,6 @@
 {
   "ios": {
-    "CFBundleDisplayName": "Moru",
+    "CFBundleDisplayName": "Amiguma",
     "NSCameraUsageDescription": "Usada para fotografar os exercícios que errou e anexá-los ao caderno de erros. As fotos ficam só no seu aparelho.",
     "NSPhotoLibraryUsageDescription": "Usado para escolher fotos da sua fototeca e anexá-las ao caderno de erros. As fotos ficam só no seu aparelho.",
     "NSMicrophoneUsageDescription": "Usado para gravar o motivo de cada erro. As gravações ficam só no seu aparelho."

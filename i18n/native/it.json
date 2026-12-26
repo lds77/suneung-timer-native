@@ -1,6 +1,6 @@
 {
   "ios": {
-    "CFBundleDisplayName": "Moru",
+    "CFBundleDisplayName": "Amiguma",
     "NSCameraUsageDescription": "Serve per fotografare gli esercizi sbagliati e allegarli al Quaderno errori. Le foto restano solo sul tuo dispositivo.",
     "NSPhotoLibraryUsageDescription": "Serve per scegliere dalla tua libreria le foto da allegare al Quaderno errori. Le foto restano solo sul tuo dispositivo.",
     "NSMicrophoneUsageDescription": "Serve per registrare perché hai sbagliato un esercizio. Le registrazioni restano solo sul tuo dispositivo."

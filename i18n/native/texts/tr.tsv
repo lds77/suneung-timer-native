@@ -8,9 +8,9 @@ w_dday	Sınav geri sayımı
 w_dday_d	Sınavlarına kaç gün kaldığını en yakından başlayarak gösterir
 w_subject	Hızlı başlat
 w_subject_d	Favori dersine dokun, sayacını başlat
-w_plan	Günün planı
+w_plan	Bugünün planı
 w_plan_d	Bugünün planını gör, dokunup başlat
-w_todo	Yapılacaklar
+w_todo	Bugün yapılacaklar
 w_todo_d	Bugünün görevlerini gör ve işaretle
 w_todo_d_ios	Bugünün görevlerini ve ilerlemeni gösterir
 studied_today	Bugün {0}
@@ -37,7 +37,7 @@ streak_days	{0} gün
 cancel	İptal
 finish	Bitti
 pick_allow	İzinli uygulamaları seç
-pick_block	Engellenecek uygulamaları seç
+pick_block	Engellenecekleri seç
 ch_focus	Odak takibi
 ch_focus_d	Geçen süreyi durum çubuğunda ve kilit ekranında gösterir
 ch_timer	Sayaç

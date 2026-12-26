@@ -73,7 +73,7 @@ enum FocusShieldTexts {
         "취소": "İptal",
         "완료": "Bitti",
         "허용할 앱 선택": "İzinli uygulamaları seç",
-        "차단할 앱 선택": "Engellenecek uygulamaları seç",
+        "차단할 앱 선택": "Engellenecekleri seç",
     ]
     private static let esWords: [String: String] = [
         "취소": "Cancelar",
@@ -114,8 +114,8 @@ enum FocusShieldTexts {
     private static let ruWords: [String: String] = [
         "취소": "Отмена",
         "완료": "Готово",
-        "허용할 앱 선택": "Выбрать разрешённые приложения",
-        "차단할 앱 선택": "Выбрать приложения для блокировки",
+        "허용할 앱 선택": "Разрешённые приложения",
+        "차단할 앱 선택": "Что блокировать",
     ]
     private static let plWords: [String: String] = [
         "취소": "Anuluj",

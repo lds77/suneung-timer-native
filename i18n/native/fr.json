@@ -1,6 +1,6 @@
 {
   "ios": {
-    "CFBundleDisplayName": "Moru",
+    "CFBundleDisplayName": "Amiguma",
     "NSCameraUsageDescription": "Permet de prendre en photo les questions ratées pour les joindre à ton carnet d’erreurs. Les photos restent sur ton appareil.",
     "NSPhotoLibraryUsageDescription": "Permet de choisir dans ta photothèque des photos à joindre à ton carnet d’erreurs. Les photos restent sur ton appareil.",
     "NSMicrophoneUsageDescription": "Permet d’enregistrer un mémo vocal pour expliquer ton erreur. Les enregistrements restent sur ton appareil."

@@ -8,7 +8,7 @@ w_dday	Compte à rebours
 w_dday_d	Affiche les jours restants avant tes examens, du plus proche au plus lointain
 w_subject	Démarrage rapide
 w_subject_d	Touche une matière favorite pour lancer son minuteur
-w_plan	Plan du jour
+w_plan	Programme du jour
 w_plan_d	Consulte ton programme du jour et touche pour démarrer
 w_todo	Tâches du jour
 w_todo_d	Consulte tes tâches du jour et coche-les depuis le widget

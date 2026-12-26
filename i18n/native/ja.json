@@ -1,6 +1,6 @@
 {
   "ios": {
-    "CFBundleDisplayName": "Moru",
+    "CFBundleDisplayName": "Amiguma",
     "NSCameraUsageDescription": "間違えた問題を撮影して、間違いノートに添付するために使います。写真はこの端末にだけ保存されます。",
     "NSPhotoLibraryUsageDescription": "間違いノートに添付する写真をアルバムから選ぶために使います。写真はこの端末にだけ保存されます。",
     "NSMicrophoneUsageDescription": "問題を間違えた理由を音声で残すために使います。録音はこの端末にだけ保存されます。"

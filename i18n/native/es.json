@@ -1,6 +1,6 @@
 {
   "ios": {
-    "CFBundleDisplayName": "Moru",
+    "CFBundleDisplayName": "Amiguma",
     "NSCameraUsageDescription": "Se usa para sacar fotos de las preguntas que fallaste y adjuntarlas al Cuaderno de errores. Las fotos se guardan solo en tu dispositivo.",
     "NSPhotoLibraryUsageDescription": "Se usa para elegir fotos de tu galería y adjuntarlas al Cuaderno de errores. Las fotos se guardan solo en tu dispositivo.",
     "NSMicrophoneUsageDescription": "Se usa para grabar por qué fallaste una pregunta. Las grabaciones se guardan solo en tu dispositivo."

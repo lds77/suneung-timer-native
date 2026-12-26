@@ -1,6 +1,6 @@
 {
   "ios": {
-    "CFBundleDisplayName": "Moru",
+    "CFBundleDisplayName": "Amiguma",
     "NSCameraUsageDescription": "ใช้ถ่ายรูปโจทย์ข้อที่ผิดเพื่อแนบในสมุดจดข้อผิด รูปจะเก็บไว้ในเครื่องเท่านั้น",
     "NSPhotoLibraryUsageDescription": "ใช้เลือกรูปจากคลังรูปภาพเพื่อแนบในสมุดจดข้อผิด รูปจะเก็บไว้ในเครื่องเท่านั้น",
     "NSMicrophoneUsageDescription": "ใช้อัดเสียงบอกเหตุผลที่ทำข้อนั้นผิด เสียงที่อัดจะเก็บไว้ในเครื่องเท่านั้น"

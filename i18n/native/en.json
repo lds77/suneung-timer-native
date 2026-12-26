@@ -1,6 +1,6 @@
 {
   "ios": {
-    "CFBundleDisplayName": "Moru",
+    "CFBundleDisplayName": "Amiguma",
     "NSCameraUsageDescription": "Used to take photos of questions you got wrong and attach them to Mistake Notes. Photos stay on your device.",
     "NSPhotoLibraryUsageDescription": "Used to choose photos from your library to attach to Mistake Notes. Photos stay on your device.",
     "NSMicrophoneUsageDescription": "Used to record why you got a question wrong. Recordings stay on your device."
