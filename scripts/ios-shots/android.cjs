@@ -52,7 +52,8 @@ for (const lang of langs === 'all' ? Object.keys(DATA.words) : langs.split(','))
   const w = (s) => { const v = own[s] || mine[s] || en[s]; if (!v && /[가-힣]/.test(s)) throw Error(`${lang}: 「${s}」의 번역이 없다`); return (v || s).replaceAll('%APP%', NAME); };
   const turn = (v) => (typeof v === 'string' ? (/[가-힣]/.test(v) ? w(v) : v) : Array.isArray(v) ? v.map(turn) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, turn(x)])) : v);
   const open = (steps) => {
-    sh(`am force-stop ${APP}; rm -f ${DIR}/files/tour-done.json; mkdir -p ${DIR}/databases ${DIR}/files; cmd locale set-app-locales ${APP} --locales ${DATA.tag[lang]}; pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
+    // 밀린 위젯 일감(workdb)도 지운다 — 앱을 억지로 끄면 남았다가, 옛 크기를 든 채 다음 언어의 위젯을 덮어 그린다
+    sh(`am force-stop ${APP}; rm -f ${DIR}/files/tour-done.json ${DIR}/no_backup/androidx.work.workdb*; mkdir -p ${DIR}/databases ${DIR}/files; cmd locale set-app-locales ${APP} --locales ${DATA.tag[lang]}; pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
     const rows = structuredClone(DATA.rows); rows.ddays[0].date = DATA.exam[lang];
     const saved = { uiLanguage: lang, ...Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, JSON.stringify(turn(v))])) };
     // 판 번호가 0이면 앱의 저장소가 「처음 만든다」며 표를 지우고 새로 만든다(막 깐 앱에서 넣은 기록이 사라진다)

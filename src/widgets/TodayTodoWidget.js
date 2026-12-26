@@ -81,8 +81,8 @@ export function TodayTodoWidget({ data, width = 0, height = 0 }) {
   return (
     <FlexWidget style={rootStyle}>
       {/* 헤더: 제목(탭 → 앱) + 완료 카운트 */}
-      <FlexWidget clickAction="OPEN_URI" clickActionData={OPEN_FOCUS_TODOS} style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        {I.ko ? <TextWidget text="오늘 할 일" style={{ fontSize: 12, color: t.sub, fontWeight: '600', marginLeft: 3 }} maxLines={1} /> : <FlexText text="오늘 할 일" marginLeft={3} style={{ fontSize: 12, color: t.sub, fontWeight: '600' }} />}
+      <FlexWidget clickAction="OPEN_URI" clickActionData={OPEN_FOCUS_TODOS} style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center' }}>
+        <FlexText text="오늘 할 일" marginLeft={3} style={{ fontSize: 12, color: t.sub, fontWeight: '600' }} />
         {todoTotal > 0 && (
           <TextWidget
             text={`${todoDone}/${todoTotal}`}

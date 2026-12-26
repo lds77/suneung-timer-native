@@ -10,7 +10,7 @@ import { fontScale } from './fitRows';
 
 const HANGUL = /[\u1100-\u11ff\uac00-\ud7af]/, WIDE = /[\u2e80-\ua4cf\uf900-\ufaff\uff00-\uffef]/, HINDI = /[\u0900-\u097f]/, THAI = /[\u0e00-\u0e7f]/;
 const EM = new Map([
-  [0.27, " ijlI.,:;'’!|[]\"·łіІı"], [0.36, 'frt()/•-г'], [0.5, 'csvxyz?зстухэє'], [0.64, 'ABCDKPRSTUVXYZ&–đĐßцдъАБВЗКРСТУХЭЯ'],
+  [0.27, " ijlI.,:;'’!|[]\"·łіІı"], [0.36, 'frt()/•-гเ'], [0.5, 'csvxyz?зстухэєงรวะาำโใไๆฯ'], [0.64, 'ABCDKPRSTUVXYZ&–đĐßцдъАБВЗКРСТУХЭЯ'],
   [0.72, 'GHNOQØw%—мфИЛНОПЧДЦ'], [0.88, 'mMW@жшщыюФМЖШЩЮ'], [1, '▶'],
 ].flatMap(([w, chars]) => [...chars].map((ch) => [ch, w])));
 
@@ -21,11 +21,11 @@ function em(ch) {
   const base = ch.normalize('NFD')[0];                        // é → e, й → и
   if (HANGUL.test(base)) return 0.92;
   if (WIDE.test(base)) return 1;
-  return EM.get(base) ?? (HINDI.test(base) ? 0.74 : THAI.test(base) ? 0.67 : 0.56);
+  return EM.get(base) ?? (HINDI.test(base) ? 0.74 : THAI.test(base) ? 0.69 : 0.56);
 }
 
-/** 한 줄의 폭(dp). 위젯 글자는 시스템 글꼴 크기를 따라 커진다. 3%는 여유 */
-export const textWidth = (text, size) => [...String(text ?? '')].reduce((n, ch) => n + em(ch), 0) * size * fontScale() * 1.03;
+/** 한 줄의 폭(dp). 위젯 글자는 시스템 글꼴 크기를 따라 커진다. 2%는 여유 */
+export const textWidth = (text, size) => [...String(text ?? '')].reduce((n, ch) => n + em(ch), 0) * size * fontScale() * 1.02;
 
 /** room(dp)에 들어갈 글자 크기 — size에서 min까지만 줄인다. min으로도 안 들어가면 size 그대로 */
 export function fitSize(text, room, size, min = size - 2) {

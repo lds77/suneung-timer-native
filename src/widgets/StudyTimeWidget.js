@@ -9,6 +9,7 @@ import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import { FlexText } from './FlexText';
 import { textHeight } from './fitRows';
+import { textWidth } from './fitText';
 import { formatShort } from './widgetData';
 import { I } from '../i18n/runtime';
 
@@ -69,16 +70,19 @@ export function StudyTimeWidget({ data, width = 0, height = 0 }) {
 
   // 헤더 라벨은 항상 짧게 — 길면 좁은 폭에서 goal%를 밀어 % 잘림. 연속일은 아래 별도 줄.
   const headerLabel = '오늘 공부';
+  // 「목표」라는 말은 라벨 옆에 다 들어갈 때만 — 글꼴을 키운 폰에서는 「오… 목표 67%」가 되었다. 33 = 바깥 여백 24 + 글자 앞뒤 9
+  const goalLong = `목표 ${livePct}%`;
+  const goalText = width > 0 && textWidth(headerLabel, 13) + textWidth(goalLong, 12) > width - 33 ? I.pct(livePct) : goalLong;
 
   return (
     <FlexWidget clickAction="OPEN_APP" style={rootStyle(t, 'center')}>
       {/* 헤더 (라벨 flex:1로 폭 제약 → 좁은 폭에서 줄바꿈/밀림 방지) */}
-      <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center' }}>
         <FlexWidget style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
           <TextWidget text={headerLabel} style={{ fontSize: 13, color: t.sub, fontWeight: '600' }} maxLines={1} truncate="END" />
           {isRunning && <FlexWidget style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: accent, marginLeft: 5 }} />}
         </FlexWidget>
-        {hasGoal && <TextWidget text={I.ko || width >= 200 ? `목표 ${livePct}%` : I.pct(livePct)} style={{ fontSize: 12, color: accent, fontWeight: '700', marginLeft: 6, paddingRight: 3 }} maxLines={1} />}
+        {hasGoal && <TextWidget text={goalText} style={{ fontSize: 12, color: accent, fontWeight: '700', marginLeft: 6, paddingRight: 3 }} maxLines={1} />}
       </FlexWidget>
 
       {/* 총 시간 */}
@@ -94,19 +98,19 @@ export function StudyTimeWidget({ data, width = 0, height = 0 }) {
       {/* 중형: 이번 주 누적 · 하루 평균 (좁은 폭에서 잘리지 않도록 두 줄로 분리) */}
       {isMedium && (
         <FlexWidget style={{ width: 'match_parent', flexDirection: 'column', marginTop: 9 }}>
-          <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            {I.ko ? <TextWidget text="이번 주" style={{ fontSize: 12, color: t.sub, fontWeight: '600' }} maxLines={1} /> : <FlexText text="이번 주" style={{ fontSize: 12, color: t.sub, fontWeight: '600' }} />}
+          <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center' }}>
+            <FlexText text="이번 주" style={{ fontSize: 12, color: t.sub, fontWeight: '600' }} />
             <TextWidget text={formatShort(weekTotalSec)} style={{ fontSize: 12, color: t.text, fontWeight: '700', marginLeft: 6, paddingRight: 3 }} maxLines={1} />
           </FlexWidget>
           {lines > 1 && (
-            <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 3 }}>
-              {I.ko ? <TextWidget text="하루 평균" style={{ fontSize: 12, color: t.sub, fontWeight: '600' }} maxLines={1} /> : <FlexText text="하루 평균" style={{ fontSize: 12, color: t.sub, fontWeight: '600' }} />}
+            <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
+              <FlexText text="하루 평균" style={{ fontSize: 12, color: t.sub, fontWeight: '600' }} />
               <TextWidget text={formatShort(weekAvgSec)} style={{ fontSize: 12, color: t.text, fontWeight: '700', marginLeft: 6, paddingRight: 3 }} maxLines={1} />
             </FlexWidget>
           )}
           {lines > 2 && streak > 0 && (
-            <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 3 }}>
-              {I.ko ? <TextWidget text="연속" style={{ fontSize: 12, color: t.sub, fontWeight: '600' }} maxLines={1} /> : <FlexText text="연속" style={{ fontSize: 12, color: t.sub, fontWeight: '600' }} />}
+            <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
+              <FlexText text="연속" style={{ fontSize: 12, color: t.sub, fontWeight: '600' }} />
               <TextWidget text={`${streak}일째`} style={{ fontSize: 12, color: accent, fontWeight: '700', marginLeft: 6, paddingRight: 3 }} maxLines={1} />
             </FlexWidget>
           )}

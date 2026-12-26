@@ -19,11 +19,16 @@ const startUri = (id) => ({ uri: `yeolgong://start?subjectId=${encodeURIComponen
 
 const weekTime = (s) => formatShort(s.weekSec || 0);
 // 폭이 cell인 칩에서 이름이 쓸 수 있는 폭: 양옆 여백 20 · 점 9 · 이름 앞 7 · 시간 앞 5를 뺀 나머지
-const nameRoom = (s, cell) => cell - 41 - textWidth(weekTime(s), 12);
+const nameRoom = (s, cell, time = weekTime(s)) => cell - 41 - textWidth(time, 12);
+// 이름이 가장 작은 글자(11)로도 안 들어가면 시간에서 분을 뺀다 — 「생활… 4h 11m」보다 「생활과 윤리 4h」가 무엇을 누르는지 안다
+const fitTime = (s, cell) => {
+  const sec = s.weekSec || 0;
+  return cell > 0 && sec >= 3600 && textWidth(s.name, 11) > nameRoom(s, cell) ? formatShort(sec - (sec % 3600)) : weekTime(s);
+};
 
 // 과목 칩 (그리드 셀). 폭 0 + flex 1 → 1열이면 온 폭, 2열이면 똑같이 반씩.
 function SubjectChip({ subject, accent, t, pad, cell }) {
-  const studied = (subject.weekSec || 0) > 0;
+  const studied = (subject.weekSec || 0) > 0, time = fitTime(subject, cell);
   return (
     <FlexWidget
       clickAction="OPEN_URI"
@@ -37,9 +42,9 @@ function SubjectChip({ subject, accent, t, pad, cell }) {
       <FlexText
         text={subject.name}
         marginLeft={7}
-        style={{ fontSize: fitSize(subject.name, cell > 0 ? nameRoom(subject, cell) : 0, 13), color: studied ? t.text : t.sub, fontWeight: '600' }}
+        style={{ fontSize: fitSize(subject.name, cell > 0 ? nameRoom(subject, cell, time) : 0, 13), color: studied ? t.text : t.sub, fontWeight: '600' }}
       />
-      <TextWidget text={weekTime(subject)} style={{ fontSize: 12, color: studied ? accent : t.dim, fontWeight: studied ? '700' : '500', marginLeft: 5 }} />
+      <TextWidget text={time} style={{ fontSize: 12, color: studied ? accent : t.dim, fontWeight: studied ? '700' : '500', marginLeft: 5 }} />
     </FlexWidget>
   );
 }

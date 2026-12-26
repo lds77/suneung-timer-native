@@ -34,12 +34,17 @@ const planTimeText = (p) => {
 // 이름이 안 들어갈 때 쓰는 짧은 시간 (50 min → 50m). 한국어 「50분」은 이미 짧다
 const shortTime = (p) => (I.ko || p.done || p.doneSec > 0 ? planTimeText(p) : I.hm(0, p.targetMin));
 // 폭이 cell인 줄에서 이름이 쓸 수 있는 폭: 줄의 양옆 여백 20 · 점 9 · 이름 앞 7 · 시간 앞 5 · 재생 표시를 뺀 나머지
-const nameRoom = (p, cell, time = shortTime(p)) => cell - 41 - textWidth(time, 12) - (p.done ? 0 : 7 + textWidth('▶', 9));
+const nameRoom = (p, cell, time = shortTime(p), mark = !p.done) => cell - 41 - textWidth(time, 12) - (mark ? 7 + textWidth('▶', 9) : 0);
+// 이름이 안 들어가면 차례로: 시간을 짧게 → 글자를 11까지 → 재생 표시를 뺀다(줄을 누르면 시작하는 것은 같다)
+const fitRow = (p, cell) => {
+  const time = planTimeText(p);
+  if (!(cell > 0) || textWidth(p.label, 13) <= nameRoom(p, cell, time)) return { time, mark: !p.done, size: 13 };
+  const mark = !p.done && textWidth(p.label, 11) <= nameRoom(p, cell);
+  return { time: shortTime(p), mark, size: fitSize(p.label, nameRoom(p, cell, shortTime(p), mark), 13) };
+};
 
 function PlanRow({ plan, accent, t, pad, grid = false, cell }) {
-  // 이름이 안 들어가면 시간부터 짧게, 그래도 모자라면 글자를 조금 줄인다
-  let time = planTimeText(plan);
-  if (cell > 0 && textWidth(plan.label, 13) > nameRoom(plan, cell, time)) time = shortTime(plan);
+  const { time, mark, size } = fitRow(plan, cell);
   return (
     <FlexWidget
       clickAction="OPEN_URI"
@@ -54,14 +59,14 @@ function PlanRow({ plan, accent, t, pad, grid = false, cell }) {
       <FlexText
         text={plan.label}
         marginLeft={7}
-        style={{ fontSize: fitSize(plan.label, cell > 0 ? nameRoom(plan, cell, time) : 0, 13), color: plan.done ? t.sub : t.text, fontWeight: '600' }}
+        style={{ fontSize: size, color: plan.done ? t.sub : t.text, fontWeight: '600' }}
       />
       <TextWidget
         text={time}
         style={{ fontSize: 12, color: plan.done ? t.sub : accent, fontWeight: '700', marginLeft: 5 }}
       />
       {/* 미완료 항목엔 재생 표시 → '눌러서 실행' 어포던스 */}
-      {!plan.done && (
+      {mark && (
         <TextWidget text="▶" style={{ fontSize: 9, color: accent, marginLeft: 4, paddingRight: 3 }} />
       )}
     </FlexWidget>
@@ -101,8 +106,8 @@ export function TodayPlanWidget({ data, width = 0, height = 0 }) {
   return (
     <FlexWidget style={rootStyle}>
       {/* 헤더: 제목 + 전체 달성률 (탭 → 집중탭 계획 카드) */}
-      <FlexWidget clickAction="OPEN_URI" clickActionData={OPEN_FOCUS_PLANS} style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        {I.ko ? <TextWidget text="오늘 계획" style={{ fontSize: 12, color: t.sub, fontWeight: '600', marginLeft: 3 }} maxLines={1} /> : <FlexText text="오늘 계획" marginLeft={3} style={{ fontSize: 12, color: t.sub, fontWeight: '600' }} />}
+      <FlexWidget clickAction="OPEN_URI" clickActionData={OPEN_FOCUS_PLANS} style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center' }}>
+        <FlexText text="오늘 계획" marginLeft={3} style={{ fontSize: 12, color: t.sub, fontWeight: '600' }} />
         {planPct >= 0 && (
           <TextWidget text={I.pct(planPct)} style={{ fontSize: 12, color: planPct >= 100 ? GOLD : accent, fontWeight: '800', marginLeft: 6, paddingRight: 3 }} maxLines={1} />
         )}
