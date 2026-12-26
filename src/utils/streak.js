@@ -26,12 +26,13 @@ export const studyDaysOf = (session) => {
 /**
  * 연속 일수에 공부한 날들을 더한다. 바뀐 것이 없으면 null.
  *  · 이미 센 날이나 그보다 이른 날은 지나간다 (지난 날의 구멍을 메우지는 않는다)
- *  · 마지막 날이 오늘보다 뒤면(시계를 앞으로 돌려 놓고 공부한 적이 있으면) 1부터 다시 센다 — 그날이 올 때까지 멈춰 있지 않게
+ *  · 마지막 날이 딱 내일이면 그대로 둔다 — 서쪽으로 여행해 폰의 날짜가 하루 뒤로 간 것이다(서울에서 공부하고 하와이에 내린 사람)
+ *  · 마지막 날이 그보다 더 뒤면(시계를 앞으로 돌려 놓고 공부한 적이 있으면) 1부터 다시 센다 — 그날이 올 때까지 멈춰 있지 않게
  */
 export const advanceStreak = (count, lastDate, days, today) => {
   let n = count || 0;
   let last = lastDate || '';
-  if (last > today) { n = 0; last = ''; }
+  if (last > today && dayBefore(last) !== today) { n = 0; last = ''; }
   let changed = false;
   let best = n; // 이틀을 한꺼번에 셀 때 지나간 가장 긴 값 — 울트라 최장 기록이 쓴다
   for (const day of days) {

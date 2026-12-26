@@ -24,7 +24,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { exportBackupData, importBackupData, isUnreadable } from '../utils/storage';
 import { cleanBackupSessions } from '../utils/backupCheck';
 import { notifPermView } from '../utils/notifAsk';
-import { getToday } from '../utils/format';
+import { backupDay, getToday } from '../utils/format';
 import { TODO_DAY_START_HOURS, DEFAULT_TODO_DAY_START_HOUR, todoDayStartHourOf, todoDayStartLabel } from '../utils/todoUtils';
 import { backupRowSub } from '../utils/backupNudge';
 import { isStudyRoomAvailable } from '../utils/studyRoom';
@@ -1098,7 +1098,7 @@ export default function SettingsScreen() {
                 : 0;
               Alert.alert(
                 '데이터 복원',
-                `${I.ymd(data._meta.exportedAt?.slice(0, 10) || '')} 백업을 복원하면 현재 데이터가 덮어씌워집니다.${photoN > 0 ? `\n오답노트 사진 ${photoN}장도 함께 복원돼요.` : ''}${leftOutNote} 계속할까요?`,
+                `${I.ymd(backupDay(data._meta.exportedAt))} 백업을 복원하면 현재 데이터가 덮어씌워집니다.${photoN > 0 ? `\n오답노트 사진 ${photoN}장도 함께 복원돼요.` : ''}${leftOutNote} 계속할까요?`,
                 [
                   { text: '취소', style: 'cancel', onPress: () => { if (stage) finishRestore(stage); } },
                   { text: '복원', style: 'destructive', onPress: () => {

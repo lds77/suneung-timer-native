@@ -1,6 +1,7 @@
 // src/utils/format.js
 // 시간 포맷 헬퍼
 import { I } from '../i18n/runtime';
+import { asciiDigits } from './timeInput';
 import { dayOfWeekIndex } from './week';
 
 /**
@@ -42,7 +43,8 @@ export const formatRecordedDuration = (totalSec) => {
  * 초를 간단하게 "Xh Ym" (영문 약어)
  */
 // 사람이 적은 시간 수 — 소수점으로 쉼표를 쓰는 나라의 아이폰 숫자판에는 점이 없다(「1,5」 = 1.5)
-export const parseHours = (text) => parseFloat(String(text ?? '').replace(',', '.'));
+// 아랍어 자판의 소수점은 ٫이다
+export const parseHours = (text) => parseFloat(asciiDigits(text).replace(/[,\u066b]/, '.'));
 
 export const formatShort = (totalSec) => {
   const sec = Math.max(0, Math.floor(totalSec));
@@ -99,6 +101,9 @@ export const liveStreak = (count, lastDate, today = getToday()) => {
   d.setDate(d.getDate() - 1);
   return lastDate >= toDateStr(d) ? count || 0 : 0;
 };
+
+/** 백업에 적힌 만든 때(세계 표준시 글) → 이 폰의 날짜. 앞 열 글자를 자르면 한국에서 아침 9시 전에 만든 백업이 전날로 나온다. 못 읽으면 빈 글 */
+export const backupDay = (iso) => (Number.isFinite(Date.parse(iso)) ? toDateStr(new Date(iso)) : '');
 
 /**
  * 주 시작일(한국어는 일요일 — utils/week.js, 로컬)을 YYYY-MM-DD로 — weekOffset만큼 주 단위 이동

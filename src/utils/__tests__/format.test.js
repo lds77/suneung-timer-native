@@ -106,3 +106,11 @@ describe('generateId', () => {
     expect(a).not.toBe(b);
   });
 });
+
+test('복원 물음의 백업 날짜는 이 폰의 날짜다 — 아침 9시 전에 만든 백업이 전날로 나오지 않는다', () => {
+  const { backupDay } = require('../format');
+  const made = new Date(2026, 11, 26, 7, 30); // 이 폰의 12월 26일 아침 7시 반
+  expect(backupDay(made.toISOString())).toBe('2026-12-26');
+  expect(backupDay(new Date(2026, 11, 26, 23, 59).toISOString())).toBe('2026-12-26');
+  expect([backupDay(undefined), backupDay('어제')]).toEqual(['', '']);
+});

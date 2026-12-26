@@ -45,7 +45,7 @@ export function buildHeatmapWeeks(sessions, hmWeeks, now = new Date()) {
     data[s.date].sec += (s.durationSec || 0);
   });
   const today = dateStr(now);
-  const end = now;
+  const end = new Date(now); end.setHours(12, 0, 0, 0); // 한낮에서 하루씩 옮긴다 — 지금 시각이 없는 날이 있는 곳에서 하루를 건너뛰지 않게
   const lastDay = addDays(end, 6 - dayOfWeekIndex(end));
   const firstDay = addDays(lastDay, -hmWeeks * 7 + 1);
   const weeks = [];

@@ -17,7 +17,7 @@
 
 import React, { useState, useCallback } from 'react';
 import { View, Text, TextInput, StyleSheet } from 'react-native';
-import { splitHm, commitTimeText } from '../utils/timeInput';
+import { asciiDigits, splitHm, commitTimeText } from '../utils/timeInput';
 
 // onFocus: 부모가 '이 칸이 키보드에 가리지 않게' 스크롤을 맞추기 위한 신호.
 // 안드 Modal은 별도 창이라 app.config의 softwareKeyboardLayoutMode:'pan'이 적용되지 않는다
@@ -37,7 +37,7 @@ export default function TimeField({ label, value, onChange, T, onFocus, style, a
   const two = (n) => String(n).padStart(2, '0');
 
   const handleChange = useCallback((key) => (raw) => {
-    const digits = raw.replace(/[^0-9]/g, '').slice(0, 2);
+    const digits = asciiDigits(raw).replace(/[^0-9]/g, '').slice(0, 2);
     (key === 'h' ? setHDraft : setMDraft)(digits);
     if (!digits) return;                    // 빈 칸은 확정하지 않는다 (지우고 다시 치는 중)
     onChange(key === 'h'

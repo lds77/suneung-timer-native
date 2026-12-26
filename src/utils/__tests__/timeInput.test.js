@@ -130,3 +130,33 @@ describe('commitNumberText', () => {
     expect(commitNumberText('15', { min: 5, max: 90 })).toBe(15);  // 다 친 뒤
   });
 });
+
+// 아이폰의 숫자판은 켜 둔 자판의 글자를 따른다 — 0~9만 남기면 누른 것이 모두 사라졌다 (2026-12-26 검토)
+describe('다른 글자의 숫자', () => {
+  const { asciiDigits, clampInt, commitTimeText } = require('../timeInput');
+  const { parseHours } = require('../format');
+  test.each([['아랍어', '٤٥'], ['페르시아어', '۴۵'], ['힌디어', '४५'], ['벵골어', '৪৫'], ['태국어', '๔๕'], ['버마어', '၄၅'], ['크메르어', '៤៥'], ['전각', '４５'], ['보통', '45']])('%s %s → 45', (_, text) => {
+    expect(asciiDigits(text)).toBe('45');
+    expect(clampInt(text, { fallback: 25 })).toBe(45);
+  });
+  test('0과 9 — 글자표의 양 끝', () => {
+    expect(asciiDigits('٠٩ ۰۹ ०९ ๐๙ ０９')).toBe('09 09 09 09 09');
+    expect(asciiDigits('8분 가나 é')).toBe('8분 가나 é');
+  });
+  test('시각과 시간 수', () => {
+    expect(commitTimeText('١٤', '٣٠', { prev: '08:00' })).toBe('14:30');
+    expect([parseHours('١٫٥'), parseHours('1,5'), parseHours('1.5'), parseHours('२')]).toEqual([1.5, 1.5, 1.5, 2]);
+  });
+  // 칸이 글자를 거르기 전에 이 함수를 거치는가 — 하나라도 빠지면 그 칸에는 아무것도 안 찍힌다
+  test('숫자만 거르는 자리는 모두 이 함수를 거친다(한국어 화면에만 있는 스터디룸은 빼고)', () => {
+    const fs = require('fs'), path = require('path'); const src = path.join(__dirname, '../..'); const bare = [];
+    const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).forEach((e) => {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) { if (e.name !== '__tests__') walk(p); return; }
+      if (!e.name.endsWith('.js') || e.name === 'StudyRoomScreen.js') return;
+      fs.readFileSync(p, 'utf8').split('\n').forEach((line, i) => { if (line.includes("replace(/[^0-9]/g, '')") && !line.includes('asciiDigits(')) bare.push(`${e.name}:${i + 1}`); });
+    });
+    walk(src);
+    expect(bare).toEqual([]);
+  });
+});

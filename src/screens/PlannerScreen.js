@@ -55,6 +55,7 @@ const getTodayKey = () => {
 
 const getWeekDates = (weekOffset = 0) => {
   const today = new Date();
+  today.setHours(12, 0, 0, 0); // 한낮에서 하루씩 옮긴다 — 지금 시각이 없는 날(서머타임)에 하루를 건너뛰지 않게
   const first = new Date(today);
   first.setDate(today.getDate() - dayOfWeekIndex(today) + weekOffset * 7); // 이번 주의 첫날
   return DAY_KEYS.map((_, i) => {
@@ -65,7 +66,6 @@ const getWeekDates = (weekOffset = 0) => {
 };
 
 // getWeekStartStr는 utils/format에서 import (로컬 기준)
-const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
 
 // 현재 시간 → 그리드 상의 Y 위치 (px)
 const getNowY = () => {

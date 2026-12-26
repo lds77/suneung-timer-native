@@ -64,9 +64,10 @@ const specsOfDay = (weeklySchedule, sessions, ms) => {
   const t = dayOf(weeklySchedule, ms);
   if (!t) return [];
   const left = t.plans.filter(p => !isPlanDone(p, sessions, t.date));
-  const at = (hhmm, plusMin) => {
+  const at = (hhmm, plusMin, nextDay = false) => {
     const [h, m] = String(hhmm).split(':').map(Number); // 읽을 수 없는 시각은 NaN이 되어 아래에서 빠진다
     const d = new Date(ms);
+    if (nextDay) d.setDate(d.getDate() + 1); // 24시간을 더하지 않는다 — 서머타임이 바뀌는 날은 23·25시간이다
     d.setHours(h, m, 0, 0);
     return d.getTime() + plusMin * MIN_MS;
   };
@@ -74,7 +75,7 @@ const specsOfDay = (weeklySchedule, sessions, ms) => {
   const specs = [];
   if (left.length) {
     t.fixed.filter(f => f.end && !isSleep(f)).forEach(f => specs.push({
-      id: `${ID}fixedend-${f.id || f.label}-${t.date}`, atMs: at(f.end, at(f.end, 0) <= at(f.start, 0) ? 24 * 60 + 10 : 10),
+      id: `${ID}fixedend-${f.id || f.label}-${t.date}`, atMs: at(f.end, 10, at(f.end, 0) <= at(f.start, 0)),
       title: '공부 계획 알림', body: `${f.label} 끝! 오늘 남은 계획 확인해볼까요?`,
     }));
   }

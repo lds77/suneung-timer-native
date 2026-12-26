@@ -19,7 +19,7 @@
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { View, Text, TextInput, StyleSheet } from 'react-native';
-import { clampInt, commitNumberText } from '../utils/timeInput';
+import { asciiDigits, clampInt, commitNumberText } from '../utils/timeInput';
 
 // unitW = 단위 글자 자리폭(고정). '시간'(2자)과 '분'(1자)이 섞여도 입력칸이 세로로 정렬된다
 const SIZES = {
@@ -62,7 +62,7 @@ export default function NumberField({
   const commit = useCallback((n) => { sentRef.current = n; onChange(n); }, [onChange]);
 
   const handleChange = useCallback((text) => {
-    const digits = text.replace(/[^0-9]/g, '').slice(0, 4);
+    const digits = asciiDigits(text).replace(/[^0-9]/g, '').slice(0, 4);
     setDraft(digits);
     if (!digits) return;                       // 빈 칸은 아직 확정하지 않는다
     commit(commitNumberText(digits, { min, max }));
