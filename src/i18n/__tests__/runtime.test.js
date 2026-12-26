@@ -3,7 +3,7 @@ import { I, setLanguage, currentLanguage } from '../runtime';
 import { pluralIndex, FORMS } from '../plural';
 import { matchLanguage, isKoreanTag, LANGUAGES, isReady } from '../languages';
 import { resolveChoice, firstChoice } from '../boot';
-import { examPresets, EXAMS, schoolAllowed } from '../regional';
+import { examPresets, EXAMS, EXAMS_BY_REGION, schoolAllowed } from '../regional';
 
 afterEach(() => setLanguage('ko'));
 
@@ -94,6 +94,29 @@ describe('나라별 시험 이름', () => {
         list.forEach(x => expect([x, [...x].length <= 18]).toEqual([x, true]));
       });
     });
+  });
+  test('지역마다 따로 적은 표도 칸이 다 있고, 겹치거나 너무 길지 않다', () => {
+    Object.entries(EXAMS_BY_REGION).forEach(([key, table]) => {
+      const [, lang, region] = /^(.+)-([A-Z]{2})$/.exec(key) || [];
+      expect([key, !!EXAMS[lang], !!region]).toEqual([key, true, true]);
+      expect(Object.keys(table)).toEqual(['middle', 'high', 'univ', 'prep']);
+      Object.values(table).forEach((list) => {
+        expect([key, new Set(list).size, list.length >= 3]).toEqual([key, list.length, true]);
+        list.forEach(x => expect([x, [...x].length <= 20]).toEqual([x, true]));
+      });
+    });
+  });
+  test('같은 말을 써도 폰의 지역에 맞는 시험 이름을 낸다', () => {
+    const names = (school, region) => examPresets(school, region).map(e => e.label);
+    setLanguage('en', {});
+    expect(names('high', 'IN')).toEqual(['Board exam', 'JEE', 'NEET', 'CUET']);
+    expect(names('high', 'NG')).toEqual(['WAEC', 'JAMB', 'NECO', 'Mock exam']);
+    expect(names('high', 'IE')).toEqual(['Finals', 'Midterms', 'Mock exam', 'Entrance exam']); // 따로 적지 않은 나라는 언어의 것
+    expect(names('high', '')).toEqual(['Finals', 'Midterms', 'Mock exam', 'Entrance exam']);
+    setLanguage('es', {});
+    expect([names('high', 'ES')[0], names('high', 'PE')[0], names('high', 'CO')[0]]).toEqual(['Selectividad', 'Examen de admisión', 'ICFES']);
+    setLanguage('zh-Hant', {});
+    expect([names('high', 'HK')[0], names('high', 'TW')[0]]).toEqual(['DSE', '學測']);
   });
   test('학교급에 맞게 고른다', () => {
     setLanguage('tr', {});

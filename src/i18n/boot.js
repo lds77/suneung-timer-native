@@ -7,7 +7,7 @@
 //      처음 쓰는 사람이면 폰의 언어로 연다. 이 확인은 설치하고 처음 한 번뿐이다
 // 읽기에 실패하면 한 번 더 읽고, 그래도 안 되면 폰의 언어로 열되 적어 두지는 않는다(다음에 다시 확인한다).
 // 작은 파일에 모르는 글이 들어 있으면 믿지 않고 저장소를 다시 본다.
-import { matchLanguage, isKoreanTag, isReady, weekStartFor } from './languages';
+import { matchLanguage, isKoreanTag, isReady, regionOf, weekStartFor } from './languages';
 import { setLanguage } from './runtime';
 import { tablesFor } from './tables';
 
@@ -27,6 +27,16 @@ export const phoneTag = () => {
     return I18nManager.getConstants().localeIdentifier || '';
   } catch { return ''; }
 };
+
+// 폰의 지역과 사람이 고른 첫 요일. 아이폰은 언어와 지역을 따로 고른다 — 「영국 영어 + 나이지리아」면 언어 이름만 봐서는 영국이다.
+// 'en_NG' · 'zh-Hant_HK' · 'en_GB@rg=ngzzzz' → NG · HK · NG. 첫 요일(iOS 16부터)은 1이 일요일, 2가 월요일
+const iosSetting = (key) => { try { const { Platform, Settings } = require('react-native'); return Platform.OS === 'ios' ? Settings.get(key) : null; } catch { return null; } };
+export const phoneRegion = () => {
+  const locale = String(iosSetting('AppleLocale') || '');
+  const picked = /[@;]rg=([a-z]{2})/i.exec(locale);
+  return picked ? picked[1].toUpperCase() : regionOf(locale.split('@')[0]) || regionOf(phoneTag());
+};
+const phoneFirstDay = () => ['', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][Number(iosSetting('AppleFirstWeekday')?.gregorian) || 0] || '';
 
 const mirrorFile = () => { const { File, Paths } = require('expo-file-system'); return new File(Paths.document, MIRROR); };
 const readMirror = () => { try { const f = mirrorFile(); return f.exists ? f.textSync().trim() : null; } catch { return null; } };
@@ -57,7 +67,7 @@ export const currentChoice = () => choice;
 const apply = (picked, tag) => {
   choice = picked || 'auto';
   const id = resolveChoice(choice, tag);
-  setLanguage(id, tablesFor(id), weekStartFor(tag, id));
+  setLanguage(id, tablesFor(id), weekStartFor(tag, id, phoneRegion(), phoneFirstDay()));
   // 번역이 왼쪽→오른쪽 글인데 폰이 아랍어·히브리어면 화면만 뒤집힌다 — 막는다(다음 실행부터)
   if (/^(ar|he|iw|fa|ur)/i.test(tag)) { try { require('react-native').I18nManager.allowRTL(id === 'ar'); } catch { /* 옛 폰 */ } }
 };

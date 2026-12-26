@@ -51,6 +51,25 @@ test('아랍어 폰 — 영어로 열고 화면이 뒤집히지 않게 한다', 
   h.boot.chooseLanguage();
   expect([h.currentLanguage(), h.calls.rtl]).toEqual(['en', false]);
 });
+// 지역과 한 주의 첫 요일 — 아이폰은 언어와 지역을 따로 고른다
+test.each([
+  ['나이지리아에서 영국 영어', { AppleLanguages: ['en-GB'], AppleLocale: 'en_GB@rg=ngzzzz' }, 'NG', 1],
+  ['멕시코의 중남미 스페인어', { AppleLanguages: ['es-419'], AppleLocale: 'es_MX' }, 'MX', 0],
+  ['홍콩의 번체', { AppleLanguages: ['zh-Hant-HK'], AppleLocale: 'zh-Hant_HK' }, 'HK', 0],
+  ['월요일을 고른 미국 사람', { AppleLanguages: ['en-US'], AppleLocale: 'en_US', AppleFirstWeekday: { gregorian: 2 } }, 'US', 1],
+  ['일요일을 고른 독일 사람', { AppleLanguages: ['de-DE'], AppleLocale: 'de_DE', AppleFirstWeekday: { gregorian: 1 } }, 'DE', 0],
+  ['지역 설정을 못 읽으면 언어 이름에서', { AppleLanguages: ['de-DE'] }, 'DE', 1],
+])('아이폰 — %s', (_, settings, region, week0) => {
+  const h = load({ tag: '', os: 'ios', mirror: 'auto' });
+  require('react-native').Settings.get = k => settings[k];
+  h.boot.chooseLanguage();
+  expect([h.boot.phoneRegion(), require('../runtime').I.week0]).toEqual([region, week0]);
+});
+test.each([['en_IN', 'IN', 0], ['zh_HK_#Hant', 'HK', 0], ['en_NG', 'NG', 1], ['en_US_#u-fw-mon', 'US', 1], ['nl', '', 1]])('안드로이드 — %s', (tag, region, week0) => {
+  const h = load({ tag, mirror: 'auto' });
+  h.boot.chooseLanguage();
+  expect([h.boot.phoneRegion(), require('../runtime').I.week0]).toEqual([region, week0]);
+});
 // 2026-12-26 검토에서 나온 것 — 둘째 언어, 깨진 작은 파일, 한 번 실패한 읽기
 const loadList = (list, more = {}) => {
   const h = load({ tag: '', os: 'ios', ...more });

@@ -57,13 +57,17 @@ export const matchLanguage = (tag) => {
 const SUNDAY_FIRST = new Set(('AE AF AG AS BD BH BR BS BT BW BZ CA CO DJ DM DO DZ EG ET GT GU HK HN ID IL IN IQ IR JM JO JP KE KH KR KW LA LY MH MM MO MT MV MX MZ '
   + 'NI NP OM PA PE PH PK PR PT PY QA SA SD SG SV SY TH TT TW UM US VE VI WS YE ZA ZW 419').split(' '));
 const MONDAY_LANGUAGES = ['vi', 'tr', 'es', 'de', 'fr', 'it', 'ru', 'pl', 'nl', 'ms', 'zh-Hans'];
-export const weekStartFor = (tag, id) => {
+// 'en_IN' · 'zh-Hant-HK' · 'en_US_#u-fw-mon' → IN · HK · US. 지역이 없으면 ''
+export const regionOf = (tag) => {
+  const parts = String(tag || '').replace(/#/g, '').split(/[-_]u[-_]/i)[0].split(/[-_]/).slice(1);
+  return (parts.find(p => /^([a-z]{2}|\d{3})$/i.test(p)) || '').toUpperCase();
+};
+// region: 언어와 따로 고른 지역(아이폰), firstDay: 사람이 고른 첫 요일('mon'·'sun'…). 없으면 언어 이름에 붙은 것을 본다
+export const weekStartFor = (tag, id, region = regionOf(tag), firstDay = '') => {
   if (id === 'ko') return 0;
-  const text = String(tag || '').replace(/#/g, '');
-  const picked = /[-_]fw[-_]([a-z]{3})/i.exec(text);
-  if (picked) return picked[1].toLowerCase() === 'mon' ? 1 : 0;
-  const region = text.split(/[-_]u[-_]/i)[0].split(/[-_]/).slice(1).find(p => /^([a-z]{2}|\d{3})$/i.test(p));
-  return region ? (SUNDAY_FIRST.has(region.toUpperCase()) ? 0 : 1) : (MONDAY_LANGUAGES.includes(id) ? 1 : 0);
+  const picked = firstDay || (/[-_]fw[-_]([a-z]{3})/i.exec(String(tag || '').replace(/#/g, '')) || [])[1];
+  if (picked) return picked.toLowerCase() === 'mon' ? 1 : 0;
+  return region ? (SUNDAY_FIRST.has(region) ? 0 : 1) : (MONDAY_LANGUAGES.includes(id) ? 1 : 0);
 };
 
 // 폰의 첫 언어가 한국어인가 — 한국어 폰은 언제나 지금과 같은 한국어 화면이다
