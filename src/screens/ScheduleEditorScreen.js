@@ -537,7 +537,7 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
                 </View>
                 {sortedFixed.map(f => (
                   <View key={f.id} style={[s.fixedItem, { backgroundColor: T.card, borderColor: T.border }]}>
-                    <Ionicons name={resolveIcon(f.icon) || 'calendar-outline'} size={18} color={T.sub} />
+                    <Ionicons name={resolveIcon(f.icon) || 'calendar-outline'} size={18} color={T.sub} style={{ marginRight: 8 }} />
                     <View style={{ flex: 1 }}>
                       <Text style={[s.itemLabel, { color: T.text }]}>{f.label}</Text>
                       <Text style={[s.itemSub, { color: T.sub }]}>{f.start} ~ {f.end}{(() => { const [sh,sm]=f.start.split(':').map(Number); const [eh,em]=f.end.split(':').map(Number); return eh*60+em < sh*60+sm ? ' (익일)' : ''; })()}</Text>
@@ -581,7 +581,7 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
                 {sortedPlans.map((p, idx) => (
                   <View key={p.id} style={[s.planItem, { backgroundColor: T.card, borderColor: T.border }]}>
                     <View style={[s.planBar, { backgroundColor: p.color }]} />
-                    <Ionicons name={resolveIcon(p.icon) || 'book-outline'} size={18} color={T.sub} />
+                    <Ionicons name={resolveIcon(p.icon) || 'book-outline'} size={18} color={T.sub} style={{ marginRight: 8 }} />
                     <View style={{ flex: 1 }}>
                       <Text style={[s.itemLabel, { color: T.text }]}>{p.label}</Text>
                       <Text style={[s.itemSub, { color: T.sub }]}>{p.targetMin}분</Text>
