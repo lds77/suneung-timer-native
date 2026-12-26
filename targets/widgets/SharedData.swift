@@ -48,6 +48,12 @@ func ddayLabel(_ n: Int) -> String {
     return n > 0 ? "\(mark)-\(n)" : "\(mark)+\(-n)"
 }
 
+// 백분율 — src/i18n/runtime.js의 I.pct와 같아야 한다 (튀르키예어 %75 · 프랑스어 75 %)
+func pctLabel(_ n: Int) -> String {
+    if L10n.language == "tr" { return "%\(n)" }
+    return L10n.language == "fr" ? "\(n)\u{00A0}%" : "\(n)%"
+}
+
 // 잠금화면 원형 등 아주 좁은 자리용: "3h" / "45m" (1시간 이상이면 분 생략)
 func formatTiny(_ totalSec: Int) -> String {
     let sec = max(0, totalSec)

@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DEFAULT_MIX, FOCUS_MIXES } from '../../constants/focusMixes';
+import { I } from '../../i18n/runtime';
 
 function VolumeControl({ value, onChange, T }) {
   const width = useRef(0);
@@ -14,7 +15,7 @@ function VolumeControl({ value, onChange, T }) {
     <View style={styles.volume}>
       <Ionicons name={value === 0 ? 'volume-mute-outline' : 'volume-low-outline'} size={17} color={T.sub} />
       <View accessible accessibilityRole="adjustable" accessibilityLabel="집중 사운드 음량"
-        accessibilityValue={{ min: 0, max: 100, now: value, text: value + '%' }}
+        accessibilityValue={{ min: 0, max: 100, now: value, text: I.pct(value) }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={({ nativeEvent }) => onChange(Math.max(0, Math.min(100, value + (nativeEvent.actionName === 'increment' ? 5 : -5))))}
         style={styles.slider} onLayout={e => { width.current = e.nativeEvent.layout.width; }}

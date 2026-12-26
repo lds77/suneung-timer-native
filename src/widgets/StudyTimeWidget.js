@@ -62,7 +62,7 @@ export function StudyTimeWidget({ data, width = 0, height = 0 }) {
     return (
       <FlexWidget clickAction="OPEN_APP" style={rootStyle(t, 'center', 'center')}>
         <TextWidget text={timeText} style={{ fontSize: 22, color: t.text, fontWeight: '800' }} />
-        {hasGoal && <TextWidget text={I.ko ? `목표 ${livePct}%` : `${livePct}%`} style={{ fontSize: 11, color: accent, fontWeight: '700', marginTop: 2 }} />}
+        {hasGoal && <TextWidget text={I.ko ? `목표 ${livePct}%` : I.pct(livePct)} style={{ fontSize: 11, color: accent, fontWeight: '700', marginTop: 2 }} />}
       </FlexWidget>
     );
   }
@@ -78,7 +78,7 @@ export function StudyTimeWidget({ data, width = 0, height = 0 }) {
           <TextWidget text={headerLabel} style={{ fontSize: 13, color: t.sub, fontWeight: '600' }} maxLines={1} truncate="END" />
           {isRunning && <FlexWidget style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: accent, marginLeft: 5 }} />}
         </FlexWidget>
-        {hasGoal && <TextWidget text={I.ko || width >= 200 ? `목표 ${livePct}%` : `${livePct}%`} style={{ fontSize: 12, color: accent, fontWeight: '700', marginLeft: 6, paddingRight: 3 }} maxLines={1} />}
+        {hasGoal && <TextWidget text={I.ko || width >= 200 ? `목표 ${livePct}%` : I.pct(livePct)} style={{ fontSize: 12, color: accent, fontWeight: '700', marginLeft: 6, paddingRight: 3 }} maxLines={1} />}
       </FlexWidget>
 
       {/* 총 시간 */}

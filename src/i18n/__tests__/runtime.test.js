@@ -154,6 +154,23 @@ describe('짧은 길이와 좁은 칸', () => {
     expect(bad).toEqual([]);
   });
 
+  test('백분율은 그 나라 자리로 — 화면과 위젯은 스스로 %를 붙이지 않고, 막대 길이는 늘 숫자%', () => {
+    const { tablesFor } = require('../tables');
+    const at = (id) => { setLanguage(id, tablesFor(id)); return I.pct(75); };
+    expect([at('tr'), at('fr'), at('en'), at('de'), at('ko')]).toEqual(['%75', '75\u00a0%', '75%', '75%', '75%']);
+    setLanguage('ko');
+    const fs = require('fs'), path = require('path'), root = path.join(__dirname, '../../..');
+    const files = fs.readdirSync(path.join(root, 'src'), { recursive: true }).map(String).filter((n) => /^(screens|components|widgets)/.test(n) && n.endsWith('.js') && !/__tests__/.test(n));
+    const lines = files.flatMap((n) => fs.readFileSync(path.join(root, 'src', n), 'utf8').split(/\r?\n/).map((line) => [n, line.trim()]));
+    // 글자로 나가는 자리: {값}%< · ({값}%) · 줄 하나가 {값}% · `${값}%` (막대 길이와 자리는 뺀다)
+    const own = lines.filter(([, l]) => /\}%(<|\)|$)/.test(l) || (/`\$\{[^`]*\}%`/.test(l) && !/(width|left|right|top|bottom|height|[xy][12]|cellPct)\s*[:=]/.test(l)));
+    expect(own.filter(([, l]) => !/[가-힣]/.test(l.replace(/\/\/.*$/, ''))).map(([n, l]) => `${n}: ${l.slice(0, 80)}`)).toEqual([]);
+    expect(lines.filter(([, l]) => /(width|left|height):[^,;]*I\.pct/.test(l))).toEqual([]);
+    const swift = fs.readFileSync(path.join(root, 'targets/widgets/SharedData.swift'), 'utf8');
+    expect(swift).toMatch(/func pctLabel[\s\S]*?"tr"[\s\S]*?%[\s\S]*?"fr"/);
+    for (const n of fs.readdirSync(path.join(root, 'targets/widgets')).filter((x) => x.endsWith('.swift') && x !== 'SharedData.swift')) expect(fs.readFileSync(path.join(root, 'targets/widgets', n), 'utf8')).not.toMatch(/\)%"/);
+  });
+
   test('한국어에는 줄이는 속성이 붙지 않는다', () => {
     setLanguage('de', {}); expect(I.fit.numberOfLines).toBe(1);
     setLanguage('ko', {}); expect(I.fit).toBe(null);

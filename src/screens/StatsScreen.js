@@ -530,7 +530,7 @@ export default function StatsScreen() {
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}>
           <Text style={{ fontSize: 14, fontWeight: '700', color: T.text }}>오늘 계획 달성률</Text>
-          <Text style={{ fontSize: 14, fontWeight: '900', color: todayPlanRate >= 100 ? T.gold || '#FFD700' : T.accent }}>{todayPlanRate}%</Text>
+          <Text style={{ fontSize: 14, fontWeight: '900', color: todayPlanRate >= 100 ? T.gold || '#FFD700' : T.accent }}>{I.pct(todayPlanRate)}</Text>
         </View>
         <View style={{ height: 6, borderRadius: 3, backgroundColor: T.surface2, overflow: 'hidden' }}>
           <View style={{ height: 6, borderRadius: 3, width: `${todayPlanRate}%`, backgroundColor: todayPlanRate >= 100 ? T.gold || '#FFD700' : T.accent }} />
@@ -750,7 +750,7 @@ export default function StatsScreen() {
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}>
           <Text style={{ fontSize: 14, fontWeight: '700', color: T.text }}>주간 계획 달성률</Text>
-          <Text style={{ fontSize: 14, fontWeight: '900', color: weekPlanRate >= 100 ? T.gold || '#FFD700' : T.accent }}>{weekPlanRate}%</Text>
+          <Text style={{ fontSize: 14, fontWeight: '900', color: weekPlanRate >= 100 ? T.gold || '#FFD700' : T.accent }}>{I.pct(weekPlanRate)}</Text>
         </View>
         <View style={{ height: 6, borderRadius: 3, backgroundColor: T.surface2, overflow: 'hidden' }}>
           <View style={{ height: 6, borderRadius: 3, width: `${weekPlanRate}%`, backgroundColor: weekPlanRate >= 100 ? T.gold || '#FFD700' : T.accent }} />
@@ -1280,7 +1280,7 @@ export default function StatsScreen() {
             <View style={S.subjListBarTrack}>
               <View style={[S.subjListBarFill, { width: `${Math.max(2, s.pct)}%`, backgroundColor: s.color + 'CC' }]} />
             </View>
-            <Text style={[S.subjPct, { color: T.sub, minWidth: 28, textAlign: 'right' }]}>{s.pct}%</Text>
+            <Text style={[S.subjPct, { color: T.sub, minWidth: 28, textAlign: 'right' }]}>{I.pct(s.pct)}</Text>
             {s.avgDensity > 0 && (
               <View style={{ backgroundColor: sTier.color + '20', borderRadius: 5, paddingHorizontal: 5, paddingVertical: 2 }}>
                 <Text style={{ fontSize: 11, fontWeight: '800', color: sTier.color }}>{sTier.label}</Text>
@@ -1322,7 +1322,7 @@ export default function StatsScreen() {
             <Text style={{ fontSize: 13, color: T.sub, marginBottom: 2 }}>가장 집중한 과목</Text>
             <Text style={{ fontSize: 15, fontWeight: '800', color: T.text }}>
               {top.name}
-              <Text style={{ fontSize: 14, fontWeight: '400', color: T.accent }}>  {formatShort(top.sec)} ({top.pct}%)</Text>
+              <Text style={{ fontSize: 14, fontWeight: '400', color: T.accent }}>  {formatShort(top.sec)} ({I.pct(top.pct)})</Text>
             </Text>
           </View>
         </View>
@@ -1501,7 +1501,7 @@ export default function StatsScreen() {
       const yPct = Math.min(100, Math.round(yesterdayData.sec / Math.max(1, app.settings.dailyGoalMin * 60) * 100));
       const d1 = fmtDiff(todayTotalSec - yesterdayData.sec, formatShort);
       const d2 = densityDiff(todayAvgDensity, yesterdayData.avgDensity);
-      const d3 = fmtDiff(todayPct - yPct, n => `${n}%`);
+      const d3 = fmtDiff(todayPct - yPct, n => I.pct(n));
       return (<>
         <SCard cardKey="d_time" label="오늘" val={formatDuration(todayTotalSec)} valColor={T.accent}
           sub={todayAvgDensity > 0 && todayTotalSec > 0 ? `순공 ${formatShort(pureStudySec(todayTotalSec, todayAvgDensity))}` : null}
@@ -1510,7 +1510,7 @@ export default function StatsScreen() {
           val={todayAvgDensity > 0 ? `${todayTier.label} ${todayAvgDensity}점` : '-'}
           valColor={todayAvgDensity > 0 ? todayTier.color : T.sub}
           activeVal={d2.text} activeValColor={diffColor(d2)} activeSub={densityPrevLabel('어제', yesterdayData.avgDensity)} />
-        <SCard cardKey="d_goal" label="목표달성" val={`${todayPct}%`} valColor={T.accent}
+        <SCard cardKey="d_goal" label="목표달성" val={I.pct(todayPct)} valColor={T.accent}
           sub={`목표 ${formatShort(app.settings.dailyGoalMin * 60)}`}
           activeVal={d3.text} activeValColor={diffColor(d3)} activeSub={`어제 ${yPct}%`} />
       </>);
@@ -1930,7 +1930,7 @@ export default function StatsScreen() {
                       <View style={{ flex: 1, height: 7, borderRadius: 3.5, backgroundColor: T.border, overflow: 'hidden' }}>
                         <View style={{ height: 7, borderRadius: 3.5, width: `${weekPlanRate}%`, backgroundColor: weekPlanRate >= 100 ? T.gold || '#FFD700' : T.accent }} />
                       </View>
-                      <Text style={{ fontSize: 16, fontWeight: '900', color: weekPlanRate >= 100 ? T.gold || '#FFD700' : T.accent }}>{weekPlanRate}%</Text>
+                      <Text style={{ fontSize: 16, fontWeight: '900', color: weekPlanRate >= 100 ? T.gold || '#FFD700' : T.accent }}>{I.pct(weekPlanRate)}</Text>
                     </View>
                   </View>
                 )}
@@ -1952,7 +1952,7 @@ export default function StatsScreen() {
                           <View style={{ height: 7, borderRadius: 3.5, width: `${wPct}%`, backgroundColor: wPct >= 100 ? '#27AE60' : T.accent }} />
                         </View>
                         <Text style={{ fontSize: 15, fontWeight: '900', color: wPct >= 100 ? '#27AE60' : T.accent }}>
-                          {wDone}/{wTodos.length} ({wPct}%)
+                          {wDone}/{wTodos.length} ({I.pct(wPct)})
                         </Text>
                       </View>
                     </View>
@@ -2041,7 +2041,7 @@ export default function StatsScreen() {
                     {(() => {
                       const goalPct = Math.min(100, Math.round(todayTotalSec / Math.max(1, app.settings.dailyGoalMin * 60) * 100));
                       return (<>
-                        <Text style={{ fontSize: 24, fontWeight: '900', color: goalPct >= 100 ? '#27AE60' : T.accent }}>{goalPct}%</Text>
+                        <Text style={{ fontSize: 24, fontWeight: '900', color: goalPct >= 100 ? '#27AE60' : T.accent }}>{I.pct(goalPct)}</Text>
                         <Text style={{ fontSize: 10, color: T.sub, marginTop: 2 }}>목표 {formatDuration(app.settings.dailyGoalMin * 60)}</Text>
                       </>);
                     })()}
@@ -2141,7 +2141,7 @@ export default function StatsScreen() {
                   {renderDensityBox(monthAvgDensity)}
                   <View style={{ flex: 1, backgroundColor: T.surface2, borderRadius: 12, padding: 12, alignItems: 'center' }}>
                     <Text style={{ fontSize: 24, fontWeight: '900', color: T.accent }}>
-                      {calendarData.filter(Boolean).length > 0 ? Math.round(monthStudyDays / calendarData.filter(Boolean).length * 100) : 0}%
+                      {I.pct(calendarData.filter(Boolean).length > 0 ? Math.round(monthStudyDays / calendarData.filter(Boolean).length * 100) : 0)}
                     </Text>
                     <Text {...I.fit} style={{ fontSize: 10, color: T.sub, marginTop: 4 }}>공부 비율</Text>
                   </View>
@@ -2545,7 +2545,7 @@ export default function StatsScreen() {
                                   <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 }}>
                                     <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: s.color }} />
                                     <Text style={{ flex: 1, fontSize: 13, color: T.text }}>{s.name}</Text>
-                                    <Text style={{ fontSize: 12, color: T.sub }}>{s.pct}%</Text>
+                                    <Text style={{ fontSize: 12, color: T.sub }}>{I.pct(s.pct)}</Text>
                                     <Text style={{ fontSize: 13, color: T.text, fontWeight: '600', minWidth: 46, textAlign: 'right' }}>{formatShort(s.sec)}</Text>
                                   </View>
                                 ))}
@@ -2560,7 +2560,7 @@ export default function StatsScreen() {
                                 <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 }}>
                                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: s.color }} />
                                   <Text style={{ flex: 1, fontSize: 13, color: T.text }}>{s.name}</Text>
-                                  <Text style={{ fontSize: 12, color: T.sub }}>{s.pct}%</Text>
+                                  <Text style={{ fontSize: 12, color: T.sub }}>{I.pct(s.pct)}</Text>
                                   <Text style={{ fontSize: 13, color: T.text, fontWeight: '600', minWidth: 46, textAlign: 'right' }}>{formatShort(s.sec)}</Text>
                                 </View>
                               ))}

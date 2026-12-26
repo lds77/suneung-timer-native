@@ -480,7 +480,7 @@ function PlanActionSheet({ visible, plan, isToday, doneSec, onClose, onEdit, onS
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
               <Text style={{ fontSize: 13, color: T.sub }}>완료 {doneMin}분 / {plan.targetMin}분</Text>
               <Text style={{ fontSize: 13, fontWeight: '800', color: isDone ? T.green : (plan.color || T.accent) }}>
-                {Math.round(pct * 100)}%
+                {I.pct(Math.round(pct * 100))}
               </Text>
             </View>
             <View style={{ height: 8, backgroundColor: T.surface, borderRadius: 4, overflow: 'hidden' }}>
@@ -1907,7 +1907,7 @@ export default function PlannerScreen({ navigation, route }) {
             <Text style={{ fontSize: 17, fontWeight: '900', color: T.text }}>{dateStr}</Text>
             {totalTargetSec > 0 && (
               <Text style={{ fontSize: 28, fontWeight: '900', color: overallPct >= 1 ? T.green : T.accent, lineHeight: 32 }}>
-                {Math.round(overallPct * 100)}%
+                {I.pct(Math.round(overallPct * 100))}
               </Text>
             )}
           </View>
@@ -2103,7 +2103,7 @@ export default function PlannerScreen({ navigation, route }) {
                           <View style={{ height: 3, width: `${Math.min(100, Math.round(pct * 100))}%`, backgroundColor: isDone ? T.green : blockColor, borderRadius: 2 }} />
                         </View>
                         <Text style={{ fontSize: 9, fontWeight: '700', color: isDone ? T.green : T.sub, minWidth: 24, textAlign: 'right' }}>
-                          {Math.round(pct * 100)}%
+                          {I.pct(Math.round(pct * 100))}
                         </Text>
                       </View>
                       <Text style={{ fontSize: 10, color: T.sub, marginTop: 2 }}>
@@ -2212,7 +2212,7 @@ export default function PlannerScreen({ navigation, route }) {
                           <View style={{ flex: 1, height: 3, backgroundColor: T.surface, borderRadius: 2, overflow: 'hidden' }}>
                             <View style={{ height: 3, width: `${Math.round(pct * 100)}%`, backgroundColor: isDone ? T.green : pc, borderRadius: 2 }} />
                           </View>
-                          <Text style={{ fontSize: 9, fontWeight: '700', color: isDone ? T.green : T.sub }}>{Math.round(pct * 100)}%</Text>
+                          <Text style={{ fontSize: 9, fontWeight: '700', color: isDone ? T.green : T.sub }}>{I.pct(Math.round(pct * 100))}</Text>
                         </View>
                         <Text style={{ fontSize: 10, color: T.sub, marginTop: 2 }}>
                           {(() => {

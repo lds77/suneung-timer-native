@@ -33,7 +33,7 @@ export function SubjectRatioCard({ data, label, T, S }) {
     <View key={i} style={S.subjRow}>
       <View style={[S.subjDot, { backgroundColor: s.color }]} />
       <Text style={[S.subjName, { color: T.text }]}>{s.name}</Text>
-      <Text style={[S.subjPct, { color: T.sub }]}>{s.pct}%</Text>
+      <Text style={[S.subjPct, { color: T.sub }]}>{I.pct(s.pct)}</Text>
       <Text style={[S.subjTime, { color: T.text }]}>{formatShort(s.sec)}</Text>
     </View>
   ));

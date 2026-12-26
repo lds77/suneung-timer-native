@@ -483,7 +483,7 @@ export default function SubjectsScreen({ navigation }) {
                 <Text style={{ fontSize: 10, fontWeight: '700', color: wPct >= 100 ? T.green : T.sub }}>
                   주간 {formatShort(wSec)} / {subj.weeklyGoalMin >= 60 ? `${subj.weeklyGoalMin / 60}시간` : `${subj.weeklyGoalMin}분`}
                 </Text>
-                <Text style={{ fontSize: 10, fontWeight: '800', color: wPct >= 100 ? T.green : subj.color }}>{wPct}%</Text>
+                <Text style={{ fontSize: 10, fontWeight: '800', color: wPct >= 100 ? T.green : subj.color }}>{I.pct(wPct)}</Text>
               </View>
               <View style={{ height: 4, borderRadius: 2, backgroundColor: T.border, overflow: 'hidden' }}>
                 <View style={{ height: 4, borderRadius: 2, width: `${wPct}%`, backgroundColor: wPct >= 100 ? T.green : subj.color }} />

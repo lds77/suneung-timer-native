@@ -709,7 +709,7 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
                               <Text style={{ fontSize: 13, color: T.sub, flex: 1 }}>
                                 {dd?.label || '시험'}{days !== null ? ` ${I.dday(days)}` : ''}
                               </Text>
-                              <Text style={{ fontSize: 12, color: T.sub }}>{doneCnt}/{group.todos.length} ({pct}%)</Text>
+                              <Text style={{ fontSize: 12, color: T.sub }}>{doneCnt}/{group.todos.length} ({I.pct(pct)})</Text>
                             </View>
                           );
                         })}

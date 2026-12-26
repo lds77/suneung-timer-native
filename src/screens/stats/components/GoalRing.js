@@ -2,6 +2,7 @@
 import React from 'react';
 import { View, Text } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
+import { I } from '../../../i18n/runtime';
 
 export default function GoalRing({ pct, size = 88, color, bgColor }) {
   const stroke = Math.round(size * 0.115);
@@ -23,7 +24,7 @@ export default function GoalRing({ pct, size = 88, color, bgColor }) {
           transform={`rotate(-90 ${r} ${r})`}
         />
       </Svg>
-      <Text style={{ fontSize: 15, fontWeight: '800', color }}>{clamped}%</Text>
+      <Text style={{ fontSize: 15, fontWeight: '800', color }}>{I.pct(clamped)}</Text>
     </View>
   );
 }

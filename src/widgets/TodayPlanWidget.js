@@ -76,7 +76,7 @@ export function TodayPlanWidget({ data, width = 0, height = 0 }) {
       return (
         <FlexWidget clickAction="OPEN_URI" clickActionData={plans.length > 0 ? OPEN_FOCUS_PLANS : OPEN_PLANNER} style={base}>
           <TextWidget text={plans.length > 0 ? '계획 완료!' : '오늘 계획'} style={{ fontSize: I.ko ? 12 : 10, fontWeight: '700', color: t.text, ...(I.ko ? null : { textAlign: 'center' }) }} maxLines={I.ko ? 1 : 3} />
-          {planPct >= 0 && <TextWidget text={`${planPct}%`} style={{ fontSize: 15, fontWeight: '800', color: planPct >= 100 ? GOLD : accent, marginTop: 3 }} />}
+          {planPct >= 0 && <TextWidget text={I.pct(planPct)} style={{ fontSize: 15, fontWeight: '800', color: planPct >= 100 ? GOLD : accent, marginTop: 3 }} />}
         </FlexWidget>
       );
     }
@@ -95,7 +95,7 @@ export function TodayPlanWidget({ data, width = 0, height = 0 }) {
       <FlexWidget clickAction="OPEN_URI" clickActionData={OPEN_FOCUS_PLANS} style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         {I.ko ? <TextWidget text="오늘 계획" style={{ fontSize: 12, color: t.sub, fontWeight: '600', marginLeft: 3 }} maxLines={1} /> : <FlexText text="오늘 계획" marginLeft={3} style={{ fontSize: 12, color: t.sub, fontWeight: '600' }} />}
         {planPct >= 0 && (
-          <TextWidget text={`${planPct}%`} style={{ fontSize: 12, color: planPct >= 100 ? GOLD : accent, fontWeight: '800', marginLeft: 6, paddingRight: 3 }} maxLines={1} />
+          <TextWidget text={I.pct(planPct)} style={{ fontSize: 12, color: planPct >= 100 ? GOLD : accent, fontWeight: '800', marginLeft: 6, paddingRight: 3 }} maxLines={1} />
         )}
       </FlexWidget>
       {plans.length === 0 ? (

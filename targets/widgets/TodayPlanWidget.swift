@@ -55,7 +55,7 @@ struct TodayPlanView: View {
                 .fitTranslated()
             Spacer(minLength: 0)
             if d.planPct >= 0 {
-                Text("\(d.planPct)%")
+                Text(pctLabel(d.planPct))
                     .font(.system(size: 13, weight: .heavy))
                     .foregroundColor(d.planPct >= 100 ? Color(hexString: "#E6B800") : d.accent)
             }

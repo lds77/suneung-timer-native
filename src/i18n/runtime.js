@@ -70,6 +70,8 @@ export const I = {
     const mark = (/[/.-]/.exec(md) || [' '])[0];
     return md.endsWith(mark) ? md + y : `${md}${mark}${y}`;
   },
+  // 백분율 — 튀르키예어는 %가 앞(%75), 프랑스어는 사이에 빈칸(75 %). 아이폰 위젯의 pctLabel과 같아야 한다
+  pct: n => (lang === 'tr' ? `%${n}` : lang === 'fr' ? `${n}\u00a0%` : `${n}%`),
   // 이름 칸의 글자 수 — 한글 한 글자가 알파벳 두 글자쯤 된다
   max: n => (lang === 'ko' || /^(ja|zh)/.test(lang) ? n : n * 2),
   // 다른 언어는 글이 길어 좁은 칸을 넘친다 — <Text {...I.fit}>는 한 줄로 두고 칸에 맞게 줄인다. 한국어에서는 아무것도 안 붙는다

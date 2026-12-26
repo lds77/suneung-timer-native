@@ -52,7 +52,7 @@ export function SubjectProportionBar({ subjects, T }) {
           <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <View style={{ width: 7, height: 7, borderRadius: 3.5, backgroundColor: s.color }} />
             <Text style={{ fontSize: 10, color: T.sub, fontWeight: '600' }}>{s.name}</Text>
-            <Text style={{ fontSize: 10, color: T.sub }}>{Math.round(s.sec / total * 100)}%</Text>
+            <Text style={{ fontSize: 10, color: T.sub }}>{I.pct(Math.round(s.sec / total * 100))}</Text>
           </View>
         ))}
       </View>
