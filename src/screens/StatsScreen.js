@@ -776,7 +776,7 @@ export default function StatsScreen() {
             return (
               <TouchableOpacity key={i} style={S.tzRow} onPress={() => zone.count > 0 && setTzDetail({ zone, periodLabel })} activeOpacity={zone.count > 0 ? 0.7 : 1}>
                 <Ionicons name={zone.icon} size={14} color={T.sub} style={{ width: 20 }} />
-                <Text style={[S.tzLabel, { color: T.sub }]}>{zone.label}</Text>
+                <Text style={[S.tzLabel, { color: T.sub }]}>{I.cap(zone.label)}</Text>
                 <View style={S.tzBarWrap}>
                   <View style={[S.tzBarTrack, { backgroundColor: T.surface2 }]}>
                     <View style={[S.tzBarFill, { width: `${barW}%`, backgroundColor: zone.tier ? zone.tier.color : T.surface2 }]} />
@@ -874,7 +874,7 @@ export default function StatsScreen() {
                   <View style={[S.calDot, { backgroundColor: getHeatColor(cell.sec) }]}>
                     <Text style={[S.calDay, { color: cell.sec > 0 ? (cell.sec / monthMaxSec > 0.5 ? 'white' : T.text) : T.sub }]}>{cell.day}</Text>
                   </View>
-                  {cell.sec > 0 && <Text style={[S.calTime, { color: T.sub }]}>{cell.sec >= 3600 ? `${Math.floor(cell.sec / 3600)}h` : `${Math.floor(cell.sec / 60)}m`}</Text>}
+                  {cell.sec > 0 && <Text style={[S.calTime, { color: T.sub }]}>{cell.sec >= 3600 ? I.hm(Math.floor(cell.sec / 3600), 0) : I.hm(0, Math.floor(cell.sec / 60))}</Text>}
                 </TouchableOpacity>
               );
             })}
@@ -904,7 +904,7 @@ export default function StatsScreen() {
             return (
               <TouchableOpacity key={i} style={S.tzRow} onPress={() => zone.count > 0 && setTzDetail({ zone, periodLabel: viewMonthLabel })} activeOpacity={zone.count > 0 ? 0.7 : 1}>
                 <Ionicons name={zone.icon} size={14} color={T.sub} style={{ width: 20 }} />
-                <Text style={[S.tzLabel, { color: T.sub }]}>{zone.label}</Text>
+                <Text style={[S.tzLabel, { color: T.sub }]}>{I.cap(zone.label)}</Text>
                 <View style={S.tzBarWrap}>
                   <View style={[S.tzBarTrack, { backgroundColor: T.surface2 }]}>
                     <View style={[S.tzBarFill, { width: `${barW}%`, backgroundColor: zone.tier ? zone.tier.color : T.surface2 }]} />
@@ -2296,11 +2296,11 @@ export default function StatsScreen() {
                         <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: T.heat1, marginLeft: 3 }} />
                         <Text style={{ fontSize: 9, color: T.sub }}>30분</Text>
                         <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: T.heat2, marginLeft: 3 }} />
-                        <Text style={{ fontSize: 9, color: T.sub }}>1h</Text>
+                        <Text style={{ fontSize: 9, color: T.sub }}>{I.hm(1, 0)}</Text>
                         <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: T.heat3, marginLeft: 3 }} />
-                        <Text style={{ fontSize: 9, color: T.sub }}>2h</Text>
+                        <Text style={{ fontSize: 9, color: T.sub }}>{I.hm(2, 0)}</Text>
                         <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: T.heat4, marginLeft: 3 }} />
-                        <Text style={{ fontSize: 9, color: T.sub }}>4h+</Text>
+                        <Text style={{ fontSize: 9, color: T.sub }}>{I.hm(4, 0)}+</Text>
                       </View>
                     </View>
                   );
@@ -2506,7 +2506,7 @@ export default function StatsScreen() {
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <Ionicons name={zone.icon} size={22} color={T.sub} />
                       <View>
-                        <Text style={[S.modalTitle, { color: T.text, fontSize: 17, textAlign: 'left', marginBottom: 0 }]}>{zone.label} <Text style={{ fontSize: 13, fontWeight: '400', color: T.sub }}>{hoursLabel}</Text></Text>
+                        <Text style={[S.modalTitle, { color: T.text, fontSize: 17, textAlign: 'left', marginBottom: 0 }]}>{I.cap(zone.label)} <Text style={{ fontSize: 13, fontWeight: '400', color: T.sub }}>{hoursLabel}</Text></Text>
                         <Text style={{ fontSize: 12, color: T.sub, marginTop: 2 }}>{periodLabel}</Text>
                       </View>
                     </View>
@@ -2769,19 +2769,19 @@ export default function StatsScreen() {
                   })}
                 </View>
                 <View style={{ flexDirection: 'row', gap: I.ko ? 16 : 10, marginTop: 12, justifyContent: 'center' }}>
-                  <View style={{ alignItems: 'center' }}>
+                  <View style={{ alignItems: 'center', ...(I.ko ? null : { flex: 1 }) }}>
                     <Text style={{ fontSize: 18, fontWeight: '900', color: T.accent }}>{thisWeekData.filter(d => d.sec >= app.settings.dailyGoalMin * 60).length}일</Text>
-                    <Text style={{ fontSize: 11, color: T.sub }}>이번 주 달성</Text>
+                    <Text style={{ fontSize: 11, color: T.sub, ...(I.ko ? null : { textAlign: 'center' }) }}>이번 주 달성</Text>
                   </View>
                   <View style={{ width: 1, backgroundColor: T.border }} />
-                  <View style={{ alignItems: 'center' }}>
+                  <View style={{ alignItems: 'center', ...(I.ko ? null : { flex: 1 }) }}>
                     <Text style={{ fontSize: 18, fontWeight: '900', color: T.accent }}>{app.streak}일</Text>
-                    <Text style={{ fontSize: 11, color: T.sub }}>연속 공부</Text>
+                    <Text style={{ fontSize: 11, color: T.sub, ...(I.ko ? null : { textAlign: 'center' }) }}>연속 공부</Text>
                   </View>
                   <View style={{ width: 1, backgroundColor: T.border }} />
-                  <View style={{ alignItems: 'center' }}>
+                  <View style={{ alignItems: 'center', ...(I.ko ? null : { flex: 1 }) }}>
                     <Text style={{ fontSize: 18, fontWeight: '900', color: T.accent }}>{thisWeekData.filter(d => d.sec > 0).length}일</Text>
-                    <Text style={{ fontSize: 11, color: T.sub }}>이번 주 공부</Text>
+                    <Text style={{ fontSize: 11, color: T.sub, ...(I.ko ? null : { textAlign: 'center' }) }}>이번 주 공부</Text>
                   </View>
                 </View>
               </View>

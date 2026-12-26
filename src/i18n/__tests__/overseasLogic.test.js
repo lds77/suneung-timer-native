@@ -181,6 +181,15 @@ describe('다른 나라 사람이 처음 여는 화면 (2026-12-26, 첫 사용 �
     }
   });
 
+  // 인도네시아어에서 h는 「날」(hari)로 읽힌다 — 달력 칸 밑의 「2h」가 이틀로 보였다 (2026-12-27)
+  test('시간 단위 h·m을 화면이 직접 적지 않는다', () => {
+    for (const f of ['src/screens/StatsScreen.js', 'src/screens/FocusScreen.js', 'src/screens/PlannerScreen.js', 'src/screens/SubjectsScreen.js', 'src/screens/stats/components/DayDetail.js']) {
+      expect([f, read(f).split(/\r?\n/).filter((l) => />\d+h\+?</.test(l) || (/\}h[`\s]/.test(l) && !/I\.ko/.test(l))).map((l) => l.trim().slice(0, 80))]).toEqual([f, []]);
+    }
+    const { I } = loadInLanguage('id'); expect([I.hm(2, 0), I.hm(0, 45), I.cap('malam')]).toEqual(['2j', '45m', 'Malam']);
+    expect(loadInLanguage('ko').I.hm(2, 0)).toBe('2h');
+  });
+
   // 통계 월간과 시험 날짜 고르기가 스무 언어에서 모두 「2026.12」라고 적었다 (2026-12-27, 화면을 언어마다 읽다가)
   test('한국식 달 이름 「2026.12」은 한국어 화면에만 나온다', () => {
     for (const f of ['App.js', 'src/screens/StatsScreen.js', 'src/screens/PlannerScreen.js']) {

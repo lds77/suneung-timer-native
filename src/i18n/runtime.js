@@ -84,6 +84,8 @@ export const I = {
     if (I.ko) return `${other ? `${y}/` : ''}${m}/${d}(${wd})`;
     return `${other ? I.ymd(s) : I.md(m, d)}${/^(ja|zh)/.test(lang) ? '' : ' '}(${wd})`;
   },
+  // 첫 글자를 대문자로 — 문장 가운데에 넣으려고 소문자로 적은 말(evening · malam)이 홀로 이름으로 설 때
+  cap: s => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s),
   // 백분율 — 튀르키예어는 %가 앞(%75), 프랑스어는 사이에 빈칸(75 %). 아이폰 위젯의 pctLabel과 같아야 한다
   pct: n => (lang === 'tr' ? `%${n}` : lang === 'fr' ? `${n}\u00a0%` : `${n}%`),
   // 이름 칸의 글자 수 — 한글 한 글자가 알파벳 두 글자쯤 된다
