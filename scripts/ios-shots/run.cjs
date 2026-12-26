@@ -8,6 +8,7 @@
  *
  * ★ 하나가 안 돼도 나머지를 끝까지 찍는다. 무엇이 왜 안 됐는지(그때 화면의 글자까지) shots/<기기>.json에 남긴다 — 맥 시간이 한 달 250분뿐이다.
  * ★ 앱이 보는 시계는 시험 기록의 날짜다(entry.js). 맥의 시계는 건드리지 않고, 위쪽 막대의 시각만 거기에 맞춘다.
+ * ★ 시간대는 맥의 것이 아니라 서울이어야 한다 — 시험 기록이 서울의 저녁 9시다. 맥은 세계 표준시라 첫 시험에서 「오후 1시 44분에 끝나요」로 찍혔다.
  */
 const { execFileSync, spawnSync } = require('node:child_process');
 const crypto = require('node:crypto'), fs = require('node:fs'), path = require('node:path');
@@ -29,7 +30,9 @@ const run = (cmd, args, opt) => execFileSync(cmd, args, { encoding: 'utf8', maxB
 const simctl = (...a) => run('xcrun', ['simctl', ...a]);
 const until = (say, tries, ms, test) => { for (let i = 0; i < tries; i += 1) { const v = test(); if (v) return v; wait(ms); } throw Error(`기다려도 안 된다: ${say}`); };
 const BUNDLE = run('/usr/libexec/PlistBuddy', ['-c', 'Print :CFBundleIdentifier', path.join(APP_PATH, 'Info.plist')]).trim();
-const clock = (ms) => new Date(ms + 9 * 60 * MIN).toISOString().slice(11, 16); // 맥의 시간대와 상관없이 한국 시각으로
+/** 위쪽 막대의 시각. 날짜까지 적어야 아이패드 막대의 날짜도 바뀐다. 막대는 맥의 시간대로 그리므로, 거기서 서울의 시각으로 보일 때를 넘긴다 */
+const OFFSET = (() => { const { TZ, ...env } = process.env; const [, s, h, m] = run('date', ['+%z'], { env }).match(/([+-])(\d\d)(\d\d)/); return (s === '-' ? -1 : 1) * (Number(h) * 60 + Number(m)); })(); // 작업에 적어 둔 TZ는 빼고 맥 자체의 것
+const clock = (ms) => new Date(ms + (540 - OFFSET) * MIN).toISOString();
 
 function boot() {
   const all = JSON.parse(simctl('list', '-j'));
@@ -45,7 +48,7 @@ function boot() {
 }
 
 const id = boot(), report = [];
-const bar = (ms) => simctl('status_bar', id, 'override', '--time', clock(ms), '--batteryState', 'charged', '--batteryLevel', '100', '--wifiMode', 'active', '--wifiBars', '3', '--cellularMode', 'active', '--cellularBars', '4', '--dataNetwork', 'wifi', '--operatorName', '');
+const bar = (ms) => simctl('status_bar', id, 'override', '--time', clock(ms), '--batteryState', 'discharging', '--batteryLevel', '100', '--wifiMode', 'active', '--wifiBars', '3', '--cellularMode', 'active', '--cellularBars', '4', '--dataNetwork', 'wifi', '--operatorName', '');
 process.on('exit', () => { fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, `${device}.json`), JSON.stringify(report, null, 1)); });
 const box = () => simctl('get_app_container', id, BUNDLE, 'data').trim();
 const stop = () => spawnSync('xcrun', ['simctl', 'terminate', id, BUNDLE]);
@@ -85,7 +88,7 @@ for (const lang of LANGS) {
     fs.writeFileSync(path.join(docs, 'tour-clock.json'), JSON.stringify({ now: DATA.now }));
     const done = tour(steps);
     bar(DATA.now);
-    simctl('launch', id, BUNDLE, '-AppleLanguages', `(${DATA.tag[lang]})`, '-AppleLocale', DATA.tag[lang].replace('-', '_'));
+    run('xcrun', ['simctl', 'launch', id, BUNDLE, '-AppleLanguages', `(${DATA.tag[lang]})`, '-AppleLocale', DATA.tag[lang].replace('-', '_')], { env: { ...process.env, SIMCTL_CHILD_TZ: 'Asia/Seoul' } });
     done();
   };
   const snap = (name) => { simctl('io', id, 'screenshot', '--type=png', path.join(out, `${name}.png`)); console.log('찍음', device, lang, name); };
