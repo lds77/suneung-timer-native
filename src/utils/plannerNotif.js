@@ -3,7 +3,7 @@
 // 하루치의 시각·문구 규칙은 2026-12-22에 useAppState에서 그대로 옮긴 것이다.
 // ★내일 것까지만 건다★ (사용자 결정 2026-12-22) — 하루 안 열어도 오고, 오래 안 쓰는 사람에게 계속 가지는 않는다.
 import { toDateStr } from './format';
-import { DAY_KEYS, isPlanInWeek, weekStartOf } from '../screens/planner/helpers';
+import { DAY_KEYS, isPlanInWeek, planDoneSec, weekStartOf } from '../screens/planner/helpers';
 
 const MIN_MS = 60 * 1000;
 const ID = 'planner-'; // 모든 플래너 알림 id의 앞머리 — 남은 예약을 지울 때 이것으로 찾는다
@@ -26,12 +26,7 @@ export const plannerDayKey = (now = Date.now()) => {
 };
 
 // 목표의 80%를 채운 계획은 끝낸 것으로 본다 (집중탭 계획 카드·위젯과 같은 기준)
-const isPlanDone = (plan, sessions, today) => {
-  const doneSec = (sessions || [])
-    .filter(s => s.date === today && s.planId === plan.id)
-    .reduce((sum, s) => sum + (s.durationSec || 0), 0);
-  return doneSec >= (plan.targetMin || 0) * 60 * 0.8;
-};
+const isPlanDone = (plan, sessions, today) => planDoneSec(plan, sessions, today) >= (plan.targetMin || 0) * 60 * 0.8;
 
 // 그날(ms가 든 날) 플래너에 보이는 것 — '이번 주만'(onlyWeek)·'이번 주만 삭제/휴무'(skipWeeks)는 플래너 화면과 같은 판정.
 // 주는 그날이 든 주로 본다 — 토요일에 내일(일요일) 것을 만들면 다음 주다

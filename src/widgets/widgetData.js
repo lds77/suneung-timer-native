@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isTodayVisible, currentTodoDay, todoDayStartHourOf } from '../utils/todoUtils'; // 순수 함수 — 헤드리스 안전
 import { liveStreak, todoDayOf } from '../utils/format'; // 순수 함수
 import { COUNTUP_MAX_SEC, inStudyBreak, runAlreadyEnded, wallElapsedSec } from '../utils/timerCore'; // 순수 모듈
+import { planOwns } from '../screens/planner/helpers'; // 순수 모듈
 
 const K = {
   SETTINGS: '@yeolgong/settings',
@@ -215,9 +216,11 @@ export const getWidgetData = async () => {
     Object.entries(pendingByPlan).forEach(([pid, sec]) => {
       doneByPlan[pid] = (doneByPlan[pid] || 0) + sec;
     });
+    // '이번 주만' 고친 계획은 고치기 전에 한 공부도 센다 — 앱과 같은 셈이라야 앱은 「완료」인데 위젯만 덜 했다고 하지 않는다
+    const doneOf = (p) => Object.entries(doneByPlan).reduce((sum, [pid, sec]) => (planOwns(p, pid) ? sum + sec : sum), 0);
     plans = rawPlans.slice(0, 6).map(p => {
       const targetSec = (p.targetMin || 0) * 60;
-      const doneSec = doneByPlan[p.id] || 0;
+      const doneSec = doneOf(p);
       return {
         id: p.id, label: p.label || '', color: p.color || '',
         targetMin: p.targetMin || 0, doneSec,
@@ -226,7 +229,7 @@ export const getWidgetData = async () => {
     });
     const totalTargetSec = rawPlans.reduce((s, p) => s + (p.targetMin || 0) * 60, 0);
     if (totalTargetSec > 0) {
-      const totalDoneSec = rawPlans.reduce((s, p) => s + (doneByPlan[p.id] || 0), 0);
+      const totalDoneSec = rawPlans.reduce((s, p) => s + doneOf(p), 0);
       planPct = Math.min(100, Math.round((totalDoneSec / totalTargetSec) * 100));
     }
   }
