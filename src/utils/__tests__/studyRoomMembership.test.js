@@ -2,7 +2,8 @@
 // Firebase 연결만 메모리로 바꾸고 studyRoom.js의 실제 흐름을 돌린다.
 // 규칙은 docs/firebase-database.rules.json 중 이 흐름이 닿는 부분만 옮겼다. 진짜 규칙은 실기기로 본다.
 
-const mockDb = { tree: {}, me: 'kid', offline: false, writes: [] };
+// session: 이 폰에 저장된 익명 계정이 있는가 · signIns: 새 계정을 만든 횟수 · connected: 서버와 이어져 있나(undefined면 답하지 않는다)
+const mockDb = { tree: {}, me: 'kid', offline: false, writes: [], session: true, signIns: 0, deleted: 0, connected: undefined };
 
 const mockRead = (path) => path.split('/').filter(Boolean)
   .reduce((node, key) => (node == null ? undefined : node[key]), mockDb.tree);
@@ -78,12 +79,13 @@ jest.mock('firebase/app', () => ({
 }));
 jest.mock('firebase/auth', () => ({
   initializeAuth: () => ({
-    get currentUser() { return { uid: mockDb.me }; },
-    onAuthStateChanged: () => () => {},
+    get currentUser() { return mockDb.session ? { uid: mockDb.me } : null; },
+    onAuthStateChanged: (cb) => { if (!mockDb.session) Promise.resolve().then(() => cb(null)); return () => {}; },
   }),
   getAuth: () => ({}),
   getReactNativePersistence: () => ({}),
-  signInAnonymously: async () => ({ user: { uid: mockDb.me } }),
+  signInAnonymously: async () => { if (mockDb.offline) throw new Error('offline'); mockDb.session = true; mockDb.signIns += 1; return { user: { uid: mockDb.me } }; },
+  deleteUser: async () => { if (mockDb.keepAccount) throw new Error('auth/requires-recent-login'); mockDb.deleted += 1; mockDb.session = false; },
 }));
 jest.mock('firebase/database', () => ({
   getDatabase: () => ({}),
@@ -116,6 +118,7 @@ jest.mock('firebase/database', () => ({
       return () => {};
     }
     if (path !== '.info/connected') ok({ val: () => mockRead(path) ?? null });
+    else if (mockDb.connected !== undefined) ok({ val: () => mockDb.connected });
     return () => {};
   },
   onDisconnect: () => ({ update: async () => {}, cancel: async () => {} }),
@@ -138,6 +141,11 @@ let api;
 beforeEach(() => {
   jest.resetModules();
   mockDb.me = 'kid';
+  mockDb.session = true;
+  mockDb.signIns = 0;
+  mockDb.deleted = 0;
+  mockDb.keepAccount = false;
+  mockDb.connected = undefined;
   mockDb.offline = false;
   mockDb.failedRead = null;
   mockDb.beforeClaim = null;
@@ -367,4 +375,98 @@ test('a concurrent private room selection wins over timer entry', async () => {
   await expect(api.joinLoungeFromTimer()).resolves.toMatchObject({ hasRoom: true });
   expect(mockRead('users/kid/roomId')).toBe('ABCDEF');
   expect(mockRead('rooms/STUDY2/members/kid')).toBeUndefined();
+});
+
+// 방침이 「직접 켜기 전에는 서버와 통신하지 않는다」·「끄고 삭제하면 지워진다」고 약속한 자리 (2026-12-26)
+describe('열어 보기만 해서는 서버에 계정이 생기지 않는다', () => {
+  beforeEach(() => { mockDb.session = false; mockDb.tree.users = {}; });
+
+  test('★스터디룸 화면을 여는 것만으로는 계정을 만들지 않는다', async () => {
+    await expect(api.fetchProfile()).resolves.toBeNull();
+    await expect(api.reconcileMembership()).resolves.toMatchObject({ roomId: null });
+    expect(mockDb.signIns).toBe(0);
+    expect(mockDb.writes).toEqual([]);
+  });
+
+  test('「시작하기」로 닉네임을 저장할 때 만든다', async () => {
+    await expect(api.saveProfile({ nickname: '아이', character: 'toru' })).resolves.toBe(true);
+    expect(mockDb.signIns).toBe(1);
+    expect(mockRead('users/kid/nickname')).toBe('아이');
+  });
+
+  test('★라운지 카드의 「같이 앉기」는 닉네임부터 묻고, 이름을 적은 뒤에 만든다', async () => {
+    await expect(api.joinLoungeFromTimer(null)).resolves.toEqual({ ok: false, needsProfile: true });
+    await expect(api.joinLoungeFromTimer({ nickname: '아', character: 'toru' })).resolves.toMatchObject({ ok: false });
+    expect(mockDb.signIns).toBe(0);
+    await expect(api.joinLoungeFromTimer({ nickname: '아이', character: 'toru' })).resolves.toMatchObject({ ok: true, roomId: 'STUDY2' });
+    expect(mockDb.signIns).toBe(1);
+  });
+
+  test('★다른 언어로 바꾼 뒤에는 어느 길로도 계정을 만들거나 보내지 않는다', async () => {
+    await api.fetchProfile(); // 한국어 화면에서 서버와 이어 둔 뒤
+    const { setLanguage } = require('../../i18n/runtime');
+    setLanguage('en', {});
+    try {
+      await expect(api.fetchProfile()).resolves.toBeNull();
+      await expect(api.saveProfile({ nickname: '아이', character: 'toru' })).resolves.toBe(false);
+      await expect(api.joinLoungeFromTimer({ nickname: '아이', character: 'toru' })).resolves.toMatchObject({ ok: false });
+      expect(mockDb.signIns).toBe(0);
+      expect(mockDb.writes).toEqual([]);
+    } finally { setLanguage('ko'); }
+  });
+
+  test('이름을 적었는데 연결이 안 되면 연결 이야기를 한다', async () => {
+    mockDb.offline = true;
+    await expect(api.joinLoungeFromTimer({ nickname: '아이', character: 'toru' }))
+      .resolves.toEqual({ ok: false, reason: '연결하지 못했어요. 다시 시도해 주세요.' });
+  });
+});
+
+describe('끄고 삭제', () => {
+  beforeEach(() => {
+    mockDb.connected = true;
+    mockDb.tree.rooms.STUDY2.members.kid = member('아이');
+    mockDb.tree.status.STUDY2.kid = { state: 'studying', updatedAt: Date.now() };
+    mockDb.tree.cheers = { STUDY2: { mate: { kid: { at: 1 }, other: { at: 2 } }, kid: { mate: { at: 3 } } } };
+  });
+
+  test('★이름·자리·공부 상태·보낸 응원과 익명 계정까지 지우고, 남의 것은 그대로 둔다', async () => {
+    await expect(api.deleteMyData()).resolves.toEqual({ ok: true });
+    expect(mockRead('users/kid')).toBeUndefined();
+    expect(mockRead('rooms/STUDY2/members')).toEqual({ mate: expect.anything() });
+    expect(mockRead('status/STUDY2/kid')).toBeUndefined();
+    expect(mockRead('cheers/STUDY2')).toEqual({ mate: { other: { at: 2 } } });
+    expect(mockDb.deleted).toBe(1);
+  });
+
+  test('★연결이 없으면 못 지웠다고 말하고 아무것도 보내지 않는다', async () => {
+    mockDb.connected = false;
+    jest.useFakeTimers();
+    try {
+      const wait = api.deleteMyData();
+      await jest.advanceTimersByTimeAsync(7000);
+      await expect(wait).resolves.toEqual({ ok: false });
+    } finally { jest.useRealTimers(); }
+    expect(mockDb.writes).toEqual([]);
+    expect(mockRead('users/kid/nickname')).toBe('아이');
+    expect(mockDb.deleted).toBe(0);
+  });
+
+  test('★지우다가 거절되면 끝났다고 하지 않는다', async () => {
+    mockDb.failedRead = 'users/kid/roomId';
+    await expect(api.deleteMyData()).resolves.toEqual({ ok: false });
+    expect(mockRead('users/kid/nickname')).toBe('아이');
+  });
+
+  test('계정만 못 지웠으면(로그인한 지 오래됨) 내 정보는 지워진 것이다', async () => {
+    mockDb.keepAccount = true;
+    await expect(api.deleteMyData()).resolves.toEqual({ ok: true });
+    expect(mockRead('users/kid')).toBeUndefined();
+  });
+
+  test('이 폰에 계정이 없으면 지울 것도 없다', async () => {
+    mockDb.session = false;
+    await expect(api.deleteMyData()).resolves.toEqual({ ok: true });
+    expect(mockDb.signIns).toBe(0);
+  });
 });

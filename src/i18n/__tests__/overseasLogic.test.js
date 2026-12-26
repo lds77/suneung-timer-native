@@ -61,7 +61,7 @@ describe('스터디룸을 켜 둔 채 다른 언어로 바꾼 사람', () => {
       'src/utils/durableAuthStorage.js': { durableAuthStorage: {} },
       'firebase/app': { initializeApp: () => { log.push('연결'); return {}; }, getApps: () => [], getApp: () => ({}) },
       'firebase/auth': {
-        initializeAuth: () => ({ currentUser: null, onAuthStateChanged(cb) { setTimeout(() => cb(null), 0); return () => {}; } }), getAuth: () => ({}), getReactNativePersistence: () => ({}),
+        initializeAuth: () => ({ currentUser: null, onAuthStateChanged(cb) { setTimeout(() => cb({ uid: 'U1' }), 0); return () => {}; } }), getAuth: () => ({}), getReactNativePersistence: () => ({}),
         signInAnonymously: async (a) => { log.push('로그인'); a.currentUser = { uid: 'U1' }; return { user: { uid: 'U1' } }; },
       },
       'firebase/database': {
@@ -73,10 +73,11 @@ describe('스터디룸을 켜 둔 채 다른 언어로 바꾼 사람', () => {
     });
     return { R: load('src/utils/studyRoom.js'), log };
   };
-  test('한국어 — 전처럼 로그인하고 명단을 맞춘다', async () => {
+  test('한국어 — 이 폰에 저장된 계정으로 명단을 맞춘다(새로 만들지 않는다)', async () => {
     const { R, log } = room('ko');
     await R.reconcileMembership();
-    expect(log).toEqual(expect.arrayContaining(['로그인', '읽기 users/U1/roomId']));
+    expect(log).toEqual(expect.arrayContaining(['연결', '읽기 users/U1/roomId']));
+    expect(log).not.toContain('로그인');
   });
   test('영어 — 서버로 아무것도 나가지 않는다', async () => {
     const { R, log } = room('en');
