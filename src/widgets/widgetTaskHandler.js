@@ -12,6 +12,7 @@ import { TodayTodoWidget } from './TodayTodoWidget';
 import { getWidgetData } from './widgetData';
 import { headlessHeartbeat } from '../utils/studyRoom';
 import { currentTodoDay, recordTodoLog } from '../utils/todoUtils'; // 순수 함수 — 헤드리스 안전
+import { withTodoStore } from '../utils/todoStore'; // 순수 — 헤드리스 안전
 
 const nameToWidget = {
   StudyTime: StudyTimeWidget,
@@ -30,7 +31,8 @@ export const WIDGET_TODO_DIRTY_KEY = '@yeolgong/widgetTodoDirty';
 // useAppState.toggleTodo와 동일 규칙: done/completedAt + 완료 로그(todoUtils.recordTodoLog — 체크는 그날 기록만,
 // 해제는 가장 최근 완료 하나만 회수, cap 1000). 날짜는 할 일의 하루(설정한 시각 전이면 전날 — currentTodoDay).
 // dirty 플래그를 남겨 앱이 살아 있으면 복귀 시 todos를 재로드하게 한다 (자동저장이 덮어쓰는 것 방지).
-export async function toggleTodoInStorage(id) {
+// ★읽고 고쳐 표시를 남기기까지를 한 덩어리로★ — 그 사이 앱의 자동 저장이 끼어들면 체크가 풀린다 (withTodoStore)
+export const toggleTodoInStorage = (id) => withTodoStore(async () => {
   try {
     const raw = await AsyncStorage.getItem(TODOS_KEY);
     const todos = raw ? JSON.parse(raw) : [];
@@ -60,7 +62,7 @@ export async function toggleTodoInStorage(id) {
   } catch {
     // storage 손상 등은 조용히 무시 — 다음 렌더에서 현재 상태 그대로 표시
   }
-}
+});
 
 export async function widgetTaskHandler(props) {
   const { widgetInfo, widgetAction, renderWidget } = props;

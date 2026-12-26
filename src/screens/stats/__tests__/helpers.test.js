@@ -1,6 +1,9 @@
 // stats/helpers.js 단위 테스트 — 날짜 경계, 과목 매칭, 표시 헬퍼
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
 import {
-  dateStr, addDays, darkenColor, stripLeadingEmoji,
+  DAYS_KR, formatMonthDay, dateStr, addDays, darkenColor, stripLeadingEmoji,
   getSessionSubject, fmtDiff, getStreakTitle, BUILTIN_SUBJECTS,
   buildHeatmapWeeks, calcLongestStreak, calcPersonalBests,
   analyzeTimeZones, buildMonthCalendarCells, buildHourlyDetail, aggregateSubjectTotals,
@@ -164,6 +167,29 @@ describe('calcLongestStreak', () => {
   });
 });
 
+describe('역대 기록의 날짜 — 어느 시간대에서나 공부한 그날', () => {
+  // 시간대는 켤 때 정해지므로 따로 띄운 node에서, 화면에 적힌 두 식(하루 최장·최다 세션)을 그대로 돌린다
+  const shownIn = (tz) => {
+    const screen = fs.readFileSync(path.join(__dirname, '../../StatsScreen.js'), 'utf8');
+    const shown = [...screen.matchAll(/\{personalBests\.\w+Date && \(\s*<Text[^>]*>\s*\{(.+)\}\s*<\/Text>/g)].map(m => m[1]);
+    expect(shown).toHaveLength(2);
+    return JSON.parse(execFileSync(process.execPath, ['-e', `
+      process.env.TZ = '${tz}';
+      const DAYS_KR = ${JSON.stringify(DAYS_KR)};
+      const _runtime = { I: { ko: true } }; // 해외판은 날짜 순서를 말에 맞춘다 — 한국어로 본다
+      const formatMonthDay = ${formatMonthDay};
+      const personalBests = { bestDayDate: '2026-12-25', mostSessDate: '2026-12-01' };
+      process.stdout.write(JSON.stringify([new Date(2026, 11, 25).getTimezoneOffset(), ${shown.join(', ')}]));`], { encoding: 'utf8' }));
+  };
+
+  test('UTC보다 느린 곳(뉴욕)에서도 하루 밀리지 않는다', () => {
+    expect(shownIn('America/New_York')).toEqual([300, '12/25(금)', '12/1(화)']);
+  });
+  test('한국에서는 전과 같다', () => {
+    expect(shownIn('Asia/Seoul')).toEqual([-540, '12/25(금)', '12/1(화)']);
+  });
+});
+
 describe('calcPersonalBests — 역대 기록', () => {
   test('세션 없으면 null', () => {
     expect(calcPersonalBests([])).toBeNull();
@@ -294,6 +320,12 @@ describe('calcWeekPlanRate — 주간 플래너 달성률 onlyWeek/skipWeeks 필
     const ws = wed([{ id: 'p1', targetMin: 30 }]);
     const sessions = [{ date: WED, planId: 'p1', durationSec: 9999 }];
     expect(calcWeekPlanRate([WED], ws, sessions)).toBe(100);
+  });
+
+  test('한 과목을 더 해도 안 한 과목이 채워지지 않는다 — 주간 플래너와 같은 값', () => {
+    const ws = wed([{ id: 'math', targetMin: 30 }, { id: 'eng', targetMin: 30 }]);
+    const sessions = [{ date: WED, planId: 'math', durationSec: 3600 }];
+    expect(calcWeekPlanRate([WED], ws, sessions)).toBe(50); // 전에는 넘친 30분이 영어로 넘어가 100이었다
   });
 
   test('플래너 비활성/미사용이면 null', () => {

@@ -39,6 +39,45 @@ export const weekStartOfDateStr = weekStartOf;
 export const isPlanInWeek = (p, weekStartStr) =>
   (!p.onlyWeek || p.onlyWeek === weekStartStr) && !(p.skipWeeks && p.skipWeeks.includes(weekStartStr));
 
+// 같은 공부인가 — 둘 다 과목을 골랐으면 과목으로, 아니면 이름으로 가린다
+const sameStudy = (a, b) => (a.subjectId && b.subjectId
+  ? a.subjectId === b.subjectId
+  : (a.label || '').trim() === (b.label || '').trim());
+
+/**
+ * 기록·타이머에 적힌 planId가 이 계획의 것인가. '이번 주만' 고친 계획은 새 id를 받으므로 고치기 전 계획(fromPlan)의 것도
+ * 제 것으로 본다 — 안 그러면 이미 공부한 시간이 사라진다 (점검 2-3). 다른 공부로 바꿨으면 아니다: 수학 20분이 영어의 진행으로 보인다
+ */
+export const planOwns = (plan, planId) => !!planId && (planId === plan.id
+  || (planId === plan.fromPlan?.id && sameStudy(plan, plan.fromPlan)));
+
+/**
+ * 그날 이 계획으로 공부한 초. 매주 계획은 주마다 id가 같으므로 날짜를 꼭 함께 본다 —
+ * 빠뜨리면 지난주·다음 주 상세에 오늘 공부한 시간이 나온다 (점검 2-4)
+ */
+export const planDoneSec = (plan, sessions, date) => (sessions || [])
+  .filter(s => s.date === date && planOwns(plan, s.planId))
+  .reduce((sum, s) => sum + (s.durationSec || 0), 0);
+
+/**
+ * 그 날짜들('YYYY-MM-DD'[])의 계획량·실행량(초)과 달성률(%). 실행은 계획마다 목표까지만 센다 —
+ * 수학을 두 배로 해도 안 한 영어가 채워지지 않는다. 주간 플래너와 통계가 같은 값을 쓴다 (점검 2-5)
+ */
+export function planTotals(dates, weeklySchedule, sessions) {
+  const linked = (sessions || []).filter(s => s.planId && dates.includes(s.date));
+  let targetSec = 0, doneSec = 0;
+  dates.forEach(date => {
+    const day = weeklySchedule?.[DAY_KEYS[new Date(date + 'T00:00:00').getDay()]];
+    (day?.plans || []).filter(p => isPlanInWeek(p, weekStartOf(date))).forEach(p => {
+      const target = (p.targetMin || 0) * 60;
+      const done = planDoneSec(p, linked, date);
+      targetSec += target;
+      doneSec += target > 0 ? Math.min(done, target) : done;
+    });
+  });
+  return { targetSec, doneSec, pct: targetSec > 0 ? Math.min(100, Math.round(doneSec / targetSec * 100)) : 0 };
+}
+
 /**
  * 저장된 시간표에서 쓸모없어진 것을 덜어낸다 — 덜어낼 것이 없으면 받은 것을 그대로 돌려준다.
  *  · 지난 주의 '이번 주만'(onlyWeek) 블록

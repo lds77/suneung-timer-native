@@ -22,11 +22,13 @@ import { useApp } from '../hooks/useAppState';
 import RunningTimersBar from '../components/RunningTimersBar';
 import TimeField from '../components/TimeField';
 import ScheduleEditorScreen from './ScheduleEditorScreen';
+import { stripLeadingEmoji } from './stats/helpers';
 // 순수 배치/시간 로직은 planner/helpers.js로 분리 (테스트 대상)
 import {
   DAY_KEYS, START_HOUR, END_HOUR, parseTimeToMin, minToStr,
   TKEY_SEP, makeTKey, tkeyWeek, tkeyPlan, weekStartOf, weekStartOfDateStr,
   isPlanInWeek, isMidnightCrossing, spanMinutes, occupiedIntervalsForDay, intervalsOverlap, findFreeStartMin,
+  planOwns, planDoneSec, planTotals,
 } from './planner/helpers';
 
 const TEMP_STORAGE_KEY = 'plannerTempAssignments';
@@ -430,12 +432,12 @@ function BlockModal({ visible, onClose, onSave, onDelete, initial, subjects, T, 
 }
 
 // ─── 공부계획 실행 바텀시트 ───
-function PlanActionSheet({ visible, plan, isToday, onClose, onEdit, onStart, onUnassign, onPostpone, onChangeTime, T, getPlanCompletedSec }) {
+// doneSec: 누른 그날 이 계획으로 공부한 초 (오늘 것이 아닐 수 있다)
+function PlanActionSheet({ visible, plan, isToday, doneSec, onClose, onEdit, onStart, onUnassign, onPostpone, onChangeTime, T }) {
   const { width: winW } = useWindowDimensions();
   const isTablet = winW >= 600;
   const tabletModalW = Math.min(640, Math.round(winW * 0.8));
   if (!plan) return null;
-  const doneSec = getPlanCompletedSec?.(plan.id) || 0;
   const targetSec = (plan.targetMin || 0) * 60;
   const pct = targetSec > 0 ? Math.min(1, doneSec / targetSec) : 0;
   const doneMin = Math.round(doneSec / 60);
@@ -913,33 +915,17 @@ export default function PlannerScreen({ navigation, route }) {
   // 이번 주 7일의 날짜 문자열 (로컬 기준)
   const weekDateStrs = useMemo(() => weekDates.map(d => toDateStr(d)), [weekDates]);
 
-  // 계획에 연결된 세션의 날짜별 실행 시간 (key: 'YYYY-MM-DD|planId')
-  const planDoneMap = useMemo(() => {
-    const dateSet = new Set(weekDateStrs);
-    const m = {};
-    (app.sessions || []).forEach(s => {
-      if (!s.planId || !dateSet.has(s.date)) return;
-      const k = `${s.date}|${s.planId}`;
-      m[k] = (m[k] || 0) + (s.durationSec || 0);
-    });
-    return m;
-  }, [app.sessions, weekDateStrs]);
+  // 보고 있는 주의 계획 기록만 — 격자의 블록마다 전체 기록을 훑지 않게 미리 고른다
+  const weekPlanSessions = useMemo(
+    () => (app.sessions || []).filter(s => s.planId && weekDateStrs.includes(s.date)),
+    [app.sessions, weekDateStrs]
+  );
 
   // 주간 요약: 계획 총량 vs 실행 총량 (계획·일자별로 목표 시간까지만 합산해 과달성 왜곡 방지)
-  const weekSummary = useMemo(() => {
-    let targetSec = 0, doneSec = 0;
-    DAY_KEYS.forEach((key, i) => {
-      const plans = (getDayData(key).plans || []).filter(p => isPlanInWeek(p, weekDateStrs[0]));
-      const dateStr = weekDateStrs[i];
-      plans.forEach(p => {
-        const t = (p.targetMin || 0) * 60;
-        targetSec += t;
-        const d = planDoneMap[`${dateStr}|${p.id}`] || 0;
-        doneSec += t > 0 ? Math.min(d, t) : d;
-      });
-    });
-    return { targetSec, doneSec, pct: targetSec > 0 ? Math.min(100, Math.round(doneSec / targetSec * 100)) : 0 };
-  }, [getDayData, weekDateStrs, planDoneMap]);
+  const weekSummary = useMemo(
+    () => planTotals(weekDateStrs, app.weeklySchedule, weekPlanSessions),
+    [weekDateStrs, app.weeklySchedule, weekPlanSessions]
+  );
 
   // 요일 데이터 업데이트 헬퍼
   const updateDayData = useCallback((dayKey, updater) => {
@@ -1014,9 +1000,11 @@ export default function PlannerScreen({ navigation, route }) {
       const targetMin = block.start
         ? Math.round(parseTimeToMin(block.end) - parseTimeToMin(block.start))
         : (block.targetMin || 60);
+      const original = (day[arrKey] || []).find(b => b.id === originalId);
       // 원래 칸의 종류(취침)를 물려준다 — 이름만으로 가리면 언어를 바꾼 뒤 취침이 끝났다는 알림이 울린다
-      const kind = (day[arrKey] || []).find(b => b.id === originalId)?.type;
-      const override = { ...(kind ? { type: kind } : {}), ...block, id: generateId('blk_'), onlyWeek: weekStart, skipWeeks: undefined, targetMin };
+      const override = { ...(original?.type ? { type: original.type } : {}), ...block, id: generateId('blk_'), onlyWeek: weekStart, skipWeeks: undefined, targetMin };
+      // 고치기 전에 한 공부를 이어받도록 무엇을 고친 것인지 남긴다 (helpers.planOwns)
+      if (arrKey === 'plans' && original) override.fromPlan = { id: original.id, subjectId: original.subjectId, label: original.label };
       return { ...day, [arrKey]: [...arr, override] };
     });
     setModal(null);
@@ -1040,7 +1028,8 @@ export default function PlannerScreen({ navigation, route }) {
     let next = { ...ws, enabled: true, [originDayKey]: { ...originDay, plans: originPlans } };
 
     // 2) 옮길 날에 일회성 복사본 추가 (원래 날 갱신본 위에서 읽어 같은 요일이어도 안전)
-    const { _tempAssigned, itemType, onlyWeek, skipWeeks, ...base } = plan;
+    // fromPlan은 두고 간다 — 다음 주 같은 요일로 옮기면 그날 원래 계획으로 한 공부를 두 번 세게 된다
+    const { _tempAssigned, itemType, onlyWeek, skipWeeks, fromPlan, ...base } = plan;
     const moved = { ...base, id: generateId('blk_'), onlyWeek: targetWeekStart };
 
     // 시간이 정해진 계획이면 옮길 날에 같은 시간이 비어있는지 확인 → 겹치면 가까운 빈 시간으로 자동 조정
@@ -1348,7 +1337,7 @@ export default function PlannerScreen({ navigation, route }) {
                   )}
                   {/* 달성률 미니바 — 그 날짜에 이 계획으로 공부한 기록이 있을 때만 */}
                   {(() => {
-                    const doneSec = planDoneMap[`${dayDateStr}|${p.id}`] || 0;
+                    const doneSec = planDoneSec(p, weekPlanSessions, dayDateStr);
                     if (doneSec <= 0 || height <= 24) return null;
                     const pct = Math.min(100, Math.round(doneSec / Math.max(60, (p.targetMin || 60) * 60) * 100));
                     return (
@@ -1666,7 +1655,7 @@ export default function PlannerScreen({ navigation, route }) {
               <View style={{ gap: 4, marginBottom: selEvents.length > 0 ? 10 : 0 }}>
                 {selSessions.map((sess, i) => {
                   const subj = (app.subjects || []).find(s => s.id === sess.subjectId);
-                  const sessLabel = sess.label ? sess.label.replace(/^[\p{Emoji}\s]+/u, '').trim() : '';
+                  const sessLabel = (stripLeadingEmoji(sess.label) || '').trim(); // \p{Emoji}에는 숫자도 들어 있어 「25분 집중」이 「분 집중」이 됐다
                   return (
                     <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 }}>
                       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: subj?.color || T.accent }} />
@@ -1893,8 +1882,8 @@ export default function PlannerScreen({ navigation, route }) {
     const plansWithTarget = (dayData.plans || []).filter(p => isPlanInWeek(p, curWeekStart) && (p.targetMin || 0) > 0);
     const totalTargetSec = plansWithTarget.reduce((sum, p) => sum + p.targetMin * 60, 0);
     const totalDoneSec = plansWithTarget.reduce((sum, p) => {
-      const done = app.getPlanCompletedSec?.(p.id) || 0;
-      const running = (app.timers || []).find(t => t.planId === p.id && (t.status === 'running' || t.status === 'paused'));
+      const done = app.getPlanCompletedSec?.(p) || 0;
+      const running = (app.timers || []).find(t => planOwns(p, t.planId) && (t.status === 'running' || t.status === 'paused'));
       return sum + done + (running ? running.elapsedSec : 0);
     }, 0);
     const overallPct = totalTargetSec > 0 ? Math.min(1, totalDoneSec / totalTargetSec) : 0;
@@ -2006,9 +1995,9 @@ export default function PlannerScreen({ navigation, route }) {
           // 계획 진행률
           let doneSec = 0, targetSec = 0, pct = 0, isDone = false, isRunning = false, runningSec = 0;
           if (!isFixed) {
-            doneSec = app.getPlanCompletedSec?.(item.id) || 0;
+            doneSec = app.getPlanCompletedSec?.(item) || 0;
             targetSec = (item.targetMin || 0) * 60;
-            const runningTimer = (app.timers || []).find(t => t.planId === item.id && (t.status === 'running' || t.status === 'paused'));
+            const runningTimer = (app.timers || []).find(t => planOwns(item, t.planId) && (t.status === 'running' || t.status === 'paused'));
             runningSec = runningTimer ? runningTimer.elapsedSec : 0;
             const currentSec = doneSec + runningSec;
             pct = targetSec > 0 ? Math.min(1, currentSec / targetSec) : 0;
@@ -2199,8 +2188,8 @@ export default function PlannerScreen({ navigation, route }) {
               <View style={{ flex: 1, height: 1, backgroundColor: T.border }} />
             </View>
             {unscheduled.map((p) => {
-              const doneSec = app.getPlanCompletedSec?.(p.id) || 0;
-              const runningT = (app.timers || []).find(t => t.planId === p.id && (t.status === 'running' || t.status === 'paused'));
+              const doneSec = app.getPlanCompletedSec?.(p) || 0;
+              const runningT = (app.timers || []).find(t => planOwns(p, t.planId) && (t.status === 'running' || t.status === 'paused'));
               const curSec = doneSec + (runningT ? runningT.elapsedSec : 0);
               const targetSec = (p.targetMin || 0) * 60;
               const pct = targetSec > 0 ? Math.min(1, curSec / targetSec) : 0;
@@ -2460,6 +2449,7 @@ export default function PlannerScreen({ navigation, route }) {
         visible={!!planSheet}
         plan={planSheet?.plan}
         isToday={planSheet?.dateStr === getToday()}
+        doneSec={planSheet ? planDoneSec(planSheet.plan, app.sessions, planSheet.dateStr) : 0}
         onClose={() => setPlanSheet(null)}
         onUnassign={() => {
           if (planSheet?.plan?.id) {
@@ -2508,7 +2498,6 @@ export default function PlannerScreen({ navigation, route }) {
           setQuickAssignPlan({ plan, dayKey, dateStr: dateStr || weekDateStrs[DAY_KEYS.indexOf(dayKey)] });
         }}
         T={T}
-        getPlanCompletedSec={app.getPlanCompletedSec}
       />
 
       <PostponeSheet

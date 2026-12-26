@@ -62,3 +62,20 @@ modules/**/android/build/
 
 # SDK 54 android/ ��� (EAS Ÿ���� ���� ���� ? vc56 ���� ENOSPC ����)
 /android_sdk54.bak
+
+# ── 비밀 파일: 저장소에 절대 올리지 않는다 (2026-12-24) ──────────────────────────
+# 지금은 하나도 없다. 나중에 생겨도 실수로 올라가지 않게 미리 막아 둔다.
+.env
+.env.*
+!.env.example
+credentials.json
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+*service_account*.json
+*serviceAccount*.json
+*.pfx
+*.dpapi
+*.keystore
+keystore.properties
+gradle.properties.local

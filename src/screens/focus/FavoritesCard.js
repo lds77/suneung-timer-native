@@ -10,6 +10,7 @@ import { createStyles } from './styles';
 import { getSchoolDefaultFavs, resolveIcon } from './helpers';
 import { seqStartFromFav } from '../../utils/seqFav';
 import { I } from '../../i18n/runtime';
+import { favNameField } from '../../utils/privateName';
 
 export default function FavoritesCard({ app, T, onStarted }) {
   const { width: winW } = useWindowDimensions();
@@ -35,13 +36,13 @@ export default function FavoritesCard({ app, T, onStarted }) {
   const runCountupFav = (fav) => {
     if (!checkCanStart()) return;
     // 시작되지 않았으면(묻는 중 두 번째 누름·막힘) 화면을 넘기지 않는다
-    if (app.addTimer({ type: 'free', label: fav.label, color: fav.color, subjectId: fav.subjectId || null, totalSec: 0 })) onStarted?.();
+    if (app.addTimer({ type: 'free', label: fav.label, color: fav.color, subjectId: fav.subjectId || null, totalSec: 0, ...favNameField(fav, app) })) onStarted?.();
   };
   const runFav = (fav) => {
     if (!checkCanStart()) return;
     const started = (fav.type === 'sequence' && fav.seqItems)
       ? app.startSequence({ ...seqStartFromFav(fav), seqName: fav.label, seqIcon: fav.icon, seqColor: fav.color })
-      : app.addTimer({ type: fav.type, label: fav.label, color: fav.color, subjectId: fav.subjectId || null, totalSec: fav.totalSec || 0, pomoWorkMin: fav.pomoWorkMin || 25, pomoBreakMin: fav.pomoBreakMin || 5 });
+      : app.addTimer({ type: fav.type, label: fav.label, color: fav.color, subjectId: fav.subjectId || null, totalSec: fav.totalSec || 0, pomoWorkMin: fav.pomoWorkMin || 25, pomoBreakMin: fav.pomoBreakMin || 5, ...favNameField(fav, app) });
     if (started) onStarted?.(); // 시작되지 않았으면 화면을 넘기지 않는다
   };
 

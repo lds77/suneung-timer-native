@@ -102,7 +102,7 @@ export function createStyles(fs) { return StyleSheet.create({
   subjDot: { width: 8, height: 8, borderRadius: 4 },
   subjName: { flex: 1, fontSize: Math.round(13 * fs), fontWeight: '600' },
   subjPct: { fontSize: Math.round(12 * fs) },
-  subjTime: { fontSize: Math.round(12 * fs), fontWeight: '700', width: 35, textAlign: 'right' },
+  subjTime: { fontSize: Math.round(12 * fs), fontWeight: '700', minWidth: 46, textAlign: 'right' }, // 35로 못박으면 「1h 20m」이 두 줄이 된다
 
   monthNav: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   monthArrow: { fontSize: Math.round(15 * fs), fontWeight: '800', paddingHorizontal: 8 },

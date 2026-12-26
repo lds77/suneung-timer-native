@@ -57,6 +57,7 @@ src/
   hooks/
     useAppState.js        전역 상태 (Context API) — sessions/timers/todos/settings/weeklySchedule 관리, 100ms 타이머 틱
     useNotifResync.js     플래너 알림·공부 리마인더를 언제 다시 맞추는가 (테스트 대상 — 아래 「알림 / 백그라운드」)
+    useSoonOrOnLeave.js   자동 저장·위젯 갱신 — 조금 기다렸다 한 번에, 앱을 나가면 바로 (테스트 대상)
   screens/
     FocusScreen.js        타이머 메인 화면 (~1,500줄, 분해 후)
     StatsScreen.js        통계 화면 (~3,000줄, 일간/주간/월간/잔디 탭)
@@ -92,6 +93,7 @@ src/
                           불변식 1~9의 구현부이자 테스트 대상 (__tests__/timerCore.test.js).
                           useAppState는 여기에 상태를 주입하고 부수효과만 수행
     storage.js            AsyncStorage 래퍼 (타이머 스냅샷·백업/복원 포함)
+    todoStore.js          저장된 할 일은 한 줄로 고친다 — 자동 저장과 위젯의 체크가 겹치지 않게 (순수, 테스트 대상)
     density.js            집중밀도 계산 (calcAverageDensity, calculateDensity)
     format.js             formatDuration, formatShort, getToday, generateId 등
     liveActivity.js       iOS Live Activity 래퍼 (자체 ActivityKit 모듈 — 잠금화면/Dynamic Island 타이머)
@@ -100,6 +102,8 @@ src/
     notifSync.js          그 목록을 기기에 걸린 예약과 맞춘다 (테스트 대상)
     studyRoom.js          스터디룸 Firebase I/O (익명 인증·RTDB 구독·하트비트)
     studyRoomCore.js      스터디룸 순수 로직 (좌석 배치·정렬·유령 판정 등, 테스트 대상)
+    privateName.js        할 일·계획에 적은 글이 이름인 타이머 가려내기 — 스터디룸에 보내지 않는다 (순수, 테스트 대상)
+    streak.js             연속 공부일을 「공부한 날」로 잇는다 (순수, 테스트 대상 — 불변식 4)
     reviewNotes.js        오답노트 순수 로직 (복습 주기 계산 등, 테스트 대상)
     attachments.js        오답노트 사진 저장/압축/정리 (파일명만 기록 — 경로 저장 금지)
     screenPin.js          안드 OS 화면 고정 래퍼 (울트라집중 exam 강도) + 화면/잠금 상태 조회,
@@ -166,7 +170,9 @@ docs/                     설계·릴리스 문서. release-next-build-checklist
 2. **페이즈 전환 시각은 `resumedAt` 기반 계산** (`Date.now()` 금지 — 틱 오버슈트가 누적됨)
 3. **세션 기록은 `recordSessionInternal` + `dedupeKey`** — 틱이 setTimers 업데이터 안에서 부수효과를
    내므로 재실행 대비 멱등 가드가 필수. 키 규칙: `complete|id|startedAt`, `pomo|id|startedAt|세트`, `seq|id|인덱스|startedAt`
-4. **세션 date는 시작일 기준** (`toDateStr(new Date(startedAt))`) — 자정 걸친 세션은 시작한 날에 귀속
+4. **세션 date는 시작일 기준** (`toDateStr(new Date(startedAt))`) — 자정 걸친 세션은 시작한 날에 귀속.
+   **연속 공부일은 그 기록이 걸친 날들로 잇는다**(`utils/streak`, 2026-12-26) — 기록을 남기는 순간의 「오늘」이 아니다.
+   오늘로 세면 금요일 다음에 토요일 23:50~일요일 00:10을 공부한 사람이 하루도 안 걸렀는데 1일로 돌아간다
 5. **휴식 페이즈는 세션 기록 금지** (`inBreakPhase` 가드 — 뽀모/연속 break 중 종료 시)
 6. **연속모드 세션은 `timerType: 'countdown'`으로 기록** (모든 종료 경로 동일 — 밀도 공식·통계 라벨 일관)
 7. **5분(300초) 미만 세션 미기록** (계획·할일 연결 시 30초), 30초 미만은 밀도 100점 고정.
@@ -261,6 +267,9 @@ docs/                     설계·릴리스 문서. release-next-build-checklist
 - 계획 블록 달성 미니바(계획 대비 실행량), 시험(D-Day)별 준비 할 일·진행률(todos scope:'exam')
 - BlockModal `scope`('once'/'weekly') 선택 → 호출부에서 onlyWeek 변환
 - 집중탭 계획 카드는 `getTodaySchedule` 사용 (onlyWeek 필터 반영)
+- ★**계획을 얼마나 했는지는 `planOwns`·`planDoneSec`·`planTotals`(planner/helpers)로만 센다**(2026-12-26)★ — '이번 주만' 고친 계획은
+  새 id를 받고 `fromPlan`에 고치기 전 계획을 적는다. `s.planId === p.id`로 세면 고치기 전에 한 공부가 사라지고, 날짜를 빼면 지난주 상세에
+  오늘 것이 나온다. 화면·통계·위젯·알림이 모두 이 셋을 쓴다
 
 ### 알림 / 백그라운드
 - **아이폰 백그라운드 오디오**(1.0.47~, `UIBackgroundModes: ['audio']`): 집중 사운드가 나는 동안에는 화면을 꺼도 앱(JS)이 멈추지 않는다.
@@ -544,6 +553,10 @@ powershell -ExecutionPolicy Bypass -File scripts/build-release.ps1 production
 1. **iOS/Android 분기 필수**: iOS 작업이 Android에 영향을 줄 경우 반드시 먼저 물어볼 것 (`Platform.OS` 분기 확인)
 2. **현재 모드**: iOS 우선 작업 — Android 영향 변경은 사용자 승인 후 진행
 3. **EAS 빌드는 사용자 승인 후 실행** (빌드 큐/비용 발생)
+3.1 **한 단락 끝날 때마다 작업 가지(`sdk56`)에 커밋하고 바로 푸시한다** (2026-12-24 사용자 결정, 매번 묻지 않는다). ★이 저장소는 공개다★ —
+   푸시 전마다 에버보드 저장소의 `scripts/check-before-push.cjs`로 비밀 파일과 키 값을 검사하고, 하나라도 걸리면 올리지 말고 사용자에게 알린다.
+   예외: `app.config.js`의 Firebase 웹 키는 앱에 실려 나가는 공개용이라, 이미 GitHub에 있는 것과 같은 값이면 `--published-key-ok`를 붙여 올린다(같은 날 사용자). 값이 바뀌면 다시 묻는다.
+   `main`(공개 사이트)은 바꾸거나 합치거나 푸시하지 않고, 강제 푸시도 하지 않는다. OTA·스토어 제출·공개 게시는 전처럼 따로 승인받는다
 4. **테마**: `getTheme()`으로 항상 T 객체를 통해 색상 참조, 하드코딩 금지
 5. **스타일**: StyleSheet.create 사용, 인라인 스타일 최소화
 6. **알림 테스트**: 실기기 + EAS 빌드로만 검증 가능

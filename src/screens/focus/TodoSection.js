@@ -7,6 +7,7 @@ import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Alert, Keyb
 import { Ionicons } from '@expo/vector-icons';
 import { calcDDay, generateId, formatDuration } from '../../utils/format';
 import { isTodayVisible, isUpcoming, dueBadge, nextDates, dateChipLabel, computeDropIndex, isTodoDuplicate, findEditableTodoInstance, getSubtasks, currentTodoDay, todoDayStartHourOf } from '../../utils/todoUtils';
+import { todoTimerName } from '../../utils/privateName';
 import { getTodoMessage } from '../../constants/characters';
 import TodoFormSheet from './TodoFormSheet';
 import ReviewNotesScreen from '../ReviewNotesScreen';
@@ -446,7 +447,7 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
                         const linkedPlanId = app.findTodayPlanIdForSubject?.(t.subjectId, t.subjectLabel) || null;
                         app.addTimer({
                           type: 'free',
-                          label: t.text.length > 18 ? t.text.slice(0, 18) + '…' : t.text,
+                          label: todoTimerName(t.text),
                           subjectId: t.subjectId || null,
                           color: t.subjectColor || T.accent,
                           todoId: t.id, // 종료 시 완료 확인 + 할일에 집중시간 누적 표시

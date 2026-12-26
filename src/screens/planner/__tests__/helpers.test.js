@@ -2,7 +2,7 @@
 // 미루기·자동배치 실사용 버그가 나왔던 영역의 회귀 안전망.
 import {
   parseTimeToMin, minToStr, makeTKey, tkeyWeek, tkeyPlan,
-  weekStartOf, isPlanInWeek, isMidnightCrossing, spanMinutes,
+  weekStartOf, isPlanInWeek, isMidnightCrossing, spanMinutes, planOwns, planDoneSec, planTotals,
   occupiedIntervalsForDay, intervalsOverlap, findFreeStartMin, tidyWeeklySchedule,
 } from '../helpers';
 
@@ -53,6 +53,72 @@ describe('isPlanInWeek — onlyWeek/skipWeeks 규칙', () => {
     expect(isPlanInWeek({ onlyWeek: '2026-07-05' }, W)).toBe(false);
     expect(isPlanInWeek({ skipWeeks: [W] }, W)).toBe(false);
     expect(isPlanInWeek({ skipWeeks: ['2026-07-05'] }, W)).toBe(true);
+  });
+});
+
+describe('planOwns — 이 계획의 기록인가', () => {
+  const math = { id: 'a', subjectId: 's1', label: '수학' };
+  const once = (extra) => ({ id: 'b', subjectId: 's1', label: '수학', fromPlan: math, ...extra });
+
+  test('제 id, 그리고 「이번 주만」 고치기 전 계획의 id', () => {
+    expect([planOwns(math, 'a'), planOwns(math, 'b')]).toEqual([true, false]);
+    expect([planOwns(once(), 'b'), planOwns(once(), 'a'), planOwns(once(), 'c')]).toEqual([true, true, false]);
+  });
+  test('계획 없이 한 공부는 어느 계획의 것도 아니다', () => {
+    expect([null, undefined, ''].some(id => planOwns(math, id) || planOwns(once(), id) || planOwns({}, id))).toBe(false);
+  });
+  test('다른 공부로 바꿨으면 고치기 전 것은 아니다 — 과목으로, 과목이 없으면 이름으로 가린다', () => {
+    expect(planOwns(once({ subjectId: 's2', label: '영어' }), 'a')).toBe(false);
+    expect(planOwns(once({ subjectId: 's1', label: '수학 모의고사' }), 'a')).toBe(true);
+    expect(planOwns(once({ subjectId: null, label: ' 수학 ' }), 'a')).toBe(true);
+    expect(planOwns(once({ subjectId: null, label: '독서' }), 'a')).toBe(false);
+  });
+});
+
+describe('planDoneSec — 그날 이 계획으로 공부한 초', () => {
+  const [LAST, TODAY] = ['2026-12-14', '2026-12-21'];
+  const sessions = [
+    { date: LAST, planId: 'a', durationSec: 600 },
+    { date: TODAY, planId: 'a', durationSec: 1200 },
+    { date: TODAY, planId: 'a', durationSec: 60 },
+    { date: TODAY, planId: 'b', durationSec: 999 },
+    { date: TODAY, planId: null, durationSec: 999 }, // 계획 없이 한 공부
+    { date: TODAY, planId: 'a' },                    // 시간이 빠진 깨진 기록
+  ];
+  test('그날, 그 계획의 기록만 더한다', () => {
+    expect(planDoneSec({ id: 'a' }, sessions, TODAY)).toBe(1260);
+    expect(planDoneSec({ id: 'a' }, sessions, LAST)).toBe(600);
+    expect(planDoneSec({ id: 'a' }, sessions, '2026-12-28')).toBe(0);
+    expect(planDoneSec({ id: 'c' }, sessions, TODAY)).toBe(0);
+    expect(planDoneSec({ id: 'a' }, undefined, TODAY)).toBe(0);
+  });
+});
+
+describe('planTotals — 날짜들의 계획량과 실행량', () => {
+  const [SAT, MON] = ['2026-12-19', '2026-12-21']; // 토요일은 앞 주(12-13), 월요일은 뒤 주(12-20)
+  const did = (date, planId, min) => ({ date, planId, durationSec: min * 60 });
+  const mon = (...plans) => ({ mon: { plans } });
+
+  test('실행은 계획마다 목표까지만 — 넘친 시간이 다른 계획을 채우지 않는다', () => {
+    const ws = mon({ id: 'math', targetMin: 30 }, { id: 'eng', targetMin: 30 });
+    expect(planTotals([MON], ws, [did(MON, 'math', 60)])).toEqual({ targetSec: 3600, doneSec: 1800, pct: 50 });
+    expect(planTotals([MON], ws, [did(MON, 'math', 60), did(MON, 'eng', 15)])).toEqual({ targetSec: 3600, doneSec: 2700, pct: 75 });
+  });
+  test('이번 주만·휴무는 날짜마다 그 날짜의 주로 가린다', () => {
+    const ws = {
+      sat: { plans: [{ id: 'a', targetMin: 10, onlyWeek: '2026-12-13' }, { id: 'b', targetMin: 20, onlyWeek: '2026-12-20' }] },
+      mon: { plans: [{ id: 'c', targetMin: 40, skipWeeks: ['2026-12-20'] }, { id: 'd', targetMin: 80 }] },
+    };
+    expect(planTotals([SAT, MON], ws, []).targetSec).toBe((10 + 80) * 60);
+  });
+  test('목표 시간이 없는 계획은 한 만큼 센다 (전과 같다)', () => {
+    expect(planTotals([MON], mon({ id: 'a' }), [did(MON, 'a', 7)])).toEqual({ targetSec: 0, doneSec: 420, pct: 0 });
+  });
+  test('시간표·기록이 비었거나 날짜가 깨졌으면 0', () => {
+    const none = { targetSec: 0, doneSec: 0, pct: 0 };
+    expect(planTotals([MON], null, undefined)).toEqual(none);
+    expect(planTotals([MON], { enabled: true, mon: {} }, [did(MON, 'a', 7)])).toEqual(none);
+    expect(planTotals(['깨짐'], mon({ id: 'a', targetMin: 30 }), [])).toEqual(none);
   });
 });
 

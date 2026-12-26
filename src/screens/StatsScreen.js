@@ -24,7 +24,7 @@ import {
   getSessionSubject, fmtDiff, densityDiff, densityPrevLabel, getStreakTitle, stripLeadingEmoji,
   buildHeatmapWeeks, calcLongestStreak, calcPersonalBests,
   analyzeTimeZones, buildMonthCalendarCells, buildHourlyDetail, aggregateSubjectTotals,
-  calcWeekPlanRate, formatHM, formatDetailDate, todoRecordDates, weekReportLabels, buildWeekDays,
+  calcWeekPlanRate, formatHM, formatDetailDate, formatMonthDay, todoRecordDates, weekReportLabels, buildWeekDays,
 } from './stats/helpers';
 import { DayDetailContent, SubjectRatioCard, ManualBadge } from './stats/components/DayDetail';
 import { isManualSession, manualSecOf } from '../utils/manualSession';
@@ -974,8 +974,9 @@ export default function StatsScreen() {
               const label = heatmapMonthLabels.find(ml => ml.wi === wi);
               return (
                 <View key={wi} style={{ width: HM_CELL + HM_GAP }}>
+                  {/* 한 칸 폭에는 「10월」이 안 들어가 두 줄로 꺾였다. 달 이름은 적어도 네 칸마다 하나라 네 칸을 다 쓴다 */}
                   {label && (
-                    <Text {...(I.ko ? null : { numberOfLines: 1 })} style={[S.hmMonthLabel, { color: T.sub }, !I.ko && { width: 40 }]}>{label.label}</Text>
+                    <Text numberOfLines={1} style={[S.hmMonthLabel, { color: T.sub, width: (HM_CELL + HM_GAP) * 4 }]}>{label.label}</Text>
                   )}
                 </View>
               );
@@ -985,7 +986,8 @@ export default function StatsScreen() {
           <View style={S.hmGrid}>
             <View style={S.hmDayLabels}>
               {['일', '월', '화', '수', '목', '금', '토'].map((d, i) => (
-                <Text key={i} {...(I.ko ? null : { numberOfLines: 1, allowFontScaling: false })} style={[S.hmDayLabel, { color: T.sub, height: HM_CELL, lineHeight: HM_CELL }]}>{d}</Text>
+                // 칸 크기가 고정이라 글자 크기 설정을 따르면 요일이 잘리고 줄이 어긋난다
+                <Text key={i} {...(I.ko ? null : { numberOfLines: 1 })} allowFontScaling={false} style={[S.hmDayLabel, { color: T.sub, height: HM_CELL, lineHeight: HM_CELL }]}>{d}</Text>
               ))}
             </View>
             <View style={{ flexDirection: 'row', gap: HM_GAP }}>
@@ -1101,7 +1103,7 @@ export default function StatsScreen() {
           <Text style={{ fontSize: 18, fontWeight: '900', color: T.text }}>{formatDuration(personalBests.bestDaySec)}</Text>
           {personalBests.bestDayDate && (
             <Text style={{ fontSize: 10, color: T.sub, marginTop: 2 }}>
-              {(() => { const d = new Date(personalBests.bestDayDate + 'T00:00:00'); return `${I.ko ? `${d.getMonth()+1}/${d.getDate()}` : I.md(d.getMonth() + 1, d.getDate())}(${DAYS_KR[d.getDay()]})`; })()}
+              {formatMonthDay(personalBests.bestDayDate)}
             </Text>
           )}
         </View>
@@ -1142,7 +1144,7 @@ export default function StatsScreen() {
           <Text style={{ fontSize: 18, fontWeight: '900', color: T.text }}>{personalBests.mostSessCount}회</Text>
           {personalBests.mostSessDate && (
             <Text style={{ fontSize: 10, color: T.sub, marginTop: 2 }}>
-              {(() => { const d = new Date(personalBests.mostSessDate + 'T00:00:00'); return `${I.ko ? `${d.getMonth()+1}/${d.getDate()}` : I.md(d.getMonth() + 1, d.getDate())}(${DAYS_KR[d.getDay()]})`; })()}
+              {formatMonthDay(personalBests.mostSessDate)}
             </Text>
           )}
         </View>

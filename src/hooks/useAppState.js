@@ -13,7 +13,8 @@ import { isStudyRoomAvailable, readRoomStatus, subscribeRoomConnection, subscrib
 import { DEFAULT_MIX, migrateSoundSettings } from '../constants/focusMixes';
 import { createFocusMixPlayer } from '../utils/focusMixPlayer';
 import { saveSettings, loadSettings, saveSubjects, loadSubjects, saveSessions, loadSessions, saveDDays, loadDDays, saveTodos, loadTodos, saveTodoLog, loadTodoLog, saveTodoMissed, loadTodoMissed, saveCountupFavs, loadCountupFavs, saveFavs, loadFavs, saveWeeklySchedule, loadWeeklySchedule, saveTimerSnapshot, loadTimerSnapshot, clearTimerSnapshot, consumeWidgetTodoDirty, saveReviewNotes, loadReviewNotes, getUnreadableKeys, isUnreadable, resetReadState, reloadWidgetTodos, holdTimerSnapshot } from '../utils/storage';
-import { getToday, getYesterday, toDateStr, getWeekStartStr, generateId, formatDuration, formatRecordedDuration, liveStreak } from '../utils/format';
+import { withTodoStore } from '../utils/todoStore';
+import { getToday, toDateStr, getWeekStartStr, generateId, formatDuration, formatRecordedDuration, liveStreak } from '../utils/format';
 import { isTodayVisible, applyReorder, applyDailyTodoReset, sweepOrphanExamTodos, editTodoInPlace, normalizeSubtasks, toggleTodoSubtask, currentTodoDay, todoDayStartHourOf, DEFAULT_TODO_DAY_START_HOUR, recordTodoLog, mergeTodoMissed } from '../utils/todoUtils';
 import { makeNoteFromTodo } from '../utils/reviewNotes';
 import { deleteFiles as deleteAttachmentFiles } from '../utils/attachments';
@@ -27,17 +28,19 @@ import { buildPlannerNotifSpecs, donePlansKey, isPlannerNotifId, PLANNER_NOTIF_M
 import { buildStudyReminderSpecs, isStudyReminderId } from '../utils/studyReminderNotif';
 import { createNotifSync } from '../utils/notifSync';
 import useNotifResync from './useNotifResync';
+import useSoonOrOnLeave from './useSoonOrOnLeave';
 import { initLiveActivity, syncLiveActivity, setLiveActivityAway } from '../utils/liveActivity';
 import { syncOngoingNotif } from '../utils/ongoingNotif';
 import { pinScreen, unpinScreen, isScreenPinned, scheduleLockAlarm, cancelLockAlarm, scheduleWidgetRefresh, cancelWidgetRefresh, isScreenOff, awayMsSinceScreenOn, screenWentOffAround, screenStateSupported, armAwayWatch, disarmAwayWatch, isInCall, msSinceCall, consumeInitialWidgetIntent } from '../utils/screenPin';
 import { isRealAwayAfterScreenOn, awayMinMs, IOS_AWAY_NOTIF_DELAY_SEC, ANDROID_AWAY_NOTIF_DELAY_SEC, AWAY_NOW_ID, AWAY_NOTIF_IDS, wasIdleBeforeBackground, awayMsAfterCall, awayMsAfterBreak, iosAwayBeforeLockMs } from '../utils/focusAway';
 import { setShield, shieldSupported, setLockWatch, consumeScreenLock, lockDetectSupported, callDetectSupported, isInCallIOS, msSinceCallIOS, consumeCallHeldIOS } from '../utils/focusShield';
 import { createSaveQueue } from '../utils/saveQueue';
+import { studyDaysOf, advanceStreak } from '../utils/streak';
 import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapsedSec, pomoFlipCore, seqFlipCore, buildPhaseNotifSpecs, calcTimerResult, buildSessionRecord, COUNTUP_MAX_SEC, restoreTimerCore, settleElapsed, pauseCarrySec, preciseElapsedSec, reachedPhaseTarget, phaseEndAtMs, spanEndFields, studyEndAt, freshHeldSets, staleHeldStop, breakEndsAtMs, shouldHoldPomoSet, heldSetsReady, restartsFresh, freshStartPatch, runAlreadyEnded, snapshotShape } from '../utils/timerCore';
 import { syncPresence as syncStudyRoomPresence, forcePresenceResync, heartbeatPresence, subscribeRoomStatus as subscribeStudyRoomStatus, subscribeFocusSession as subscribeStudyFocusSession, subscribeMyCheers as subscribeStudyMyCheers, reconcileMembership as reconcileStudyRoomMembership, getMyUid as getMyStudyRoomUid, getCachedRoomId as getCachedStudyRoomId, saveMyEnded as saveStudyEnded, loadMyEnded as loadStudyEnded } from '../utils/studyRoom';
 import { buildPresence as buildStudyPresence, todayStudySec as studyRoomTodaySec, trackPresence as trackStudyPresence, EMPTY_PRESENCE_TRACK as EMPTY_STUDY_PRESENCE_TRACK, focusSessionView as studyFocusSessionView, cheerView as studyCheerView, isLoungeCode as isStudyLoungeCode } from '../utils/studyRoomCore';
 import { getRandomMessage } from '../constants/characters';
-import { spanMinutes, tidyWeeklySchedule } from '../screens/planner/helpers';
+import { spanMinutes, tidyWeeklySchedule, planDoneSec } from '../screens/planner/helpers';
 import { enqueueResult, nextPendingResult, resultSessionId, updatePendingResult, sequenceResultData } from '../utils/pendingResults';
 
 // 이탈 인정 최소 시간 — 플랫폼의 첫 알림 시각에서 파생된다(focusAway.awayMinMs 주석 참조).
@@ -215,13 +218,21 @@ export function AppProvider({ children }) {
   const [timers, setTimers] = useState([]);
   const timersRef = useRef([]); timersRef.current = timers;
   // 화면 준비·권한 요청·모드 선택 도중 JS가 재시작돼도 최초 시작을 잃지 않도록
-  // 위젯으로 만든 타이머가 실제 상태에 반영된 뒤에만 해당 Intent를 소비한다.
+  // 위젯으로 만든 타이머가 **디스크에 저장된 뒤에만** 해당 Intent를 소비한다 (재검토 6 P2, 2026-12-26). 화면에 반영된 것만 보고
+  // 소비하면, 첫 저장이 실패한 채 JS만 다시 떴을 때 타이머도 Intent도 남지 않아 위젯을 누른 것이 사라졌다.
+  // 저장이 되기 전에 사용자가 끝내거나 지운 타이머는 저장될 일이 없으므로, 목록에서 빠지는 순간 소비한다
   const pendingWidgetStart = useRef(null);
-  useEffect(() => {
+  const consumeWidgetStart = () => {
     const pending = pendingWidgetStart.current;
-    if (!pending || !timers.some(t => t.id === pending.timerId)) return;
+    if (!pending) return;
     pendingWidgetStart.current = null;
     consumeInitialWidgetIntent(pending.intentId);
+  };
+  useEffect(() => {
+    const pending = pendingWidgetStart.current;
+    if (!pending) return;
+    if (timers.some(t => t.id === pending.timerId)) pending.shown = true;
+    else if (pending.shown) consumeWidgetStart();
   }, [timers]);
   const blockedRoomMembers = useBlockedRoomMembers();
   const lounge = useLoungeSeats(timersRef, blockedRoomMembers.uids);
@@ -499,7 +510,8 @@ export function AppProvider({ children }) {
   sessionsRef.current = sessions;
   // 기록 쓰기와 타이머 스냅샷 쓰기를 한 줄로 (utils/saveQueue — 점검 3-3·재검토 P1-1·P2-1)
   const saveQueueRef = useRef(null);
-  if (!saveQueueRef.current) saveQueueRef.current = createSaveQueue({ saveSessions, saveTimerSnapshot, clearTimerSnapshot });
+  if (!saveQueueRef.current) saveQueueRef.current = createSaveQueue({ saveSessions, saveTimerSnapshot, clearTimerSnapshot,
+    onSnapshotSaved: ({ timers: saved }) => { if (saved.some(t => t.id === pendingWidgetStart.current?.timerId)) consumeWidgetStart(); } });
   const saveQueue = saveQueueRef.current;
   // 직접 입력이 과목 이름을 레코드에 남길 때 최신 목록을 보려고 (addManualSession)
   const subjectsRef = useRef([]);
@@ -1255,10 +1267,7 @@ export function AppProvider({ children }) {
     const dayKey = ['sun','mon','tue','wed','thu','fri','sat'][new Date().getDay()];
     const plan = ws?.[dayKey]?.plans?.find(p => p.id === t.planId);
     if (!plan) return { label: t.label };
-    const today = getToday();
-    const prevDoneSec = sessionsRef.current
-      .filter(s => s.date === today && s.planId === t.planId)
-      .reduce((sum, s) => sum + s.durationSec, 0);
+    const prevDoneSec = planDoneSec(plan, sessionsRef.current, getToday());
     return {
       label: plan.label || t.label,
       planAchieved: prevDoneSec + durationSec >= plan.targetMin * 60 * PLAN_ACHIEVED_RATIO,
@@ -1987,6 +1996,7 @@ export function AppProvider({ children }) {
         elapsedSec: 0, status: 'running', pauseCount: 0, createdAt: startedAt, startedAt,
         pomoPhase: 'work', pomoSet: 0, pomoWorkMin: opts.pomoWorkMin || 25, pomoBreakMin: opts.pomoBreakMin || 5,
         result: null, laps: [], planId: opts.planId || null, todoId: opts.todoId || null, resumedAt: startedAt, elapsedSecAtResume: 0,
+        ...(opts.privateName ? { privateName: true } : {}), // 이름이 할 일·계획에 적은 글 — 스터디룸에 보내지 않는다 (utils/privateName)
       };
       if (t.type === 'countdown' && t.totalSec > 0) scheduleTimerNotif(t.id, t.label, t.totalSec);
       else if (t.type === 'pomodoro') scheduleAllPhaseNotifs(t);
@@ -2007,10 +2017,7 @@ export function AppProvider({ children }) {
   }, []);
 
   const startFromPlan = useCallback((plan, widgetIntentId) => {
-    const today = getToday();
-    const doneSec = sessionsRef.current
-      .filter(s => s.date === today && s.planId === plan.id)
-      .reduce((sum, s) => sum + (s.durationSec || 0), 0);
+    const doneSec = planDoneSec(plan, sessionsRef.current, getToday());
     const targetSec = plan.targetMin * 60;
     const remainingSec = Math.max(0, targetSec - doneSec);
     if (remainingSec < 60) {
@@ -2491,27 +2498,33 @@ export function AppProvider({ children }) {
   }, [sessions, loading, restoring]);
 
   // 자동 저장
-  const saveRef = useRef(null);
-  useEffect(() => {
-    if (loading || restoring) return; clearTimeout(saveRef.current);
-    saveRef.current = setTimeout(async () => {
-      saveSettings(settings); saveSubjects(subjects); saveDDays(ddays);
-      // 위젯이 storage의 todos를 직접 수정했으면(오늘할일 체크) 메모리로 덮어쓰지 않고 재로드.
-      // 앱 JS가 백그라운드에 살아있는 동안(실행 중 타이머의 포그라운드 서비스) 다른 상태 변화로
-      // autosave가 돌면, 이 가드 없이는 위젯 체크가 stale 메모리에 덮여 조용히 풀린다.
-      // 재로드된 setTodos가 다음 사이클의 autosave를 다시 트리거하므로 저장 누락은 없다.
+  // ★고치자마자 앱을 나가도 남는다★ — 기다리던 저장은 나갈 때 바로 쓴다(useSoonOrOnLeave). 전에는 0.5초 안에 나가면 시스템이 앱을
+  //   끝냈을 때 그 수정이 사라졌고, 안드로이드에서는 그사이 위젯에서 할 일을 체크하기만 해도 방금 고친 할 일이 옛 목록으로 돌아갔다 (2026-12-24)
+  const autosave = useSoonOrOnLeave(async () => {
+    if (restoringRef.current) return; // 백업 복원이 시작됐으면 옛 화면의 값을 쓰지 않는다
+    const writes = [saveSettings(settings), saveSubjects(subjects), saveDDays(ddays)];
+    // 위젯이 storage의 todos를 직접 수정했으면(오늘할일 체크) 메모리로 덮어쓰지 않고 재로드.
+    // 앱 JS가 백그라운드에 살아있는 동안(실행 중 타이머의 포그라운드 서비스) 다른 상태 변화로
+    // autosave가 돌면, 이 가드 없이는 위젯 체크가 stale 메모리에 덮여 조용히 풀린다.
+    // 재로드된 setTodos가 다음 사이클의 autosave를 다시 트리거하므로 저장 누락은 없다.
+    // ★나간 뒤에는 바로 저장하므로 위젯이 체크를 쓰는 그 순간과 겹칠 수 있다 — 한 줄로 세운다(withTodoStore)
+    writes.push(withTodoStore(async () => {
+      if (restoringRef.current) return; // 앞의 일을 기다리는 사이 복원이 시작됐을 수 있다
       if (await consumeWidgetTodoDirty()) {
         const fresh = await reloadWidgetTodos();
         if (fresh.todos) setTodos(fresh.todos);
         if (fresh.log) setTodoLog(fresh.log);
-      } else {
-        saveTodos(todos); saveTodoLog(todoLog);
+        return;
       }
-      saveTodoMissed(todoMissed); // 위젯은 못 한 일을 건드리지 않는다 — 재로드 대상 아님
-      saveCountupFavs(countupFavs); saveFavs(favs); if (weeklySchedule) saveWeeklySchedule(weeklySchedule);
-      saveReviewNotes(reviewNotes);
-    }, 500);
-  }, [settings, subjects, sessions, ddays, todos, todoLog, todoMissed, countupFavs, favs, weeklySchedule, reviewNotes, loading, restoring]);
+      await Promise.all([saveTodos(todos), saveTodoLog(todoLog)]);
+    }));
+    writes.push(saveTodoMissed(todoMissed)); // 위젯은 못 한 일을 건드리지 않는다 — 재로드 대상 아님
+    writes.push(saveCountupFavs(countupFavs), saveFavs(favs));
+    if (weeklySchedule) writes.push(saveWeeklySchedule(weeklySchedule));
+    writes.push(saveReviewNotes(reviewNotes));
+    await Promise.all(writes); // 나갈 때의 위젯 갱신은 여기까지 쓴 것을 읽는다
+  }, 500, !loading && !restoring,
+  [settings, subjects, sessions, ddays, todos, todoLog, todoMissed, countupFavs, favs, weeklySchedule, reviewNotes]);
 
   // 백업 넛지 — 로드 완료 후 1회 판정 (기록 20세션+, 마지막 백업/넛지에서 30일 경과 시 토스트)
   useEffect(() => {
@@ -2525,7 +2538,8 @@ export function AppProvider({ children }) {
     return () => clearTimeout(t);
   }, [loading]);
 
-  // 홈 화면 위젯 갱신(Android/iOS 공통) — 위젯이 읽는 데이터(세션/과목/D-Day/설정) 변경 시.
+  // 홈 화면 위젯 갱신(Android/iOS 공통) — 위젯이 읽는 데이터(세션/과목/D-Day/설정/할 일/플래너) 변경 시.
+  // ★위젯이 새 저장 칸을 읽게 되면 아래 목록에도 넣는다★ — 플래너가 빠져 「오늘 계획」 위젯이 고친 뒤에도 옛 계획을 보였다 (2026-12-24)
   // Android는 AsyncStorage를 직접 읽고, iOS는 App Group에 스냅샷을 기록하므로
   // 자동저장(500ms 디바운스)보다 늦게 읽도록 여유를 두고 호출.
   // 실행 중 타이머의 상태 변화(시작/일시정지/페이즈 전환)도 시그니처로 감지해 갱신
@@ -2536,15 +2550,13 @@ export function AppProvider({ children }) {
     const phase = t.type === 'pomodoro' ? t.pomoPhase : (t.type === 'sequence' ? t.seqPhase : '');
     return `${t.id}|${t.status}|${phase}|${t.resumedAt || 0}|${t.elapsedSecAtResume || 0}`;
   }, [timers]);
-  const widgetUpdateRef = useRef(null);
-  useEffect(() => {
-    if (loading) return;
-    clearTimeout(widgetUpdateRef.current);
-    widgetUpdateRef.current = setTimeout(() => {
-      const active = timersRef.current.find(t => t.type !== 'lap' && t.status === 'running') || null;
-      updateAllWidgets(active);
-    }, 900);
-  }, [sessions, subjects, ddays, settings, todos, widgetTimerSig, loading]);
+  // 고치고 바로 홈 화면으로 나가면 그때 그린다 — 위젯은 저장소를 읽으므로, 기다리던 자동저장을 먼저 쓴다
+  useSoonOrOnLeave(async () => {
+    await autosave.flush();
+    await withTodoStore(() => {}); // 위젯에서 체크하는 중이면 다 쓴 다음에 읽는다 — 먼저 읽으면 방금 한 체크가 풀린 모습으로 그려진다
+    const active = timersRef.current.find(t => t.type !== 'lap' && t.status === 'running') || null;
+    await updateAllWidgets(active);
+  }, 900, !loading, [sessions, subjects, ddays, settings, todos, weeklySchedule, widgetTimerSig]);
 
   // 안드 상시 타이머 알림 사용 여부 — 알림 전체 허용 + 상시 알림 토글(기본 켬)
   const ongoingNotifEnabled = () => !!settingsRef.current.notifEnabled && settingsRef.current.timerOngoingNotif !== false;
@@ -2886,12 +2898,8 @@ export function AppProvider({ children }) {
     return { ...dayData, fixed: (dayData.fixed || []).filter(inWeek), plans: (dayData.plans || []).filter(inWeek) };
   }, [weeklySchedule, getDayKey]);
 
-  const getPlanCompletedSec = useCallback((planId) => {
-    const today = getToday();
-    return sessions
-      .filter(s => s.date === today && s.planId === planId)
-      .reduce((sum, s) => sum + (s.durationSec || 0), 0);
-  }, [sessions]);
+  // 오늘 이 계획으로 공부한 초 — id가 아니라 계획을 받는다 ('이번 주만' 고친 계획은 원래 계획의 기록도 센다)
+  const getPlanCompletedSec = useCallback((plan) => planDoneSec(plan, sessions, getToday()), [sessions]);
 
   // 할일→계획 연동(정방향 전용): 할일 타이머 시작 시 같은 과목의 오늘 계획 블록을 찾아 planId를 반환.
   // 매칭: (1) subjectId 일치 — 과목을 '선택'해 만든 계획, (2) 과목명 일치 — 계획을 과목명으로 직접 입력해
@@ -2909,7 +2917,7 @@ export function AppProvider({ children }) {
       return false;
     }).sort((a, b) => (a.order || 0) - (b.order || 0));
     for (const p of candidates) {
-      if (getPlanCompletedSec(p.id) < (p.targetMin || 0) * 60 * 0.8) return p.id;
+      if (getPlanCompletedSec(p) < (p.targetMin || 0) * 60 * 0.8) return p.id;
     }
     return null;
   }, [getTodaySchedule, getPlanCompletedSec]);
@@ -2919,7 +2927,7 @@ export function AppProvider({ children }) {
     if (!todaySched || !todaySched.plans || todaySched.plans.length === 0) return null;
     const totalTarget = todaySched.plans.reduce((sum, p) => sum + p.targetMin * 60, 0);
     if (totalTarget === 0) return null;
-    const totalDone = todaySched.plans.reduce((sum, p) => sum + getPlanCompletedSec(p.id), 0);
+    const totalDone = todaySched.plans.reduce((sum, p) => sum + getPlanCompletedSec(p), 0);
     return Math.min(100, Math.round(totalDone / totalTarget * 100));
   }, [getTodaySchedule, getPlanCompletedSec]);
 
@@ -2967,10 +2975,10 @@ export function AppProvider({ children }) {
     lounge.recorded(key, newSess.id);
     setSessions(prev => [...prev, newSess]);
     if (subjectId) setSubjects(prev => prev.map(s => s.id === subjectId ? { ...s, totalElapsedSec: (s.totalElapsedSec || 0) + durationSec } : s));
-    updateStreak();
+    updateStreak(studyDaysOf(newSess));
     // 위젯 갱신은 아래 데이터 변경 감지 effect(디바운스)가 일괄 처리 — 여기선 호출 불필요
     // 울트라모드 스트릭 갱신
-    if (ultraLevel === 'exam' && fm === 'screen_on') updateUltraStreak();
+    if (ultraLevel === 'exam' && fm === 'screen_on') updateUltraStreak(studyDaysOf(newSess));
     if (dedupeKey) {
       const m = sessionDedupeRef.current;
       m.set(dedupeKey, newSess.id);
@@ -3022,7 +3030,7 @@ export function AppProvider({ children }) {
   // 공부 시간 직접 입력 (타이머 없이 공부한 시간, 통계 탭 날짜 상세에서 넣는다 — utils/manualSession.js)
   // 검사는 여기서 다시 한다(화면이 넘긴 값을 믿지 않음). 성공하면 { ok:true, id }.
   // 합계·과목 시간·목표·잔디에는 들어가고, 밀도 평균·라운지 시간·울트라 스트릭에는 안 들어간다.
-  // 연속 공부(streak)는 오늘 날짜로 넣을 때만 갱신한다 — updateStreak가 '오늘 공부함'으로 처리하기 때문.
+  // 연속 공부(streak)는 오늘 날짜로 넣을 때만 갱신한다 — 지난 날을 채워 넣어 끊긴 연속을 되살리지 않는다.
   // 세션 기록을 못 읽은 상태면 넣지 않는다 — 세션 저장은 실패하는데 과목 누적만 남고 성공으로 보였다
   // (타이머 시작과 같은 막음, 2026-12-16 아스트라 검토 P2). 돌고 있는 타이머 구간과의 겹침도 본다(P1-2)
   const addManualSession = useCallback(({ date, start, end, subjectId = null }) => {
@@ -3038,7 +3046,7 @@ export function AppProvider({ children }) {
     sessionsRef.current = [...sessionsRef.current, rec]; // 같은 이벤트에서 연달아 넣어도 겹침 검사가 보게
     setSessions(prev => [...prev, rec]);
     if (rec.subjectId) setSubjects(prev => prev.map(x => x.id === rec.subjectId ? { ...x, totalElapsedSec: (x.totalElapsedSec || 0) + rec.durationSec } : x));
-    if (rec.date === getToday()) updateStreak();
+    if (rec.date === getToday()) updateStreak([rec.date]);
     return { ok: true, id: rec.id };
   }, []);
 
@@ -3086,20 +3094,19 @@ export function AppProvider({ children }) {
     return true;
   }, []);
 
-  const updateStreak = useCallback(() => {
+  // 연속 공부일 — 그 기록으로 공부한 날들(utils/streak의 studyDaysOf)로 잇는다. 기록을 남기는 순간의 「오늘」이 아니다
+  const updateStreak = useCallback((days) => {
     setSettings(prev => {
-      const today = getToday(); if (prev.lastStudyDate === today) return prev;
-      return { ...prev, streak: (prev.lastStudyDate === getYesterday() || !prev.lastStudyDate) ? prev.streak + 1 : 1, lastStudyDate: today };
+      const next = advanceStreak(prev.streak, prev.lastStudyDate, days, getToday());
+      return next ? { ...prev, streak: next.count, lastStudyDate: next.lastDate } : prev;
     });
   }, []);
 
   // 울트라모드 스트릭 갱신
-  const updateUltraStreak = useCallback(() => {
+  const updateUltraStreak = useCallback((days) => {
     setSettings(prev => {
-      const today = getToday();
-      if (prev.ultraStreakDate === today) return prev; // 오늘 이미 갱신됨
-      const newStreak = (prev.ultraStreakDate === getYesterday() || !prev.ultraStreakDate) ? (prev.ultraStreak || 0) + 1 : 1;
-      return { ...prev, ultraStreak: newStreak, ultraStreakBest: Math.max(newStreak, prev.ultraStreakBest || 0), ultraStreakDate: today };
+      const next = advanceStreak(prev.ultraStreak, prev.ultraStreakDate, days, getToday());
+      return next ? { ...prev, ultraStreak: next.count, ultraStreakBest: Math.max(next.best, prev.ultraStreakBest || 0), ultraStreakDate: next.lastDate } : prev;
     });
   }, []);
 
@@ -3327,6 +3334,7 @@ export function AppProvider({ children }) {
       settings.dailyReminderMin, settings.streakReminderEnabled, settings.notifEnabled]);
 
   // 리포트 알림: 앱 시작 + 세션/리포트 설정 변경 시 재예약
+  // 개수가 아니라 기록 자체를 본다 — 시간을 고치면 개수는 그대로라 알림에 고치기 전 합계가 남았다 (점검 2-8)
   const reportDebounceRef = useRef(null);
   useEffect(() => {
     if (loading) return;
@@ -3336,7 +3344,7 @@ export function AppProvider({ children }) {
       scheduleMonthlyReport();
     }, 2500);
     return () => clearTimeout(reportDebounceRef.current);
-  }, [sessions.length, settings.weeklyReportEnabled, settings.monthlyReportEnabled, settings.notifEnabled, loading]);
+  }, [sessions, settings.weeklyReportEnabled, settings.monthlyReportEnabled, settings.notifEnabled, loading]);
 
   // 즐겨찾기 추가/제거
   const addFav = useCallback((fav) => {
@@ -3428,7 +3436,7 @@ export function AppProvider({ children }) {
     t.status === 'running' || t.status === 'paused'), []);
   const beginBackupRestore = useCallback(() => {
     if (!canRestoreBackup()) return false;
-    clearTimeout(saveRef.current);
+    autosave.drop();
     // ★렌더를 기다리지 않고 바로 막는다 — 그 사이 백그라운드가 옛 기록을 다시 쓰면 복원한 기록을 덮는다 (재검토 2 P2-B)
     restoringRef.current = true;
     setRestoring(true);
