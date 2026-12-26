@@ -58,6 +58,7 @@ test.each([
   ['홍콩의 번체', { AppleLanguages: ['zh-Hant-HK'], AppleLocale: 'zh-Hant_HK' }, 'HK', 0],
   ['월요일을 고른 미국 사람', { AppleLanguages: ['en-US'], AppleLocale: 'en_US', AppleFirstWeekday: { gregorian: 2 } }, 'US', 1],
   ['일요일을 고른 독일 사람', { AppleLanguages: ['de-DE'], AppleLocale: 'de_DE', AppleFirstWeekday: { gregorian: 1 } }, 'DE', 0],
+  ['불기 달력에서 월요일을 고른 태국 사람', { AppleLanguages: ['th-TH'], AppleLocale: 'th_TH@calendar=buddhist', AppleFirstWeekday: { buddhist: 2 } }, 'TH', 1],
   ['지역 설정을 못 읽으면 언어 이름에서', { AppleLanguages: ['de-DE'] }, 'DE', 1],
 ])('아이폰 — %s', (_, settings, region, week0) => {
   const h = load({ tag: '', os: 'ios', mirror: 'auto' });

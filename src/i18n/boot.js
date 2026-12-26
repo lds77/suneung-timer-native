@@ -36,7 +36,11 @@ export const phoneRegion = () => {
   const picked = /[@;]rg=([a-z]{2})/i.exec(locale);
   return picked ? picked[1].toUpperCase() : regionOf(locale.split('@')[0]) || regionOf(phoneTag());
 };
-const phoneFirstDay = () => ['', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][Number(iosSetting('AppleFirstWeekday')?.gregorian) || 0] || '';
+// 달력의 이름으로 적힌다({ gregorian: 2 }). 태국처럼 불기 달력을 쓰는 폰은 { buddhist: 2 }라 이름을 가리지 않는다
+const phoneFirstDay = () => {
+  const by = iosSetting('AppleFirstWeekday') || {};
+  return ['', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][Number(by.gregorian ?? Object.values(by)[0]) || 0] || '';
+};
 
 const mirrorFile = () => { const { File, Paths } = require('expo-file-system'); return new File(Paths.document, MIRROR); };
 const readMirror = () => { try { const f = mirrorFile(); return f.exists ? f.textSync().trim() : null; } catch { return null; } };

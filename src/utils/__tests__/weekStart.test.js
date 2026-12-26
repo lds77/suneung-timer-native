@@ -181,6 +181,11 @@ test('화면들은 요일 순서와 주의 첫날을 utils/week.js에서 받는�
   ['screens/PlannerScreen.js', 'screens/StatsScreen.js', 'screens/focus/TodoFormSheet.js'].forEach((f) => {
     expect(read(f)).not.toMatch(/\{\s*(DAY_LABELS|DAYS_KR|\['일', '월'[^\]]*\]|'일월화수목금토'\.split\(''\))\.map\(/);
   });
+  // 처음 켤 때 시험 날짜를 고르는 달력도 같은 순서다
+  const first = read('../App.js');
+  expect(first).toContain("weekOrder('일월화수목금토'.split('')).map(");
+  expect(first).toContain('Array(dayOfWeekIndex(first)).fill(null)');
+  expect(first).toMatch(/import \{ dayOfWeekIndex, weekOrder \} from '\.\/src\/utils\/week'/);
   const app = read('hooks/useAppState.js');
   expect(app).toMatch(/weekFirst\.setDate\(now\.getDate\(\) - dayOfWeekIndex\(now\)\)/);
   expect(app).not.toMatch(/thisSunday/);

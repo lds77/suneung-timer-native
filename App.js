@@ -27,6 +27,7 @@ import * as Notifications from 'expo-notifications';
 import { notifPermView } from './src/utils/notifAsk';
 import { askedHereAsync } from './src/utils/notifAskMarker';
 import { getToday } from './src/utils/format';
+import { dayOfWeekIndex, weekOrder } from './src/utils/week';
 import { initialWidgetIntentId } from './src/utils/screenPin';
 import { nextSuneung } from './src/utils/suneungDate';
 import { FONT_MAP, FONT_FAMILY_MAP } from './src/constants/fonts';
@@ -199,7 +200,7 @@ function OnboardingScreen() {
   const pickerCells = React.useMemo(() => {
     const y = pickerMonth.getFullYear(), m = pickerMonth.getMonth();
     const first = new Date(y, m, 1), last = new Date(y, m + 1, 0);
-    const cells = Array(first.getDay()).fill(null);
+    const cells = Array(dayOfWeekIndex(first)).fill(null);
     for (let d = 1; d <= last.getDate(); d++) cells.push({ day: d, date: `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}` });
     return cells;
   }, [pickerMonth]);
@@ -353,7 +354,7 @@ function OnboardingScreen() {
               </TouchableOpacity>
             </View>
             <View style={{ flexDirection: 'row', marginBottom: 4 }}>
-              {'일월화수목금토'.split('').map(d => <Text key={d} style={{ flex: 1, textAlign: 'center', fontSize: 10, color: T.sub, fontWeight: '600' }}>{d}</Text>)}
+              {weekOrder('일월화수목금토'.split('')).map(d => <Text key={d} style={{ flex: 1, textAlign: 'center', fontSize: 10, color: T.sub, fontWeight: '600' }}>{d}</Text>)}
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
               {pickerCells.map((cell, i) => {
