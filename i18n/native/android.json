@@ -59,7 +59,7 @@
     "widget_dday_description": "Hiện số ngày còn lại đến các kỳ thi, gần nhất lên trước",
     "widget_subjectlauncher_label": "Bắt đầu nhanh",
     "widget_subjectlauncher_description": "Chạm vào môn yêu thích để chạy đồng hồ ngay",
-    "widget_todayplan_label": "Kế hoạch ngày",
+    "widget_todayplan_label": "Kế hoạch",
     "widget_todayplan_description": "Xem kế hoạch hôm nay và chạm để bắt đầu ngay",
     "widget_todaytodo_label": "Việc hôm nay",
     "widget_todaytodo_description": "Xem việc cần làm hôm nay và tick ngay trên tiện ích"
@@ -72,7 +72,7 @@
     "widget_dday_description": "Menampilkan sisa hari menuju ujian, mulai dari yang terdekat",
     "widget_subjectlauncher_label": "Mulai cepat",
     "widget_subjectlauncher_description": "Ketuk mapel favorit untuk langsung memulai timernya",
-    "widget_todayplan_label": "Rencana harian",
+    "widget_todayplan_label": "Rencana",
     "widget_todayplan_description": "Lihat rencana hari ini dan ketuk untuk mulai",
     "widget_todaytodo_label": "To-do hari ini",
     "widget_todaytodo_description": "Lihat to-do hari ini dan centang langsung dari widget"
