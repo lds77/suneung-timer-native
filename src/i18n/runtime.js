@@ -72,7 +72,7 @@ export const I = {
     if (I.ko || !y) return s;
     const md = I.md(+m, +d);
     if (/^(ja|zh)/.test(lang)) return `${y}/${md}`;
-    if (lang === 'en') return `${md}, ${y}`;
+    if (lang === 'en') return /^\d/.test(md) ? `${md} ${y}` : `${md}, ${y}`; // 23 Dec 2026 · Dec 23, 2026
     const mark = (/[/.-]/.exec(md) || [' '])[0];
     return md.endsWith(mark) ? md + y : `${md}${mark}${y}`;
   },
@@ -112,6 +112,8 @@ export const I = {
     : fill(lookup(n === 0 ? 'D-Day@@dday' : n > 0 ? 'D-{0}@@dday' : 'D+{0}@@dday'), [Math.abs(n)]).join('')),
   // 시험에 딸린 할 일 목록의 이름 — 한국어는 「D-Day」
   examList: () => (I.ko ? 'D-Day' : lookup('D-Day@@list')),
+  // 공부 계획을 넣는 창의 제목 — 한국어는 달력 일정과 같은 「일정 추가」, 다른 언어는 일정(event)과 계획(plan)이 다른 말이다
+  planTitle: edit => lookup(edit ? '일정 수정@@plan' : '일정 추가@@plan'),
   wd: i => lookup(`${WEEK[i]}@@wd`),
   week: () => WEEK.map(d => lookup(`${d}@@wd`)),
   // 시각 — 12시간을 쓰는 언어는 AM/PM 자리를 번역표가 정한다

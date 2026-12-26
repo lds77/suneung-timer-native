@@ -52,7 +52,7 @@ const bar = (ms) => simctl('status_bar', id, 'override', '--time', clock(ms), '-
 process.on('exit', () => { fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, `${device}.json`), JSON.stringify(report, null, 1)); });
 const box = () => simctl('get_app_container', id, BUNDLE, 'data').trim();
 const stop = () => spawnSync('xcrun', ['simctl', 'terminate', id, BUNDLE]);
-const locale = (l) => JSON.parse(fs.readFileSync(path.join(ROOT, `src/i18n/locales/${l}.json`), 'utf8')), en = locale('en');
+const locale = (l) => require('./table.cjs')(l, DATA.tag[l]), en = locale('en');
 
 for (const lang of LANGS) {
   const table = locale(lang), own = DATA.words[lang], out = path.join(OUT, lang, device);

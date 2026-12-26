@@ -34,6 +34,9 @@ const CONTEXT = [
   { text: '분', files: ['src/components/TimeField.js'], ctx: 'time' },       // 시각 [08] 시 [30] 분. 다른 자리는 길이(몇 분)
   { text: '시', files: ['src/components/TimeField.js'], ctx: 'time' },
   ...['월', '화', '수', '목', '금', '토', '일'].map(text => ({ text, files: [`${F}focus/TodoFormSheet.js`], ctx: 'wd' })),
+  // 과목 하나를 고르는 칸의 이름(Subject). 탭 이름은 여럿(Subjects) — 통계 화면에는 둘 다 있어 탭 쪽을 먼저 뺀다
+  { text: '과목', files: [`${F}StatsScreen.js`], beside: 'subject', ctx: null },
+  { text: '과목', files: [`${F}StatsScreen.js`, `${F}focus/TodoFormSheet.js`, `${F}ReviewNotesScreen.js`], ctx: 'one' },
 ];
 
 // 다른 언어에서 버려도 되는 자리표시({n})가 든 열쇠 — 한국어 조사처럼 옮길 것이 없는 자리
@@ -52,6 +55,8 @@ const EXTRA = [
   { key: 'D-{0}@@dday', note: '시험까지 남은 날. 시험 이름 밑·위젯에 홀로 서므로 짧게(24 days)' },
   { key: 'D-Day@@dday', note: '시험 당일' },
   { key: 'D+{0}@@dday', note: '시험이 지난 날수' },
+  { key: '일정 추가@@plan', note: '공부 계획을 새로 넣는 창의 제목. 달력 일정(event)이 아니라 계획(plan)' },
+  { key: '일정 수정@@plan', note: '공부 계획을 고치는 창의 제목' },
   { key: 'D-Day@@list', note: '시험에 딸린 할 일 목록의 이름(칩). 한국어 화면은 D-Day' },
 ];
 

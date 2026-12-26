@@ -7,6 +7,8 @@ const loadInLanguage = require('./loadInLanguage');
 const ROOT = path.resolve(__dirname, '../../..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
 const LANGS = ['ko', 'en', 'de', 'ja', 'th', 'ru'];
+const LOCALES = fs.readdirSync(path.join(ROOT, 'src/i18n/locales')).map((f) => f.replace('.json', ''));
+const table = (l) => JSON.parse(read(`src/i18n/locales/${l}.json`));
 
 describe('취침은 끝나도 알리지 않는다 — 어느 언어에서나', () => {
   const week = '2026-12-27';
@@ -188,6 +190,23 @@ describe('다른 나라 사람이 처음 여는 화면 (2026-12-26, 첫 사용 �
     }
     const { I } = loadInLanguage('id'); expect([I.hm(2, 0), I.hm(0, 45), I.cap('malam')]).toEqual(['2j', '45m', 'Malam']);
     expect(loadInLanguage('ko').I.hm(2, 0)).toBe('2h');
+  });
+
+  // 「오늘 계획 추가」로 연 창의 제목이 달력 일정과 같은 「Add event」였다 (2026-12-27, 영어 화면을 읽다가)
+  test('공부 계획을 넣는 창의 제목은 달력 일정과 다른 말이다', () => {
+    const same = LOCALES.filter((l) => { const t = table(l); return t['일정 추가@@plan'] === t['일정 추가'] || t['일정 수정@@plan'] === t['일정 수정']; });
+    expect(same).toEqual([]);
+    expect(loadInLanguage('en').I.planTitle(false)).toBe('Add plan');
+    expect(read('src/screens/PlannerScreen.js')).toContain("{!I.ko && type === 'plan' ? I.planTitle(isEdit) : isEdit ? '일정 수정' : '일정 추가'}");
+  });
+
+  test('과목 하나를 고르는 칸의 이름은 단수다', () => {
+    const plural = { en: 'Subjects', de: 'Fächer', es: 'Materias', fr: 'Matières', it: 'Materie', nl: 'Vakken', pl: 'Przedmioty', pt: 'Disciplinas', 'pt-BR': 'Matérias', ru: 'Предметы', tr: 'Dersler' };
+    for (const l in plural) expect([l, table(l)['과목'], table(l)['과목@@one'] === table(l)['과목']]).toEqual([l, plural[l], false]);
+  });
+
+  test('세션 수를 곱하기처럼 적지 않는다', () => {
+    for (const l of ['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'pt-BR', 'tr']) expect([l, table(l)['{0}회']]).toEqual([l, '{0}']);
   });
 
   // 통계 월간과 시험 날짜 고르기가 스무 언어에서 모두 「2026.12」라고 적었다 (2026-12-27, 화면을 언어마다 읽다가)

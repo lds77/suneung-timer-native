@@ -149,3 +149,27 @@ test('언어를 저장소에 못 적었으면 작은 파일도 되돌린다 — 
   await expect(h.boot.saveChoice('de')).rejects.toThrow('disk full');
   expect(h.calls.written).toBe('auto');
 });
+
+// 영어는 한 벌이지만 날짜의 순서와 몇 낱말은 나라마다 다르다 — 폰의 지역으로 가른다 (2026-12-27)
+test.each([
+  ['en_GB', 'Maths', '23 Dec (Wed)', '23 Dec 2026', 'Wed, 23 Dec'], ['en_IN', 'Maths', '23 Dec (Wed)', '23 Dec 2026', 'Wed, 23 Dec'],
+  ['en_US', 'Math', 'Dec 23 (Wed)', 'Dec 23, 2026', 'Wed, Dec 23'], ['en_PH', 'Math', 'Dec 23 (Wed)', 'Dec 23, 2026', 'Wed, Dec 23'],
+  ['en', 'Math', 'Dec 23 (Wed)', 'Dec 23, 2026', 'Wed, Dec 23'],
+])('영어 폰 %s — 과목 이름과 날짜 순서가 그 나라의 것이다', (tag, math, mdw, ymd, full) => {
+  const h = load({ tag, mirror: 'auto' });
+  h.boot.chooseLanguage();
+  const { I } = require('../runtime');
+  expect([h.currentLanguage(), I.t('수학'), I.mdw('2026-12-23'), I.ymd('2026-12-23'), I.t('{0}월 {1}일 {2}요일', 12, 23, I.wd(3))]).toEqual(['en', math, mdw, ymd, full]);
+});
+test('영국식으로 바꿔도 글의 빈칸 자리는 그대로고, 번역표 자체는 안 바뀐다', () => {
+  jest.resetModules();
+  const { englishFor } = require('../english');
+  const us = require('../locales/en.json'), before = JSON.stringify(us), gb = englishFor(us, 'GB');
+  const marks = (s) => (s.match(/\{\d+[^}]*\}/g) || []).sort().join(' ');
+  const changed = Object.keys(us).filter((k) => us[k] !== gb[k]);
+  expect(changed.length).toBeGreaterThan(20);
+  expect(changed.filter((k) => marks(us[k]) !== marks(gb[k]))).toEqual([]);
+  expect(Object.keys(gb).filter((k) => /\bMath\b|avorite|\b[Cc]olor\b|\{0:mon\} \{1\}/.test(gb[k]))).toEqual([]);
+  expect(JSON.stringify(us)).toBe(before);
+  expect([englishFor(us, 'US'), englishFor(us, ''), englishFor(null, 'GB')]).toEqual([us, us, null]);
+});

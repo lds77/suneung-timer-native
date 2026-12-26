@@ -222,7 +222,7 @@ function BlockModal({ visible, onClose, onSave, onDelete, initial, subjects, T, 
         {/* 헤더 */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <Text style={{ fontSize: 16, fontWeight: '800', color: T.text }}>
-            {isEdit ? '일정 수정' : '일정 추가'}
+            {!I.ko && type === 'plan' ? I.planTitle(isEdit) : isEdit ? '일정 수정' : '일정 추가'}
           </Text>
           <TouchableOpacity onPress={onClose}>
             <Ionicons name="close" size={22} color={T.sub} />

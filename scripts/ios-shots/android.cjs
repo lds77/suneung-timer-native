@@ -45,7 +45,7 @@ function tour(tag, steps) {
   };
 }
 
-const table = (l) => JSON.parse(fs.readFileSync(path.join(ROOT, `src/i18n/locales/${l}.json`), 'utf8')), en = table('en'), bad = [];
+const table = (l) => require('./table.cjs')(l, DATA.tag[l]), en = table('en'), bad = [];
 sh('settings put system accelerometer_rotation 0; settings put system user_rotation 0; settings put system font_scale 1.0; settings put global sysui_demo_allowed 1; settings put global hide_error_dialogs 1; wm size 1080x2316; wm density 480');
 for (const lang of langs === 'all' ? Object.keys(DATA.words) : langs.split(',')) {
   const t0 = Date.now(), own = DATA.words[lang], mine = table(lang), out = path.join(RAW, lang, 'play'); fs.mkdirSync(out, { recursive: true });

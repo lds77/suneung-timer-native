@@ -10,6 +10,7 @@
 import { matchLanguage, isKoreanTag, isReady, regionOf, weekStartFor } from './languages';
 import { setLanguage } from './runtime';
 import { tablesFor } from './tables';
+import { englishFor } from './english';
 
 export const NOTICE_KEY = '@yeolgong/nameNotice'; // 홈 화면의 이름이 바뀐 것을 아직 안 알렸다('due')
 const MIRROR = 'ui-language.txt';               // 켜지는 순간 기다리지 않고 읽는 사본
@@ -78,7 +79,9 @@ export const currentChoice = () => choice;
 const apply = (picked, tag) => {
   choice = picked || 'auto';
   const id = resolveChoice(choice, tag);
-  setLanguage(id, tablesFor(id), weekStartFor(tag, id, phoneRegion(), phoneFirstDay()));
+  const tables = tablesFor(id);
+  if (id === 'en') tables.dict = englishFor(tables.dict, phoneRegion()); // 23 Dec · Maths — 영국·인도·호주 같은 나라
+  setLanguage(id, tables, weekStartFor(tag, id, phoneRegion(), phoneFirstDay()));
   // 번역이 왼쪽→오른쪽 글인데 폰이 아랍어·히브리어면 화면만 뒤집힌다 — 막는다(다음 실행부터)
   if (/^(ar|he|iw|fa|ur)/i.test(tag)) { try { require('react-native').I18nManager.allowRTL(id === 'ar'); } catch { /* 옛 폰 */ } }
 };
