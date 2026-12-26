@@ -84,6 +84,7 @@ const persistRoomId = (id) => {
 };
 
 const initApp = () => {
+  if (!isStudyRoomAvailable()) return false; // 다른 언어에서는 어디서 부르든 서버에 붙지 않는다 (2026-12-26)
   if (app) return true;
   const cfg = getConfig();
   if (!cfg?.databaseURL) return false;
@@ -636,13 +637,13 @@ export const subscribeRoomStatus = (roomId, cb) => {
   return onValue(ref(db, `status/${roomId}`), s => cb(s.val(), true), () => cb(null, false));
 };
 
-export const readRoomStatus = async roomId => (await get(ref(db, 'status/' + roomId))).val();
+export const readRoomStatus = async roomId => (initApp() ? (await get(ref(db, 'status/' + roomId))).val() : null);
 export const subscribeRoomLayout = (roomId, cb) => {
   if (!initApp() || !roomId) return () => {};
   return onValue(ref(db, 'rooms/' + roomId), snap => cb(snap.val()), () => cb(null));
 };
 
-export const subscribeRoomConnection = cb => onValue(ref(db, '.info/connected'), s => cb(s.val() === true), () => cb(false));
+export const subscribeRoomConnection = cb => (initApp() ? onValue(ref(db, '.info/connected'), s => cb(s.val() === true), () => cb(false)) : () => {});
 
 // 모듈 캐시 roomId 노출 — useAppState의 카운트 구독이 방 이동/나가기를 폴링 없이 감지
 // (leave/join/create가 같은 JS 컨텍스트에서 persistRoomId로 갱신). undefined = 아직 미조회

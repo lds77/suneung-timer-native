@@ -80,6 +80,8 @@ module.exports = function withNativeTexts(config) {
       fs.writeFileSync(path.join(res, folder, 'native_texts.xml'), stringsXml(items), 'utf8');
     };
     write('values-ko', korean);
+    // 영어도 제 폴더를 갖는다 — 없으면 「영어, 스페인어」 순서인 폰이 기본 폴더로 가기 전에 스페인어 폴더를 고른다 (안드로이드 7부터, 2026-12-26)
+    write('values-en', pick('en'));
     Object.keys(texts).filter(lang => lang !== 'en').forEach(lang => write(folderOf(lang), pick(lang)));
     return cfg;
   }]);
