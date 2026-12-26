@@ -19,7 +19,7 @@ import { durableAuthStorage } from './durableAuthStorage';
 
 // firebase는 정적 import — 순수 JS라 번들 포함 비용뿐, 네트워크는 initApp() 전까지 없음
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { initializeAuth, getAuth, getReactNativePersistence, signInAnonymously } from 'firebase/auth';
+import { initializeAuth, getAuth, getReactNativePersistence, signInAnonymously, deleteUser } from 'firebase/auth';
 import {
   getDatabase, ref, get, set, runTransaction, update, remove, onValue, onDisconnect, serverTimestamp, push,
 } from 'firebase/database';
@@ -97,17 +97,26 @@ const initApp = () => {
   return true;
 };
 
-// 익명 로그인 보장 → uid 반환 (실패/비활성 시 null)
-export const ensureSignedIn = async () => {
+// 이 폰에 저장된 익명 계정만 되살린다 → uid (없으면 null). ★새 계정은 만들지 않는다★
+// 스터디룸을 열어 보기만 한 사람의 계정이 서버에 생기지 않게 (2026-12-26 — 방침은 「직접 켜기 전에는 서버와
+// 통신하지 않는다」고 적었는데, 화면을 열기만 해도 여기서 계정이 만들어졌다)
+const restoreSession = async () => {
   if (!initApp()) return null;
+  if (auth.currentUser) return auth.currentUser.uid;
+  // 영속된 세션 복원 대기 (첫 프레임에 currentUser가 아직 null일 수 있음)
+  const restored = await new Promise(resolve => {
+    const timer = setTimeout(() => { unsub(); resolve(null); }, 4000);
+    const unsub = auth.onAuthStateChanged(u => { clearTimeout(timer); unsub(); resolve(u); });
+  });
+  return restored?.uid || null;
+};
+
+// 익명 로그인 보장 → uid 반환 (실패/비활성 시 null). 없으면 새로 만든다 — 사용자가 시작·참여를 누른 뒤에만 부를 것
+export const ensureSignedIn = async () => {
   try {
-    if (auth.currentUser) return auth.currentUser.uid;
-    // 영속된 세션 복원 대기 (첫 프레임에 currentUser가 아직 null일 수 있음)
-    const restored = await new Promise(resolve => {
-      const unsub = auth.onAuthStateChanged(u => { unsub(); resolve(u); });
-      setTimeout(() => { unsub(); resolve(null); }, 4000);
-    });
-    if (restored) return restored.uid;
+    const uid = await restoreSession();
+    if (uid) return uid;
+    if (!auth) return null;
     const cred = await signInAnonymously(auth);
     return cred.user.uid;
   } catch {
@@ -120,7 +129,7 @@ export const getMyUid = () => uidOrNull(); // 화면에서 '내 자리' 표시�
 
 // ── 프로필 ──
 export const fetchProfile = async () => {
-  const uid = await ensureSignedIn();
+  const uid = await restoreSession().catch(() => null); // 화면을 열 때 부른다 — 계정을 새로 만들지 않는다
   if (!uid) return null;
   try {
     const snap = await get(ref(db, `users/${uid}`));
@@ -165,7 +174,7 @@ export const updateProfile = async ({ nickname, character }) => {
 
 // ── 방 ──
 export const fetchMyRoomId = async () => {
-  const uid = await ensureSignedIn();
+  const uid = await restoreSession().catch(() => null);
   if (!uid) return null;
   try {
     const snap = await get(ref(db, `users/${uid}/roomId`));
@@ -357,14 +366,15 @@ export const joinLounge = async (profile, keepRoom = false) => {
 };
 
 export const joinLoungeFromTimer = async draft => {
-  const uid = await ensureSignedIn();
-  if (!uid) return { ok: false, reason: '연결하지 못했어요. 다시 시도해 주세요.' };
-  const profile = (await get(ref(db, 'users/' + uid))).val();
+  const uid = await restoreSession().catch(() => null);
+  // 계정이 없으면 닉네임부터 묻는다. 계정은 이름을 적고 「이 이름으로 앉기」를 누른 뒤에 만든다
+  const profile = uid ? (await get(ref(db, 'users/' + uid))).val() : null;
   if (profile?.roomId && !isLoungeCode(profile.roomId)) { persistRoomId(profile.roomId); return { ok: false, hasRoom: true }; }
   if (profile?.nickname) return joinLounge(profile, true);
   if (!draft) return { ok: false, needsProfile: true };
   const name = validateNickname(draft.nickname);
   if (!name.ok) return { ok: false, reason: name.reason };
+  if (!uid && !await ensureSignedIn()) return { ok: false, reason: '연결하지 못했어요. 다시 시도해 주세요.' };
   const entry = { nickname: name.value, character: draft.character };
   if (!await saveProfile(entry)) return { ok: false, reason: '닉네임을 저장하지 못했어요.' };
   return joinLounge(entry, true);
@@ -414,7 +424,7 @@ export const leaveRoom = async () => {
 // '내 방은 있는데 명단에 없다'는 정리된 경우뿐이다 — 스스로 나간 사람이 되돌아오는 일은 없다.
 // 네트워크 실패는 정리로 치지 않는다 (known: false — 다음 기회에 다시 확인).
 const doReconcile = async () => {
-  const uid = await ensureSignedIn();
+  const uid = await restoreSession().catch(() => null); // 있던 자리를 확인하는 일이라 새 계정은 필요 없다
   if (!uid) return { roomId: null, known: false };
   let roomId;
   try {
@@ -496,13 +506,53 @@ export const sweepGhostMembers = async (roomId, ghostUids) => {
   }
 };
 
-// 기능 끄기(탈퇴): 방 나가기 + 서버 프로필 삭제 (설계 6 — 계정 삭제 정책 대응)
-export const deleteMyData = async () => {
-  const uid = uidOrNull();
-  if (!uid) return;
-  await leaveRoom();
-  try { await remove(ref(db, `users/${uid}`)); } catch {}
+// 지금 서버와 이어져 있나. 쓰기는 끊긴 동안 답 없이 기다리기만 하므로(실패로 돌아오지 않는다) 먼저 본다
+const isOnline = (ms = 6000) => new Promise(resolve => {
+  let unsub = null; let done = false;
+  const finish = v => { if (done) return; done = true; clearTimeout(timer); if (unsub) unsub(); resolve(v); };
+  const timer = setTimeout(() => finish(false), ms);
+  unsub = onValue(ref(db, '.info/connected'), s => { if (s.val() === true) finish(true); }, () => finish(false));
+  if (done) unsub(); // 이미 이어져 있으면 구독하는 순간 답이 온다
+});
+
+// 내가 보낸 응원을 지운다. 규칙이 같은 방 멤버에게만 허락하므로 나가기 전에 부른다. 못 지워도 삭제는 계속한다
+const removeSentCheers = async (roomId, uid) => {
+  try {
+    const all = (await get(ref(db, `cheers/${roomId}`))).val() || {};
+    const targets = Object.keys(all).filter(t => t !== uid && all[t]?.[uid]);
+    await Promise.all(targets.map(t => remove(ref(db, `cheers/${roomId}/${t}/${uid}`)).catch(() => {})));
+  } catch {}
 };
+
+// 기능 끄기(탈퇴): 방 나가기 + 서버 프로필 + 익명 계정 삭제 (설계 6 — 계정 삭제 정책 대응)
+// → { ok } — ★지워진 것을 확인했을 때만 true★ (2026-12-26). 전에는 실패를 삼켜서, 서버에 이름이 남아 있어도
+//   화면은 끝난 것처럼 닫혔다. 신고 기록은 확인을 위해 남긴다(방침 3항)
+const DELETE_WAIT_MS = 20000; // 지우는 도중에 연결이 끊기면 답이 영영 안 온다 — 그때는 「못 지웠다」고 말한다
+const eraseMine = async () => {
+  try {
+    const uid = await restoreSession();
+    if (!uid) return { ok: true }; // 이 폰에 계정이 없다 = 서버에 맡긴 것이 없다
+    if (!await isOnline()) return { ok: false };
+    const mine = await get(ref(db, `users/${uid}/roomId`));
+    const roomId = mine.exists() ? mine.val() : cachedRoomId || null;
+    if (roomId) {
+      await removeSentCheers(roomId, uid);
+      persistRoomId(roomId);
+      await leaveRoom();
+      if ((await get(ref(db, `rooms/${roomId}/members/${uid}`))).exists()) return { ok: false };
+    }
+    await remove(ref(db, `users/${uid}`));
+    // 남은 것은 이름도 기록도 없는 빈 계정이다. 못 지우면 두고, 다시 켤 때 그 계정을 이어 쓴다
+    try { await deleteUser(auth.currentUser); } catch {}
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
+};
+export const deleteMyData = () => new Promise(resolve => {
+  const timer = setTimeout(() => resolve({ ok: false }), DELETE_WAIT_MS);
+  eraseMine().then(r => { clearTimeout(timer); resolve(r); });
+});
 
 // ── 구독 (방 화면용) ──
 // cb({ room, status }) — room: /rooms/{id} 값, status: /status/{id} 값. 반환: 해제 함수
@@ -728,7 +778,7 @@ export const headlessHeartbeat = async () => {
     // 안 하면 강제종료된 앱의 running 스냅샷이 방 화면 '공부 중'을 무한 연장한다.
     // countdown/연속은 예정 종료+1분, 끝없는 타이머(자유/뽀모)는 벽시계 경과 5시간 상한
     if (!heartbeatEligible(running, now)) return;
-    const uid = await ensureSignedIn(); // AsyncStorage 영속 세션 복원 (같은 익명 uid)
+    const uid = await restoreSession(); // AsyncStorage 영속 세션 복원 (같은 익명 uid)
     if (!uid) return;
     let todaySec = 0;
     try {
