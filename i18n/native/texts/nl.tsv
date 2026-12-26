@@ -1,7 +1,7 @@
 app_name	%APP%
-camera	Hiermee maak je foto’s van vragen die je fout had en zet je ze in je foutenschrift. Foto’s blijven op je toestel.
-photos	Hiermee kies je foto’s uit je bibliotheek om ze in je foutenschrift te zetten. Foto’s blijven op je toestel.
-mic	Hiermee neem je op waarom je een vraag fout had. Opnames blijven op je toestel.
+camera	Hiermee maak je foto’s van vragen die je fout had en zet je ze in je foutenschrift. Foto’s worden op je toestel bewaard.
+photos	Hiermee kies je foto’s uit je bibliotheek om ze in je foutenschrift te zetten. Foto’s worden op je toestel bewaard.
+mic	Hiermee neem je op waarom je een vraag fout had. Opnames worden op je toestel bewaard.
 w_study	Studietijd vandaag
 w_study_d	Toont je studietijd van vandaag en hoe ver je bent met je doel
 w_dday	Aftellen tot examen

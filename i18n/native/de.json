@@ -1,8 +1,8 @@
 {
   "ios": {
     "CFBundleDisplayName": "Amiguma",
-    "NSCameraUsageDescription": "Damit fotografierst du Aufgaben, die du falsch hattest, und hängst sie im Fehlerheft an. Fotos bleiben auf deinem Gerät.",
-    "NSPhotoLibraryUsageDescription": "Damit wählst du Fotos aus deiner Mediathek aus, um sie im Fehlerheft anzuhängen. Fotos bleiben auf deinem Gerät.",
-    "NSMicrophoneUsageDescription": "Damit nimmst du auf, warum du eine Aufgabe falsch hattest. Aufnahmen bleiben auf deinem Gerät."
+    "NSCameraUsageDescription": "Damit fotografierst du Aufgaben, die du falsch hattest, und hängst sie im Fehlerheft an. Fotos werden auf deinem Gerät gespeichert.",
+    "NSPhotoLibraryUsageDescription": "Damit wählst du Fotos aus deiner Mediathek aus, um sie im Fehlerheft anzuhängen. Fotos werden auf deinem Gerät gespeichert.",
+    "NSMicrophoneUsageDescription": "Damit nimmst du auf, warum du eine Aufgabe falsch hattest. Aufnahmen werden auf deinem Gerät gespeichert."
   }
 }

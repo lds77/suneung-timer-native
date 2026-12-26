@@ -1,7 +1,7 @@
 app_name	%APP%
-camera	Digunakan untuk ambil foto soalan yang awak salah jawab dan lampirkannya pada Nota Kesilapan. Foto disimpan dalam peranti awak sahaja.
-photos	Digunakan untuk pilih foto dari galeri dan lampirkannya pada Nota Kesilapan. Foto disimpan dalam peranti awak sahaja.
-mic	Digunakan untuk rakam sebab awak tersalah jawab soalan. Rakaman disimpan dalam peranti awak sahaja.
+camera	Digunakan untuk ambil foto soalan yang awak salah jawab dan lampirkannya pada Nota Kesilapan. Foto disimpan dalam peranti awak.
+photos	Digunakan untuk pilih foto dari galeri dan lampirkannya pada Nota Kesilapan. Foto disimpan dalam peranti awak.
+mic	Digunakan untuk rakam sebab awak tersalah jawab soalan. Rakaman disimpan dalam peranti awak.
 w_study	Masa belajar hari ini
 w_study_d	Tunjukkan masa belajar hari ini dan kemajuan sasaran
 w_dday	D-Day peperiksaan

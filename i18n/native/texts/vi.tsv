@@ -1,7 +1,7 @@
 app_name	%APP%
-camera	Dùng để chụp ảnh câu làm sai và đính kèm vào Sổ lỗi sai. Ảnh chỉ lưu trên máy của bạn.
-photos	Dùng để chọn ảnh trong thư viện và đính kèm vào Sổ lỗi sai. Ảnh chỉ lưu trên máy của bạn.
-mic	Dùng để ghi âm lý do vì sao bạn làm sai. Bản ghi âm chỉ lưu trên máy của bạn.
+camera	Dùng để chụp ảnh câu làm sai và đính kèm vào Sổ lỗi sai. Ảnh được lưu trên máy của bạn.
+photos	Dùng để chọn ảnh trong thư viện và đính kèm vào Sổ lỗi sai. Ảnh được lưu trên máy của bạn.
+mic	Dùng để ghi âm lý do vì sao bạn làm sai. Bản ghi âm được lưu trên máy của bạn.
 w_study	Thời gian học hôm nay
 w_study_d	Hiện thời gian đã học hôm nay và tiến độ mục tiêu
 w_dday	Đếm ngược kỳ thi

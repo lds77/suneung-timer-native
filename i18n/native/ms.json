@@ -1,8 +1,8 @@
 {
   "ios": {
     "CFBundleDisplayName": "Amiguma",
-    "NSCameraUsageDescription": "Digunakan untuk ambil foto soalan yang awak salah jawab dan lampirkannya pada Nota Kesilapan. Foto disimpan dalam peranti awak sahaja.",
-    "NSPhotoLibraryUsageDescription": "Digunakan untuk pilih foto dari galeri dan lampirkannya pada Nota Kesilapan. Foto disimpan dalam peranti awak sahaja.",
-    "NSMicrophoneUsageDescription": "Digunakan untuk rakam sebab awak tersalah jawab soalan. Rakaman disimpan dalam peranti awak sahaja."
+    "NSCameraUsageDescription": "Digunakan untuk ambil foto soalan yang awak salah jawab dan lampirkannya pada Nota Kesilapan. Foto disimpan dalam peranti awak.",
+    "NSPhotoLibraryUsageDescription": "Digunakan untuk pilih foto dari galeri dan lampirkannya pada Nota Kesilapan. Foto disimpan dalam peranti awak.",
+    "NSMicrophoneUsageDescription": "Digunakan untuk rakam sebab awak tersalah jawab soalan. Rakaman disimpan dalam peranti awak."
   }
 }

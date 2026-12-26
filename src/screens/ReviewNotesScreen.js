@@ -651,7 +651,7 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
                   )}
 
                   <Text style={{ fontSize: 11, color: T.sub, marginTop: 8, marginBottom: 10, lineHeight: 15 }}>
-                    사진과 녹음은 이 기기에만 저장돼요. 새 폰으로 옮기려면 설정 &gt; 데이터 백업에서 '사진·녹음'을 고르세요.
+                    사진과 녹음은 이 기기에 저장돼요. 새 폰으로 옮기려면 설정 &gt; 데이터 백업에서 '사진·녹음'을 고르세요.
                   </Text>
 
                   <Text style={[S.lbl, { color: T.sub }]}>과목</Text>

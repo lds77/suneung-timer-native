@@ -1,7 +1,7 @@
 app_name	%APP%
-camera	Serve per fotografare gli esercizi sbagliati e allegarli al Quaderno errori. Le foto restano solo sul tuo dispositivo.
-photos	Serve per scegliere dalla tua libreria le foto da allegare al Quaderno errori. Le foto restano solo sul tuo dispositivo.
-mic	Serve per registrare perché hai sbagliato un esercizio. Le registrazioni restano solo sul tuo dispositivo.
+camera	Serve per fotografare gli esercizi sbagliati e allegarli al Quaderno errori. Le foto vengono salvate sul tuo dispositivo.
+photos	Serve per scegliere dalla tua libreria le foto da allegare al Quaderno errori. Le foto vengono salvate sul tuo dispositivo.
+mic	Serve per registrare perché hai sbagliato un esercizio. Le registrazioni vengono salvate sul tuo dispositivo.
 w_study	Studio di oggi
 w_study_d	Mostra il tempo di studio di oggi e i progressi verso l’obiettivo
 w_dday	Giorni all’esame

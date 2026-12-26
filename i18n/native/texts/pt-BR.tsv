@@ -1,7 +1,7 @@
 app_name	%APP%
-camera	Usada para fotografar as questões que você errou e anexar ao caderno de erros. As fotos ficam só no seu aparelho.
-photos	Usado para escolher fotos da sua fototeca e anexar ao caderno de erros. As fotos ficam só no seu aparelho.
-mic	Usado para gravar por que você errou uma questão. As gravações ficam só no seu aparelho.
+camera	Usada para fotografar as questões que você errou e anexar ao caderno de erros. As fotos ficam salvas no seu aparelho.
+photos	Usado para escolher fotos da sua fototeca e anexar ao caderno de erros. As fotos ficam salvas no seu aparelho.
+mic	Usado para gravar por que você errou uma questão. As gravações ficam salvas no seu aparelho.
 w_study	Estudo de hoje
 w_study_d	Mostra o tempo de estudo de hoje e o progresso da meta
 w_dday	Dias até a prova

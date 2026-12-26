@@ -1,8 +1,8 @@
 {
   "ios": {
     "CFBundleDisplayName": "Amiguma",
-    "NSCameraUsageDescription": "Hiermee maak je foto’s van vragen die je fout had en zet je ze in je foutenschrift. Foto’s blijven op je toestel.",
-    "NSPhotoLibraryUsageDescription": "Hiermee kies je foto’s uit je bibliotheek om ze in je foutenschrift te zetten. Foto’s blijven op je toestel.",
-    "NSMicrophoneUsageDescription": "Hiermee neem je op waarom je een vraag fout had. Opnames blijven op je toestel."
+    "NSCameraUsageDescription": "Hiermee maak je foto’s van vragen die je fout had en zet je ze in je foutenschrift. Foto’s worden op je toestel bewaard.",
+    "NSPhotoLibraryUsageDescription": "Hiermee kies je foto’s uit je bibliotheek om ze in je foutenschrift te zetten. Foto’s worden op je toestel bewaard.",
+    "NSMicrophoneUsageDescription": "Hiermee neem je op waarom je een vraag fout had. Opnames worden op je toestel bewaard."
   }
 }

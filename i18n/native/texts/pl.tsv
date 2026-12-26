@@ -1,7 +1,7 @@
 app_name	%APP%
-camera	Aparat służy do robienia zdjęć zadań, które poszły źle, i dołączania ich do zeszytu błędów. Zdjęcia zostają na twoim urządzeniu.
-photos	Dostęp pozwala wybrać z galerii zdjęcia do zeszytu błędów. Zdjęcia zostają na twoim urządzeniu.
-mic	Mikrofon służy do nagrywania, skąd wziął się błąd w zadaniu. Nagrania zostają na twoim urządzeniu.
+camera	Aparat służy do robienia zdjęć zadań, które poszły źle, i dołączania ich do zeszytu błędów. Zdjęcia są zapisywane na twoim urządzeniu.
+photos	Dostęp pozwala wybrać z galerii zdjęcia do zeszytu błędów. Zdjęcia są zapisywane na twoim urządzeniu.
+mic	Mikrofon służy do nagrywania, skąd wziął się błąd w zadaniu. Nagrania są zapisywane na twoim urządzeniu.
 w_study	Czas nauki dziś
 w_study_d	Pokazuje dzisiejszy czas nauki i postęp do celu
 w_dday	Dni do egzaminu

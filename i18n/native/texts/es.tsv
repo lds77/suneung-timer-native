@@ -1,7 +1,7 @@
 app_name	%APP%
-camera	Se usa para sacar fotos de las preguntas que fallaste y adjuntarlas al Cuaderno de errores. Las fotos se guardan solo en tu dispositivo.
-photos	Se usa para elegir fotos de tu galería y adjuntarlas al Cuaderno de errores. Las fotos se guardan solo en tu dispositivo.
-mic	Se usa para grabar por qué fallaste una pregunta. Las grabaciones se guardan solo en tu dispositivo.
+camera	Se usa para sacar fotos de las preguntas que fallaste y adjuntarlas al Cuaderno de errores. Las fotos se guardan en tu dispositivo.
+photos	Se usa para elegir fotos de tu galería y adjuntarlas al Cuaderno de errores. Las fotos se guardan en tu dispositivo.
+mic	Se usa para grabar por qué fallaste una pregunta. Las grabaciones se guardan en tu dispositivo.
 w_study	Estudio de hoy
 w_study_d	Muestra tu tiempo de estudio de hoy y el avance de tu meta
 w_dday	Días para el examen

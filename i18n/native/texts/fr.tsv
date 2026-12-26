@@ -1,7 +1,7 @@
 app_name	%APP%
-camera	Permet de prendre en photo les questions ratées pour les joindre à ton carnet d’erreurs. Les photos restent sur ton appareil.
-photos	Permet de choisir dans ta photothèque des photos à joindre à ton carnet d’erreurs. Les photos restent sur ton appareil.
-mic	Permet d’enregistrer un mémo vocal pour expliquer ton erreur. Les enregistrements restent sur ton appareil.
+camera	Permet de prendre en photo les questions ratées pour les joindre à ton carnet d’erreurs. Les photos sont enregistrées sur ton appareil.
+photos	Permet de choisir dans ta photothèque des photos à joindre à ton carnet d’erreurs. Les photos sont enregistrées sur ton appareil.
+mic	Permet d’enregistrer un mémo vocal pour expliquer ton erreur. Les mémos vocaux sont enregistrés sur ton appareil.
 w_study	Temps d’étude du jour
 w_study_d	Affiche ton temps d’étude du jour et ta progression vers l’objectif
 w_dday	Compte à rebours

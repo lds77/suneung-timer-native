@@ -1,7 +1,7 @@
 app_name	열공메이트	%APP%	App name under the icon (keep %APP% as is)
-camera	오답 문제를 사진으로 찍어 오답노트에 첨부할 때 사용해요. 사진은 기기에만 저장돼요.	Used to take photos of questions you got wrong and attach them to Mistake Notes. Photos stay on your device.	iOS permission dialog
-photos	오답노트에 첨부할 사진을 앨범에서 고를 때 사용해요. 사진은 기기에만 저장돼요.	Used to choose photos from your library to attach to Mistake Notes. Photos stay on your device.	iOS permission dialog
-mic	오답 문제를 왜 틀렸는지 음성으로 남길 때 사용해요. 녹음은 기기에만 저장돼요.	Used to record why you got a question wrong. Recordings stay on your device.	iOS permission dialog
+camera	오답 문제를 사진으로 찍어 오답노트에 첨부할 때 사용해요. 사진은 이 기기에 저장돼요.	Used to take photos of questions you got wrong and attach them to Mistake Notes. Photos are saved on your device.	iOS permission dialog
+photos	오답노트에 첨부할 사진을 앨범에서 고를 때 사용해요. 사진은 이 기기에 저장돼요.	Used to choose photos from your library to attach to Mistake Notes. Photos are saved on your device.	iOS permission dialog
+mic	오답 문제를 왜 틀렸는지 음성으로 남길 때 사용해요. 녹음은 이 기기에 저장돼요.	Used to record why you got a question wrong. Recordings are saved on your device.	iOS permission dialog
 w_study	오늘 공부시간	Study time today	widget name in the widget gallery
 w_study_d	오늘 공부한 시간과 목표 달성률을 보여줘요	Shows today's study time and goal progress	widget description
 w_dday	시험 D-Day	Exam D-Day	widget name

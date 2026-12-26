@@ -1,7 +1,7 @@
 app_name	%APP%
-camera	Yanlış yaptığın soruların fotoğrafını çekip Yanlış Defteri’ne eklemek için kullanılır. Fotoğraflar cihazında kalır.
-photos	Yanlış Defteri’ne ekleyeceğin fotoğrafları galerinden seçmek için kullanılır. Fotoğraflar cihazında kalır.
-mic	Bir soruyu neden yanlış yaptığını sesli kaydetmek için kullanılır. Kayıtlar cihazında kalır.
+camera	Yanlış yaptığın soruların fotoğrafını çekip Yanlış Defteri’ne eklemek için kullanılır. Fotoğraflar cihazında saklanır.
+photos	Yanlış Defteri’ne ekleyeceğin fotoğrafları galerinden seçmek için kullanılır. Fotoğraflar cihazında saklanır.
+mic	Bir soruyu neden yanlış yaptığını sesli kaydetmek için kullanılır. Kayıtlar cihazında saklanır.
 w_study	Bugünkü çalışma süresi
 w_study_d	Bugünkü çalışma süreni ve hedef ilerlemeni gösterir
 w_dday	Sınav geri sayımı
