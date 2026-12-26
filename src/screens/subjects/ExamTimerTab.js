@@ -26,7 +26,7 @@ export function useExamTimer({ app, school, navigation }) {
   const [chosen, setChosen] = useState(null); // { school, group, exam }
   const [modeOf, setModeOf] = useState({});   // 시험 id → 재는 방법 id
   const [picked, setPicked] = useState([]);   // 고른 과목 이름
-  const [plans, setPlans] = useState({});     // 시험 id → 나눠 풀기에서 고친 시간
+  const [plans, setPlans] = useState({});     // 시험 id/방법 id → 나눠 풀기에서 고친 시간
   const [gap, setGap] = useState(() => gapOf(saved));
 
   const cur = chosen && chosen.school === school ? chosen : firstExam(school, saved);
@@ -34,7 +34,9 @@ export function useExamTimer({ app, school, navigation }) {
   const exam = group.exams.find(e => e.id === cur.exam) || null;
   const modes = useMemo(() => (exam ? examModes(exam) : []), [exam]);
   const mode = modes.find(m => m.id === modeOf[exam?.id]) || modes[0] || null;
-  const plan = mode?.type === 'split' ? plans[exam.id] || splitPlan(mode, saved.split?.[exam.id]) : null;
+  // 「나눠서」가 둘인 시험이 있다(법무사 1·2교시, 전산세무회계의 회계·세무). 시험 이름만으로 기억하면 한쪽에서 정한 시간이 다른 쪽에 나온다
+  const planKey = `${exam?.id}/${mode?.id}`;
+  const plan = mode?.type === 'split' ? plans[planKey] || splitPlan(mode, saved.split?.[planKey]) : null;
 
   const open = (groupId, examId) => {
     setChosen({ school, group: groupId, exam: examId });
@@ -50,7 +52,7 @@ export function useExamTimer({ app, school, navigation }) {
     app.updateSettings({
       examTimer: {
         ...saved, school, exam: exam.id, gap,
-        ...(plan ? { split: { ...saved.split, [exam.id]: plan.map(({ name: n, min }) => ({ name: n, min })) } } : {}),
+        ...(plan ? { split: { ...saved.split, [planKey]: plan.map(({ name: n, min }) => ({ name: n, min })) } } : {}),
       },
     });
     setPicked([]);
@@ -65,7 +67,7 @@ export function useExamTimer({ app, school, navigation }) {
     toggle: (name) => setPicked(prev => (prev.includes(name) ? prev.filter(n => n !== name) : [...prev, name])),
     setAll: () => setPicked(prev => (prev.length === mode.subjects.length ? [] : mode.subjects.map(s => s.name))),
     setGap,
-    setPlan: (next) => setPlans(prev => ({ ...prev, [exam.id]: next })),
+    setPlan: (next) => setPlans(prev => ({ ...prev, [planKey]: next })),
     // 한 과목만 재기
     startOne: (it) => begin([{ label: examLabel(exam, it.name), color: it.color, totalSec: it.min * 60 }], ''),
     begin,
@@ -248,7 +250,7 @@ function StepList({ x, T, S }) {
 function SplitList({ x, T, S }) {
   const { mode, plan } = x;
   const left = splitLeft(mode, plan);
-  const changed = plan.some((p, i) => p.name !== mode.parts[i].name || p.min !== mode.parts[i].min);
+  const changed = plan.some((p, i) => p.name !== mode.parts[i]?.name || p.min !== mode.parts[i]?.min);
   return (
     <>
       {plan.map((p, i) => (
@@ -281,6 +283,12 @@ function SplitList({ x, T, S }) {
   );
 }
 
+// 저장해 둔 이어 재기를 다 도는 데 걸리는 분 — 칸 사이에 끼는 휴식까지
+export const savedMin = (fav) => {
+  const { items, breakSec } = seqStartFromFav(fav);
+  return totals(items).total + Math.max(0, items.length - 1) * breakSec / 60;
+};
+
 // 목록에 없는 시험 — 앱에 있던 커스텀 타이머 창으로 만들고, 저장한 것은 여기서도 바로 시작한다
 function CustomExam({ x, T, S }) {
   return (
@@ -304,7 +312,7 @@ function CustomExam({ x, T, S }) {
         <View key={f.id} style={[S.row, { backgroundColor: T.card, borderColor: T.border }]}>
           <Ionicons name={resolveIcon(f.icon) || 'clipboard-outline'} size={18} color={f.color} />
           <Text style={[S.name, { flex: 1, color: T.text }]} numberOfLines={2}>{f.label}</Text>
-          <Text style={[S.min, { color: T.accent }]}>{minText(totals(seqStartFromFav(f).items).total)}</Text>
+          <Text style={[S.min, { color: T.accent }]}>{minText(savedMin(f))}</Text>
           <TouchableOpacity style={[S.playBtn, { backgroundColor: f.color }]} onPress={() => x.startSaved(f)}
             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel={X.start(f.label)}>
             <Ionicons name="caret-forward" size={14} color="white" />
