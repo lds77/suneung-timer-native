@@ -20,6 +20,7 @@ import { useApp } from '../hooks/useAppState';
 import RunningTimersBar from '../components/RunningTimersBar';
 import TimeField from '../components/TimeField';
 import ScheduleEditorScreen from './ScheduleEditorScreen';
+import { stripLeadingEmoji } from './stats/helpers';
 // 순수 배치/시간 로직은 planner/helpers.js로 분리 (테스트 대상)
 import {
   DAY_KEYS, START_HOUR, END_HOUR, parseTimeToMin, minToStr,
@@ -1651,7 +1652,7 @@ export default function PlannerScreen({ navigation, route }) {
               <View style={{ gap: 4, marginBottom: selEvents.length > 0 ? 10 : 0 }}>
                 {selSessions.map((sess, i) => {
                   const subj = (app.subjects || []).find(s => s.id === sess.subjectId);
-                  const sessLabel = sess.label ? sess.label.replace(/^[\p{Emoji}\s]+/u, '').trim() : '';
+                  const sessLabel = (stripLeadingEmoji(sess.label) || '').trim(); // \p{Emoji}에는 숫자도 들어 있어 「25분 집중」이 「분 집중」이 됐다
                   return (
                     <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 }}>
                       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: subj?.color || T.accent }} />
