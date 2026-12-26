@@ -135,3 +135,13 @@ export const formatDDay = (dateStr) => {
 export const generateId = (prefix = '') => {
   return `${prefix}${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 };
+
+// 주간 계획 칸의 이름 — 폰에서는 한 칸이 34dp 남짓이라 다른 언어의 긴 낱말이 「Scien…」으로 잘렸다 (2026-12-26)
+// 가장 긴 낱말이 드는 크기로 줄이고(7까지), 두 낱말이 넘고 칸이 높으면 두 줄로. 한국어는 그대로다
+const emOf = (word) => [...word].reduce((n, c) => n + (/[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7a3\uf900-\ufaff\uff00-\uffef]/.test(c) ? 1 : /[MWmwШЩЖЮФшщжюфЫы]/.test(c) ? 0.86 : /[iljtfIr.,:;'’!|()[\]]/.test(c) ? 0.38 : 0.6), 0);
+export const weekBlockName = (label, width, height) => {
+  if (I.ko) return { style: null, lines: 1 };
+  const words = String(label || '').trim().split(/\s+/);
+  const size = Math.max(7, Math.min(10, Math.floor((width / Math.max(1, ...words.map(emOf))) * 2) / 2));
+  return { style: { fontSize: size, lineHeight: Math.round(size * 1.25) }, lines: words.length > 1 && height >= 20 + size * 2.5 ? 2 : 1 };
+};

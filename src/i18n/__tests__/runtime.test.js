@@ -176,3 +176,42 @@ describe('짧은 길이와 좁은 칸', () => {
     setLanguage('ko', {}); expect(I.fit).toBe(null);
   });
 });
+
+describe('다른 언어의 화면에서 걸리던 것 (2026-12-26)', () => {
+  const { tablesFor } = require('../tables');
+  const use = (id) => setLanguage(id, tablesFor(id));
+  afterEach(() => setLanguage('ko'));
+
+  test('맨 위 등급은 한국어에서만 SS — 유럽에서는 나치 친위대로 읽힌다. id와 셈은 그대로', () => {
+    const { getTier, TIERS } = require('../../constants/presets');
+    expect([getTier(103).label, getTier(103).id]).toEqual(['SS', 'SS']);
+    use('de'); expect([getTier(103).label, getTier(103).id, getTier(99).label]).toEqual(['S++', 'SS', 'S+']);
+    expect(TIERS.map((t) => t.label)).toEqual(['S++', 'S+', 'S', 'A', 'B', 'C']);
+    const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '../locales');
+    fs.readdirSync(dir).filter((n) => /^[a-z]{2}(-[A-Za-z]+)?\.json$/.test(n)).forEach((n) => expect([n, Object.values(JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8'))).filter((v) => /(^|[^A-Za-z])SS([^A-Za-z]|$)/.test(v))]).toEqual([n, []]));
+  });
+
+  test('날짜와 요일 — 한국어는 그대로, 다른 언어는 그 나라 순서로 적고 괄호 앞을 띈다', () => {
+    expect([I.mdw('2026-12-22'), I.mdw('2025-12-22', 2026), I.mdw('')]).toEqual(['12/22(화)', '2025/12/22(월)', '']);
+    use('en'); expect([I.mdw('2026-12-22'), I.mdw('2025-12-22', 2026)]).toEqual(['Dec 22 (Tue)', 'Dec 22, 2025 (Mon)']);
+    use('es'); expect(I.mdw('2026-12-22')).toBe('22/12 (mar)');
+    use('ja'); expect(I.mdw('2026-12-22')).toBe('12/22(火)');
+  });
+
+  test('주간 칸의 이름 — 한국어는 그대로, 다른 언어는 긴 낱말이 드는 크기로 줄이고 두 낱말은 두 줄로', () => {
+    const { weekBlockName } = require('../../utils/format');
+    expect(weekBlockName('외국어 영역', 34, 45)).toEqual({ style: null, lines: 1 });
+    use('en');
+    expect(weekBlockName('Math', 34, 45)).toMatchObject({ style: { fontSize: 10 }, lines: 1 });
+    expect(weekBlockName('Science', 34, 45).style.fontSize).toBeLessThan(10);
+    expect(weekBlockName('Social Studies', 34, 45)).toMatchObject({ lines: 2 });
+    expect(weekBlockName('Social Studies', 34, 30)).toMatchObject({ lines: 1 }); // 낮은 칸에는 두 줄이 안 들어간다
+    expect(weekBlockName('Naturwissenschaften', 34, 45).style.fontSize).toBe(7);
+  });
+
+  test('유럽 말의 문장은 물결표로 끝나지 않는다', () => {
+    ['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'ru', 'tr', 'hi'].forEach((id) => {
+      expect([id, Object.values(tablesFor(id)[0] || tablesFor(id)).filter((v) => typeof v === 'string' && /[^\d\s]~\s*$/m.test(v))]).toEqual([id, []]);
+    });
+  });
+});

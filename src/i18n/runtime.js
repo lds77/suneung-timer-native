@@ -70,6 +70,14 @@ export const I = {
     const mark = (/[/.-]/.exec(md) || [' '])[0];
     return md.endsWith(mark) ? md + y : `${md}${mark}${y}`;
   },
+  // 날짜와 요일 「12/22(화)」 — 다른 언어는 그 나라 순서로 적고 괄호 앞을 띈다(일본어·중국어는 붙인다). thisYear와 해가 다르면 해까지 적는다
+  mdw: (s, thisYear) => {
+    const p = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    if (!p) return '';
+    const y = +p[1], m = +p[2], d = +p[3], wd = I.wd(new Date(y, m - 1, d).getDay()), other = thisYear && y !== thisYear;
+    if (I.ko) return `${other ? `${y}/` : ''}${m}/${d}(${wd})`;
+    return `${other ? I.ymd(s) : I.md(m, d)}${/^(ja|zh)/.test(lang) ? '' : ' '}(${wd})`;
+  },
   // 백분율 — 튀르키예어는 %가 앞(%75), 프랑스어는 사이에 빈칸(75 %). 아이폰 위젯의 pctLabel과 같아야 한다
   pct: n => (lang === 'tr' ? `%${n}` : lang === 'fr' ? `${n}\u00a0%` : `${n}%`),
   // 이름 칸의 글자 수 — 한글 한 글자가 알파벳 두 글자쯤 된다

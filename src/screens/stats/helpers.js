@@ -21,8 +21,7 @@ export const formatDetailDate = (ds) => {
 };
 // 'YYYY-MM-DD' → "M/D(요일)" (역대 기록의 날짜). 날짜만 넘기면 UTC 자정으로 읽어, UTC보다 느린 시간대에서 하루 밀린다 (점검 5-1)
 export const formatMonthDay = (ds) => {
-  const d = new Date(ds + 'T00:00:00');
-  return `${I.ko ? `${d.getMonth() + 1}/${d.getDate()}` : I.md(d.getMonth() + 1, d.getDate())}(${DAYS_KR[d.getDay()]})`;
+  return I.mdw(ds);
 };
 
 // 주간 플래너 달성률(%) — weekDates('YYYY-MM-DD'[])의 각 날짜를 그 날이 속한 일요일-주 기준으로

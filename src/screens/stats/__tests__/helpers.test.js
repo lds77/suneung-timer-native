@@ -10,6 +10,7 @@ import {
   calcWeekPlanRate, todoRecordDates,
 } from '../helpers';
 import { getTier } from '../../../constants/presets';
+import { I } from '../../../i18n/runtime';
 
 describe('dateStr / addDays — 로컬 날짜 경계', () => {
   test('dateStr는 로컬 연-월-일', () => {
@@ -176,7 +177,7 @@ describe('역대 기록의 날짜 — 어느 시간대에서나 공부한 그날
     return JSON.parse(execFileSync(process.execPath, ['-e', `
       process.env.TZ = '${tz}';
       const DAYS_KR = ${JSON.stringify(DAYS_KR)};
-      const _runtime = { I: { ko: true } }; // 해외판은 날짜 순서를 말에 맞춘다 — 한국어로 본다
+      const _runtime = { I: { ko: true, wd: (i) => DAYS_KR[i], mdw: ${I.mdw} } }; // 해외판은 날짜 순서를 말에 맞춘다 — 한국어로 본다
       const formatMonthDay = ${formatMonthDay};
       const personalBests = { bestDayDate: '2026-12-25', mostSessDate: '2026-12-01' };
       process.stdout.write(JSON.stringify([new Date(2026, 11, 25).getTimezoneOffset(), ${shown.join(', ')}]));`], { encoding: 'utf8' }));

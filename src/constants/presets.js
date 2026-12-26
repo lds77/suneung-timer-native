@@ -1,6 +1,8 @@
 // src/constants/presets.js
 // 과목 프리셋 + 티어 정의
 
+import { I } from '../i18n/runtime';
+
 export const SUBJECT_PRESETS = [
   { name: '국어', color: '#E8575A', character: 'toru' },
   { name: '수학', color: '#4A90D9', character: 'paengi' },
@@ -44,8 +46,9 @@ export const SCHOOL_DEFAULT_SUBJECTS = {
   ],
 };
 
+// 맨 위 등급의 표시는 다른 언어에서 S++다 — SS는 독일·네덜란드·폴란드 등에서 나치 친위대를 가리키는 글자다 (2026-12-26). id는 그대로라 저장된 기록과 셈은 같다
 export const TIERS = [
-  { id: 'SS', min: 100, max: 120, color: '#FF4FCC', label: 'SS', message: '전설!' },
+  { id: 'SS', min: 100, max: 120, color: '#FF4FCC', get label() { return I.ko ? 'SS' : 'S++'; }, message: '전설!' },
   { id: 'S+', min: 93,  max: 99,  color: '#FFD700', label: 'S+', message: '완벽!' },
   { id: 'S',  min: 86,  max: 92,  color: '#FF6B9D', label: 'S',  message: '대단해!' },
   { id: 'A',  min: 76,  max: 85,  color: '#6C5CE7', label: 'A',  message: '훌륭해!' },

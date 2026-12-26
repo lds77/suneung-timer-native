@@ -13,7 +13,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { getTheme } from '../constants/colors';
 import { FIXED_TYPES } from '../constants/presets';
-import { generateId, formatDDay, calcDDay, getToday, toDateStr, formatShort, getWeekStartStr } from '../utils/format';
+import { generateId, formatDDay, calcDDay, getToday, toDateStr, formatShort, getWeekStartStr, weekBlockName } from '../utils/format';
 import { nextSuneung } from '../utils/suneungDate';
 import { I } from '../i18n/runtime';
 import { examPresets } from '../i18n/regional';
@@ -1193,6 +1193,7 @@ export default function PlannerScreen({ navigation, route }) {
         const dayData = getDayData(key);
         const isToday = isThisWeek && key === todayKey;
         const dayDateStr = weekDateStrs[di]; // 이 컬럼의 실제 날짜 (계획 달성률 계산용)
+        const nameFit = (label, h) => weekBlockName(label, DAY_W - 12, h); // 칸의 테두리와 안쪽 여백을 뺀 폭
         const TOTAL_ROWS = TOTAL_HOURS; // 06:00~24:00 (18행, 마지막 행 하단이 24:00)
 
         // 전날 자정 넘는 일정 → 이 날 상단에 이어서 표시
@@ -1266,7 +1267,7 @@ export default function PlannerScreen({ navigation, route }) {
                 }}>
                   <Text style={{ fontSize: 9, color: '#ffffffCC' }} numberOfLines={1}>↪~{b.end}</Text>
                   {geo.height > 20 && (
-                    <Text style={{ fontSize: 10, fontWeight: '800', color: '#fff' }} numberOfLines={1}>{b.label}</Text>
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: '#fff', ...nameFit(b.label, geo.height).style }} numberOfLines={nameFit(b.label, geo.height).lines}>{b.label}</Text>
                   )}
                 </View>
               );
@@ -1298,9 +1299,9 @@ export default function PlannerScreen({ navigation, route }) {
                     elevation: 2,
                   }}
                 >
-                  <Text style={{ fontSize: 9, color: '#ffffffCC' }} numberOfLines={1}>{f.start}{height > 14 ? `~${isMidnightCrossing(f.start, f.end) ? '익일' : f.end}` : ''}</Text>
+                  <Text style={{ fontSize: 9, color: '#ffffffCC' }} numberOfLines={1}>{f.start}{height > 14 && (I.ko || DAY_W >= 66) ? `~${isMidnightCrossing(f.start, f.end) ? '익일' : f.end}` : ''}</Text>
                   {height > 20 && (
-                    <Text style={{ fontSize: 10, fontWeight: '800', color: '#fff' }} numberOfLines={1}>{f.label}</Text>
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: '#fff', ...nameFit(f.label, height).style }} numberOfLines={nameFit(f.label, height).lines}>{f.label}</Text>
                   )}
                 </TouchableOpacity>
               );
@@ -1331,9 +1332,9 @@ export default function PlannerScreen({ navigation, route }) {
                   }}
                   onPress={() => setPlanSheet({ plan: p, dayKey: key, dateStr: dayDateStr })}
                 >
-                  <Text style={{ fontSize: 9, color: '#ffffffCC' }} numberOfLines={1}>{p.start}{height > 14 ? `~${p.end}` : ''}</Text>
+                  <Text style={{ fontSize: 9, color: '#ffffffCC' }} numberOfLines={1}>{p.start}{height > 14 && (I.ko || DAY_W >= 66) ? `~${p.end}` : ''}</Text>
                   {height > 20 && (
-                    <Text style={{ fontSize: 10, fontWeight: '800', color: '#fff' }} numberOfLines={1}>{p.label}</Text>
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: '#fff', ...nameFit(p.label, height).style }} numberOfLines={nameFit(p.label, height).lines}>{p.label}</Text>
                   )}
                   {/* 달성률 미니바 — 그 날짜에 이 계획으로 공부한 기록이 있을 때만 */}
                   {(() => {
