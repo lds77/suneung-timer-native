@@ -2026,7 +2026,7 @@ export default function StatsScreen() {
             <ScrollView style={{ maxHeight: winH * 0.88 - 130 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
             <View ref={dayReportRef} collapsable={false}>
               <View style={[S.reportCard, { backgroundColor: T.card, borderColor: T.border }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center' }]}>
-                <ReportGradientHeader accent={T.accent} icon="today-outline" title="오늘 리포트" subtitle={today} characterId={app.settings.mainCharacter} />
+                <ReportGradientHeader accent={T.accent} icon="today-outline" title="오늘 리포트" subtitle={I.ymd(today)} characterId={app.settings.mainCharacter} />
 
                 {/* 히어로 — 총 공부시간 */}
                 <View style={{ alignItems: 'center', paddingTop: 18, paddingBottom: 6 }}>
@@ -2532,7 +2532,8 @@ export default function StatsScreen() {
                     {/* 과목 비율 */}
                     {subjList.length > 0 && (() => {
                       const tzSubjData = subjList.map(s => ({ ...s, pct: Math.round((s.sec / subjTotal) * 100) }));
-                      const sideBySide = subjList.length <= 4;
+                      // 다른 언어는 과목 이름이 길어 도넛 옆의 좁은 칸에서 낱말 가운데가 끊긴다(「Математик/а」) — 긴 이름이 있으면 아래로 내린다
+                      const sideBySide = subjList.length <= 4 && (I.ko || subjList.every(s => s.name.length <= 9));
                       return (
                         <View style={[S.card, { backgroundColor: T.card, borderColor: T.border }]}>
                           <Text style={[S.secLabel, { color: T.sub }]}>과목별 비율</Text>
@@ -2583,7 +2584,7 @@ export default function StatsScreen() {
                                 <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: subj ? subj.color : '#B2BEC3' }} />
                                 <Text style={{ fontSize: 14, fontWeight: subj ? '700' : '400', color: subj ? T.text : T.sub }}>{subj ? subj.name : (stripLeadingEmoji(sess.label) || '—')}</Text>
                               </View>
-                              <Text style={{ fontSize: 12, color: T.sub }}>{sess.date}  {startH}{endH ? ` ~ ${endH}` : ''}</Text>
+                              <Text style={{ fontSize: 12, color: T.sub }}>{I.ymd(sess.date)}  {startH}{endH ? ` ~ ${endH}` : ''}</Text>
                             </View>
                             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                               <Text style={{ fontSize: 14, color: T.accent, fontWeight: '600' }}>{formatShort(sess.durationSec)}</Text>
@@ -2678,7 +2679,7 @@ export default function StatsScreen() {
                         <TouchableOpacity key={sess.id} onPress={() => setSessionDetail(sess)} activeOpacity={0.75}
                           style={[S.sessCard, { borderLeftColor: subjDetailData.color }]}>
                           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 3 }}>
-                            <Text style={{ fontSize: 14, fontWeight: '700', color: T.text }}>{sess.date}</Text>
+                            <Text style={{ fontSize: 14, fontWeight: '700', color: T.text }}>{I.ymd(sess.date)}</Text>
                             {isManualSession(sess) ? <ManualBadge T={T} /> : (
                             <View style={[S.tierSmallBadge, { backgroundColor: tier.color + '20' }]}>
                               <Text style={{ fontSize: 13, color: tier.color, fontWeight: '700' }}>{tier.label} {sess.focusDensity || 0}점</Text>

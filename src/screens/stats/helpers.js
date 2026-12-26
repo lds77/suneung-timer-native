@@ -287,7 +287,7 @@ ${todoLine ? '\n' + todoLine : ''}${fsLine ? '\n' + fsLine : ''}${fsLine2 ? '\n'
 export function buildDayReportText({ date, totalSec, goalSec, avgDensity, sessions, topSubject, streak }) {
   const tier = getTier(avgDensity);
   const pct = Math.min(100, Math.round(totalSec / Math.max(1, goalSec) * 100));
-  return `열공메이트 오늘 리포트 (${date})
+  return `열공메이트 오늘 리포트 (${I.ymd(date)})
 
 공부시간: ${formatDuration(totalSec)}
 목표 달성: ${pct}% (목표 ${formatDuration(goalSec)})

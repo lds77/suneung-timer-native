@@ -60,6 +60,16 @@ export const I = {
   },
   // 3/4가 3월 4일인지 4월 3일인지 나라마다 다르다 — 번역표가 정한다
   md: (m, d) => fill(lookup('{0}/{1}@@md'), [m, d]).join(''),
+  // 해까지 있는 날짜 「2026-12-28」 — 저장하는 글은 그대로 두고 화면에 적을 때만 그 나라 순서로 바꾼다(28.12.2026 · Dec 28, 2026)
+  ymd: (s) => {
+    const [, y, m, d] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '') || [];
+    if (I.ko || !y) return s;
+    const md = I.md(+m, +d);
+    if (/^(ja|zh)/.test(lang)) return `${y}/${md}`;
+    if (lang === 'en') return `${md}, ${y}`;
+    const mark = (/[/.-]/.exec(md) || [' '])[0];
+    return md.endsWith(mark) ? md + y : `${md}${mark}${y}`;
+  },
   // 이름 칸의 글자 수 — 한글 한 글자가 알파벳 두 글자쯤 된다
   max: n => (lang === 'ko' || /^(ja|zh)/.test(lang) ? n : n * 2),
   // 다른 언어는 글이 길어 좁은 칸을 넘친다 — <Text {...I.fit}>는 한 줄로 두고 칸에 맞게 줄인다. 한국어에서는 아무것도 안 붙는다

@@ -919,7 +919,7 @@ export default function FocusScreen() {
             const isUrgent = days !== null && days >= 0 && days <= 3;
             return (
             <TouchableOpacity key={dd.id} style={[S.ddayCell, { backgroundColor: isUrgent ? (T.red + '15') : (T.accent + '15'), borderColor: isUrgent ? (T.red + '60') : (T.accent + '60') }]}
-              onPress={() => Alert.alert(dd.label, `날짜: ${dd.date} (${dayName})\n${formatDDay(dd.date)}`, [
+              onPress={() => Alert.alert(dd.label, `날짜: ${I.ymd(dd.date)} (${dayName})\n${formatDDay(dd.date)}`, [
                 { text: '확인' },
                 { text: '플래너에서 관리', onPress: () => navigation.navigate('Planner', { tab: 'monthly' }) },
               ])}>

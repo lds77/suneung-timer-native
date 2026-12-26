@@ -134,6 +134,26 @@ describe('짧은 길이와 좁은 칸', () => {
     const table = [...swift.matchAll(/"([\w-]+)": \("(.)", "([^"]+)"\)/g)].map(m => [m[1], m[2], m[3]]).sort();
     expect(table).toEqual(LANGUAGES.filter(l => l.dday).map(l => [l.id, l.dday[0], l.dday[1].toUpperCase()]).sort());
   });
+  test('해까지 있는 날짜도 그 나라 순서로 — 한국어와 모르는 글은 그대로', () => {
+    const { tablesFor } = require('../tables');
+    const at = (id) => { setLanguage(id, tablesFor(id)); return I.ymd('2026-12-05'); };
+    expect(I.ymd('2026-12-05')).toBe('2026-12-05');
+    expect({ en: at('en'), de: at('de'), ru: at('ru'), pl: at('pl'), nl: at('nl'), tr: at('tr'), es: at('es'), vi: at('vi'), ja: at('ja'), 'zh-Hant': at('zh-Hant') }).toEqual({
+      en: 'Dec 5, 2026', de: '5.12.2026', ru: '5.12.2026', pl: '5.12.2026', nl: '5-12-2026', tr: '5 Ara 2026', es: '5/12/2026', vi: '5/12/2026', ja: '2026/12/5', 'zh-Hant': '2026/12/5',
+    });
+    expect(I.ymd('')).toBe('');
+    expect(I.ymd(undefined)).toBeUndefined();
+    setLanguage('ko');
+  });
+
+  test('화면은 저장된 날짜 글자를 그대로 적지 않는다', () => {
+    const fs = require('fs'), path = require('path');
+    const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.name === '__tests__' ? [] : e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.js') ? [path.join(d, e.name)] : []));
+    const bad = ['screens', 'components'].flatMap((d) => walk(path.join(__dirname, '../..', d)))
+      .flatMap((file) => fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => /(^|>)\s*\{\w+\.date\}/.test(line) || /subtitle=\{today\}/.test(line)).map((line) => `${path.basename(file)}: ${line.trim().slice(0, 60)}`));
+    expect(bad).toEqual([]);
+  });
+
   test('한국어에는 줄이는 속성이 붙지 않는다', () => {
     setLanguage('de', {}); expect(I.fit.numberOfLines).toBe(1);
     setLanguage('ko', {}); expect(I.fit).toBe(null);

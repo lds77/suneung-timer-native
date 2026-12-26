@@ -1687,7 +1687,7 @@ export default function PlannerScreen({ navigation, route }) {
                     <Ionicons name="flag" size={14} color={T.accent} />
                     <View style={{ flex: 1 }}>
                       <Text style={{ fontSize: 13, fontWeight: '700', color: T.text }}>{dd.label}</Text>
-                      <Text style={{ fontSize: 11, color: T.sub }}>{dd.date}{dd.days > 1 ? ` (${dd.days}일간)` : ''} · {formatDDay(dd.date)}</Text>
+                      <Text style={{ fontSize: 11, color: T.sub }}>{I.ymd(dd.date)}{dd.days > 1 ? ` (${dd.days}일간)` : ''} · {formatDDay(dd.date)}</Text>
                     </View>
                     <TouchableOpacity onPress={() => openEditDDay(dd)} style={{ padding: 4 }}>
                       <Ionicons name="pencil-outline" size={14} color={T.sub} />
@@ -1747,7 +1747,7 @@ export default function PlannerScreen({ navigation, route }) {
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 14, fontWeight: '700', color: T.text }}>{dd.label}</Text>
                   <Text style={{ fontSize: 11, color: T.sub }}>
-                    {dd.date}{dd.days > 1 ? ` · ${dd.days}일간` : ''}
+                    {I.ymd(dd.date)}{dd.days > 1 ? ` · ${dd.days}일간` : ''}
                     {examTodos.length > 0 ? `  ·  할 일 ${examDone}/${examTodos.length}` : '  ·  탭해서 할 일 추가'}
                   </Text>
                 </View>
@@ -2625,7 +2625,7 @@ export default function PlannerScreen({ navigation, route }) {
                       <Ionicons name="close" size={22} color={T.sub} />
                     </TouchableOpacity>
                   </View>
-                  <Text style={{ fontSize: 11, color: T.sub, marginBottom: 12 }}>{dd.date}{dd.days > 1 ? ` · ${dd.days}일간` : ''}</Text>
+                  <Text style={{ fontSize: 11, color: T.sub, marginBottom: 12 }}>{I.ymd(dd.date)}{dd.days > 1 ? ` · ${dd.days}일간` : ''}</Text>
 
                   {/* 진행률 + 하루 권장량 */}
                   {todos.length > 0 && (
