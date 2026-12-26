@@ -86,7 +86,7 @@ workflows:
         TZ: Asia/Seoul
         APP_NAME: Amiguma
         # 몇 언어, 몇 장만 다시 찍을 때 여기를 고쳐 올린다 (예: "en,ja" · "ring,lock"). 다 찍을 때 all — 빈칸은 Codemagic이 안 받는다
-        SHOT_LANGS: all
+        SHOT_LANGS: en,de
         SHOT_NAMES: all
     scripts:
       - name: Install dependencies
