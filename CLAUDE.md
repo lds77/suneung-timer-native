@@ -103,6 +103,7 @@ src/
     studyRoom.js          스터디룸 Firebase I/O (익명 인증·RTDB 구독·하트비트)
     studyRoomCore.js      스터디룸 순수 로직 (좌석 배치·정렬·유령 판정 등, 테스트 대상)
     privateName.js        할 일·계획에 적은 글이 이름인 타이머 가려내기 — 스터디룸에 보내지 않는다 (순수, 테스트 대상)
+    streak.js             연속 공부일을 「공부한 날」로 잇는다 (순수, 테스트 대상 — 불변식 4)
     reviewNotes.js        오답노트 순수 로직 (복습 주기 계산 등, 테스트 대상)
     attachments.js        오답노트 사진 저장/압축/정리 (파일명만 기록 — 경로 저장 금지)
     screenPin.js          안드 OS 화면 고정 래퍼 (울트라집중 exam 강도) + 화면/잠금 상태 조회,
@@ -169,7 +170,9 @@ docs/                     설계·릴리스 문서. release-next-build-checklist
 2. **페이즈 전환 시각은 `resumedAt` 기반 계산** (`Date.now()` 금지 — 틱 오버슈트가 누적됨)
 3. **세션 기록은 `recordSessionInternal` + `dedupeKey`** — 틱이 setTimers 업데이터 안에서 부수효과를
    내므로 재실행 대비 멱등 가드가 필수. 키 규칙: `complete|id|startedAt`, `pomo|id|startedAt|세트`, `seq|id|인덱스|startedAt`
-4. **세션 date는 시작일 기준** (`toDateStr(new Date(startedAt))`) — 자정 걸친 세션은 시작한 날에 귀속
+4. **세션 date는 시작일 기준** (`toDateStr(new Date(startedAt))`) — 자정 걸친 세션은 시작한 날에 귀속.
+   **연속 공부일은 그 기록이 걸친 날들로 잇는다**(`utils/streak`, 2026-12-26) — 기록을 남기는 순간의 「오늘」이 아니다.
+   오늘로 세면 금요일 다음에 토요일 23:50~일요일 00:10을 공부한 사람이 하루도 안 걸렀는데 1일로 돌아간다
 5. **휴식 페이즈는 세션 기록 금지** (`inBreakPhase` 가드 — 뽀모/연속 break 중 종료 시)
 6. **연속모드 세션은 `timerType: 'countdown'`으로 기록** (모든 종료 경로 동일 — 밀도 공식·통계 라벨 일관)
 7. **5분(300초) 미만 세션 미기록** (계획·할일 연결 시 30초), 30초 미만은 밀도 100점 고정.
@@ -264,6 +267,9 @@ docs/                     설계·릴리스 문서. release-next-build-checklist
 - 계획 블록 달성 미니바(계획 대비 실행량), 시험(D-Day)별 준비 할 일·진행률(todos scope:'exam')
 - BlockModal `scope`('once'/'weekly') 선택 → 호출부에서 onlyWeek 변환
 - 집중탭 계획 카드는 `getTodaySchedule` 사용 (onlyWeek 필터 반영)
+- ★**계획을 얼마나 했는지는 `planOwns`·`planDoneSec`·`planTotals`(planner/helpers)로만 센다**(2026-12-26)★ — '이번 주만' 고친 계획은
+  새 id를 받고 `fromPlan`에 고치기 전 계획을 적는다. `s.planId === p.id`로 세면 고치기 전에 한 공부가 사라지고, 날짜를 빼면 지난주 상세에
+  오늘 것이 나온다. 화면·통계·위젯·알림이 모두 이 셋을 쓴다
 
 ### 알림 / 백그라운드
 - **아이폰 백그라운드 오디오**(1.0.47~, `UIBackgroundModes: ['audio']`): 집중 사운드가 나는 동안에는 화면을 꺼도 앱(JS)이 멈추지 않는다.

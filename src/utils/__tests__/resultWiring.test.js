@@ -320,7 +320,7 @@ describe('12/9 라운지 세션', () => {
     const sessionsRef = { current: [] };
     const setSessions = update => { sessionsRef.current = update(sessionsRef.current); };
     const deps = { ...bindings, lounge, sessionsRef, setSessions, buildSessionRecord, workKey,
-      sessionDedupeRef: { current: new Map() }, settingsRef: { current: {} }, updateStreak: jest.fn(),
+      sessionDedupeRef: { current: new Map() }, settingsRef: { current: {} }, updateStreak: jest.fn(), ...require('../streak'),
       getCachedStudyRoomId: () => 'STUDY2', isStudyLoungeCode: isLoungeCode,
       pomoFlipCore, seqFlipCore, sequenceResultData, pomoPhaseTargetSec, shouldHoldPomoSet,
       phaseNotifMap: { current: new Map() }, seqRescheduleQueue: { current: [] } };

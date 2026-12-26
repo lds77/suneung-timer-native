@@ -268,12 +268,12 @@ describe('울트라 복귀 대조 (65e3815)', () => {
 
 // 실제 저장 큐, 렌더별 저장 effect, 초기 로드(설정 → 기록 → 타이머 복원)를 연결한다.
 function diskClock(timer, sessions, storage, strict = true) {
-  const saveQueue = hook.queue({ ...storage, ...require('../saveQueue'), useRef: ref });
+  const saveQueue = hook.queue({ ...storage, ...require('../saveQueue'), useRef: ref, pendingWidgetStart: ref(null) });
   const sessionsRef = ref(sessions);
   const settingsRef = ref({ ultraFocusLevel: strict ? 'exam' : 'normal' });
   const lounge = { hydrate: jest.fn(), beginPhase: jest.fn(), endWork: jest.fn(),
     ledger: { seconds: () => 0, participated: () => false }, recorded: jest.fn() };
-  const state = { ...format, ...timers, settingsRef, lounge, sessionsRef,
+  const state = { ...format, ...timers, ...require('../streak'), settingsRef, lounge, sessionsRef,
     sessionDedupeRef: ref(new Map()), setSessions: setter(sessionsRef), setSettings: setter(settingsRef) };
   const recordSessionInternal = callback('recordSessionInternal', {
     ...state, timersRef: ref([]), updateStreak: callback('updateStreak', state),
@@ -337,7 +337,7 @@ function linkRoot(url, state, native = false) {
     newIntent: () => { intent++; } };
 }
 
-async function widget(native = false, plan = false, restartAt) {
+async function widget(native = false, plan = false, restartAt, disk = { ok: true }) {
   const url = plan ? 'yeolgong://start?planId=p' : 'yeolgong://start?subjectId=m';
   const state = { settings: { onboardingDone: true, modeAutoStart: true, guideAutoStart: true },
     subjects: [{ id: 'm' }], getTodaySchedule: () => ({ plans: [{ id: 'p', targetMin: 30, label: '계획' }] }) };
@@ -345,7 +345,17 @@ async function widget(native = false, plan = false, restartAt) {
   const setPendingModeAction = update => { state.pendingModeAction = update(state.pendingModeAction); };
   const started = jest.fn(setter(timersRef));
   const pendingWidgetStart = ref(null);
-  const widgetEffect = hook.effect('AppProvider', 'consumeInitialWidgetIntent');
+  // 타이머가 화면에 뜬 것을 보는 effect와, 디스크에 저장된 순간 신호를 소비하는 저장 줄 — 둘 다 실제 코드다
+  const consumeWidgetStart = callback('consumeWidgetStart', { ...require('../screenPin'), pendingWidgetStart });
+  const widgetEffect = hook.effect('AppProvider', 'pending.shown');
+  const seen = () => hook.evaluate(widgetEffect.arguments[0], { timers: timersRef.current, pendingWidgetStart, consumeWidgetStart })();
+  let saveQueue;
+  const newQueue = () => { // 앱(JS)이 새로 뜰 때마다 저장 줄도 새로 생긴다
+    saveQueue = hook.queue({ ...require('../saveQueue'), useRef: ref, pendingWidgetStart, consumeWidgetStart,
+      saveSessions: async () => true, saveTimerSnapshot: async () => disk.ok, clearTimerSnapshot: async () => disk.ok });
+    return saveQueue.persistSessions([]);
+  };
+  await newQueue();
   const addTimer = jest.fn(callback('addTimer', {
     ...format, timersRef, pendingWidgetStart, setTimers: started, setPendingModeAction, focusModeRef: ref(null),
     isUnreadable: () => false, askNotifThen: action => action(), showToast: jest.fn(),
@@ -368,10 +378,9 @@ async function widget(native = false, plan = false, restartAt) {
     renderMode();
     await jest.advanceTimersByTimeAsync(50);
     renderMode();
-    if (widgetEffect) hook.evaluate(widgetEffect.arguments[0], {
-      ...require('../screenPin'), timers: timersRef.current, pendingWidgetStart,
-    })();
+    seen();
     if (timersRef.current.length) {
+      await saveQueue.requestSnapshot({ snapshot: { timers: timersRef.current } });
       const expected = plan ? { type: 'countdown', planId: 'p', totalSec: 1800 } : { type: 'free', subjectId: 'm' };
       expect(timersRef.current).toMatchObject([{ ...expected, status: 'running' }]);
       timersRef.current = []; // 종료 후 같은 URL을 다시 받아도 단일 타이머 제약에 걸리지 않게 한다.
@@ -394,10 +403,16 @@ async function widget(native = false, plan = false, restartAt) {
     if (restartAt > 300) await jest.advanceTimersByTimeAsync(restartAt - 300);
     // 350ms에 setTimers를 불렀어도 렌더에 반영되기 전에 JS가 종료될 수 있다.
     expect(started).toHaveBeenCalledTimes(restartAt >= 350 ? 1 : 0);
+    if (!disk.ok) { // 화면에는 떴는데 디스크에는 못 남긴 채 JS가 바뀐다
+      seen();
+      await saveQueue.requestSnapshot({ snapshot: { timers: timersRef.current } });
+      disk.ok = true;
+    }
     jest.clearAllTimers(); // JS만 교체하고 같은 네이티브 Intent를 유지한다.
     started.mockClear();
     timersRef.current = [];
     pendingWidgetStart.current = null;
+    await newQueue();
     state.pendingModeAction = null;
     renderMode(true);
     navigationRef.isReady = () => true;
@@ -427,10 +442,35 @@ async function widget(native = false, plan = false, restartAt) {
     mount(true);
     await autoStart();
   };
-  return { addTimer, getInitialURL, remount, autoStart, started, tap };
+  // 앱(JS)만 다시 뜬다 — 네이티브의 신호는 그대로 남는다
+  const restartJs = async () => {
+    jest.clearAllTimers();
+    timersRef.current = [];
+    pendingWidgetStart.current = null;
+    await newQueue();
+    await remount();
+  };
+  return { addTimer, getInitialURL, remount, autoStart, started, tap, seen, restartJs };
 }
 
 describe('3-5 위젯', () => {
+  test.each([false, true])('시작한 타이머를 저장하지 못한 채 JS가 다시 뜨면 위젯을 누른 것이 되살아난다 (재검토 6 P2, 계획 %s)', async plan => {
+    await widget(true, plan, 351, { ok: false });
+  });
+
+  test('저장된 뒤에 JS가 다시 뜨면 또 시작하지 않는다 — 스냅샷이 이어 준다', async () => {
+    const w = await widget(true);
+    await w.restartJs();
+    expect(w.started).toHaveBeenCalledTimes(1);
+  });
+
+  test('저장되기 전에 사용자가 끝낸 타이머는 다시 시작하지 않는다', async () => {
+    const w = await widget(true, false, undefined, { ok: false });
+    w.seen(); // 목록에서 빠진 것을 본다
+    await w.restartJs();
+    expect(w.started).toHaveBeenCalledTimes(1);
+  });
+
   test.each([[false, 100], [true, 100], [false, 310], [true, 310], [false, 351], [true, 351]])(
     '시작 전 JS 재생성 뒤 같은 Intent로 딱 한 번 시작한다 (계획 %s, %ims)', async (plan, ms) => {
       await widget(true, plan, ms);
@@ -607,5 +647,58 @@ describe('연속모드 기록과 일시정지 알림 (65e3815)', () => {
     at(1260); deps.tick();
     expect(records).toHaveLength(1);
     expect(timer().seqPhase).toBe('break');
+  });
+});
+
+// 기록을 남기는 실제 콜백에서 연속 일수가 어떻게 바뀌는가 (점검 2-7)
+describe('2-7 연속 공부일', () => {
+  const record = (settings, spec, now) => {
+    jest.setSystemTime(new Date(now).getTime());
+    const sessionsRef = ref([]);
+    const settingsRef = ref({ ultraFocusLevel: 'exam', ...settings });
+    const state = { ...format, ...timers, ...require('../streak'), settingsRef, sessionsRef, sessionDedupeRef: ref(new Map()),
+      setSessions: setter(sessionsRef), setSettings: setter(settingsRef), timersRef: ref([]),
+      lounge: { ledger: { seconds: () => 0, participated: () => false }, recorded: jest.fn() } };
+    callback('recordSessionInternal', { ...state, updateStreak: callback('updateStreak', state), updateUltraStreak: callback('updateUltraStreak', state) })(
+      { focusMode: 'screen_on', ...spec, startedAt: new Date(spec.startedAt).getTime() });
+    const s = settingsRef.current;
+    return { streak: s.streak, last: s.lastStudyDate, ultra: s.ultraStreak, ultraBest: s.ultraStreakBest, ultraDate: s.ultraStreakDate };
+  };
+  const FRI = { streak: 5, lastStudyDate: '2026-12-25', ultraStreak: 5, ultraStreakDate: '2026-12-25', ultraStreakBest: 6 };
+
+  test('금요일까지 이어 온 사람이 토요일 23:50~일요일 00:10에 공부하면 끊기지 않는다', () => {
+    expect(record(FRI, { startedAt: '2026-12-26T23:50:00', durationSec: 1200 }, '2026-12-27T00:10:00'))
+      .toEqual({ streak: 7, last: '2026-12-27', ultra: 7, ultraBest: 7, ultraDate: '2026-12-27' });
+  });
+
+  test('앱이 꺼진 채 끝난 토요일 공부를 화요일에 이어 받아도 화요일은 공부한 날이 아니다', () => {
+    expect(record(FRI, { startedAt: '2026-12-26T20:00:00', durationSec: 1200 }, '2026-12-29T08:00:00'))
+      .toEqual({ streak: 6, last: '2026-12-26', ultra: 6, ultraBest: 6, ultraDate: '2026-12-26' });
+  });
+
+  test('보통 하루는 전과 같다 — 하루에 한 번만 는다', () => {
+    const once = record(FRI, { startedAt: '2026-12-26T20:00:00', durationSec: 1200 }, '2026-12-26T20:20:00');
+    expect(once).toEqual({ streak: 6, last: '2026-12-26', ultra: 6, ultraBest: 6, ultraDate: '2026-12-26' });
+    expect(record({ ...FRI, streak: 6, lastStudyDate: '2026-12-26' }, { startedAt: '2026-12-26T22:00:00', durationSec: 1200 }, '2026-12-26T22:20:00').streak).toBe(6);
+  });
+});
+
+// 시간만 고치면 기록 수는 그대로다 — 그래도 토요일 밤 리포트를 다시 걸어야 한다 (점검 2-8)
+describe('2-8 리포트 알림', () => {
+  test('결과 창에서 시간을 고치면 주간·월간 리포트를 다시 건다', async () => {
+    const run = renderer(hook, hook.effect('AppProvider', 'reportDebounceRef.current'));
+    const deps = { loading: false, settings: { weeklyReportEnabled: true, monthlyReportEnabled: true, notifEnabled: true },
+      reportDebounceRef: ref(null), scheduleWeeklyReport: jest.fn(), scheduleMonthlyReport: jest.fn(), setTimeout, clearTimeout };
+    const sessions = [{ id: 's', durationSec: 3600 }];
+    run({ ...deps, sessions }, true);
+    await jest.advanceTimersByTimeAsync(3000);
+    expect(deps.scheduleWeeklyReport).toHaveBeenCalledTimes(1);
+    run({ ...deps, sessions }); // 바뀐 것이 없으면 다시 걸지 않는다
+    await jest.advanceTimersByTimeAsync(3000);
+    expect(deps.scheduleWeeklyReport).toHaveBeenCalledTimes(1);
+    run({ ...deps, sessions: [{ id: 's', durationSec: 600, edited: true }] });
+    await jest.advanceTimersByTimeAsync(3000);
+    expect(deps.scheduleWeeklyReport).toHaveBeenCalledTimes(2);
+    expect(deps.scheduleMonthlyReport).toHaveBeenCalledTimes(2);
   });
 });
