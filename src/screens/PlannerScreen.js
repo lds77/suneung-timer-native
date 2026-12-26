@@ -1601,7 +1601,9 @@ export default function PlannerScreen({ navigation, route }) {
 
                     {/* D-Day 이벤트 마커 */}
                     {ddayInfo && (
-                      <Text style={{ fontSize: isTablet ? 9 : 8, fontWeight: '800', color: T.accent, textAlign: 'center' }} numberOfLines={I.ko ? 1 : 2}>
+                      // 외국말 시험 이름은 한 낱말이 길다 — 칸의 안쪽 여백까지 쓰고, 그래도 길면 음절에서 나눈다 (네덜란드어 「Eindexame/n」, 2026-12-26)
+                      <Text style={[{ fontSize: isTablet ? 9 : 8, fontWeight: '800', color: T.accent, textAlign: 'center' }, I.ko ? null : { marginHorizontal: -3 }]}
+                        numberOfLines={I.ko ? 1 : 2} {...(I.ko ? null : { android_hyphenationFrequency: 'normal' })}>
                         {ddayInfo.label}
                       </Text>
                     )}
