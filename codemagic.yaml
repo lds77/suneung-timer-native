@@ -86,8 +86,10 @@ workflows:
         TZ: Asia/Seoul
         APP_NAME: Amiguma
         # 몇 언어, 몇 장만 다시 찍을 때 여기를 고쳐 올린다 (예: "en,ja" · "ring,lock"). 다 찍을 때 all — 빈칸은 Codemagic이 안 받는다
-        SHOT_LANGS: en,de
+        SHOT_LANGS: all
         SHOT_NAMES: all
+        SHOT_MINUTES: "40" # 한 언어에 2분쯤
+        SHOT_SHELL: keep # 네이티브가 달라졌어도 지난번 껍데기로 — 새로 만들게 하려면 rebuild
     scripts:
       - name: Install dependencies
         script: npm ci
