@@ -492,7 +492,7 @@ export default function StatsScreen() {
         <TouchableOpacity style={[S.card, { backgroundColor: T.card, borderColor: T.border, flex: 1, marginBottom: 0, alignItems: 'center' }]}
           onPress={() => setShowDensityDetail(true)} activeOpacity={0.8}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch', alignItems: 'center', marginBottom: 6 }}>
-            <Text style={[S.secLabel, { color: T.sub, marginBottom: 0 }, !I.ko && { flexShrink: 1 }]}>평균 집중밀도</Text>
+            <Text style={[S.secLabel, { color: T.sub, marginBottom: 0 }, !I.ko && { flexShrink: 1, marginRight: 6 }]}>평균 집중밀도</Text>
             <Text style={{ fontSize: 11, color: T.sub }}>탭 ▸</Text>
           </View>
           <View style={[S.tierBig, { backgroundColor: todayTier.color + '20', width: 52, height: 52, borderRadius: 16, marginBottom: 5 }]}>
@@ -505,7 +505,7 @@ export default function StatsScreen() {
       <TouchableOpacity style={[S.card, { backgroundColor: T.card, borderColor: T.border, flex: 1, marginBottom: 0, alignItems: 'center' }]}
         onPress={() => setShowGoalDetail(true)} activeOpacity={0.8}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch', alignItems: 'center', marginBottom: 4 }}>
-          <Text style={[S.secLabel, { color: T.sub, marginBottom: 0 }, !I.ko && { flexShrink: 1 }]}>목표 달성률</Text>
+          <Text style={[S.secLabel, { color: T.sub, marginBottom: 0 }, !I.ko && { flexShrink: 1, marginRight: 6 }]}>목표 달성률</Text>
           <Text style={{ fontSize: 11, color: T.sub }}>탭 ▸</Text>
         </View>
         <GoalRing
