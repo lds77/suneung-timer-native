@@ -27,7 +27,7 @@ export const LANGUAGES = [
   { id: 'nl', name: 'Nederlands', clock: 24, hm: ['u', 'm'] },
   { id: 'zh-Hans', name: '简体中文', clock: 24 },
   { id: 'ms', name: 'Bahasa Melayu', clock: 12, hm: ['j', 'm'] },
-  { id: 'hi', name: 'हिन्दी', clock: 12, hm: ['घं', 'मि'] },
+  { id: 'hi', name: 'हिन्दी', clock: 12, hm: [' घं', ' मि'] },
   // 아랍어는 글이 오른쪽에서 왼쪽으로 가고 화면도 뒤집힌다. 폰에서 못 봤으므로 잠가 둔다
   { id: 'ar', name: 'العربية', clock: 12, hm: ['س', 'د'], rtl: true, ready: false },
 ];

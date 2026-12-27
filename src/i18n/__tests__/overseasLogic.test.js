@@ -197,7 +197,7 @@ describe('다른 나라 사람이 처음 여는 화면 (2026-12-26, 첫 사용 �
     const same = LOCALES.filter((l) => { const t = table(l); return t['일정 추가@@plan'] === t['일정 추가'] || t['일정 수정@@plan'] === t['일정 수정']; });
     expect(same).toEqual([]);
     expect(loadInLanguage('en').I.planTitle(false)).toBe('Add plan');
-    expect(read('src/screens/PlannerScreen.js')).toContain("{!I.ko && type === 'plan' ? I.planTitle(isEdit) : isEdit ? '일정 수정' : '일정 추가'}");
+    expect(read('src/screens/PlannerScreen.js')).toContain("{I.ko ? (isEdit ? '일정 수정' : '일정 추가') : type === 'plan' ? I.planTitle(isEdit) : isEdit ? '고정 일정 수정' : '고정 일정 추가'}");
   });
 
   test('과목 하나를 고르는 칸의 이름은 단수다', () => {

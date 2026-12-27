@@ -10,7 +10,12 @@ export const privacyUrl = () => (I.ko ? KO_PRIVACY : EN_PRIVACY || KO_PRIVACY);
 
 // 앱은 한국어인데 폰이 다른 언어인 사람 — 홈 화면과 폰 설정에는 해외 이름으로 적혀 있다(운영체제가 폰의 언어로 고른다).
 // 「목록에서 열공메이트를 찾으세요」라고만 하면 그 이름이 없다. 한국어 폰과 다른 언어의 화면에서는 글이 그대로다
-export const withPhoneName = text => (I.ko && !isKoreanTag(phoneTag() || 'ko') ? text.replace(/열공메이트/g, `열공메이트(또는 ${APP_NAME})`) : text);
+// 거꾸로 한국어 폰에서 다른 언어를 고른 사람의 홈 화면에는 「열공메이트」로 적혀 있다
+export const withPhoneName = (text) => {
+  const koreanPhone = isKoreanTag(phoneTag() || 'ko');
+  if (I.ko) return koreanPhone ? text : text.replace(/열공메이트/g, `열공메이트(또는 ${APP_NAME})`);
+  return koreanPhone ? text.split(APP_NAME).join(`열공메이트 (${APP_NAME})`) : text;
+};
 
 // 홈 화면의 이름이 바뀐 것을 한 번만 알린다. 폰의 말이 한국어가 아닌데 한국어로 쓰던 사람에게만(boot.js가 적어 둔다) —
 // 앱 안은 그대로인데 이름만 낯설어져 「앱이 바뀌었나」 하게 된다. 그사이 앱의 말을 바꾼 사람에게는 말하지 않는다
@@ -22,7 +27,7 @@ export const showRenamedNotice = async (alert, storage = require('@react-native-
     const done = () => Promise.resolve(storage.removeItem(NOTICE_KEY)).catch(() => {});
     if (!I.ko) { await done(); return false; }
     shown = true;
-    alert('홈 화면의 이름이 바뀌었어요', `이 폰의 언어가 한국어가 아니라서, 홈 화면과 알림에는 이제 "${APP_NAME}"라고 나와요.\n\n같은 앱이고 공부 기록도 그대로예요. 폰의 언어를 한국어로 두면 "열공메이트"로 보여요.`, [{ text: '알겠어요', onPress: done }]);
+    alert('홈 화면의 이름이 바뀌었어요', `이 폰의 언어가 한국어가 아니라서, 홈 화면과 알림에는 이제 "${APP_NAME}"라고 나와요.\n\n같은 앱이고 공부 기록도 그대로예요. 앱 안은 쓰시던 한국어 그대로 두었어요.\n\n다른 언어로 보려면 설정 > 언어에서 고르면 돼요. 폰의 언어를 한국어로 두면 이름도 다시 "열공메이트"로 보여요.`, [{ text: '알겠어요', onPress: done }]);
     return true;
   } catch { return false; }
 };

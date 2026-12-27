@@ -29,6 +29,7 @@ const oneValue = (spec, v) => {
   if (!spec) return v;
   if (spec === ':02') return pad2(v);
   if (spec === ':mon') return lookup(`${v}월@@mon`);
+  if (spec === ':low') return typeof v === 'string' && v ? v.charAt(0).toLowerCase() + v.slice(1) : v; // 「vs. last week」 — 홀로 서는 이름을 문장 가운데에 넣을 때. 독일어에는 쓰지 않는다
   if (spec[0] === '|') { const forms = spec.slice(1).split('|'); return forms[pluralIndex(lang, v)] ?? forms[forms.length - 1]; }
   return v;
 };
@@ -103,8 +104,8 @@ export const I = {
     if (h > 0 && m > 0) return `${h}${uh} ${m}${um}`;
     return h > 0 ? `${h}${uh}` : `${m}${um}`;
   },
-  // 「Effective 277h 48m」이 두 줄로 나뉠 때 시간이 가운데서 끊기지 않게 — 숫자와 숫자 사이의 빈칸을 붙은 빈칸으로. 한국어는 그대로
-  whole: s => (lang === 'ko' ? s : s.replace(/(\d\S*) (?=\d)/g, '$1\u00a0')),
+  // 「Effective 277h 48m」이 두 줄로 나뉠 때 시간이 가운데서 끊기지 않게 — 숫자와 숫자, 숫자와 끝의 단위(2 h 49 min) 사이를 붙은 빈칸으로. 한국어는 그대로
+  whole: s => (lang === 'ko' ? s : s.replace(/\d+ ?[^\s\d]+ \d+(?: ?[^\s\d]+)?/g, m => m.replace(/ /g, '\u00a0')).replace(/(\d) (?=[^\s\d]{1,5}$)/, '$1\u00a0')),
   // 시험까지 남은 날 — 한국어는 D-24 · D-Day · D+3. 다른 나라 학생에게는 낯선 꼴이라 번역표가 그 나라 말로 적는다
   // (24 days · Today · 3 days ago — 프랑스어 J-24, 인도네시아어 H-24는 그 나라의 보통 표기다). 아이폰 위젯의 ddayLabel과 같아야 한다
   dday: (n) => (I.ko

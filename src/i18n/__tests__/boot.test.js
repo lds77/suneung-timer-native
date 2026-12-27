@@ -20,10 +20,17 @@ const load = ({ tag, os = 'android', mirror = null, stored = {} }) => {
 };
 
 ['android', 'ios'].forEach((os) => {
-  test(`${os} 한국어 폰 — 바로 켜지고 파일도 저장소도 안 읽는다`, () => {
+  test(`${os} 한국어 폰 — 바로 켜지고 저장소는 안 읽는다`, () => {
     const h = load({ tag: 'ko_KR', os });
     expect(h.boot.chooseLanguage()).toBe(null);
-    expect([h.isKorean(), h.calls.file, h.calls.storage]).toEqual([true, 0, 0]);
+    expect([h.isKorean(), h.calls.storage, h.calls.written]).toEqual([true, 0, null]);
+  });
+  // 설정의 「언어」는 폰의 언어와 상관없이 늘 보인다 (2026-12-27)
+  test(`${os} 한국어 폰 — 다른 언어를 직접 고른 사람만 그 언어로, 나머지는 모두 한국어`, () => {
+    const open = (mirror) => { const h = load({ tag: 'ko_KR', os, mirror }); return [h.boot.chooseLanguage(), h.currentLanguage(), h.boot.currentChoice(), h.calls.storage]; };
+    expect(open('en')).toEqual([null, 'en', 'en', 0]);
+    expect(open('ko')).toEqual([null, 'ko', 'ko', 0]);
+    for (const m of ['auto', '', 'k\u0000', 'ar', 'xx']) expect([m, ...open(m)]).toEqual([m, null, 'ko', 'auto', 0]);
   });
 });
 test('폰의 언어를 못 읽으면 지금처럼 한국어다', () => {
@@ -86,7 +93,7 @@ test.each([
 });
 test('iOS — 첫 언어가 한국어면 둘째가 무엇이든 바로 한국어다', () => {
   const h = loadList(['ko-KR', 'en-US']);
-  expect([h.boot.chooseLanguage(), h.isKorean(), h.calls.file, h.calls.storage]).toEqual([null, true, 0, 0]);
+  expect([h.boot.chooseLanguage(), h.isKorean(), h.calls.storage]).toEqual([null, true, 0]);
 });
 test('작은 파일에 모르는 글이 들어 있으면 저장소를 다시 본다', async () => {
   const h = load({ tag: 'en_US', mirror: 'k\u0000', stored: { '@yeolgong/uiLanguage': 'ko' } });
@@ -107,6 +114,9 @@ test('앱은 한국어인데 폰은 다른 언어 — 안내에 홈 화면의 �
   const { APP_NAME } = require('../languages');
   expect(name('ko_KR')).toBe('목록에서 열공메이트를 찾으세요');
   expect(name('en_US', 'ko')).toBe(`목록에서 열공메이트(또는 ${APP_NAME})를 찾으세요`);
+  // 거꾸로 한국어 폰에서 영어를 고른 사람 — 홈 화면에는 「열공메이트」로 있다
+  const h = load({ tag: 'ko_KR', mirror: 'en' }); h.boot.chooseLanguage();
+  expect(require('../links').withPhoneName(`Find ${APP_NAME} in the list`)).toBe(`Find 열공메이트 (${APP_NAME}) in the list`);
 });
 // 홈 화면의 이름은 운영체제가 폰의 말로 고른다 — 한국어로 쓰던 영어 폰 사용자는 이 판부터 해외 이름을 본다 (2026-12-26)
 describe('이름이 바뀐 것을 한 번 알린다', () => {
@@ -128,6 +138,7 @@ describe('이름이 바뀐 것을 한 번 알린다', () => {
     await r.said[0][2][0].onPress();
     expect(r.stored['@yeolgong/nameNotice']).toBeUndefined();
     expect(r.said[0].join(' ')).toContain(require('../languages').APP_NAME);
+    expect(r.said[0].join(' ')).toContain('설정 > 언어'); // 폰을 영어로 바꿨는데 앱 안이 한국어인 것을 보고 어디서 바꾸는지 못 찾았다 (2026-12-27)
   });
   test('위젯이 앱보다 먼저 말을 정했어도 알린다', async () => {
     const first = await run({ tag: 'en_US', stored: { ...OLD } }); // 위젯이 한 번 지나갔다

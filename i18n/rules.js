@@ -10,6 +10,8 @@ const RAW = [
   { file: 'src/utils/previewFakeRoom.js', texts: ['휴식 중'] },
   // 옛 즐겨찾기 속 휴식 항목을 알아보는 이름과 색
   { file: 'src/utils/seqFav.js', texts: ['쉬는시간', '점심시간', '완전 휴식'] },
+  // 한국어 화면에서만 쓰는 이름
+  { file: 'src/components/LanguageSetting.js', texts: ['언어 (Language)'] },
   // 한국 시험의 기록 이름에서 과목이 아닌 토막을 가리는 말(「사회복지사」의 사회)
   { file: 'src/screens/stats/helpers.js', texts: ['외국어', '사회복지', '지역사회', '화학설비'] },
 ];

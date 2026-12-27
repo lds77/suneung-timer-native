@@ -228,6 +228,20 @@ describe('짧은 길이와 좁은 칸', () => {
     setLanguage('ko', {}); expect([I.fit, I.fit2, I.seg]).toEqual([null, null, null]);
     expect(I.whole('순공 277h 48m')).toBe('순공 277h 48m');
   });
+
+  const { tablesFor } = require('../tables');
+  // 스페인어처럼 숫자와 단위를 띄어 적는 말에서 「2 h 49」 다음 줄에 「min」만 떨어졌다 (2026-12-27)
+  test('띄어 적는 단위도 숫자와 한 덩어리로 묶인다', () => {
+    setLanguage('es', tablesFor('es'));
+    expect([I.whole('Tiempo efectivo 2 h 49 min'), I.whole('Tiempo efectivo 49 min'), I.whole('Efektif 4j 11m'), I.whole('3 sesiones')])
+      .toEqual(['Tiempo efectivo 2\u00a0h\u00a049\u00a0min', 'Tiempo efectivo 49\u00a0min', 'Efektif 4j\u00a011m', '3 sesiones']);
+  });
+
+  test('「지난주」를 문장 가운데에 넣을 때는 소문자로 — 독일어와 문장 첫머리는 그대로', () => {
+    const line = (id) => { setLanguage(id, tablesFor(id)); return I.t('{0} 대비', I.t('지난주')); };
+    expect(['en', 'es', 'fr', 'id', 'pt', 'de', 'tr', 'nl'].map(line)).toEqual(['vs. last week', 'vs. semana pasada', 'vs sem. dernière', 'vs. minggu lalu', 'vs. semana passada', 'vs. Vorwoche', 'Geçen hafta ile fark', 'Vorige week · verschil']);
+    setLanguage('ko', {}); expect(I.t('{0} 대비', '지난주')).toBe('지난주 대비');
+  });
 });
 
 describe('다른 언어의 화면에서 걸리던 것 (2026-12-26)', () => {

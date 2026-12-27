@@ -2885,7 +2885,7 @@ export default function StatsScreen() {
                       {sess.verified && (
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                           <Ionicons name="trophy" size={14} color="#F5A623" />
-                          <Text style={{ fontSize: 12, fontWeight: '800', color: '#F1C40F' }}>Verified!</Text>
+                          <Text style={{ fontSize: 12, fontWeight: '800', color: '#F1C40F' }}>{I.ko ? 'Verified!' : 'Verified'}</Text>
                         </View>
                       )}
                       {sess.ultraFocusLevel === 'exam' && (

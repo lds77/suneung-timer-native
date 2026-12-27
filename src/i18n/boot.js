@@ -1,7 +1,8 @@
 // 앱을 켤 때 언어를 한 번 정한다 (2026-12-24)
 //
 // 규칙
-//   1) 폰의 첫 언어가 한국어면 **언제나 한국어** — 파일도 읽지 않고 바로 켠다(지금과 같은 순서)
+//   1) 폰의 첫 언어가 한국어면 **한국어** — 설정에서 다른 언어를 직접 고른 사람만 그 언어로 연다. 작은 파일 하나만 보고 바로 켠다(지금과 같은 순서).
+//      파일이 없거나 못 읽거나 모르는 글이면 한국어다
 //   2) 다른 언어의 폰이면, 지난번에 정한 것(작은 파일)을 읽어 바로 켠다
 //   3) 정한 적이 없으면 저장소를 한 번 확인한다 — 이미 이 앱을 쓰던 사람이면 한국어를 그대로 두고,
 //      처음 쓰는 사람이면 폰의 언어로 연다. 이 확인은 설치하고 처음 한 번뿐이다
@@ -89,8 +90,12 @@ const apply = (picked, tag) => {
 // → null이면 이미 정했다. Promise면 끝난 뒤에 화면을 연다
 export const chooseLanguage = () => {
   const tag = phoneTag();
-  if (!tag || isKoreanTag(tag)) return null; // 모르면 지금처럼 한국어
+  if (!tag) return null; // 모르면 지금처럼 한국어
   const saved = readMirror();
+  if (isKoreanTag(tag)) {
+    if (saved === 'ko') choice = saved; else if (saved !== 'auto' && isReady(saved)) apply(saved, tag);
+    return null;
+  }
   if (saved === 'auto' || isReady(saved)) { apply(saved, tag); return null; }
   const storage = require('@react-native-async-storage/async-storage').default;
   return firstChoice(storage).then(first => first || firstChoice(storage)).then(async (picked) => {

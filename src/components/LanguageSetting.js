@@ -1,15 +1,15 @@
 // 설정 > 테마의 「언어」 줄과 고르는 창 (2026-12-24)
-// 폰이나 화면이 한국어가 아닐 때만 나온다 — 한국 사용자의 설정 화면은 그대로다.
-// 번역과 상관없이 찾을 수 있게 지구 그림과 그 나라 글자 이름을 쓴다.
+// 번역과 상관없이 찾을 수 있게 지구 그림과 그 나라 글자 이름을 쓴다. 한국어 화면에서는 「언어 (Language)」 — 한국어를 못 읽는 사람도 찾게.
 import React, { useState } from 'react';
 import { Alert, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { changeLanguage, currentChoice, currentLanguage, languageChoices, showLanguageSetting } from '../i18n/language';
+import { changeLanguage, currentChoice, currentLanguage, languageChoices } from '../i18n/language';
 import { languageOf } from '../i18n/languages';
+import { I } from '../i18n/runtime';
 
-export default function LanguageSetting({ T, running }) {
+// Row는 설정 화면의 줄 그대로 — 위아래 줄(테마 컬러 · 글꼴)과 왼쪽 끝과 글자 크기가 같아야 한다
+export default function LanguageSetting({ T, Row, running }) {
   const [open, setOpen] = useState(false);
-  if (!showLanguageSetting()) return null;
   const now = languageOf(currentLanguage());
   const choice = currentChoice();
 
@@ -35,12 +35,13 @@ export default function LanguageSetting({ T, running }) {
 
   return (
     <>
-      <TouchableOpacity style={styles.row} onPress={() => setOpen(true)} activeOpacity={0.6}>
-        <Ionicons name="globe-outline" size={18} color={T.accent} />
-        <Text style={{ flex: 1, fontSize: 14, fontWeight: '600', color: T.text }}>언어</Text>
-        <Text style={{ fontSize: 14, fontWeight: '700', color: T.accent }}>{now?.name}</Text>
-        <Text style={{ fontSize: 16, color: T.sub }}>›</Text>
-      </TouchableOpacity>
+      <Row T={T} label={I.ko ? '언어 (Language)' : '언어'} onPress={() => setOpen(true)}
+        right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Ionicons name="globe-outline" size={18} color={T.accent} />
+          <Text style={{ fontSize: 14, fontWeight: '700', color: T.accent }}>{now?.name}</Text>
+          <Text style={{ fontSize: 16, color: T.sub }}>›</Text>
+        </View>}
+      />
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <TouchableOpacity style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} activeOpacity={1} onPress={() => setOpen(false)} />
         <View style={[styles.sheet, { backgroundColor: T.card }]}>
@@ -59,7 +60,6 @@ export default function LanguageSetting({ T, running }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 13 },
   item: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1 },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '85%', borderTopLeftRadius: 20, borderTopRightRadius: 20, width: '100%', maxWidth: 640, alignSelf: 'center' },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, paddingBottom: 14 },

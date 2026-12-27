@@ -943,7 +943,7 @@ export default function SettingsScreen() {
             );
           })()}
 
-          <LanguageSetting T={T} running={app.timers?.some(t => t.status === 'running' || t.status === 'paused')} />
+          <LanguageSetting T={T} Row={Row} running={app.timers?.some(t => t.status === 'running' || t.status === 'paused')} />
 
           {/* 한글 글꼴이라 다른 언어에서는 숨긴다(이미 바꿔 둔 사람은 되돌릴 수 있게 남긴다) */}
           {(I.ko || (app.settings.fontFamily || 'default') !== 'default') && (() => {
