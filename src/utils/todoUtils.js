@@ -47,6 +47,13 @@ export const normalizeSubtasks = (items, resetDone = false) => {
   });
 };
 
+// 저장하지 않고 닫으면 메모나 세부 항목이 사라지는가 (저장된 것 saved와 다르고, 적은 것이 남아 있으면)
+export const todoNotesWouldBeLost = (form, saved) => {
+  const memo = (t) => (typeof t?.memo === 'string' ? t.memo.trim() : '');
+  const items = (t) => normalizeSubtasks(t?.subtasks).map((s) => s.text).join('\n');
+  return (memo(form) !== memo(saved) && memo(form) !== '') || (items(form) !== items(saved) && items(form) !== '');
+};
+
 export const toggleTodoSubtask = (todos, todoId, subtaskId) => todos.map(todo => {
   if (todo.id !== todoId || todo.isTemplate) return todo;
   const target = getSubtasks(todo).find(s => s.id === subtaskId);
