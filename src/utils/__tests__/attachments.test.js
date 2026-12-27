@@ -1,5 +1,5 @@
 // 오답노트 첨부 순수 헬퍼 테스트 (네이티브 파일 연산은 lazy require라 여기 미포함)
-import { formatBytes, collectReferencedFiles, orphanFiles, canAddMore, MAX_ATTACH } from '../attachments';
+import { formatBytes, collectReferencedFiles, orphanFiles, canAddMore, MAX_ATTACH, albumOptions } from '../attachments';
 
 describe('formatBytes', () => {
   it('바이트/KB/MB 단위 변환', () => {
@@ -54,5 +54,19 @@ describe('canAddMore', () => {
   it('상한을 넘기면 false', () => {
     expect(canAddMore(new Array(MAX_ATTACH), 1)).toBe(false);
     expect(canAddMore(new Array(MAX_ATTACH - 1), 2)).toBe(false);
+  });
+});
+
+describe('albumOptions', () => {
+  const read = (p) => require('fs').readFileSync(require('path').join(__dirname, '../../..', p), 'utf8');
+  it('아이폰의 HDR 사진은 JPEG로 받는다 — 10비트 HEIC는 줄이는 라이브러리가 실패한다', () => {
+    expect(albumOptions(3)).toMatchObject({ allowsMultipleSelection: true, selectionLimit: 3, preferredAssetRepresentationMode: 'compatible' });
+    // 네이티브가 모르는 이름을 주면 고르기 창이 아예 안 열린다
+    expect(read('node_modules/expo-image-picker/ios/ImagePickerOptions.swift')).toMatch(/enum PreferredAssetRepresentationMode[^}]*?\n\s*case compatible\b/);
+  });
+  it('앨범을 여는 곳은 모두 이 옵션을 쓴다', () => {
+    const calls = read('src/screens/ReviewNotesScreen.js').match(/launchImageLibraryAsync\([^\n]{0,20}/g);
+    expect(calls.length).toBeGreaterThan(0);
+    calls.forEach((c) => expect(c).toMatch(/^launchImageLibraryAsync\(albumOptions\(/));
   });
 });
