@@ -159,3 +159,44 @@ describe('적던 오답을 말없이 버리지 않는다', () => {
     expect(close({ ...fresh, body: '적던 글' }, true)).toEqual({ dropped: 0, asked: null }); // 녹음 중이면 전처럼 먼저 막는다
   });
 });
+
+// 사진을 줄이는 데 몇 초가 걸리는 폰이 있다. 그사이 닫거나 저장하면 고른 사진이 말없이 사라지거나 파일만 폰에 남았다 (2026-12-28 독립 검토)
+describe('사진을 넣는 사이에 — 닫거나 저장하면', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../screens/ReviewNotesScreen.js'), 'utf8').replace(/\r\n/g, '\n');
+  const cut = (re) => { const m = src.match(re); if (!m) throw new Error('자리를 못 찾음 ' + re); return m[0]; };
+
+  test('쓰던 편집기에만 붙고, 닫혔거나 다른 오답을 열었으면 만든 파일을 지운다', () => {
+    const run = (editor, key) => {
+      const gone = []; let next = editor;
+      new Function('setEditor', 'deleteFiles', 'KEY', cut(/ {2}const attachTo = [\s\S]*?\n {2}\}\);/) + "\nattachTo(KEY, [{ file: 'b.jpg' }, { file: 'c.jpg' }]);")(
+        (fn) => { next = fn(editor); }, (files) => gone.push(...files), key);
+      return { next, gone };
+    };
+    const mine = { key: 7, attachments: [{ file: 'a.jpg' }] };
+    expect(run(mine, 7)).toEqual({ next: { key: 7, attachments: [{ file: 'a.jpg' }, { file: 'b.jpg' }, { file: 'c.jpg' }] }, gone: [] });
+    expect(run(null, 7)).toEqual({ next: null, gone: ['b.jpg', 'c.jpg'] });
+    const other = { key: 8, attachments: [] };
+    expect(run(other, 7)).toEqual({ next: other, gone: ['b.jpg', 'c.jpg'] });
+  });
+
+  test('사진·소리 파일·녹음 셋 다 그 길을 지나고, 편집기마다 표가 붙는다', () => {
+    expect(src.match(/\battachTo\((?:key|editor\?\.key), /g)).toHaveLength(3);
+    expect(src.match(/\[\.\.\.\(e\.attachments \|\| \[\]\)/g)).toHaveLength(1);
+    expect(src.match(/key: Date\.now\(\)/g)).toHaveLength(2);
+  });
+
+  test('넣는 중에 저장하면 기다리라고 말한다. 끝나지 않는 폰에서는 10초 뒤부터 저장된다', () => {
+    const save = (since) => {
+      const seen = { saved: 0, toast: [] };
+      new Function('editor', 'blockedByRecording', 'app', 'addingSince', 'subjects', 'normalizeAttachments', 'setEditor', cut(/ {2}const saveEditor = \(\) => \{[\s\S]*?\n {2}\};/) + '\nsaveEditor();')(
+        { id: null, title: '제목', body: '', chapter: '', subjectId: null, attachments: [] }, () => false,
+        { showToastCustom: (m) => seen.toast.push(m), addReviewNote: () => { seen.saved += 1; } }, { current: since }, [], (a) => a, () => {});
+      return seen;
+    };
+    expect(save(0)).toEqual({ saved: 1, toast: [] });
+    expect(save(Date.now() - 500)).toEqual({ saved: 0, toast: ['사진을 넣는 중이에요. 잠시 뒤에 저장해 주세요'] });
+    expect(save(Date.now() - 11000)).toEqual({ saved: 1, toast: [] });
+    const pick = cut(/ {2}const pickFrom = async \(source\) => \{[\s\S]*?\n {2}\};/);
+    expect(pick).toMatch(/addingSince\.current = Date\.now\(\);[\s\S]*finally \{\s*addingSince\.current = 0;/);
+  });
+});
