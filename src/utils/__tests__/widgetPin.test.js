@@ -62,6 +62,15 @@ describe('놓을 위젯의 이름', () => {
     const names = [...conf.slice(at, conf.indexOf('@bacons/apple-targets', at)).matchAll(/name:\s*'(\w+)'/g)].map((m) => m[1]);
     expect(Object.values(PIN_WIDGETS).sort()).toEqual(names.sort());
   });
+  it('다섯 위젯마다 폰의 위젯 목록에 보일 미리보기 그림이 있다 — 없으면 앱 아이콘만 보여 무엇인지 모른다', () => {
+    const conf = read('app.config.js');
+    for (const name of Object.values(PIN_WIDGETS)) {
+      const file = `assets/widget-previews/${name}.png`;
+      expect(conf).toMatch(new RegExp(`name: '${name}',[\\s\\S]{0,400}?previewImage: './${file}'`));
+      const png = fs.readFileSync(path.join(__dirname, '../../..', file));
+      expect(png.readUInt32BE(16)).toBeGreaterThan(400); expect(png[25]).toBe(6); // 폭, 그리고 비치는 모서리(색 + 알파)
+    }
+  });
   it('네이티브가 그 이름을 클래스 이름의 끝에서 찾고, 안드로이드 8 아래에서는 부르지 않는다', () => {
     const kt = read('modules/screen-pin/android/src/main/java/expo/modules/screenpin/ScreenPinModule.kt');
     const pin = kt.slice(kt.indexOf('Function("pinWidget")'));
