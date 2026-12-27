@@ -16,3 +16,8 @@ test('온보딩에서 적은 시험을 어디서 고치는지 맞게 말한다 �
   expect(app).toContain('나중에 플래너 &gt; 월간에서 추가·수정할 수 있어');
   expect(app).not.toContain('나중에 설정에서 추가');
 });
+
+test('온보딩의 캐릭터 설명이 한 줄에서 「…」로 잘리지 않는다 — 카드가 좁아 두세 줄이 필요하다', () => {
+  const line = app.match(/<Text style=\{\[styles\.charDesc[^\n]*/)[0];
+  expect(line).toContain('numberOfLines={3}');
+});
