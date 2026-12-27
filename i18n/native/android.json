@@ -211,7 +211,7 @@
     "app_name": "Amiguma",
     "widget_studytime_label": "今日学习时间",
     "widget_studytime_description": "显示今天的学习时间和目标完成率",
-    "widget_dday_label": "考试倒计时",
+    "widget_dday_label": "考试倒数",
     "widget_dday_description": "显示离考试还有几天，越近的排得越前",
     "widget_subjectlauncher_label": "快速开始",
     "widget_subjectlauncher_description": "点一下收藏的科目，马上开始计时",
