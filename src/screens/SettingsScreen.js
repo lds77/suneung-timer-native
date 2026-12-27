@@ -1099,7 +1099,7 @@ export default function SettingsScreen() {
                 : 0;
               Alert.alert(
                 '데이터 복원',
-                `${I.ymd(backupDay(data._meta.exportedAt))} 백업을 복원하면 현재 데이터가 덮어씌워집니다.${photoN > 0 ? `\n오답노트 사진 ${photoN}장도 함께 복원돼요.` : ''}${leftOutNote} 계속할까요?`,
+                `${I.ymd(backupDay(data._meta.exportedAt))} 백업을 복원하면 현재 데이터가 덮어씌워집니다.${photoN > 0 ? `\n오답노트의 사진·녹음 ${photoN}개도 함께 복원돼요.` : ''}${leftOutNote} 계속할까요?`,
                 [
                   { text: '취소', style: 'cancel', onPress: () => { if (stage) finishRestore(stage); } },
                   { text: '복원', style: 'destructive', onPress: () => {
@@ -1126,13 +1126,13 @@ export default function SettingsScreen() {
                         report?.duplicates ? `겹친 기록 ${report.duplicates}건` : null,
                       ].filter(Boolean).join(', ');
                       const photoNote = photoN > 0 && photosDone < photoN
-                        ? `\n\n사진 ${photoN - photosDone}장은 옮기지 못했어요. 저장 공간을 확인한 뒤 같은 백업을 다시 복원해 주세요.`
+                        ? `\n\n사진·녹음 ${photoN - photosDone}개는 옮기지 못했어요. 저장 공간을 확인한 뒤 같은 백업을 다시 복원해 주세요.`
                         : '';
                       const repairNote = report?.repaired
                         ? `\n\n기록 ${report.repaired}곳의 깨진 평가·메모 정보는 지우고 복원했어요(공부 시간은 그대로예요).`
                         : '';
                       Alert.alert('복원 완료', (photosDone > 0
-                        ? `데이터와 사진 ${photosDone}장을 복원했어요.`
+                        ? `데이터와 사진·녹음 ${photosDone}개를 복원했어요.`
                         : '데이터가 성공적으로 복원되었습니다.')
                         + (skipped ? `\n\n${skipped}은 빼고 복원했어요.` : '') + photoNote + repairNote);
                     } catch (e) {
@@ -1187,8 +1187,8 @@ export default function SettingsScreen() {
               // ※지우는 대상은 '삭제된 오답이 남긴 고아 파일'뿐이다 — 노트에 붙어 있는 사진은
               // 절대 건드리지 않는다. 문구가 그렇게 안 읽히면 사용자가 누르기를 겁낸다
               Alert.alert('저장공간 정리', removed > 0
-                ? `안 쓰는 사진 파일 ${removed}장(${formatBytes(bytes)})을 지웠어요.\n오답노트에 붙어 있는 사진은 그대로예요.`
-                : '지울 파일이 없어요.\n오답노트에 붙어 있는 사진은 그대로 유지돼요.');
+                ? `안 쓰는 파일 ${removed}개(${formatBytes(bytes)})를 지웠어요.\n오답노트에 붙어 있는 사진과 녹음은 그대로예요.`
+                : '지울 파일이 없어요.\n오답노트에 붙어 있는 사진과 녹음은 그대로예요.');
             } catch {
               Alert.alert('저장공간 정리', '정리하는 중 오류가 발생했어요.');
             }
