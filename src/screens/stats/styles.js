@@ -1,5 +1,6 @@
 // stats/styles.js — StatsScreen 스타일
 import { StyleSheet, Platform } from 'react-native';
+import { SHEET_GAP } from '../../utils/sheetMax';
 
 export const HM_WEEKS = 16;
 export const HM_GAP   = 2;
@@ -69,7 +70,8 @@ export function createStyles(fs) { return StyleSheet.create({
   barDay: { width: 14, fontSize: Math.round(12 * fs), fontWeight: '700', textAlign: 'center' },
   barTrack: { flex: 1, height: 8, borderRadius: 4, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 4 },
-  barTime: { width: 35, fontSize: Math.round(12 * fs), fontWeight: '600', textAlign: 'right' },
+  // 「10h 45m」이 한 줄에 드는 폭 — 35일 때는 거의 늘 두 줄로 꺾였다. 줄마다 폭이 같아야 막대를 견줄 수 있다
+  barTime: { width: Math.round(52 * fs), fontSize: Math.round(12 * fs), fontWeight: '600', textAlign: 'right' },
 
   densityChart: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'flex-end', height: 80 },
   densityCol: { alignItems: 'center', gap: 3 },
@@ -163,8 +165,8 @@ export function createStyles(fs) { return StyleSheet.create({
   hmStatLabel: { fontSize: Math.round(12 * fs) },
   hmStatDivider: { width: 1, height: 32, opacity: 0.3 },
 
-  dayDetailSheet: { width: '100%', borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '88%', padding: 20, paddingBottom: 36 },
-  moBottom: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  dayDetailSheet: { width: '100%', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 36 },
+  moBottom: { flex: 1, paddingTop: SHEET_GAP, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
 
   subjPeriodRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   subjPeriodBtn: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center', borderWidth: 1 },

@@ -7,6 +7,7 @@ import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Keyboard, K
 import { Ionicons } from '@expo/vector-icons';
 import { dateChipLabel, buildMonthCells, DAYS_KR, normalizeSubtasks, syncSubtaskRows } from '../../utils/todoUtils';
 import { generateId } from '../../utils/format';
+import { SHEET_GAP, sheetMax } from '../../utils/sheetMax';
 
 const PRIORITIES = [
   { id: 'high', label: '중요', color: '#E17055' },
@@ -132,8 +133,8 @@ export default function TodoFormSheet({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <TouchableOpacity style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }} activeOpacity={1} onPress={onClose} />
-        <View style={[S.addTodoSheet, { backgroundColor: T.card, borderColor: T.border }, isTablet && { maxWidth: sheetMaxW, width: '100%', alignSelf: 'center', borderLeftWidth: 1, borderRightWidth: 1 }]}>
+        <TouchableOpacity style={{ flex: 1, minHeight: SHEET_GAP, backgroundColor: 'rgba(0,0,0,0.5)' }} activeOpacity={1} onPress={onClose} />
+        <View style={[S.addTodoSheet, sheetMax(0.88), { backgroundColor: T.card, borderColor: T.border }, isTablet && { maxWidth: sheetMaxW, width: '100%', alignSelf: 'center', borderLeftWidth: 1, borderRightWidth: 1 }]}>
           {/* 헤더 */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>

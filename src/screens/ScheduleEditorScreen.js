@@ -18,6 +18,7 @@ import { buildDefaultSchedule, describeScheduleLoss } from '../utils/scheduleTem
 import { useApp } from '../hooks/useAppState';
 import { Ionicons } from '@expo/vector-icons';
 import TimeField from '../components/TimeField';
+import { SHEET_GAP, sheetMax } from '../utils/sheetMax';
 
 const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const DAY_LABELS = ['월', '화', '수', '목', '금', '토', '일'];
@@ -622,7 +623,7 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
               시간 입력칸을 덮는다 — 아래 계획 모달과 같은 방식으로 통일 (2026-08-02) */}
           <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
           <View style={[s.sheetBg, Platform.OS === 'android' && { justifyContent: 'center' }]}>
-            <View style={[s.sheet, { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center', width: '100%' }]}>
+            <View style={[s.sheet, sheetMax(0.92), { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center', width: '100%' }]}>
               <Text style={[s.sheetTitle, { color: T.text }]}>{editingFixedId ? '고정 일정 수정' : '고정 일정 추가'}</Text>
 
               <ScrollView ref={fixedScrollRef} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
@@ -690,7 +691,7 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
           onRequestClose={() => { setShowAddPlan(false); resetPlanForm(); }}>
           <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
           <View style={s.sheetBg}>
-            <View style={[s.sheet, { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center', width: '100%' }]}>
+            <View style={[s.sheet, sheetMax(0.92), { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center', width: '100%' }]}>
               <Text style={[s.sheetTitle, { color: T.text }]}>{editingPlanId ? '과목 수정' : '과목 추가'}</Text>
 
               {/* 세로 스크롤이 없어 키보드가 뜨면 아래 내용(목표 시간·시간 입력)이 잘려 접근 불가했다
@@ -858,7 +859,7 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
         <Modal visible={showCopy} transparent animationType="slide"
           onRequestClose={() => setShowCopy(false)}>
           <View style={s.sheetBg}>
-            <View style={[s.sheet, { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center', width: '100%' }]}>
+            <View style={[s.sheet, sheetMax(0.92), { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center', width: '100%' }]}>
               <Text style={[s.sheetTitle, { color: T.text }]}>요일 복사</Text>
               <Text style={[s.copyHint, { color: T.sub }]}>
                 {DAY_LABELS[DAY_KEYS.indexOf(selectedDay)]}요일의 일정과 계획을 복사할 요일을 선택하세요.
@@ -968,10 +969,10 @@ function createStyles(fs) { return StyleSheet.create({
   offHintText: { fontSize: Math.round(14 * fs), textAlign: 'center', lineHeight: 20 },
 
   // Sub-modal
-  sheetBg: { flex: 1, backgroundColor: '#00000065', justifyContent: 'flex-end', alignItems: 'center' },
+  sheetBg: { flex: 1, paddingTop: SHEET_GAP, backgroundColor: '#00000065', justifyContent: 'flex-end', alignItems: 'center' },
   sheet: {
     borderTopLeftRadius: 24, borderTopRightRadius: 24,
-    padding: 24, paddingBottom: Platform.OS === 'ios' ? 40 : 24, maxHeight: '92%',
+    padding: 24, paddingBottom: Platform.OS === 'ios' ? 40 : 24,
     width: '100%', ...(isTablet && { maxWidth: TABLET_MAX_W }),
   },
   sheetTitle: { fontSize: Math.round(17 * fs), fontWeight: '900', marginBottom: 16, textAlign: 'center' },

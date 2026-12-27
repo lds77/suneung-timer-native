@@ -80,7 +80,7 @@ export function createStyles(fs, blockW = CONTENT_MAX_W_STATIC) { return StyleSh
   memoBtn: { marginTop: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, borderWidth: 1, maxWidth: '100%' },
   memoBtnT: { fontSize: Math.round(12 * fs), fontWeight: '600' },
   memoInput: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: Math.round(14 * fs), marginBottom: 4 },
-  addTodoSheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: 1, padding: 20, paddingBottom: 32, maxHeight: '88%' },
+  addTodoSheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, borderTopWidth: 1, padding: 20, paddingBottom: 32 },
   todoCard: { borderRadius: 12, padding: 10, borderWidth: 1 },
   todoH: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 },
   todoTitle: { fontSize: Math.round(14 * fs), fontWeight: '700' }, todoCnt: { fontSize: Math.round(11 * fs) },

@@ -37,6 +37,7 @@ import {
 import { createStyles, HM_WEEKS, HM_GAP } from './stats/styles';
 import StudyRoomScreen from './StudyRoomScreen';
 import { isStudyRoomAvailable } from '../utils/studyRoom';
+import { sheetMax } from '../utils/sheetMax';
 
 const TABLET_MAX_W = 680;
 
@@ -735,7 +736,7 @@ export default function StatsScreen() {
             <View style={[S.barTrack, { backgroundColor: T.surface2 }]}>
               <View style={[S.barFill, { width: `${Math.max(1, (d.sec / weekMax) * 100)}%`, backgroundColor: d.isToday ? T.accent : T.purple || '#6C5CE7' }]} />
             </View>
-            <Text style={[S.barTime, { color: d.sec > 0 ? T.text : T.sub }]}>{d.sec > 0 ? formatShort(d.sec) : '-'}</Text>
+            <Text numberOfLines={1} style={[S.barTime, { color: d.sec > 0 ? T.text : T.sub }]}>{d.sec > 0 ? formatShort(d.sec) : '-'}</Text>
             {i === weekBestDayIdx && d.sec > 0 && <Ionicons name="trophy" size={13} color={T.gold} style={{ marginLeft: 3 }} />}
           </View>
         </TouchableOpacity>
@@ -2329,7 +2330,7 @@ export default function StatsScreen() {
       <Modal visible={showTimelineModal} transparent animationType="slide" onRequestClose={() => setShowTimelineModal(false)}>
         <View style={S.moBottom}>
           <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setShowTimelineModal(false)} />
-          <View style={[S.dayDetailSheet, { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
+          <View style={[S.dayDetailSheet, sheetMax(0.88), { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
             {/* 헤더 */}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -2403,7 +2404,7 @@ export default function StatsScreen() {
         <KeyboardAvoidingView style={S.moBottom} behavior="padding">
           <Pressable style={StyleSheet.absoluteFill} onPress={closeManualForm} />
           {manualForm && (
-            <View style={[S.dayDetailSheet, { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
+            <View style={[S.dayDetailSheet, sheetMax(0.88), { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                 <Text style={[S.modalTitle, { color: T.text, fontSize: 17, textAlign: 'left', marginBottom: 0 }]}>공부 시간 직접 넣기</Text>
                 <TouchableOpacity onPress={closeManualForm} style={{ padding: 10 }} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
@@ -2461,7 +2462,7 @@ export default function StatsScreen() {
       <Modal visible={!!dayDetailDate && !editMemo && !manualForm && !isLandscape} transparent animationType="slide" onRequestClose={() => setDayDetailDate(null)}>
         <View style={S.moBottom}>
           <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setDayDetailDate(null)} />
-          <View style={[S.dayDetailSheet, { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
+          <View style={[S.dayDetailSheet, sheetMax(0.88), { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
             {/* 헤더 */}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <Text style={[S.modalTitle, { color: T.text, fontSize: 17, textAlign: 'left', marginBottom: 0 }]}>{dayDetail ? formatDetailDate(dayDetail.date) : ''}</Text>
@@ -2481,7 +2482,7 @@ export default function StatsScreen() {
       <Modal visible={!!tzDetail} transparent animationType="slide" onRequestClose={() => setTzDetail(null)}>
         <View style={S.moBottom}>
           <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setTzDetail(null)} />
-          <View style={[S.dayDetailSheet, { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
+          <View style={[S.dayDetailSheet, sheetMax(0.88), { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
             {tzDetail && (() => {
               const { zone, periodLabel } = tzDetail;
               const firstH = zone.hours[0];
@@ -2625,7 +2626,7 @@ export default function StatsScreen() {
       <Modal visible={!!subjDetail && !editMemo && !sessionDetail} transparent animationType="slide" onRequestClose={() => setSubjDetail(null)}>
         <View style={S.moBottom}>
           <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setSubjDetail(null)} />
-          <View style={[S.dayDetailSheet, { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
+          <View style={[S.dayDetailSheet, sheetMax(0.88), { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
             {/* 헤더 */}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -2708,7 +2709,7 @@ export default function StatsScreen() {
       <Modal visible={showGoalDetail} transparent animationType="slide" onRequestClose={() => setShowGoalDetail(false)}>
         <View style={S.moBottom}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowGoalDetail(false)} />
-          <View style={[S.dayDetailSheet, { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
+          <View style={[S.dayDetailSheet, sheetMax(0.88), { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
             {/* 헤더 */}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -2812,7 +2813,7 @@ export default function StatsScreen() {
             재계산이 메모 저장 시 리렌더와 되먹임해 시트가 진동했음 → 'padding'으로 회피 */}
         <KeyboardAvoidingView style={S.moBottom} behavior="padding">
           <Pressable style={StyleSheet.absoluteFill} onPress={() => { setSessionDetail(null); setIsEditingMemo(false); }} />
-          <View style={[S.dayDetailSheet, { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
+          <View style={[S.dayDetailSheet, sheetMax(0.88), { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
             {sessionDetail && (() => {
               const sess = sessionDetail;
               const subj = app.subjects.find(s => s.id === sess.subjectId);
@@ -3027,7 +3028,7 @@ export default function StatsScreen() {
       <Modal visible={showDensityDetail} transparent animationType="slide" onRequestClose={() => setShowDensityDetail(false)}>
         <View style={S.moBottom}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowDensityDetail(false)} />
-          <View style={[S.dayDetailSheet, { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
+          <View style={[S.dayDetailSheet, sheetMax(0.88), { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
             {/* 헤더 */}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
