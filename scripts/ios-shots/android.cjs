@@ -18,6 +18,7 @@ const adb = (...a) => cp.execFileSync(ADB, a, { env, encoding: 'utf8', maxBuffer
 const sh = (c) => adb('shell', c), wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, 'data.json'), 'utf8')), { scenes } = require('./scenes.cjs');
 const TAB = process.env.DEVICE === 'tab', TAB_SCENES = ['ring', 'result', 'week', 'heat', 'notes'];
+const HOME_ACTIVITY = TAB && sh(`cmd package resolve-activity --brief -c android.intent.category.LAUNCHER ${APP}`).trim().split('\n').pop().trim();
 const [langs = 'en', names = 'all'] = process.argv.slice(2), only = names === 'all' ? (TAB ? TAB_SCENES : null) : names.split(',');
 if (!/ranchu|goldfish/.test(sh('getprop ro.hardware'))) throw Error('가상 폰이 아니다 — 앱 자료를 덮는 도구라 진짜 폰에서는 돌리지 않는다');
 adb('root'); wait(1200); fs.mkdirSync(WORK, { recursive: true });
@@ -65,9 +66,13 @@ for (const lang of langs === 'all' ? Object.keys(DATA.words) : langs.split(','))
       ...Object.entries(saved).map(([k, v]) => `INSERT INTO catalystLocalStorage VALUES ('@yeolgong/${k}', '${v.replace(/'/g, "''")}');`), 'COMMIT;'].join('\n'));
     sh(`O=$(stat -c %u:%g ${DIR}); sqlite3 ${DIR}/databases/RKStorage < ${DIR}/files/data.sql; rm -f ${DIR}/files/data.sql; chown -R $O ${DIR}/databases; restorecon -R ${DIR}/databases`);
     put('ui-language.txt', lang); put('tour-clock.json', JSON.stringify({ now: DATA.now }));
-    const done = tour(lang, steps); sh(`input keyevent 224; input keyevent 82; monkey -p ${APP} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1${TAB ? '; wm user-rotation lock 1' : ''}`); done(); // monkey는 끝나면서 화면 방향의 잠금을 푼다
+    const done = tour(lang, steps); sh(`input keyevent 224; input keyevent 82; ${TAB ? `am start -n ${HOME_ACTIVITY}` : `monkey -p ${APP} -c android.intent.category.LAUNCHER 1`} >/dev/null 2>&1`); done(); // monkey는 끝나면서 화면 방향의 잠금을 풀어, 태블릿은 가끔 선 채로 찍혔다
   };
-  const snap = (name) => fs.writeFileSync(path.join(out, `${name}.png`), cp.execFileSync(ADB, ['exec-out', 'screencap', '-p'], { env, maxBuffer: 1 << 27 }));
+  const snap = (name) => {
+    const png = cp.execFileSync(ADB, ['exec-out', 'screencap', '-p'], { env, maxBuffer: 1 << 27 });
+    if (TAB && png.readUInt32BE(16) < png.readUInt32BE(20)) throw Error('화면이 눕지 않았다');
+    fs.writeFileSync(path.join(out, `${name}.png`), png);
+  };
   if (only?.includes('widgets')) {
     short = DATA.short?.[lang]?.widgets;
     try { bar(DATA.now); open([{ see: w('오늘의 계획') }, { wait: 2500 }]); sh('input keyevent 3; sleep 1; input keyevent 3; sleep 2; input swipe 900 1500 150 1500 200; sleep 2'); snap('widgets'); } catch (e) { bad.push(`${lang} widgets`); console.log(`안 됨  ${lang} widgets — ${e.message.slice(0, 600)}`); }
