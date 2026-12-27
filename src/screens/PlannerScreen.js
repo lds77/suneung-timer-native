@@ -17,6 +17,7 @@ import { generateId, formatDDay, calcDDay, getToday, toDateStr, formatShort, get
 import { dayOfWeekIndex, weekOrder, dowAt } from '../utils/week';
 import { nextSuneung } from '../utils/suneungDate';
 import { I } from '../i18n/runtime';
+import { SHEET_GAP, sheetMax } from '../utils/sheetMax';
 import { examPresets } from '../i18n/regional';
 import { isManualSession, MANUAL_LABEL } from '../utils/manualSession';
 import { useApp } from '../hooks/useAppState';
@@ -217,8 +218,8 @@ function BlockModal({ visible, onClose, onSave, onDelete, initial, subjects, T, 
           적용되지 않는다 — 키보드가 시간 입력칸을 덮는다(2026-08-02 실기기). 키보드 이벤트 기반인
           KeyboardAvoidingView는 Dialog에서도 동작하므로 스터디룸과 같은 방식으로 통일 */}
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <TouchableOpacity style={{ flex: 1, backgroundColor: '#00000055' }} activeOpacity={1} onPress={onClose} />
-      <View style={[{ backgroundColor: T.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 16, paddingHorizontal: 16, paddingBottom: 28, maxHeight: '90%' }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center' }]}>
+      <TouchableOpacity style={{ flex: 1, minHeight: SHEET_GAP, backgroundColor: '#00000055' }} activeOpacity={1} onPress={onClose} />
+      <View style={[{ backgroundColor: T.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 16, paddingHorizontal: 16, paddingBottom: 28, ...sheetMax(0.9) }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center' }]}>
         {/* 헤더 */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <Text style={{ fontSize: 16, fontWeight: '800', color: T.text }}>
@@ -692,7 +693,7 @@ function QuickAssignSheet({ visible, plan, freeSlots, nowMin, notifOn, onClose, 
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: '#00000055', justifyContent: 'flex-end' }}>
         <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={onClose} />
-        <View style={[{ backgroundColor: T.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 34, maxHeight: '70%' }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center', borderRadius: 20 }]}>
+        <View style={[{ backgroundColor: T.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 34, ...sheetMax(0.7) }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center', borderRadius: 20 }]}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
             <Text style={{ fontSize: 16, fontWeight: '900', color: T.text }}>빈 시간에 배치</Text>
             <TouchableOpacity onPress={onClose}><Ionicons name="close" size={22} color={T.sub} /></TouchableOpacity>
@@ -2608,8 +2609,8 @@ export default function PlannerScreen({ navigation, route }) {
       {/* D-Day 시험 할일 시트 — D-Day와 시험 준비 할 일 연결 */}
       <Modal visible={!!ddayTodoSheet} transparent animationType="slide" onRequestClose={() => setDdayTodoSheet(null)}>
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-          <TouchableOpacity style={{ flex: 1, backgroundColor: '#00000055' }} activeOpacity={1} onPress={() => setDdayTodoSheet(null)} />
-          <View style={[{ backgroundColor: T.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: insets.bottom + 24, maxHeight: '78%' }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center' }]}>
+          <TouchableOpacity style={{ flex: 1, minHeight: SHEET_GAP, backgroundColor: '#00000055' }} activeOpacity={1} onPress={() => setDdayTodoSheet(null)} />
+          <View style={[{ backgroundColor: T.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: insets.bottom + 24, ...sheetMax(0.78) }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center' }]}>
             {ddayTodoSheet && (() => {
               const dd = ddayTodoSheet;
               const todos = app.getExamTodos?.(dd.id) || [];
@@ -2704,7 +2705,7 @@ export default function PlannerScreen({ navigation, route }) {
       {/* ── D-Day 추가/수정 모달 ── */}
       <Modal visible={showDDayModal} transparent animationType="fade">
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 }}>
-          <View style={[{ backgroundColor: T.card, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: T.border, maxHeight: '85%' }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center' }]}>
+          <View style={[{ backgroundColor: T.card, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: T.border, ...sheetMax(0.85) }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center' }]}>
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="always">
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                 <Ionicons name="calendar-outline" size={18} color={T.accent} />

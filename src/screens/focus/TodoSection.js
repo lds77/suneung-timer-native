@@ -12,6 +12,7 @@ import { getTodoMessage } from '../../constants/characters';
 import TodoFormSheet from './TodoFormSheet';
 import ReviewNotesScreen from '../ReviewNotesScreen';
 import { I } from '../../i18n/runtime';
+import { TODAY_LIST, WEEK_LIST } from '../../i18n/ownNames';
 
 export default function TodoSection({ app, T, S, isTablet, isLandscape, contentMaxW, tabletModalW, mainScrollRef, scrollYRef, onDragActive }) {
   const [expandedTodo, setExpandedTodo] = useState(null);
@@ -154,8 +155,10 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
   // ── 해야할일 목록 구성 ──
   // '오늘'(매일 초기화·반복 생성처)과 '시험대비'(D-Day 연동)는 동작이 고정이라 이름만 변경 가능,
   // 커스텀 목록(기본 '이번주')은 추가/이름변경/삭제 자유 — 항목은 매일 초기화 없이 유지
-  const todoLists = app.settings.todoLists ?? [{ id: 'week', name: '이번주' }];
-  const todayLabel = app.settings.todoLabelToday || '오늘';
+  // 이름을 안 바꾼 처음 칸(TODAY_LIST · WEEK_LIST)은 앱의 언어로 보인다. 고쳐 쓸 때는 저장된 것(savedLists)에서 고친다
+  const savedLists = app.settings.todoLists ?? [{ id: 'week', name: WEEK_LIST }];
+  const todoLists = savedLists.map(l => (l.id === 'week' && l.name === WEEK_LIST ? { ...l, name: '이번주' } : l));
+  const todayLabel = (app.settings.todoLabelToday || TODAY_LIST) === TODAY_LIST ? '오늘' : app.settings.todoLabelToday;
   const examLabel = (app.settings.todoLabelExam || 'D-Day') === 'D-Day' ? I.examList() : app.settings.todoLabelExam; // 'D-Day'는 이름을 안 바꾼 사람의 처음 값
   const todoScopeName = (scope) =>
     scope === 'exam' ? examLabel
@@ -198,13 +201,13 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
     ].filter(Boolean);
     if (otherNames.includes(name)) { app.showToastCustom('같은 이름의 목록이 이미 있어요', 'paengi'); return; }
     if (!isRename) {
-      app.updateSettings({ todoLists: [...todoLists, { id: generateId('list_'), name }] });
+      app.updateSettings({ todoLists: [...savedLists, { id: generateId('list_'), name }] });
     } else if (target === 'today') {
-      app.updateSettings({ todoLabelToday: name });
+      app.updateSettings({ todoLabelToday: name === '오늘' ? TODAY_LIST : name });
     } else if (target === 'exam') {
       app.updateSettings({ todoLabelExam: name });
     } else {
-      app.updateSettings({ todoLists: todoLists.map(l => l.id === target ? { ...l, name } : l) });
+      app.updateSettings({ todoLists: savedLists.map(l => l.id === target ? { ...l, name: target === 'week' && name === '이번주' ? WEEK_LIST : name } : l) });
     }
     setTodoListModal(null);
   };
@@ -216,7 +219,7 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
       { text: '취소', style: 'cancel' },
       { text: '삭제', style: 'destructive', onPress: () => {
         app.removeTodosByScope(listId);
-        app.updateSettings({ todoLists: todoLists.filter(l => l.id !== listId) });
+        app.updateSettings({ todoLists: savedLists.filter(l => l.id !== listId) });
         if (todoScopeFilter === listId) setTodoScopeFilter('today');
       } },
     ]);

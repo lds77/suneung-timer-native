@@ -30,6 +30,7 @@ const CONTEXT = [
   { text: '오후', files: [`${F}stats/helpers.js`], ctx: 'zone' },
   { text: '저녁', files: [`${F}stats/helpers.js`], ctx: 'zone' },            // 시간대(18~24시). 다른 자리는 저녁밥
   { text: '보통', files: [`${F}StatsScreen.js`], ctx: 'rating' },            // 집중한 정도. 다른 자리는 할 일 중요도
+  { text: '시간', files: [`${F}ScheduleEditorScreen.js`], ctx: 'range' },        // 고정 일정의 시작·끝 시각(프랑스어 Horaire). 다른 자리는 길이
   { text: '시간', files: [`${F}focus/ResultModal.js`], ctx: 'unit' },        // 단위 「시간」. 다른 자리는 이름 「시간」
   { text: '타임어택', files: [`${F}FocusScreen.js`], beside: 'countdown', ctx: 'count' }, // 커스텀 타이머의 카운트다운 칸. 다른 자리는 랩 스톱워치
   { text: '일시정지', files: [`${F}FocusScreen.js`], beside: '랩 기록', ctx: 'paused' }, // 랩 스톱워치가 멈춰 있다는 표시. 다른 자리는 멈추는 단추
@@ -60,6 +61,7 @@ const EXTRA = [
   { key: 'D+{0}@@dday', note: '시험이 지난 날수' },
   { key: '일정 추가@@plan', note: '공부 계획을 새로 넣는 창의 제목. 달력 일정(event)이 아니라 계획(plan)' },
   { key: '일정 수정@@plan', note: '공부 계획을 고치는 창의 제목' },
+  { key: '"{0}"@@quote', note: '쓴 사람의 한마디를 감싸는 따옴표만. 다른 글자는 넣지 않는다' },
   { key: 'D-Day@@list', note: '시험에 딸린 할 일 목록의 이름(칩). 한국어 화면은 D-Day' },
 ];
 

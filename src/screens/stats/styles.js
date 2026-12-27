@@ -1,6 +1,7 @@
 // stats/styles.js — StatsScreen 스타일
 import { StyleSheet, Platform } from 'react-native';
 import { I } from '../../i18n/runtime';
+import { SHEET_GAP } from '../../utils/sheetMax';
 
 export const HM_WEEKS = 16;
 export const HM_GAP   = 2;
@@ -165,8 +166,8 @@ export function createStyles(fs) { return StyleSheet.create({
   hmStatLabel: { fontSize: Math.round(12 * fs) },
   hmStatDivider: { width: 1, height: 32, opacity: 0.3 },
 
-  dayDetailSheet: { width: '100%', borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '88%', padding: 20, paddingBottom: 36 },
-  moBottom: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  dayDetailSheet: { width: '100%', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 36 },
+  moBottom: { flex: 1, paddingTop: SHEET_GAP, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
 
   subjPeriodRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   subjPeriodBtn: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center', borderWidth: 1 },

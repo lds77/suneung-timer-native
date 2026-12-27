@@ -9,6 +9,7 @@ import { liveStreak, todoDayOf, getWeekStartStr } from '../utils/format'; // 순
 import { dayOfWeekIndex } from '../utils/week';
 import { COUNTUP_MAX_SEC, inStudyBreak, runAlreadyEnded, wallElapsedSec } from '../utils/timerCore'; // 순수 모듈
 import { I } from '../i18n/runtime';
+import { pastName } from '../i18n/ownNames';
 import { planOwns, isPlanInWeek } from '../screens/planner/helpers'; // 순수 모듈
 
 const K = {
@@ -144,7 +145,7 @@ export const getWidgetData = async () => {
   });
   const sessionSubjectId = (s) => {
     if (s.subjectId && subjById[s.subjectId]) return s.subjectId;
-    return subjIdByName[(s.label || '').trim()] || null;
+    return subjIdByName[pastName((s.label || '').trim())] || null;
   };
 
   const goalMin = settings?.dailyGoalMin || 0;

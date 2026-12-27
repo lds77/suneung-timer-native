@@ -35,7 +35,7 @@ func formatShort(_ totalSec: Int) -> String {
     let unit = L10n.hourMinute // 한국어는 늘 h·m
     if h > 0 && m > 0 { return "\(h)\(unit.hour) \(m)\(unit.minute)" }
     if h > 0 { return "\(h)\(unit.hour)" }
-    return "\(m)\(unit.minute)"
+    return "\(m)\(unit.only)"
 }
 
 // 시험까지 남은 날. 한국어는 D-24, 다른 언어는 그 나라 말로(24 days · Today · 3 days ago) — 표의 글은 src/i18n/runtime.js의 I.dday와 같아야 한다
@@ -61,7 +61,7 @@ func formatTiny(_ totalSec: Int) -> String {
     let h = sec / 3600
     let unit = L10n.hourMinute
     if h > 0 { return "\(h)\(unit.hour)" }
-    return "\((sec % 3600) / 60)\(unit.minute)"
+    return "\((sec % 3600) / 60)\(unit.only)"
 }
 
 // MARK: - 날짜 유틸 (JS widgetData.js todayStr / daysUntil과 동일 규칙, 로컬 기준)

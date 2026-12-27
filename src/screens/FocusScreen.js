@@ -882,7 +882,7 @@ export default function FocusScreen() {
                   </Text>
                   {app.settings.motto ? (
                     <Text style={[S.headerSub, { color: hAcc, fontWeight: '700' }, hShadow]} numberOfLines={1}>
-                      "{app.settings.motto}"
+                      {I.quote(app.settings.motto)}
                     </Text>
                   ) : (
                     <>

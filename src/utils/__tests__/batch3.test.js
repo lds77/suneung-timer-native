@@ -296,7 +296,7 @@ function diskClock(timer, sessions, storage, strict = true) {
     h.deps.timersRef.current = [];
     const init = hook.effect('AppProvider', 'await loadTimerSnapshot()').arguments[0];
     await hook.evaluate(init.body.body[0].expression.callee, {
-      ...h.deps, ...storage, DEFAULT_SETTINGS: {}, migrateSoundSettings: s => s, currentTodoDay: format.getToday,
+      ...h.deps, ...storage, ...require('../../i18n/ownNames'), DEFAULT_SETTINGS: {}, migrateSoundSettings: s => s, currentTodoDay: format.getToday,
       loadTodos: async () => null, setSubjects: jest.fn(), setDDays: jest.fn(), setTodoLog: jest.fn(),
       setReviewNotes: jest.fn(), setTodoMissed: jest.fn(), setFavs: jest.fn(), staleNotifCleanupDone: true,
       initLiveActivity: jest.fn(), setLoading: jest.fn(), warnUnreadable: jest.fn(),

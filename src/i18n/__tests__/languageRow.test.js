@@ -14,8 +14,8 @@ const settingsRow = ({ label, right }) => React.createElement('Row', null, label
 const draw = (lang, props) => {
   const set = [];
   const { load } = loadInLanguage(lang, {
-    react: { ...React, __esModule: true, default: React, useState: (v) => [v, (x) => set.push(x)] },
-    'react-native': { Alert: { alert() {} }, Modal: 'Modal', ScrollView: 'ScrollView', StyleSheet: { create: (x) => x, absoluteFill: {} }, Text: 'Text', TouchableOpacity: 'TouchableOpacity', View: 'View' },
+    react: { ...React, __esModule: true, default: React, useState: (v) => [v, (x) => set.push(x)], useRef: (v) => ({ current: v }) },
+    'react-native': { Dimensions: { get: () => ({ width: 360, height: 772 }) }, Alert: { alert() {} }, Modal: 'Modal', ScrollView: 'ScrollView', StyleSheet: { create: (x) => x, absoluteFill: {} }, Text: 'Text', TouchableOpacity: 'TouchableOpacity', View: 'View' },
     '@expo/vector-icons': { Ionicons: 'Ionicons' },
   });
   const LanguageSetting = load('src/components/LanguageSetting.js').default;

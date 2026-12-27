@@ -4,6 +4,7 @@ import { formatDuration, formatShort } from '../../utils/format';
 import { calcAverageDensity } from '../../utils/density';
 import { planTotals } from '../planner/helpers';
 import { I, stripIcon } from '../../i18n/runtime';
+import { pastName } from '../../i18n/ownNames';
 import { dayOfWeekIndex } from '../../utils/week';
 
 export const DAYS_KR = ['일', '월', '화', '수', '목', '금', '토'];
@@ -348,7 +349,7 @@ export const BUILTIN_SUBJECTS = [
 
 export function stripLeadingEmoji(label) {
   if (!label) return label;
-  if (!I.ko) return stripIcon(label); // 아래 규칙은 한글·영문이 아닌 이름(数学 등)을 통째로 지운다
+  if (!I.ko) return pastName(stripIcon(label)); // 한국어로 쓰던 때의 기록은 앱의 말만 옮겨 읽는다(과목 찾기도 이 이름으로). 아래 규칙은 한글·영문이 아닌 이름(数学 등)을 통째로 지운다
   return label.replace(/^[^\w\uAC00-\uD7A3]+\s*/, '');
 }
 

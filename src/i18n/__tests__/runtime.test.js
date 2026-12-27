@@ -138,8 +138,14 @@ describe('짧은 길이와 좁은 칸', () => {
     setLanguage('ru', {}); expect(I.hm(2, 5)).toBe('2ч 5м');
     // 앱 화면의 짧은 길이 — 분만 있을 때 「50m」는 유럽에서 50미터로 읽힌다. 좁은 위젯은 짧은 꼴 그대로(hm)
     const short = (l, h, m) => { setLanguage(l, tablesFor(l)); return [I.short(h, m), I.hm(h, m)]; };
-    expect(['es', 'de', 'ru', 'id', 'ja', 'th'].map((l) => short(l, 0, 50))).toEqual([['50 min', '50m'], ['50 min', '50m'], ['50 мин', '50м'], ['50 mnt', '50m'], ['50m', '50m'], ['50m', '50m']]);
-    expect([short('es', 1, 20), short('ko', 0, 50), short('ko', 1, 20)]).toEqual([['1h 20m', '1h 20m'], ['50m', '50m'], ['1h 20m', '1h 20m']]);
+    expect(['es', 'de', 'ru', 'id', 'ja', 'th'].map((l) => short(l, 0, 50))).toEqual([['50 min', '50min'], ['50 min', '50min'], ['50 мин', '50м'], ['50 mnt', '50m'], ['50m', '50m'], ['50m', '50m']]);
+    expect([short('es', 1, 20), short('ko', 0, 50), short('ko', 1, 20)]).toEqual([['1h 20min', '1h 20min'], ['50m', '50m'], ['1h 20m', '1h 20m']]);
+    // 프랑스어는 「1 h 20」 — 뒤의 분에는 글자를 붙이지 않는다. 분만 있으면 붙인다
+    expect([short('fr', 1, 20), short('fr', 2, 0), short('fr', 0, 50)]).toEqual([['1 h 20', '1 h 20'], ['2 h', '2 h'], ['50\u00a0min', '50min']]);
+  });
+  test('쓴 사람의 한마디는 그 나라 따옴표로 감싼다 — 한국어는 그대로', () => {
+    const say = (l) => { setLanguage(l, tablesFor(l)); return I.quote('한 걸음'); };
+    expect(['ko', 'de', 'ja', 'ru', 'zh-Hans'].map(say)).toEqual(['"한 걸음"', '„한 걸음“', '「한 걸음」', '«한 걸음»', '“한 걸음”']);
   });
   // 「D-24」는 한국과 K팝을 아는 사람의 표기다 — 일본·대만 화면을 읽은 교정자들이 모두 낯설다고 했다 (2026-12-27)
   test('시험까지 남은 날은 그 나라 말로 — 한국어는 그대로', () => {

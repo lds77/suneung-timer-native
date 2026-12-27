@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DEFAULT_MIX, FOCUS_MIXES } from '../../constants/focusMixes';
 import { I } from '../../i18n/runtime';
+import { sheetMax } from '../../utils/sheetMax';
 
 function VolumeControl({ value, onChange, T }) {
   const width = useRef(0);
@@ -56,7 +57,7 @@ export default function FocusSoundCard({ app, T }) {
       <Modal transparent visible={open} animationType="slide" onRequestClose={close} statusBarTranslucent>
         <View style={styles.overlay}>
           <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={close} />
-          <View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: T.card, paddingBottom: Math.max(8, insets.bottom) }]}>
+          <View accessibilityViewIsModal style={[styles.sheet, sheetMax(0.84), { backgroundColor: T.card, paddingBottom: Math.max(8, insets.bottom) }]}>
             <View style={styles.sheetHeader}>
               <Text accessibilityRole="header" style={[styles.heading, { color: T.text, fontSize: 18 * T.fontScale }]}>집중 사운드</Text>
               <Pressable accessibilityRole="button" onPress={close} style={styles.done}>
@@ -100,7 +101,7 @@ const styles = StyleSheet.create({
   fill: { height: 4, borderRadius: 2 },
   thumb: { position: 'absolute', width: 12, height: 12, borderRadius: 6, marginLeft: -6 },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end', alignItems: 'center' },
-  sheet: { width: '100%', maxWidth: 600, maxHeight: '84%', borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 14 },
+  sheet: { width: '100%', maxWidth: 600, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 14 },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 8, paddingTop: 6 },
   done: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
   option: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },

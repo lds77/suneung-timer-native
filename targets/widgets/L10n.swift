@@ -50,9 +50,10 @@ enum L10n {
     }
 
     // 짧은 길이 「2h 5m」의 h·m 자리 — 앱과 같은 글자를 쓴다(src/i18n/languages.js의 hm). 한국어와 표에 없는 언어는 h·m
-    static var hourMinute: (hour: String, minute: String) {
-        guard let unit = units[language], unit.count == 2 else { return (hour: "h", minute: "m") }
-        return (hour: unit[0], minute: unit[1])
+    // only는 분만 있을 때의 글자다(프랑스어 「1 h 10」 · 「50min」). 따로 없으면 minute과 같다
+    static var hourMinute: (hour: String, minute: String, only: String) {
+        guard let unit = units[language], unit.count >= 2 else { return (hour: "h", minute: "m", only: "m") }
+        return (hour: unit[0], minute: unit[1], only: unit.count > 2 ? unit[2] : unit[1])
     }
 
     // {0}은 값, {0|day|days}는 수에 맞는 말로 바꾼다
@@ -809,8 +810,15 @@ enum L10n {
         "vi": ["h", "p"],
         "id": ["j", "m"],
         "tr": ["sa", "dk"],
+        "es": ["h", "min"],
+        "pt": ["h", "min"],
+        "pt-BR": ["h", "min"],
+        "de": ["h", "min"],
+        "fr": [" h", "", "min"],
+        "it": ["h", "min"],
         "ru": ["ч", "м"],
-        "nl": ["u", "m"],
+        "pl": ["h", "min"],
+        "nl": ["u", "min"],
         "ms": ["j", "m"],
         "hi": [" घं", " मि"],
     ]

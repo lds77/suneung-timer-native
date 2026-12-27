@@ -1,0 +1,111 @@
+// 앱이 지어 준 이름이 언어를 따라가게 한다 (2026-12-27)
+//
+// 기본 과목(국어·수학), 예시 계획(저녁 식사·취침), 할 일 칸(오늘·이번주), 처음 타이머(45분)는 앱이 그때의 언어로 지어 저장해 둔 이름이다.
+// 언어를 바꾸면 이 이름들만 옛 언어로 남아, 바꾼 사람에게는 번역이 덜 된 것처럼 보였다(사용자 폰: 영어로 바꿨는데 과목과 계획이 한글).
+//
+// 규칙
+//   1) 앱이 지은 이름과 글자가 똑같을 때만 새 언어로 바꾼다. 손으로 고친 이름은 그대로다
+//   2) 바꾼 것에는 처음 이름을 함께 적는다(own: l 처음 언어 · n 처음 이름 · as 지금 보이는 이름). 돌아오면 번역을 거꾸로 하지 않고 처음 이름을 쓴다
+//   3) 지난 기록은 고쳐 쓰지 않는다. 보일 때만 읽어 준다(pastName)
+//   4) 한국어로만 쓰는 사람의 자료는 읽기만 하고 그대로 돌려준다(같은 객체)
+//
+// ★한국 학생의 「국어·영어」는 번역표를 쓰지 않는다★ — 표의 「국어」는 그 나라의 국어 시간(영어판 English · 힌디어판 हिंदी)이라,
+//   그대로 쓰면 국어를 공부한 기록이 영어 기록으로 읽힌다. 「한국어」와 「영어」라는 뜻으로 따로 적는다.
+import { currentLanguage, I } from './runtime';
+import { tablesFor } from './tables';
+import { englishFor } from './english';
+import { phoneRegion } from './boot';
+
+// 할 일 칸의 처음 이름 — 저장할 때는 언어와 상관없이 이 글자로 적고(「이름을 안 바꿨다」는 표시), 보일 때 번역한다. 「D-Day」 칸과 같은 방식
+export const TODAY_LIST = '오늘';
+export const WEEK_LIST = '이번주';
+
+const SPOKEN = {
+  국어: { en: 'Korean', ja: '韓国語', 'zh-Hant': '韓文', 'zh-Hans': '韩语', th: 'ภาษาเกาหลี', vi: 'Tiếng Hàn', id: 'B. Korea', ms: 'Bahasa Korea', tr: 'Korece', hi: 'कोरियाई', es: 'Coreano', pt: 'Coreano', 'pt-BR': 'Coreano', it: 'Coreano', fr: 'Coréen', de: 'Koreanisch', nl: 'Koreaans', ru: 'Корейский', pl: 'Koreański', ar: 'الكورية' },
+  영어: { en: 'English' }, // 다른 언어의 표에서는 「영어」가 이미 영어라는 뜻이다. 영어판만 「Foreign Language」
+};
+
+const SUBJECT = ['국어', '수학', '영어', '과학', '사회', '한국사', '기타', '전공', '교양', '자격증', '행정학', '행정법', '이론', '문제풀이', '모의고사'];
+export const KINDS = {
+  subject: SUBJECT,
+  block: [...SUBJECT, '독서', '야간자율학습', '점심 식사', '저녁 식사', '취침', '학교', '학원', '과외', '운동', '식사', '출근/아르바이트', '이동'],
+  timer: [...SUBJECT, '탐구', '자유', '뽀모 10+5', '뽀모 15+5', '뽀모 25+5', '뽀모 50+10', '15분', '20분', '25분', '30분', '45분', '90분', '1시간', '2시간'],
+};
+const SUNEUNG = /^수능( \d{4})?$/; // 디데이 프리셋(utils/suneungDate). 한국의 시험 이름이라 뜻을 옮기지 않고 소리대로
+
+const dictOf = (l) => { const d = tablesFor(l).dict || {}; return l === 'en' ? englishFor(d, phoneRegion()) : d; };
+
+// 그 언어로 적힌 이름 → 앱의 이름(한국어 열쇠). 앱이 지은 이름이 아니면 null
+const keyOf = (name, kind, l) => {
+  if (kind === 'dday') return l === 'ko' && SUNEUNG.test(name) ? name : null;
+  if (l === 'ko') return KINDS[kind].includes(name) || (kind === 'timer' && name in dictOf('en')) ? name : null; // 별표한 루틴(평일 기본)까지
+  const d = dictOf(l);
+  return KINDS[kind].find(k => (SPOKEN[k] ? SPOKEN[k][l] || (k === '영어' && d[k]) : d[k]) === name) || null;
+};
+const nameIn = (key, l) => {
+  if (l === 'ko') return key;
+  if (SUNEUNG.test(key)) return key.replace(SUNEUNG, (_, y) => 'Suneung' + (y || ''));
+  return SPOKEN[key]?.[l] || dictOf(l)[key] || null;
+};
+
+const one = (item, field, kind, l, langs) => {
+  const name = item?.[field];
+  if (typeof name !== 'string' || !name) return item;
+  const own = item.own?.as === name ? item.own : null; // 앱이 바꿔 둔 그대로다. 그 뒤에 손으로 고쳤으면 글자가 달라 쓰이지 않는다
+  const from = own ? own.l : langs.find(x => x !== l && keyOf(name, kind, x));
+  if (!from) return item;
+  const first = own ? own.n : name;
+  if (from === l) { const { own: _drop, ...rest } = item; return { ...rest, [field]: first }; }
+  const next = nameIn(keyOf(first, kind, from), l);
+  return !next || next === name ? item : { ...item, [field]: next, own: { l: from, n: first, as: next } };
+};
+
+// 목록 — 하나도 안 바뀌면 같은 배열. alone이면 이미 있는 이름과 겹치게 바꾸지 않는다(손으로 만든 「Math」가 있으면 「수학」은 그대로)
+const all = (list, f, alone) => {
+  if (!Array.isArray(list)) return list;
+  const used = alone && new Set(list.map(x => x?.[alone]));
+  let touched = false;
+  const out = list.map(x => { const y = f(x); if (y === x || (used && used.has(y[alone]))) return x; touched = true; used?.add(y[alone]); return y; });
+  return touched ? out : list;
+};
+
+const langsOf = (named) => (named && named !== 'ko' ? ['ko', named] : ['ko']);
+
+// 저장된 자료에서 앱이 지은 이름을 지금 언어로. 읽은 직후 한 번 부른다(useAppState의 처음 읽기 · 백업 되돌리기)
+export const followNames = (d, l = currentLanguage()) => {
+  const langs = langsOf(d.settings?.nameLang);
+  const out = { ...d };
+  out.subjects = all(d.subjects, s => one(s, 'name', 'subject', l, langs), 'name');
+  out.ddays = all(d.ddays, x => one(x, 'label', 'dday', l, langs));
+  out.countupFavs = all(d.countupFavs, f => one(f, 'label', 'timer', l, langs), 'label');
+  out.favs = all(d.favs, f => {
+    const g = one(f, 'label', 'timer', l, langs);
+    const items = all(g?.seqItems, it => one(it, 'label', 'timer', l, langs));
+    return items === g?.seqItems ? g : { ...g, seqItems: items };
+  });
+  // 할 일과 오답노트에는 과목 이름의 사본이 있다(editSubject와 같은 자리)
+  if (out.subjects !== d.subjects) {
+    const now = new Map(out.subjects.filter((s, i) => s !== d.subjects[i]).map(s => [s.id, s.name]));
+    const copy = x => (x?.subjectLabel && now.has(x.subjectId) && x.subjectLabel !== now.get(x.subjectId) ? { ...x, subjectLabel: now.get(x.subjectId) } : x);
+    out.todos = all(d.todos, copy); out.reviewNotes = all(d.reviewNotes, copy);
+  }
+  if (d.settings && (d.settings.nameLang || 'ko') !== l) out.settings = { ...d.settings, nameLang: l }; // 다음에 바꿀 때 어느 언어로 지은 이름인지
+  return out;
+};
+
+export const followWeek = (week, named, l = currentLanguage()) => {
+  if (!week || typeof week !== 'object') return week;
+  const langs = langsOf(named);
+  let out = week;
+  for (const day of ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']) for (const part of ['fixed', 'plans']) {
+    const list = all(week[day]?.[part], b => one(b, 'label', 'block', l, langs));
+    if (list !== week[day]?.[part]) out = { ...out, [day]: { ...out[day], [part]: list } };
+  }
+  return out;
+};
+
+// 지난 기록의 이름 — 한글로 남은 앱의 말을 지금 언어로 읽는다. 모르는 말은 그대로
+export const pastName = (label) => {
+  if (I.ko || !label || !/[가-힣]/.test(label)) return label;
+  return nameIn(label, currentLanguage()) || label;
+};

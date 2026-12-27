@@ -100,9 +100,9 @@ export const I = {
   seg: null,
   // 짧은 길이 「2h 5m」 — h·m이 낯선 언어는 languages.js의 hm
   hm: (h, m) => {
-    const [uh, um] = languageOf(lang)?.hm || ['h', 'm'];
+    const [uh, um, only = um] = languageOf(lang)?.hm || ['h', 'm']; // only: 분만 있을 때(프랑스어 1 h 10 · 50min)
     if (h > 0 && m > 0) return `${h}${uh} ${m}${um}`;
-    return h > 0 ? `${h}${uh}` : `${m}${um}`;
+    return h > 0 ? `${h}${uh}` : `${m}${only}`;
   },
   // 앱 화면의 짧은 길이 — 시간이 있으면 hm과 같고, 분만 있으면 그 나라 말로(50 min). 자리가 좁은 위젯은 hm을 그대로 쓴다
   short: (h, m) => (h > 0 || !languageOf(lang)?.min ? I.hm(h, m) : fill(lookup('{0}분'), [m]).join('')),
@@ -115,6 +115,8 @@ export const I = {
     : fill(lookup(n === 0 ? 'D-Day@@dday' : n > 0 ? 'D-{0}@@dday' : 'D+{0}@@dday'), [Math.abs(n)]).join('')),
   // 시험에 딸린 할 일 목록의 이름 — 한국어는 「D-Day」
   examList: () => (I.ko ? 'D-Day' : lookup('D-Day@@list')),
+  // 쓴 사람의 글을 감싸는 따옴표 — 언어마다 다르다(„…“ · « … » · 「…」)
+  quote: s => (I.ko ? `"${s}"` : fill(lookup('"{0}"@@quote'), [s]).join('')),
   // 공부 계획을 넣는 창의 제목 — 한국어는 달력 일정과 같은 「일정 추가」, 다른 언어는 일정(event)과 계획(plan)이 다른 말이다
   planTitle: edit => lookup(edit ? '일정 수정@@plan' : '일정 추가@@plan'),
   wd: i => lookup(`${WEEK[i]}@@wd`),

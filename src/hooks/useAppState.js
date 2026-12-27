@@ -42,7 +42,8 @@ import { buildPresence as buildStudyPresence, todayStudySec as studyRoomTodaySec
 import { getRandomMessage } from '../constants/characters';
 import { spanMinutes, tidyWeeklySchedule, planDoneSec, isPlanInWeek } from '../screens/planner/helpers';
 import { dayOfWeekIndex } from '../utils/week';
-import { I } from '../i18n/runtime';
+import { I, currentLanguage } from '../i18n/runtime';
+import { followNames, followWeek, TODAY_LIST, WEEK_LIST } from '../i18n/ownNames';
 import { enqueueResult, nextPendingResult, resultSessionId, updatePendingResult, sequenceResultData } from '../utils/pendingResults';
 
 // 이탈 인정 최소 시간 — 플랫폼의 첫 알림 시각에서 파생된다(focusAway.awayMinMs 주석 참조).
@@ -175,8 +176,10 @@ const DEFAULT_SETTINGS = {
   headerBgPreset: 0, // 집중탭 헤더 배경 프리셋 인덱스
   // 해야할일 목록 구성 — '오늘'(매일 초기화·반복 생성처)과 '시험대비'(D-Day 연동)는 동작 고정이라 라벨만 변경 가능,
   // 커스텀 목록은 자유 추가/이름변경/삭제 (항목은 매일 초기화 없이 유지). 기존 '이번주'는 id 'week' 커스텀 목록으로 승계
-  todoLists: [{ id: 'week', name: '이번주' }],
-  todoLabelToday: '오늘',
+  // 처음 이름은 언어와 상관없이 표시로 적어 두고 보일 때 번역한다(i18n/ownNames.js) — 번역해서 저장하면 언어를 바꿔도 옛 이름이 남는다
+  todoLists: [{ id: 'week', name: WEEK_LIST }],
+  todoLabelToday: TODAY_LIST,
+  ...(I.ko ? null : { nameLang: currentLanguage() }), // 앱이 지은 이름들이 적힌 언어. 없으면 한국어
   todoLabelExam: 'D-Day',
 };
 
@@ -2304,6 +2307,9 @@ export function AppProvider({ children }) {
       if (!Array.isArray(td)) td = null;
       if (cuf && !Array.isArray(cuf)) cuf = null;
       if (!Array.isArray(fv)) fv = null;
+      // 언어를 바꾼 사람이면 앱이 지은 이름(기본 과목·예시 계획·처음 타이머)을 새 언어로. 한국어로만 쓰면 그대로 돌아온다
+      const namedIn = s?.nameLang;
+      ({ settings: s, subjects: subj, ddays: dd, todos: td, reviewNotes: rn, favs: fv, countupFavs: cuf } = followNames({ settings: s, subjects: subj, ddays: dd, todos: td, reviewNotes: rn, favs: fv, countupFavs: cuf }));
       if (Array.isArray(tl)) setTodoLog(tl);
       if (Array.isArray(rn)) setReviewNotes(rn);
       if (s) {
@@ -2396,7 +2402,7 @@ export function AppProvider({ children }) {
       if (Array.isArray(fv)) setFavs(fv);
       const ws = await loadWeeklySchedule();
       if (ws && typeof ws === 'object' && !Array.isArray(ws)) {
-        const tidy = tidyWeeklySchedule(ws, getWeekStartStr(0), getWeekStartStr(-1));
+        const tidy = tidyWeeklySchedule(followWeek(ws, namedIn), getWeekStartStr(0), getWeekStartStr(-1));
         setWeeklySchedule(tidy);
         if (tidy !== ws) saveWeeklySchedule(tidy);
       }
@@ -3453,9 +3459,11 @@ export function AppProvider({ children }) {
   // 백업 복원 후 전체 상태 다시 로드
   const reloadAllData = useCallback(async () => {
     resetReadState(); // 화면 상태를 통째로 바꾼다 — 읽기 보호도 처음부터
-    const [s, subj, sess, dd, td, cuf, fv] = await Promise.all([
-      loadSettings(), loadSubjects(), loadSessions(), loadDDays(), loadTodos(), loadCountupFavs(), loadFavs(),
+    const [s0, subj0, sess, dd0, td0, cuf0, fv0, rn0] = await Promise.all([
+      loadSettings(), loadSubjects(), loadSessions(), loadDDays(), loadTodos(), loadCountupFavs(), loadFavs(), loadReviewNotes(),
     ]);
+    // 다른 언어로 쓰던 때의 백업이면 앱이 지은 이름을 지금 언어로 (처음 읽을 때와 같다)
+    const { settings: s, subjects: subj, ddays: dd, todos: td, reviewNotes: rn, favs: fv, countupFavs: cuf } = followNames({ settings: s0, subjects: subj0, ddays: dd0, todos: td0, reviewNotes: rn0, favs: fv0, countupFavs: cuf0 });
     lounge.reset();
     if (s) {
       soundPlayer.pause();
@@ -3477,8 +3485,7 @@ export function AppProvider({ children }) {
     if (Array.isArray(cuf)) setCountupFavs(cuf);
     if (Array.isArray(fv)) setFavs(fv);
     const ws = await loadWeeklySchedule();
-    if (ws) setWeeklySchedule(tidyWeeklySchedule(ws, getWeekStartStr(0), getWeekStartStr(-1)));
-    const rn = await loadReviewNotes();
+    if (ws) setWeeklySchedule(tidyWeeklySchedule(followWeek(ws, s0?.nameLang), getWeekStartStr(0), getWeekStartStr(-1)));
     if (Array.isArray(rn)) setReviewNotes(rn);
     warnUnreadable();
   }, [soundPlayer]);
