@@ -21,3 +21,11 @@ test('온보딩의 캐릭터 설명이 한 줄에서 「…」로 잘리지 않�
   const line = app.match(/<Text style=\{\[styles\.charDesc[^\n]*/)[0];
   expect(line).toContain('numberOfLines={3}');
 });
+
+test('일시정지 표시는 앱 아이콘으로 그린다 — 안드로이드는 「⏸」를 주황색 그림 글자로 바꿔 그린다', () => {
+  for (const f of ['screens/FocusScreen.js', 'components/RunningTimersBar.js']) {
+    const src = fs.readFileSync(path.join(__dirname, '../..', f), 'utf8');
+    expect(src).not.toContain('\u23F8');
+    expect(src).toContain('<Ionicons name="pause"');
+  }
+});
