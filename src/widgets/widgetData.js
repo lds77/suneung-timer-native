@@ -143,7 +143,7 @@ export const getWidgetData = async () => {
     subjById[sub.id] = sub;
     const nm = (sub.name || '').trim();
     if (nm && !subjIdByName[nm]) subjIdByName[nm] = sub.id;
-    if (sub.own?.n && !subjIdByFirst[sub.own.n]) subjIdByFirst[sub.own.n] = sub.id;
+    if (sub.own?.n && sub.own.as === sub.name && !subjIdByFirst[sub.own.n]) subjIdByFirst[sub.own.n] = sub.id;
   });
   const sessionSubjectId = (s) => {
     if (s.subjectId && subjById[s.subjectId]) return s.subjectId;

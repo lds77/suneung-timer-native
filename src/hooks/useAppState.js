@@ -2312,6 +2312,8 @@ export function AppProvider({ children }) {
       // 첫 안내를 마치기 전에 언어를 골랐으면 처음 타이머를 그 언어의 것으로 다시 깐다 — 아직 사용자가 만든 것이 없다
       if (s && !s.onboardingDone && (namedIn || 'ko') !== currentLanguage()) cuf = null;
       ({ settings: s, subjects: subj, ddays: dd, todos: td, reviewNotes: rn, favs: fv, countupFavs: cuf } = followNames({ settings: s, subjects: subj, ddays: dd, todos: td, reviewNotes: rn, favs: fv, countupFavs: cuf }));
+      // 못 읽은 것이 있는 날은 이름의 언어를 올려 적지 않는다 — 올려 적으면 못 읽은 과목이 다음에 읽혀도 앞 언어로 남는다
+      if (s && getUnreadableKeys().length) s = { ...s, nameLang: namedIn || 'ko' };
       if (Array.isArray(tl)) setTodoLog(tl);
       if (Array.isArray(rn)) setReviewNotes(rn);
       if (s) {

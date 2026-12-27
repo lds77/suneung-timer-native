@@ -46,7 +46,7 @@ const dictsOf = (l) => (l === 'en' ? [english().base, english().other] : [dictOf
 // 그 언어로 적힌 이름 → 앱의 이름(한국어 열쇠). 앱이 지은 이름이 아니면 null
 const keyOf = (name, kind, l) => {
   if (kind === 'dday') return l === 'ko' && SUNEUNG.test(name) ? name : null;
-  if (l === 'ko') return KINDS[kind].includes(name) || (kind === 'timer' && name in dictOf('en')) ? name : null; // 별표한 루틴(평일 기본)까지
+  if (l === 'ko') return KINDS[kind].includes(name) || (kind === 'timer' && typeof dictOf('en')[name] === 'string') ? name : null; // 별표한 루틴(평일 기본)까지
   const dicts = dictsOf(l);
   return KINDS[kind].find(k => (SPOKEN[k]?.[l] ? SPOKEN[k][l] === name : (!SPOKEN[k] || k === '영어') && dicts.some(d => d[k] === name))) || null;
 };
@@ -60,8 +60,11 @@ const one = (item, field, kind, l, langs) => {
   const was = langs[langs.length - 1]; // 바로 전까지 쓰던 언어
   const name = item?.[field];
   if (typeof name !== 'string' || !name) return item;
-  const own = item.own?.as === name ? item.own : null; // 앱이 바꿔 둔 그대로다. 그 뒤에 손으로 고쳤으면 글자가 달라 쓰이지 않는다
-  const from = own ? own.l : langs.find(x => x !== l && keyOf(name, kind, x));
+  // 표시(own)는 앱이 바꿔 둔 이름 그대로일 때만 뜻이 있다. 손으로 고쳤으면 떼어 낸다 — 남겨 두면 나중에 같은 글자를 손으로 적었을 때 되살아난다
+  if (item.own && item.own.as !== name) { const { own: _old, ...rest } = item; item = rest; }
+  const own = item.own;
+  // 언어가 그대로면 표시 없는 이름은 손대지 않는다 — 영어 화면에서 한글로 적은 「수학」「학원」이 켤 때마다 번역됐다
+  const from = own ? own.l : was === l ? null : langs.find(x => x !== l && keyOf(name, kind, x));
   if (!from) return was !== l && keyOf(name, kind, l) ? { ...item, own: { l: was, n: name, as: name } } : item; // 규칙 5
   const first = own ? own.n : name;
   if (from === l) { const { own: _drop, ...rest } = item; return { ...rest, [field]: first }; }
@@ -74,7 +77,16 @@ const all = (list, f, alone) => {
   if (!Array.isArray(list)) return list;
   const used = alone && new Set(list.map(x => x?.[alone]));
   let touched = false;
-  const out = list.map(x => { const y = f(x); if (y === x || (used && y[alone] !== x[alone] && used.has(y[alone]))) return x; touched = true; used?.add(y[alone]); return y; });
+  const out = list.map(x => {
+    let y = f(x);
+    if (y === x) return x;
+    if (used && y[alone] !== x[alone] && used.has(y[alone])) {
+      // 겹쳐서 못 바꾼 이름은 처음 이름을 표시로만 남긴다 — 겹치던 것을 지우면 다음에 켤 때 따라온다
+      if (!y.own || x.own) return x;
+      y = { ...x, own: { ...y.own, as: x[alone] } };
+    }
+    touched = true; used?.add(y[alone]); return y;
+  });
   return touched ? out : list;
 };
 
@@ -126,5 +138,5 @@ export const pastName = (label) => {
 export const subjectNamed = (subjects, label) => {
   if (!label || !Array.isArray(subjects)) return null;
   const at = n => subjects.find(s => s?.name === n);
-  return at(label) || at(pastName(label)) || subjects.find(s => s?.own?.n === label) || null;
+  return at(label) || at(pastName(label)) || subjects.find(s => s?.own?.n === label && s.own.as === s.name) || null; // 손으로 다른 과목이 된 것은 빼고
 };

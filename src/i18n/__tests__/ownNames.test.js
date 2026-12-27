@@ -175,3 +175,53 @@ test('첫 안내를 마치기 전에 언어를 고르면 처음 타이머를 그
   expect(todo).toMatch(/name === appNames\.today \? TODAY_LIST/); expect(todo).toMatch(/name === appNames\.week \? WEEK_LIST/);
   expect(/const appNames = \{[^}]*\}/.exec(todo)[0]).not.toMatch(/today: ["']오늘["']/); // 번역을 거친 말이어야 견줄 수 있다
 });
+
+// ── 같은 날 저녁, 위 고침을 다시 확인하다 나온 것 ──
+test('언어가 그대로면 손으로 적은 한글 이름을 건드리지 않는다 — 영어 화면의 「수학」「학원」이 켤 때마다 번역됐다', () => {
+  for (const l of OTHERS) {
+    const data = { settings: { nameLang: l }, subjects: [{ id: 'a', name: '수학' }], countupFavs: [{ id: 'c', label: '자유' }], favs: [{ id: 'f', label: '국어' }], ddays: [{ id: 'd', label: '수능 2027' }], todos: [], reviewNotes: [] };
+    const week = { mon: { fixed: [{ id: 'x', label: '학원' }], plans: [{ id: 'p', label: '독서' }] } };
+    const out = own(l).followNames(data);
+    expect([l, out.subjects[0].name, out.countupFavs[0].label, out.favs[0].label, out.ddays[0].label]).toEqual([l, '수학', '자유', '국어', '수능 2027']);
+    expect(own(l).followWeek(week, l)).toBe(week);
+  }
+});
+
+test('손으로 고친 이름의 옛 표시는 뜻이 없다 — 다른 과목이 된 것에 옛 기록이 붙지 않고, 나중에 같은 글자를 적어도 되살아나지 않는다', () => {
+  const renamed = name => ({ id: 'm', name, own: { l: 'ko', n: '수학', as: 'Math' } });
+  const { subjectNamed } = own('en');
+  expect(subjectNamed([renamed('Math')], '수학')?.id).toBe('m'); expect(subjectNamed([renamed('Physics')], '수학')).toBeNull();
+  expect(own('ja').subjectNamed([renamed('Physics')], '수학')).toBeNull();
+  expect(require('fs').readFileSync('src/widgets/widgetData.js', 'utf8')).toMatch(/if \(sub\.own\?\.n && sub\.own\.as === sub\.name && !subjIdByFirst\[sub\.own\.n\]\)/);
+  // 영어에서 Algebra로 고치고 한국어로 돌아와 「Math」라고 손으로 적으면 그대로 「Math」다
+  const home = own('ko').followNames({ settings: { nameLang: 'en' }, subjects: [renamed('Algebra')] });
+  expect(home.subjects).toEqual([{ id: 'm', name: 'Algebra' }]);
+  expect(own('ko').followNames({ ...home, subjects: [{ ...home.subjects[0], name: 'Math' }] }).subjects[0].name).toBe('Math');
+});
+
+test('겹쳐서 못 바꾼 이름은 겹치던 것을 지우면 따라오고, 한국어로 돌아오면 처음 그대로다', () => {
+  const start = { settings: {}, subjects: [{ id: 'k', name: '수학' }, { id: 'm', name: 'Math' }] };
+  const en = own('en').followNames(start); expect(en.subjects.map(s => s.name)).toEqual(['수학', 'Math']);
+  expect(own('en').followNames(en).subjects).toBe(en.subjects); // 다시 켜도 더 바뀌지 않는다
+  expect(own('en').followNames({ ...en, subjects: en.subjects.slice(0, 1) }).subjects[0].name).toBe('Math');
+  expect(own('ko').followNames(en).subjects).toEqual(start.subjects);
+  // 한국어로 돌아와 Math를 지우고 다시 영어로
+  const back = own('ko').followNames(en); expect(own('en').followNames({ ...back, subjects: back.subjects.slice(0, 1) }).subjects[0].name).toBe('Math');
+});
+
+test('타이머 이름이 「constructor」여도 글자로 남는다', () => {
+  for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) expect(own('en').followNames({ settings: {}, countupFavs: [{ id: 'c', label: name }], favs: [{ id: 'f', label: name }] })).toMatchObject({ countupFavs: [{ label: name }], favs: [{ label: name }] });
+});
+
+test('못 읽은 것이 있는 날은 이름의 언어를 올려 적지 않는다', () => {
+  const src = require('fs').readFileSync('src/hooks/useAppState.js', 'utf8');
+  const line = /= followNames\(\{ settings: s,[^\n]*\n(?:\s*\/\/[^\n]*\n)*\s*(if \(s && getUnreadableKeys[^\n]*)/.exec(src.replace(/\r/g, ''))?.[1];
+  const run = (s, namedIn, keys) => new Function('s', 'namedIn', 'getUnreadableKeys', line + '; return s;')(s, namedIn, () => keys);
+  expect([run({ nameLang: 'en' }, undefined, ['subjects']).nameLang, run({ nameLang: 'ja' }, 'en', ['subjects']).nameLang, run({ nameLang: 'en' }, undefined, []).nameLang, run(null, undefined, ['x'])]).toEqual(['ko', 'en', 'en', null]);
+});
+
+test('날짜 고르는 칩의 괄호는 그 말의 것이다. 중국어의 이름 칸은 전각 괄호 앞을 띄우지 않는다', () => {
+  const chip = l => loadInLanguage(l, 'src/utils/todoUtils.js').dateChipLabel('2026-12-31', '2026-12-27');
+  expect(['ko', 'zh-Hant', 'zh-Hans', 'ja', 'en'].map(chip)).toEqual(['12/31(목)', '12/31（四）', '12/31（四）', '12/31(木)', 'Dec 31 (Thu)']);
+  for (const l of ['zh-Hans', 'zh-Hant']) { own(l); expect(made[l].I.t('닉네임 {0}', made[l].I.of(3, 12))).toMatch(/^\S+（3\/12）$/); }
+});

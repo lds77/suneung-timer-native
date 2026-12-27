@@ -173,7 +173,7 @@ export const nextDates = (todayStr, n) => {
 export const dateChipLabel = (dateStr, todayStr) => {
   if (diffDays(todayStr, dateStr) === 1) return '내일';
   const d = new Date(dateStr + 'T00:00:00');
-  if (!I.ko) return `${I.md(d.getMonth() + 1, d.getDate())} (${DAYS_KR[d.getDay()]})`;
+  if (!I.ko) return I.mdw(dateStr); // 괄호 모양도 말마다 다르다 — 「12/31（四）」「12/31(木)」
   return `${d.getMonth() + 1}/${d.getDate()}(${DAYS_KR[d.getDay()]})`;
 };
 
