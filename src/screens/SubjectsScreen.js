@@ -263,11 +263,16 @@ export default function SubjectsScreen({ navigation, route }) {
     { id: 'routine', icon: 'clipboard-outline', label: '추천 루틴' }, { id: 'exam', icon: 'flag-outline', label: EXAM_TEXT.tab },
   ];
   // 앱스토어 이벤트의 「열기」(yeolgong://open?tab=subjects&section=exam) → 그 칸을 펼친다. 없는 칸이면 그대로 둔다
+  // ★한 박자 늦춰서 연다★ — 이 탭을 한 번 본 뒤 다른 탭에 있다가 오면, 위의 「탭에 들어오면 내 과목으로」가 이 effect보다
+  // 나중에 돌아 연 칸을 덮었다(처음 켠 때는 순서가 반대라 한 번 눌러 보면 멀쩡해 보인다)
   const section = route?.params?.section;
   useEffect(() => {
-    if (!section) return;
-    if (tabs.some(t => t.id === section)) changeTab(section);
-    navigation.setParams({ section: undefined }); // 소비 — 다시 눌러도 열리게
+    if (!section) return undefined;
+    const id = setTimeout(() => {
+      if (tabs.some(t => t.id === section)) changeTab(section);
+      navigation.setParams({ section: undefined }); // 소비 — 다시 눌러도 열리게
+    }, 0);
+    return () => clearTimeout(id);
   }, [section]);
 
   const startRoutine = (routine) => {
