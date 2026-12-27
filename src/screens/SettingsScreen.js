@@ -4,7 +4,7 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
-  TextInput, Switch, Modal, Alert, StyleSheet, Platform, Linking, Share, KeyboardAvoidingView, useWindowDimensions,
+  TextInput, Switch, Modal, Alert, StyleSheet, Platform, Linking, Share, useWindowDimensions,
   Keyboard, Dimensions, AppState,
 } from 'react-native';
 import KeyboardRoom from '../components/KeyboardRoom';
@@ -576,8 +576,9 @@ export default function SettingsScreen() {
 
 
   return (
-    // 'height'는 처음 잰 화면 높이를 기억해 두고 쓴다 — 태블릿을 돌린 뒤 키보드를 열면 옛 높이로 그려져 칸이 가려진다. 그래서 어디서나 'padding'
-    <KeyboardAvoidingView style={[styles.container, { backgroundColor: T.bg }]} behavior="padding">
+    // 화면 자체도 KeyboardRoom으로 감싼다. KeyboardAvoidingView는 키보드가 닫힌 뒤에도 마지막 값을 쥐고 있다가 태블릿을 돌리는 순간 그 값으로 다시 재서,
+    // 가로에서 키보드를 한 번 쓰고 세로로 돌리면 아래 절반이 빈 채 남았다. behavior는 'height'로 되돌리지 말 것 — 처음 잰 높이를 기억해 돌린 뒤에는 칸이 가려진다
+    <KeyboardRoom style={[styles.container, { backgroundColor: T.bg }]}>
       <RunningTimersBar />
       <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scroll, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center', width: '100%' }]}
         keyboardShouldPersistTaps="always" keyboardDismissMode="none"
@@ -1629,7 +1630,7 @@ export default function SettingsScreen() {
         </KeyboardRoom>
       </Modal>
 
-    </KeyboardAvoidingView>
+    </KeyboardRoom>
   );
 }
 

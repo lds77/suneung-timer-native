@@ -1,5 +1,5 @@
 // src/components/KeyboardRoom.js
-// 창(Modal) 안에서 키보드만큼 자리를 비워 주는 부품 — KeyboardAvoidingView를 그대로 쓰되, 안드로이드에서 키보드가 닫히면 끈다.
+// 창(Modal)과 설정 탭에서 키보드만큼 자리를 비워 주는 부품 — KeyboardAvoidingView를 그대로 쓰되, 안드로이드에서 키보드가 닫히면 끈다.
 //
 // 화면 끝까지 그리는 요즘 안드로이드에서는 키보드를 닫아도 창이 바닥에서 떠 있었다(결과 창에서 메모를 적고 키보드를 내리면
 // 창 아래로 탭 줄이 비쳤다). KeyboardAvoidingView가 안드로이드에서는 「닫힘」도 「바뀜」과 똑같이 받아, 그때 알려 주는

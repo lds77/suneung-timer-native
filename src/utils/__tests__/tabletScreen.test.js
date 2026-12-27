@@ -12,17 +12,17 @@ function load({ os = 'android', window: win, screen, lock = jest.fn(() => Promis
   jest.resetModules();
   const dims = { window: win, screen };
   let onChange = null;
-  const removed = jest.fn();
+  const removed = jest.fn(), dismiss = jest.fn();
   let cleanup;
   jest.doMock('react', () => ({ useEffect: (f) => { cleanup = f(); } }), { virtual: true });
   jest.doMock('react-native', () => ({
-    Platform: { OS: os },
+    Platform: { OS: os }, Keyboard: { dismiss },
     Dimensions: { get: (k) => dims[k], addEventListener: (_n, f) => { onChange = f; return { remove: removed }; } },
   }), { virtual: true });
   jest.doMock('expo-screen-orientation', () => { if (missing) throw new Error('Cannot find native module'); return { lockPlatformAsync: lock }; }, { virtual: true });
   const util = require('../tabletScreen');
   const { useTabletRotation } = require('../../hooks/useTabletRotation');
-  return { ...util, useTabletRotation, lock, removed, resize: (s) => onChange({ window: s, screen: s }), unmount: () => cleanup?.() };
+  return { ...util, useTabletRotation, lock, removed, dismiss, resize: (s) => onChange({ window: s, screen: s }), unmount: () => cleanup?.() };
 }
 
 describe('태블릿인가', () => {
@@ -67,6 +67,20 @@ describe('화면 돌리기', () => {
     h.unmount(); expect(h.removed).toHaveBeenCalledTimes(1);
   });
 
+  it('키보드가 뜬 채 돌리면 키보드를 내린다 — 옛 방향으로 비운 자리가 칸을 덮거나 지나치게 민다', () => {
+    const h = load({ window: TAB_A7, screen: TAB_A7 }); h.useTabletRotation(); expect(h.dismiss).not.toHaveBeenCalled();
+    h.resize({ ...TAB_A7, height: 1300 }); expect(h.dismiss).not.toHaveBeenCalled(); // 돌린 것이 아니면 그대로
+    h.resize(turned(TAB_A7)); expect(h.dismiss).toHaveBeenCalledTimes(1);
+    h.resize(TAB_A7); expect(h.dismiss).toHaveBeenCalledTimes(2);
+  });
+
+  it('한 번 못 풀었으면 다음에 화면이 바뀔 때 다시 푼다', async () => {
+    const lock = jest.fn().mockRejectedValueOnce(new Error('no activity')).mockResolvedValue(undefined);
+    const h = load({ window: TAB_A7, screen: TAB_A7, lock }); h.useTabletRotation();
+    await new Promise((r) => setImmediate(r));
+    h.resize(turned(TAB_A7)); h.resize(TAB_A7); expect(lock).toHaveBeenCalledTimes(2);
+  });
+
   it('아이폰·아이패드에서는 손대지 않고, 이 기능이 없는 옛 앱에서도 앱이 죽지 않는다', () => {
     const ipad = load({ os: 'ios', window: { width: 744, height: 1133 }, screen: { width: 744, height: 1133 } }); ipad.useTabletRotation();
     expect(ipad.lock).not.toHaveBeenCalled();
@@ -91,6 +105,14 @@ describe('새 스토어 판의 플러그인', () => {
     expect(out).toMatch(/smallestScreenWidthDp >= 600\) ActivityInfo\.SCREEN_ORIENTATION_FULL_USER\s+else ActivityInfo\.SCREEN_ORIENTATION_PORTRAIT/);
     expect(out).toMatch(/super\.onConfigurationChanged\(newConfig\)\n\s+turnWithTablet\(newConfig\)/);
     expect(plugin.addRotation(out)).toBe(out);
+  });
+
+  it('매니페스트는 켜는 순간 홈 화면의 방향을 따른다 — 세로로 묶거나 처음부터 풀면 태블릿이나 폰이 시작 그림에서 한 번 돈다', () => {
+    const activity = { $: { 'android:name': '.MainActivity', 'android:screenOrientation': 'portrait' } };
+    jest.resetModules();
+    jest.doMock('expo/config-plugins', () => ({ withAndroidManifest: (c, f) => { f({ modResults: {} }); return c; }, withMainActivity: (c) => c, AndroidConfig: { Manifest: { getMainActivityOrThrow: () => activity } } }), { virtual: true });
+    require('../../../plugins/withTabletRotation')({});
+    expect(activity.$['android:screenOrientation']).toBe('behind');
   });
 
   it('틀이 바뀌어 넣을 자리가 없으면 빌드를 멈춘다', () => {
@@ -152,16 +174,20 @@ describe('가로로 든 태블릿의 배치', () => {
     for (const [w, h] of [[800, 1333], [1333, 800], [1180, 820], [1024, 768], [601, 1007], [360, 780]]) {
       expect(size('RING_SIZE', w, h)).toBe(w >= 600 ? Math.min(w * 0.38, 340) : Math.min(w - 72, 340));
     }
-    // 8.7인치 가로(1007x601): 라운지 줄·카드 머리·단추·아래 탭까지 서고도 남는 크기
-    expect(size('RING_SIZE', 1007, 601)).toBeLessThanOrEqual(601 - 350);
-    expect(size('RING_SIZE', 1007, 601)).toBeGreaterThanOrEqual(200);
-    expect(size('RING_SIZE_FULL', 1007, 601)).toBeLessThanOrEqual(601 - 320);
+    // 8.7인치 가로(화면 1007x601, 상태 줄과 내비게이션 줄을 뺀 창은 526): 라운지 줄·카드 머리·단추·아래 탭까지 서고도 남는 크기
+    expect(size('RING_SIZE', 1007, 526)).toBeLessThanOrEqual(526 - 350);
+    expect(size('RING_SIZE', 1007, 526)).toBeGreaterThanOrEqual(160);
+    expect(size('RING_SIZE_FULL', 1007, 526)).toBeLessThanOrEqual(526 - 320);
+    expect(size('RING_SIZE_FULL', 1007, 526)).toBeGreaterThan(size('RING_SIZE', 1007, 526));
     expect(size('RING_SIZE_FULL', 1333, 800)).toBe(460);
   });
 
   it('잠금 화면과 챌린지 창은 가로에서 둘로 나뉘고, 세로와 폰은 전과 같다', () => {
     const app = read('../../../App.js'); const chal = read('../../screens/focus/ChallengeModal.js');
     expect(app).toContain('const wideLock = isTabletLock && winW > winH;');
+    // 미는 도중에 돌리면 손잡이가 처음 자리로 — 이 줄은 「잠기지 않았으면 그리지 않는다」보다 앞에 있어야 한다(훅의 순서)
+    const back = app.indexOf('useEffect(() => { slideX.setValue(0); slideOpacity.setValue(1); }, [wideLock]);');
+    expect(back).toBeGreaterThan(0); expect(back).toBeLessThan(app.indexOf('if (!app.screenLocked) return null;'));
     expect(app).toMatch(/wideLock \? \(\s*<View style=\{\{ flexDirection: 'row'/);
     expect(app).toMatch(/position: 'absolute', left: 0, right: 0, bottom: Math\.max\(80, insets\.bottom \+ 40\) \}\}>\{slide\}/);
     expect(chal).toContain('const wide = winW >= 600 && winW > winH;');
