@@ -2,10 +2,10 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, Modal, Pressable, Alert,
-  Share, StyleSheet, TextInput, Platform, KeyboardAvoidingView, useWindowDimensions,
-} from 'react-native';
+  Share, StyleSheet, TextInput, Platform, useWindowDimensions } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
+import KeyboardRoom from '../components/KeyboardRoom';
 import { useApp } from '../hooks/useAppState';
 import { getTheme } from '../constants/colors';
 import { CHARACTERS } from '../constants/characters';
@@ -1808,7 +1808,7 @@ export default function StatsScreen() {
       {/* ── 메모 수정 모달 ── */}
       <Modal visible={!!editMemo} transparent animationType="none" onRequestClose={() => setEditMemo(null)} onShow={() => { memoInputRef.current?.focus(); }}>
         {/* 안드: Modal은 별도 윈도우라 adjustPan 미적용 → KAV 'padding' ('height'는 진동 버그) */}
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        <KeyboardRoom style={{ flex: 1 }}>
         <View style={S.mo}>
           <View style={S.moScroll}>
             <View style={[S.reportCard, { backgroundColor: T.card, borderColor: T.border, borderRadius: 20, padding: 16, margin: 20 }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center', marginHorizontal: 0 }]}>
@@ -1852,7 +1852,7 @@ export default function StatsScreen() {
             </View>
           </View>
         </View>
-        </KeyboardAvoidingView>
+        </KeyboardRoom>
       </Modal>
 
       {/* ── 주간 리포트 카드 모달 ── */}
@@ -2404,7 +2404,7 @@ export default function StatsScreen() {
 
       {/* ── 공부 시간 직접 입력 폼 ── */}
       <Modal visible={!!manualForm && manualShown} transparent animationType="slide" onRequestClose={closeManualForm}>
-        <KeyboardAvoidingView style={S.moBottom} behavior="padding">
+        <KeyboardRoom style={S.moBottom}>
           <Pressable style={StyleSheet.absoluteFill} onPress={closeManualForm} />
           {manualForm && (
             <View style={[S.dayDetailSheet, sheetMax(0.88), { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
@@ -2458,7 +2458,7 @@ export default function StatsScreen() {
               </ScrollView>
             </View>
           )}
-        </KeyboardAvoidingView>
+        </KeyboardRoom>
       </Modal>
 
       {/* ── 날짜 상세 모달 (폰/세로모드만) ── */}
@@ -2816,7 +2816,7 @@ export default function StatsScreen() {
       <Modal visible={!!sessionDetail && !editMemo} transparent animationType="slide" onRequestClose={() => { setSessionDetail(null); setIsEditingMemo(false); }}>
         {/* 안드: Modal은 별도 윈도우라 adjustPan이 안 먹음 → KAV 필요. 단 'height'는 크기
             재계산이 메모 저장 시 리렌더와 되먹임해 시트가 진동했음 → 'padding'으로 회피 */}
-        <KeyboardAvoidingView style={S.moBottom} behavior="padding">
+        <KeyboardRoom style={S.moBottom}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => { setSessionDetail(null); setIsEditingMemo(false); }} />
           <View style={[S.dayDetailSheet, sheetMax(0.88), { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center' }]}>
             {sessionDetail && (() => {
@@ -3026,7 +3026,7 @@ export default function StatsScreen() {
               );
             })()}
           </View>
-        </KeyboardAvoidingView>
+        </KeyboardRoom>
       </Modal>
 
       {/* ── 집중밀도 상세 팝업 ── */}

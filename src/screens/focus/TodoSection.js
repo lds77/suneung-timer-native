@@ -3,8 +3,9 @@
 // 추가/수정 폼의 필드 상태는 TodoFormSheet가 소유하고, 여기는 저장 시 데이터 로직만 처리한다.
 // mainScrollRef/scrollYRef는 FocusScreen 메인 ScrollView 소유 — 안드 키보드 가림 스크롤 보정에만 사용.
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Alert, KeyboardAvoidingView, Platform, Vibration, Keyboard, AppState, Animated, PanResponder } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Alert, Platform, Vibration, Keyboard, AppState, Animated, PanResponder } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import KeyboardRoom from '../../components/KeyboardRoom';
 import { calcDDay, generateId, formatDuration } from '../../utils/format';
 import { isTodayVisible, isUpcoming, dueBadge, nextDates, dateChipLabel, computeDropIndex, isTodoDuplicate, findEditableTodoInstance, getSubtasks, currentTodoDay, todoDayStartHourOf } from '../../utils/todoUtils';
 import { todoTimerName } from '../../utils/privateName';
@@ -855,7 +856,7 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
 
       {/* ═══ 할일 목록 추가/이름변경 모달 ═══ */}
       <Modal visible={!!todoListModal} transparent animationType="fade" onRequestClose={() => setTodoListModal(null)}>
-        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <KeyboardRoom style={{ flex: 1 }}>
           <View style={[S.mo, { justifyContent: 'center' }]}>
             <View style={[S.modal, { backgroundColor: T.card, borderColor: T.border, alignSelf: 'center', width: '86%' }, isTablet && { maxWidth: 420 }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 }}>
@@ -883,7 +884,7 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
               </View>
             </View>
           </View>
-        </KeyboardAvoidingView>
+        </KeyboardRoom>
       </Modal>
 
       <ReviewNotesScreen visible={showReviewNotes} onClose={() => setShowReviewNotes(false)} />

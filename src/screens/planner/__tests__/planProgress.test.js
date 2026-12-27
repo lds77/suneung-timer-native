@@ -49,6 +49,7 @@ jest.mock('@react-navigation/native', () => ({ useFocusEffect: () => {} }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 jest.mock('../../../components/RunningTimersBar', () => 'RunningTimersBar');
 jest.mock('../../../components/TimeField', () => 'TimeField');
+jest.mock('../../../components/KeyboardRoom', () => 'KeyboardRoom');
 jest.mock('../../ScheduleEditorScreen', () => 'ScheduleEditorScreen');
 const mockApp = { current: null };
 jest.mock('../../../hooks/useAppState', () => ({ useApp: () => mockApp.current }));

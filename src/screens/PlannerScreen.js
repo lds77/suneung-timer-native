@@ -5,12 +5,12 @@ import React, { useState, useRef, useMemo, useCallback, useEffect } from 'react'
 import {
   View, Text, ScrollView, TouchableOpacity, Switch,
   Modal, TextInput, Alert, StyleSheet, Platform,
-  Dimensions, useWindowDimensions, StatusBar, KeyboardAvoidingView,
-} from 'react-native';
+  Dimensions, useWindowDimensions, StatusBar } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import KeyboardRoom from '../components/KeyboardRoom';
 import { getTheme } from '../constants/colors';
 import { FIXED_TYPES } from '../constants/presets';
 import { generateId, formatDDay, calcDDay, getToday, toDateStr, formatShort, getWeekStartStr, weekBlockName } from '../utils/format';
@@ -217,8 +217,10 @@ function BlockModal({ visible, onClose, onSave, onDelete, initial, subjects, T, 
       {/* 안드 Modal은 별도 창(Dialog)이라 app.config의 softwareKeyboardLayoutMode:'pan'이
           적용되지 않는다 — 키보드가 시간 입력칸을 덮는다(2026-08-02 실기기). 키보드 이벤트 기반인
           KeyboardAvoidingView는 Dialog에서도 동작하므로 스터디룸과 같은 방식으로 통일 */}
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <TouchableOpacity style={{ flex: 1, minHeight: SHEET_GAP, backgroundColor: '#00000055' }} activeOpacity={1} onPress={onClose} />
+      <KeyboardRoom style={{ flex: 1, backgroundColor: '#00000055' }}>
+      {/* 막은 화면 전체에 깐다 — 태블릿에서는 창이 화면보다 좁아 양옆이 밝은 채였고, 옆을 눌러도 닫히지 않았다 */}
+      <TouchableOpacity style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} activeOpacity={1} onPress={onClose} />
+      <TouchableOpacity style={{ flex: 1, minHeight: SHEET_GAP }} activeOpacity={1} onPress={onClose} />
       <View style={[{ backgroundColor: T.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 16, paddingHorizontal: 16, paddingBottom: 28, ...sheetMax(0.9) }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center' }]}>
         {/* 헤더 */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -430,7 +432,7 @@ function BlockModal({ visible, onClose, onSave, onDelete, initial, subjects, T, 
           </TouchableOpacity>
         </View>
       </View>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </Modal>
   );
 }
@@ -2608,8 +2610,10 @@ export default function PlannerScreen({ navigation, route }) {
 
       {/* D-Day 시험 할일 시트 — D-Day와 시험 준비 할 일 연결 */}
       <Modal visible={!!ddayTodoSheet} transparent animationType="slide" onRequestClose={() => setDdayTodoSheet(null)}>
-        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-          <TouchableOpacity style={{ flex: 1, minHeight: SHEET_GAP, backgroundColor: '#00000055' }} activeOpacity={1} onPress={() => setDdayTodoSheet(null)} />
+        <KeyboardRoom style={{ flex: 1, backgroundColor: '#00000055' }}>
+          {/* 막은 화면 전체에 깐다 — 태블릿에서는 창이 화면보다 좁아 양옆이 밝은 채였고, 옆을 눌러도 닫히지 않았다 */}
+          <TouchableOpacity style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} activeOpacity={1} onPress={() => setDdayTodoSheet(null)} />
+          <TouchableOpacity style={{ flex: 1, minHeight: SHEET_GAP }} activeOpacity={1} onPress={() => setDdayTodoSheet(null)} />
           <View style={[{ backgroundColor: T.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: insets.bottom + 24, ...sheetMax(0.78) }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center' }]}>
             {ddayTodoSheet && (() => {
               const dd = ddayTodoSheet;
@@ -2696,17 +2700,17 @@ export default function PlannerScreen({ navigation, route }) {
               );
             })()}
           </View>
-        </KeyboardAvoidingView>
+        </KeyboardRoom>
       </Modal>
 
       {/* 주간 플래너 편집 모달 */}
       <ScheduleEditorScreen visible={showScheduleEditor} onClose={() => setShowScheduleEditor(false)} />
 
       {/* ── D-Day 추가/수정 모달 ── */}
-      <Modal visible={showDDayModal} transparent animationType="fade">
+      <Modal visible={showDDayModal} transparent onRequestClose={() => { setShowDDayModal(false); setEditingDDay(null); }} animationType="fade">
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 }}>
           <View style={[{ backgroundColor: T.card, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: T.border, ...sheetMax(0.85) }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center' }]}>
-            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="always">
+            <ScrollView style={{ marginHorizontal: -4 }} contentContainerStyle={{ paddingHorizontal: 4 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="always">
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                 <Ionicons name="calendar-outline" size={18} color={T.accent} />
                 <Text style={{ fontSize: 16, fontWeight: '800', color: T.text }}>{editingDDay ? '일정 수정' : '일정 추가'}</Text>

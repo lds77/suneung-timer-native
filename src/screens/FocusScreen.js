@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Alert, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import KeyboardRoom from '../components/KeyboardRoom';
 import { useApp } from '../hooks/useAppState';
 import { LIGHT, DARK, getTheme, HEADER_BG_PRESETS } from '../constants/colors';
 import { formatTime, formatDuration, formatDDay, calcDDay } from '../utils/format';
@@ -54,11 +55,14 @@ export default function FocusScreen() {
   const S = useMemo(() => createStyles(fs, contentMaxW), [fs, contentMaxW]);
 
   // 동적 링/카드 크기 (회전 시 재계산)
-  const RING_SIZE = isTablet ? Math.min(winW * 0.38, 340) : Math.min(winW - 72, 340);
+  // 가로로 든 작은 태블릿(높이 600dp)에서는 높이에 맞춰 줄인다 — 안 줄이면 아래의 일시정지·종료 단추가 화면 밖으로 나간다.
+  // 빼는 수 = 동그라미 말고 그 자리에 함께 서는 것들(라운지 줄·카드 머리·단추·아래 탭)의 높이. 10인치 이상은 전과 같은 크기다
+  const fitHeight = (size, others) => (isLandscape ? Math.max(160, Math.min(size, winH - others)) : size);
+  const RING_SIZE = isTablet ? fitHeight(Math.min(winW * 0.38, 340), 372) : Math.min(winW - 72, 340);
   const RING_STROKE = isTablet ? 16 : 14;
   const RING_R = (RING_SIZE - RING_STROKE) / 2;
   const RING_C = 2 * Math.PI * RING_R;
-  const RING_SIZE_FULL = isTablet ? Math.min(winW * 0.5, 460) : Math.min(winW - 40, 340);
+  const RING_SIZE_FULL = isTablet ? fitHeight(Math.min(winW * 0.5, 460), 330) : Math.min(winW - 40, 340);
   const RING_STROKE_FULL = isTablet ? 20 : 16;
   const RING_R_FULL = (RING_SIZE_FULL - RING_STROKE_FULL) / 2;
   const RING_C_FULL = 2 * Math.PI * RING_R_FULL;
@@ -549,7 +553,7 @@ export default function FocusScreen() {
               </TouchableOpacity>
             </View>
             {/* 전체화면 시계 Modal */}
-            <Modal visible={clockFullscreen} transparent animationType="fade" statusBarTranslucent>
+            <Modal visible={clockFullscreen} transparent onRequestClose={() => setClockFullscreen(false)} animationType="fade" statusBarTranslucent>
               <TouchableOpacity
                 activeOpacity={1}
                 onPress={() => setClockFullscreen(false)}
@@ -561,7 +565,7 @@ export default function FocusScreen() {
                   const mm = end.getMinutes().toString().padStart(2, '0');
                   return <Text style={{ fontSize: 15, color: 'rgba(255,255,255,0.5)', marginBottom: 20, letterSpacing: 1 }}>종료 {hh}:{mm}</Text>;
                 })()}
-                <AnalogClock size={isTablet ? Math.min(Math.round(winW * 0.55), 520) : Math.min(winW - 48, 340)} />
+                <AnalogClock size={isTablet ? fitHeight(Math.min(Math.round(winW * 0.55), 520), 150) : Math.min(winW - 48, 340)} />
                 <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.25)', marginTop: 40 }}>탭하여 닫기</Text>
               </TouchableOpacity>
             </Modal>
@@ -1093,7 +1097,7 @@ export default function FocusScreen() {
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 4, marginBottom: 8 }}>
           <TouchableOpacity style={[S.favCell, { flex: 1, backgroundColor: T.accent + '20', borderColor: T.accent }]} onPress={startLapTimer}>
             <Ionicons name="stopwatch-outline" size={22} color={T.accent} />
-            <Text style={[S.favCellLabel, { color: T.accent, fontSize: 11, lineHeight: I.ko ? 11 : 15, ...(I.ko ? null : { textAlign: 'center' }) }]}>타임어택{'\n'}스톱워치</Text>
+            <Text style={[S.favCellLabel, { color: T.accent, fontSize: 11, lineHeight: I.ko && !isTablet ? 11 : 15, ...(I.ko ? null : { textAlign: 'center' }) }]}>타임어택{'\n'}스톱워치</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[S.favCell, { flex: 1, backgroundColor: T.accent + '20', borderColor: T.accent }]} onPress={() => { setShowAdd(true); setAddType('countdown'); setSeqItems([]); setSeqName(''); }}>
             <Ionicons name="settings-outline" size={22} color={T.accent} />
@@ -1146,9 +1150,10 @@ export default function FocusScreen() {
           </View>
         )}
         {nonLapActive.length > 0 && (timerViewMode === 'default' || timerViewMode === 'analog' || timerViewMode === 'full') && (
-          <View>
+          // 큰 글꼴·긴 연속모드로 카드가 칸보다 길어지면 카드 안에서 넘긴다 (다 들어가면 전과 같이 위에 고정)
+          <ScrollView style={{ flexGrow: 0, marginHorizontal: -4 }} contentContainerStyle={{ paddingHorizontal: 4 }} bounces={false} showsVerticalScrollIndicator={false}>
             {renderLargeTimer(nonLapActive[0])}
-          </View>
+          </ScrollView>
         )}
           <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={S.scrollCol}>
 
@@ -1267,7 +1272,8 @@ export default function FocusScreen() {
 
       {/* ── 가로모드 전체화면 링 타이머 Modal ── */}
       <Modal visible={landscapeTimerOpen} onDismiss={onTimerDismiss} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setTimerViewMode('default')}>
-        <View style={{ flex: 1, backgroundColor: T.bg }}>
+        {/* 창(Modal)은 화면 맨 위부터 그린다 — 상태 줄과 아래 줄만큼 비워 두지 않으면 라운지 줄과 보기 단추가 시계·배터리 밑에 깔린다 */}
+        <View style={{ flex: 1, backgroundColor: T.bg, paddingTop: insets.top, paddingBottom: insets.bottom }}>
           {renderRoomStatus()}
           {nonLapActive.length > 0 && renderFullTimer(nonLapActive[0])}
         </View>
@@ -1277,10 +1283,10 @@ export default function FocusScreen() {
       {/* (즐겨찾기 편집 모달 2종은 과목탭 FavoritesCard로 이전 — 2026-07-19) */}
 
       {/* ═══ 커스텀 타이머 + 연속모드 ═══ */}
-      <Modal visible={showAdd} transparent animationType="fade">
+      <Modal visible={showAdd} transparent onRequestClose={() => setShowAdd(false)} animationType="fade">
         {/* 안드 Modal은 별도 창이라 softwareKeyboardLayoutMode:'pan'이 안 먹는다 — KAV로 높이를
             줄여야 시간/뽀모/연속 항목 입력칸이 키보드 위로 올라온다 (2026-08-02) */}
-        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <KeyboardRoom style={{ flex: 1 }}>
         <View style={S.mo}><ScrollView style={{ flex: 1 }} contentContainerStyle={[S.moScroll, isTablet && { alignItems: 'center' }]} keyboardShouldPersistTaps="handled"><View style={[S.modal, { backgroundColor: T.card, borderColor: T.border }, isTablet && { maxWidth: tabletModalW, width: '100%' }]}>
           <Text style={[S.modalTitle, { color: T.text }]}>커스텀 타이머</Text>
           <View style={[S.typeRow, { backgroundColor: T.surface2 }]}>
@@ -1334,7 +1340,7 @@ export default function FocusScreen() {
             <TouchableOpacity onPress={() => setShowAdd(false)}><Text style={{ fontSize: 14, fontWeight: '600', color: T.sub, textAlign: 'center', paddingVertical: 6 }}>취소</Text></TouchableOpacity>
           </View>)}
         </View></ScrollView></View>
-        </KeyboardAvoidingView>
+        </KeyboardRoom>
       </Modal>
 
       {/* 잠금 해제 챌린지 모달 (focus/ChallengeModal.js) */}

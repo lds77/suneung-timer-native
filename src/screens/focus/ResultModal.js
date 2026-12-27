@@ -11,9 +11,9 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   View, Text, TouchableOpacity, TextInput, Modal, Alert,
-  KeyboardAvoidingView, useWindowDimensions, StyleSheet,
-} from 'react-native';
+  ScrollView, useWindowDimensions, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import KeyboardRoom from '../../components/KeyboardRoom';
 import { useApp } from '../../hooks/useAppState';
 import { getTheme } from '../../constants/colors';
 import { formatDuration } from '../../utils/format';
@@ -22,6 +22,7 @@ import { getDensityBreakdown } from '../../utils/density';
 import { maybeAskReview } from '../../utils/reviewAsk';
 import { resultSessionId } from '../../utils/pendingResults';
 import { isLoungeCode } from '../../utils/studyRoomCore';
+import { sheetMax } from '../../utils/sheetMax';
 import NumberField from '../../components/NumberField';
 import Toast from '../../components/Toast';
 import { createStyles } from './styles';
@@ -95,94 +96,98 @@ export default function ResultModal() {
           바꾸면서 이 분기가 없으면 뒤로가기 한 번에 결과 모달까지 통째로 닫힌다 */}
       <Modal visible={!!app.completedResultData} transparent animationType="slide"
         onRequestClose={() => { if (editingDuration) setEditingDuration(false); else closeResultModal(); }}>
-        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <KeyboardRoom style={{ flex: 1 }}>
         <View style={[S.mo, { justifyContent: 'flex-end' }]}>
-          <View style={[S.selfRatingSheet, { backgroundColor: T.bg }, isTablet && { maxWidth: contentMaxW, width: '100%', alignSelf: 'center', borderLeftWidth: 1, borderRightWidth: 1, borderColor: T.border }]}>
+          <View style={[S.selfRatingSheet, sheetMax(0.94), { backgroundColor: T.bg }, isTablet && { maxWidth: contentMaxW, width: '100%', alignSelf: 'center', borderLeftWidth: 1, borderRightWidth: 1, borderColor: T.border }]}>
             <View style={[S.selfRatingHandle, { backgroundColor: T.border }]} />
-            {/* 계획 타이머라도 모달은 항상 뜨고(5분 기준), 목표의 80%를 넘긴 세션에서만
-                '계획 달성!'으로 축하한다 — planAchieved는 useAppState.planResultExtras가 판정.
-                ※예전엔 80%를 넘겨야 모달 자체가 떴고 계획 세션을 묶어 넘겼다(planSessionIds).
-                  그래서 목표에 못 미치면 자기평가 기회조차 없었다 (2026-08-01 변경) */}
-            <Ionicons
-              name={app.completedResultData?.planAchieved ? 'calendar-outline' : 'checkmark-circle-outline'}
-              size={32} color={T.accent} style={{ textAlign: 'center', alignSelf: 'center', marginBottom: 2 }} />
-            <Text style={[S.selfRatingTitle, { color: T.text }]}>{app.completedResultData?.planAchieved ? '계획 달성!' : '공부 완료!'}</Text>
-            {/* 결과 정보 */}
-            {inLounge &&
-              <Text style={{ color: T.sub, textAlign: 'center', marginVertical: 6 }}>라운지에 공부한 자리의 온기를 남겼어요.</Text>}
-            {app.completedResultData?.result && (() => {
-              const selfBonus = (resultSelfRating === 'fire' || resultSelfRating === 'perfect') ? 3 : 0;
-              const displayDensity = Math.max(56, Math.min(103, (app.completedResultData.result.density || 0) + selfBonus));
-              const displayTier = getTier(displayDensity);
-              const inputs = app.completedResultData.result.densityInputs; // 구 스냅샷 결과엔 없을 수 있음
-              return (
-                <View style={{ alignItems: 'center', marginBottom: 16 }}>
-                  <View style={[S.resTier, { backgroundColor: displayTier.color + '20', marginBottom: 4 }]}>
-                    <Text style={[S.resTierT, { color: displayTier.color }]}>{displayTier.label}</Text>
+            {/* 위쪽(점수·상세·할 일)만 넘어가고 아래(자기평가·메모·완료)는 늘 보인다 — 가로로 든 작은 태블릿은 높이가 600dp라
+                점수 상세를 펼치면 제목과 점수가 화면 위로 밀려났다. 다 들어가는 화면에서는 전과 똑같이 보인다 */}
+            <ScrollView style={{ flexGrow: 0, marginHorizontal: -4 }} contentContainerStyle={{ paddingHorizontal: 4 }} bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              {/* 계획 타이머라도 모달은 항상 뜨고(5분 기준), 목표의 80%를 넘긴 세션에서만
+                  '계획 달성!'으로 축하한다 — planAchieved는 useAppState.planResultExtras가 판정.
+                  ※예전엔 80%를 넘겨야 모달 자체가 떴고 계획 세션을 묶어 넘겼다(planSessionIds).
+                    그래서 목표에 못 미치면 자기평가 기회조차 없었다 (2026-08-01 변경) */}
+              <Ionicons
+                name={app.completedResultData?.planAchieved ? 'calendar-outline' : 'checkmark-circle-outline'}
+                size={32} color={T.accent} style={{ textAlign: 'center', alignSelf: 'center', marginBottom: 2 }} />
+              <Text style={[S.selfRatingTitle, { color: T.text }]}>{app.completedResultData?.planAchieved ? '계획 달성!' : '공부 완료!'}</Text>
+              {/* 결과 정보 */}
+              {inLounge &&
+                <Text style={{ color: T.sub, textAlign: 'center', marginVertical: 6 }}>라운지에 공부한 자리의 온기를 남겼어요.</Text>}
+              {app.completedResultData?.result && (() => {
+                const selfBonus = (resultSelfRating === 'fire' || resultSelfRating === 'perfect') ? 3 : 0;
+                const displayDensity = Math.max(56, Math.min(103, (app.completedResultData.result.density || 0) + selfBonus));
+                const displayTier = getTier(displayDensity);
+                const inputs = app.completedResultData.result.densityInputs; // 구 스냅샷 결과엔 없을 수 있음
+                return (
+                  <View style={{ alignItems: 'center', marginBottom: 16 }}>
+                    <View style={[S.resTier, { backgroundColor: displayTier.color + '20', marginBottom: 4 }]}>
+                      <Text style={[S.resTierT, { color: displayTier.color }]}>{displayTier.label}</Text>
+                    </View>
+                    <Text style={{ fontSize: 22, fontWeight: '900', color: displayTier.color }}>
+                      밀도 {displayDensity}점{selfBonus > 0 ? <Text style={{ fontSize: 15, color: displayTier.color }}> (+{selfBonus})</Text> : null}
+                    </Text>
+                    <Text style={{ fontSize: 13, color: T.sub, marginTop: 3 }}>
+                      {formatDuration(app.completedResultData.result.durationSec || 0)}
+                      {app.completedResultData.isSeq ? ` · ${app.completedResultData.seqTotal}개 항목 완주` : ''}
+                    </Text>
+                    {/* 점수 근거 — 타이머 사용 행동 기반이라는 걸 투명하게 보여줌 */}
+                    {inputs && (
+                      <TouchableOpacity onPress={() => setResultShowBreakdown(v => !v)} activeOpacity={0.7}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 6, paddingVertical: 3, paddingHorizontal: 8 }}>
+                        <Text style={{ fontSize: 12, color: T.sub, fontWeight: '700' }}>점수 상세</Text>
+                        <Ionicons name={resultShowBreakdown ? 'chevron-up' : 'chevron-down'} size={12} color={T.sub} />
+                      </TouchableOpacity>
+                    )}
+                    {inputs && resultShowBreakdown && (() => {
+                      const bd = getDensityBreakdown({ ...inputs, selfRating: resultSelfRating });
+                      const rows = [
+                        { label: I.ko ? '완료' : '끝까지 한 정도', val: `${bd.completionScore}/40` }, // 단추의 「완료」와 같은 말로 옮기면 「끝남 40/40」이 된다
+                        { label: `습관 · 일시정지 ${inputs.pausedCount || 0}회`, val: `${bd.habitScore}/30` },
+                        { label: '지속력', val: `${bd.persistenceBonus}/15` },
+                        { label: inputs.focusMode === 'screen_on' ? `집중모드 · 이탈 ${inputs.exitCount || 0}회` : '일반모드', val: `+${bd.declarationBonus}` },
+                        { label: '자가평가', val: `+${bd.selfBonus}` },
+                      ];
+                      return (
+                        <View style={{ alignSelf: 'stretch', backgroundColor: T.card, borderWidth: 1, borderColor: T.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, marginTop: 6 }}>
+                          {rows.map(r => (
+                            <View key={r.label} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 }}>
+                              <Text style={{ fontSize: 12, color: T.sub }}>{r.label}</Text>
+                              <Text style={{ fontSize: 12, fontWeight: '800', color: T.text }}>{r.val}</Text>
+                            </View>
+                          ))}
+                          <Text style={{ fontSize: 10, color: T.sub, marginTop: 4 }}>
+                            타이머 사용 습관으로 계산하는 참고 점수예요 · 최저 56점(C) 보장
+                          </Text>
+                        </View>
+                      );
+                    })()}
                   </View>
-                  <Text style={{ fontSize: 22, fontWeight: '900', color: displayTier.color }}>
-                    밀도 {displayDensity}점{selfBonus > 0 ? <Text style={{ fontSize: 15, color: displayTier.color }}> (+{selfBonus})</Text> : null}
-                  </Text>
-                  <Text style={{ fontSize: 13, color: T.sub, marginTop: 3 }}>
-                    {formatDuration(app.completedResultData.result.durationSec || 0)}
-                    {app.completedResultData.isSeq ? ` · ${app.completedResultData.seqTotal}개 항목 완주` : ''}
-                  </Text>
-                  {/* 점수 근거 — 타이머 사용 행동 기반이라는 걸 투명하게 보여줌 */}
-                  {inputs && (
-                    <TouchableOpacity onPress={() => setResultShowBreakdown(v => !v)} activeOpacity={0.7}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 6, paddingVertical: 3, paddingHorizontal: 8 }}>
-                      <Text style={{ fontSize: 12, color: T.sub, fontWeight: '700' }}>점수 상세</Text>
-                      <Ionicons name={resultShowBreakdown ? 'chevron-up' : 'chevron-down'} size={12} color={T.sub} />
-                    </TouchableOpacity>
-                  )}
-                  {inputs && resultShowBreakdown && (() => {
-                    const bd = getDensityBreakdown({ ...inputs, selfRating: resultSelfRating });
-                    const rows = [
-                      { label: I.ko ? '완료' : '끝까지 한 정도', val: `${bd.completionScore}/40` }, // 단추의 「완료」와 같은 말로 옮기면 「끝남 40/40」이 된다
-                      { label: `습관 · 일시정지 ${inputs.pausedCount || 0}회`, val: `${bd.habitScore}/30` },
-                      { label: '지속력', val: `${bd.persistenceBonus}/15` },
-                      { label: inputs.focusMode === 'screen_on' ? `집중모드 · 이탈 ${inputs.exitCount || 0}회` : '일반모드', val: `+${bd.declarationBonus}` },
-                      { label: '자가평가', val: `+${bd.selfBonus}` },
-                    ];
-                    return (
-                      <View style={{ alignSelf: 'stretch', backgroundColor: T.card, borderWidth: 1, borderColor: T.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, marginTop: 6 }}>
-                        {rows.map(r => (
-                          <View key={r.label} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 }}>
-                            <Text style={{ fontSize: 12, color: T.sub }}>{r.label}</Text>
-                            <Text style={{ fontSize: 12, fontWeight: '800', color: T.text }}>{r.val}</Text>
-                          </View>
-                        ))}
-                        <Text style={{ fontSize: 10, color: T.sub, marginTop: 4 }}>
-                          타이머 사용 습관으로 계산하는 참고 점수예요 · 최저 56점(C) 보장
-                        </Text>
-                      </View>
-                    );
-                  })()}
-                </View>
-              );
-            })()}
-            {/* 연결된 할 일 완료 토글 — 할일 '집중 시작'으로 켠 타이머일 때만 */}
-            {(() => {
-              const data = app.completedResultData;
-              if (!data?.todoId) return null;
-              const todo = app.todos.find(x => x.id === data.todoId && !x.done);
-              if (!todo) return null;
-              return (
-                <TouchableOpacity onPress={() => setResultTodoDone(v => !v)} activeOpacity={0.7}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 10, marginBottom: 12,
-                    backgroundColor: resultTodoDone ? T.accent + '15' : T.card,
-                    borderWidth: resultTodoDone ? 2 : 1, borderColor: resultTodoDone ? T.accent : T.border }}>
-                  <View style={{ width: 20, height: 20, borderRadius: 5, borderWidth: 2, alignItems: 'center', justifyContent: 'center',
-                    borderColor: resultTodoDone ? T.accent : T.border, backgroundColor: resultTodoDone ? T.accent : 'transparent' }}>
-                    {resultTodoDone && <Ionicons name="checkmark" size={13} color="white" />}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: T.text }} numberOfLines={1}>{todo.text}</Text>
-                    <Text style={{ fontSize: 11, color: T.sub, marginTop: 1 }}>이 할 일을 완료로 표시</Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            })()}
+                );
+              })()}
+              {/* 연결된 할 일 완료 토글 — 할일 '집중 시작'으로 켠 타이머일 때만 */}
+              {(() => {
+                const data = app.completedResultData;
+                if (!data?.todoId) return null;
+                const todo = app.todos.find(x => x.id === data.todoId && !x.done);
+                if (!todo) return null;
+                return (
+                  <TouchableOpacity onPress={() => setResultTodoDone(v => !v)} activeOpacity={0.7}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 10, marginBottom: 12,
+                      backgroundColor: resultTodoDone ? T.accent + '15' : T.card,
+                      borderWidth: resultTodoDone ? 2 : 1, borderColor: resultTodoDone ? T.accent : T.border }}>
+                    <View style={{ width: 20, height: 20, borderRadius: 5, borderWidth: 2, alignItems: 'center', justifyContent: 'center',
+                      borderColor: resultTodoDone ? T.accent : T.border, backgroundColor: resultTodoDone ? T.accent : 'transparent' }}>
+                      {resultTodoDone && <Ionicons name="checkmark" size={13} color="white" />}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 13, fontWeight: '700', color: T.text }} numberOfLines={1}>{todo.text}</Text>
+                      <Text style={{ fontSize: 11, color: T.sub, marginTop: 1 }}>이 할 일을 완료로 표시</Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })()}
+            </ScrollView>
             <Text style={{ fontSize: 14, color: T.sub, textAlign: 'center', marginBottom: 12 }}>오늘 공부 어땠나요?</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
               {[
@@ -337,7 +342,7 @@ export default function ResultModal() {
             같은 상태(app.toast)를 이 창에도 그린다 — 호출부는 그대로 둔다.
             ※위 주석의 'Modal을 하나 더 추가하지 말 것'과 충돌하지 않는다(Toast는 Modal이 아니다) */}
         <Toast message={app.toast.message} characterId={app.toast.char} visible={app.toast.visible} colors={T} />
-        </KeyboardAvoidingView>
+        </KeyboardRoom>
       </Modal>
     </>
   );

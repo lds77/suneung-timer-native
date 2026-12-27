@@ -2,13 +2,13 @@
 // 캐릭터 토스트 메시지
 
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Animated, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, Animated } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import CharacterAvatar from './CharacterAvatar';
 import { I } from '../i18n/runtime';
+import { startedOnTablet } from '../utils/tabletScreen';
 
-const { width: SW } = Dimensions.get('window');
-const isTablet = SW >= 600;
+const isTablet = startedOnTablet();
 
 export default function Toast({ message, characterId, visible, colors }) {
   const T = colors;

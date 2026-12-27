@@ -69,6 +69,9 @@ export const toDateStr = (d) => {
  */
 export const getToday = () => toDateStr(new Date());
 
+/** 백업에 적힌 만든 때(세계 표준시 글) → 이 폰의 날짜. 앞 열 글자를 자르면 한국에서 아침 9시 전에 만든 백업이 전날로 나온다. 못 읽으면 빈 글 */
+export const backupDay = (iso) => (Number.isFinite(Date.parse(iso)) ? toDateStr(new Date(iso)) : '');
+
 /**
  * 할 일의 하루 — 「하루가 바뀌는 시각」(startHour시, 0~6) 전이면 전날로 본다.
  * 새벽까지 공부하다 자정을 넘겨도 그 전에 체크한 할 일이 전날 한 일로 남게 하려는 것
@@ -101,9 +104,6 @@ export const liveStreak = (count, lastDate, today = getToday()) => {
   d.setDate(d.getDate() - 1);
   return lastDate >= toDateStr(d) ? count || 0 : 0;
 };
-
-/** 백업에 적힌 만든 때(세계 표준시 글) → 이 폰의 날짜. 앞 열 글자를 자르면 한국에서 아침 9시 전에 만든 백업이 전날로 나온다. 못 읽으면 빈 글 */
-export const backupDay = (iso) => (Number.isFinite(Date.parse(iso)) ? toDateStr(new Date(iso)) : '');
 
 /**
  * 주 시작일(한국어는 일요일 — utils/week.js, 로컬)을 YYYY-MM-DD로 — weekOffset만큼 주 단위 이동

@@ -2,7 +2,8 @@
 // v24: 가로모드 독립 2분할 스크롤
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Alert, StyleSheet, Platform, KeyboardAvoidingView, useWindowDimensions, Animated, PanResponder, Vibration } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Alert, StyleSheet, Platform, useWindowDimensions, Animated, PanResponder, Vibration } from 'react-native';
+import KeyboardRoom from '../components/KeyboardRoom';
 import { useApp } from '../hooks/useAppState';
 import { computeDropIndex } from '../utils/todoUtils';
 
@@ -709,9 +710,10 @@ export default function SubjectsScreen({ navigation }) {
       </View>
 
       {/* 과목 추가 모달 */}
-      <Modal visible={showAdd} transparent animationType="fade">
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+      <Modal visible={showAdd} transparent onRequestClose={() => { setShowAdd(false); setAddName(''); }} animationType="fade">
+        <KeyboardRoom style={{ flex: 1 }}>
         <View style={S.mo}><View style={[S.modal, { backgroundColor: T.card, borderColor: T.border }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center' }]}>
+          <ScrollView style={{ flexGrow: 0, marginHorizontal: -4 }} contentContainerStyle={{ paddingHorizontal: 4 }} bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Text style={[S.modalTitle, { color: T.text }]}>과목 추가</Text>
           <TextInput value={addName} onChangeText={setAddName} placeholder="과목 이름" placeholderTextColor={T.sub} maxLength={I.max(10)}
             style={[S.mInput, { borderColor: T.border, backgroundColor: T.surface, color: T.text }]} autoFocus />
@@ -726,6 +728,7 @@ export default function SubjectsScreen({ navigation }) {
               <Text style={{ fontSize: 11, fontWeight: '700', marginTop: 2, color: addChar === cId ? T.accent : T.sub }}>{CHARACTERS[cId].name}</Text>
             </TouchableOpacity>
           ))}</View>
+          </ScrollView>
           <View style={S.mBtns}>
             <TouchableOpacity style={[S.mCancel, { borderColor: T.border }]} onPress={() => { setShowAdd(false); setAddName(''); }}>
               <Text style={{ fontSize: 14, fontWeight: '600', color: T.sub }}>취소</Text></TouchableOpacity>
@@ -733,13 +736,14 @@ export default function SubjectsScreen({ navigation }) {
               <Text style={{ color: 'white', fontSize: 14, fontWeight: '800' }}>추가</Text></TouchableOpacity>
           </View>
         </View></View>
-        </KeyboardAvoidingView>
+        </KeyboardRoom>
       </Modal>
 
       {/* 과목 수정 모달 — 이름/색상/캐릭터 (통계·할일·플래너의 과목 표기까지 함께 갱신됨) */}
-      <Modal visible={!!editSubj} transparent animationType="fade">
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+      <Modal visible={!!editSubj} transparent onRequestClose={() => setEditSubj(null)} animationType="fade">
+        <KeyboardRoom style={{ flex: 1 }}>
         <View style={S.mo}><View style={[S.modal, { backgroundColor: T.card, borderColor: T.border }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center' }]}>
+          <ScrollView style={{ flexGrow: 0, marginHorizontal: -4 }} contentContainerStyle={{ paddingHorizontal: 4 }} bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Text style={[S.modalTitle, { color: T.text }]}>과목 수정</Text>
           <TextInput value={editName} onChangeText={setEditName} placeholder="과목 이름" placeholderTextColor={T.sub} maxLength={I.max(10)}
             style={[S.mInput, { borderColor: T.border, backgroundColor: T.surface, color: T.text }]} />
@@ -754,6 +758,7 @@ export default function SubjectsScreen({ navigation }) {
               <Text style={{ fontSize: 11, fontWeight: '700', marginTop: 2, color: editChar === cId ? T.accent : T.sub }}>{CHARACTERS[cId].name}</Text>
             </TouchableOpacity>
           ))}</View>
+          </ScrollView>
           <View style={S.mBtns}>
             <TouchableOpacity style={[S.mCancel, { borderColor: T.border }]} onPress={() => setEditSubj(null)}>
               <Text style={{ fontSize: 14, fontWeight: '600', color: T.sub }}>취소</Text></TouchableOpacity>
@@ -761,13 +766,15 @@ export default function SubjectsScreen({ navigation }) {
               <Text style={{ color: 'white', fontSize: 14, fontWeight: '800' }}>저장</Text></TouchableOpacity>
           </View>
         </View></View>
-        </KeyboardAvoidingView>
+        </KeyboardRoom>
       </Modal>
 
       {/* 주간 목표 설정 모달 */}
-      <Modal visible={!!goalSubj} transparent animationType="fade">
+      <Modal visible={!!goalSubj} transparent onRequestClose={() => setGoalSubj(null)} animationType="fade">
+        <KeyboardRoom style={{ flex: 1 }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', paddingHorizontal: 30 }}>
-          <View style={[{ backgroundColor: T.card, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: T.border }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center' }]}>
+          <View style={[{ backgroundColor: T.card, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: T.border, flexShrink: 1 }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center' }]}>
+            <ScrollView style={{ flexGrow: 0, marginHorizontal: -4 }} contentContainerStyle={{ paddingHorizontal: 4 }} bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <Text style={{ fontSize: 16, fontWeight: '900', color: T.text, textAlign: 'center', marginBottom: 4 }}>
               주간 목표 설정
             </Text>
@@ -799,6 +806,7 @@ export default function SubjectsScreen({ navigation }) {
               keyboardType="numeric"
               maxLength={4}
             />
+            </ScrollView>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {goalSubj?.weeklyGoalMin ? (
                 <TouchableOpacity
@@ -831,6 +839,7 @@ export default function SubjectsScreen({ navigation }) {
             )}
           </View>
         </View>
+        </KeyboardRoom>
       </Modal>
 
       <ReviewNotesScreen visible={showReviewNotes} onClose={() => setShowReviewNotes(false)} />
@@ -884,7 +893,7 @@ function createStyles(fs) { return StyleSheet.create({
   prDot: { width: 7, height: 7, borderRadius: 4 },
 
   mo: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', paddingHorizontal: 30 },
-  modal: { borderRadius: 20, padding: 18, borderWidth: 1 },
+  modal: { borderRadius: 20, padding: 18, borderWidth: 1, flexShrink: 1 }, // 가로로 든 작은 태블릿에서 키보드가 뜨면 창이 줄고 안에서 넘긴다
   modalTitle: { fontSize: Math.round(16 * fs), fontWeight: '900', textAlign: 'center', marginBottom: 14 },
   mInput: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: Math.round(15 * fs), marginBottom: 12 },
   colorRow: { flexDirection: 'row', gap: 7, marginBottom: 10 },

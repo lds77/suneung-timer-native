@@ -4,9 +4,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Alert,
-  StyleSheet, Share, ActivityIndicator, KeyboardAvoidingView, Platform, Vibration,
-} from 'react-native';
+  StyleSheet, Share, ActivityIndicator, Platform, Vibration } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import KeyboardRoom from '../components/KeyboardRoom';
 import { seatAppearance, roomSeatViewKey, warmOutline, alphaHex, WARM_FILL_ALPHA, WARM_BORDER_ALPHA } from '../utils/roomSeatAppearance';
 import { useApp } from '../hooks/useAppState';
 import { getTheme } from '../constants/colors';
@@ -824,7 +824,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       {/* 안드 Modal은 창 밀어올리기(adjustPan)가 적용되지 않아 padding 방식으로 통일
           (키보드 이벤트 기반이라 Dialog 창에서도 동작) + 코드 입력 포커스 시 스크롤 보정 */}
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: T.bg }}>
+      <KeyboardRoom style={{ flex: 1, backgroundColor: T.bg }}>
         <View style={[S.header, { borderBottomColor: T.border }]}>
           <TouchableOpacity onPress={closeUnlessSharing} style={S.iconBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <Ionicons name="chevron-down" size={24} color={T.text} />
@@ -850,8 +850,10 @@ export default function StudyRoomScreen({ visible, onClose }) {
 
         {/* 프로필 수정 — 닉네임/캐릭터. 방에 있으면 멤버 레코드까지 원자 갱신(updateProfile) */}
         <Modal visible={editing} transparent animationType="fade" onRequestClose={() => setEditing(false)}>
+          <KeyboardRoom style={{ flex: 1 }}>
           <View style={S.editBackdrop}>
             <View style={[S.editSheet, { backgroundColor: T.card, borderColor: T.border }]}>
+              <ScrollView style={{ flexGrow: 0, marginHorizontal: -4 }} contentContainerStyle={{ paddingHorizontal: 4 }} bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               <Text style={[S.cardTitle, { color: T.text }]}>프로필 수정</Text>
               <Text style={[S.label, { color: T.sub }]}>캐릭터 (탭해서 변경)</Text>
               <View style={{ alignItems: 'center', marginVertical: 10 }}>
@@ -862,6 +864,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
                 style={[S.input, { color: T.text, borderColor: T.border, backgroundColor: T.surface2 }]}
                 value={editNick} onChangeText={setEditNick} maxLength={12}
                 placeholder="닉네임" placeholderTextColor={T.sub} />
+              </ScrollView>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
                 <TouchableOpacity style={[S.editBtn, { backgroundColor: T.surface2 }]} onPress={() => setEditing(false)} disabled={busy}>
                   <Text style={[S.editBtnText, { color: T.sub }]}>취소</Text>
@@ -872,8 +875,9 @@ export default function StudyRoomScreen({ visible, onClose }) {
               </View>
             </View>
           </View>
+          </KeyboardRoom>
         </Modal>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </Modal>
   );
 }
@@ -939,7 +943,7 @@ const S = StyleSheet.create({
   legendSwatch: { width: 12, height: 9, borderRadius: 3, borderWidth: 1 },
   legendText: { fontSize: 10 },
   editBackdrop: { flex: 1, backgroundColor: '#00000088', justifyContent: 'center', padding: 24 },
-  editSheet: { borderRadius: 18, borderWidth: 1, padding: 18 },
+  editSheet: { borderRadius: 18, borderWidth: 1, padding: 18, flexShrink: 1 },
   editBtn: { flex: 1, borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
   editBtnText: { fontSize: 14, fontWeight: '900' },
   seatMoon: { position: 'absolute', top: 3, left: 3, width: 13, height: 13, borderRadius: 7, borderWidth: 0.5, alignItems: 'center', justifyContent: 'center' },
