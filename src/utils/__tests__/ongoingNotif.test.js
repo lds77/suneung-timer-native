@@ -45,7 +45,7 @@ describe('알림 채널 ↔ Kotlin 교차 검증', () => {
   });
 });
 
-// 새 이름의 채널은 타이머를 한 번 돌려야 생긴다. 그전에는 1.0.47까지 쓰던 이름을 봐야 꺼 둔 것을 짚는다 (2026-12-26 검토)
+// 새 이름의 채널은 타이머를 한 번 돌려야 생긴다. 그전에는 1.0.46까지 쓰던 이름을 봐야 꺼 둔 것을 짚는다 (2026-12-26 검토)
 describe('설정 탭 — 알림이 꺼져 있다고 짚는 자리', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '../../screens/SettingsScreen.js'), 'utf8').replace(/\r\n/g, '\n');
   const from = src.indexOf('const refreshNotifDiag = useCallback(') + 'const refreshNotifDiag = useCallback('.length;
