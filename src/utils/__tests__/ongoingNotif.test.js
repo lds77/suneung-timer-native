@@ -15,17 +15,55 @@ const grab = (src, key, quote) => {
   return src.slice(a + 1, b);
 };
 
-describe('ONGOING_CHANNEL_ID ↔ Kotlin CHANNEL_ID 교차 검증', () => {
-  it('두 파일의 채널 id가 같다', () => {
-    const jsSrc = fs.readFileSync(path.join(__dirname, '../ongoingNotif.js'), 'utf8');
-    const jsId = grab(jsSrc, 'ONGOING_CHANNEL_ID =', String.fromCharCode(39));
+describe('알림 채널 ↔ Kotlin 교차 검증', () => {
+  const jsSrc = fs.readFileSync(path.join(__dirname, '../ongoingNotif.js'), 'utf8');
+  it('채널 이름은 Kotlin이 정하고, JS가 아는 옛 이름은 Kotlin이 지우는 그 채널이다', () => {
+    const jsOld = grab(jsSrc, 'OLD_CHANNEL_ID =', String.fromCharCode(39));
 
     const ktPath = path.join(
       __dirname, '../../../modules/timer-notif/android/src/main/java/expo/modules/timernotif/TimerNotifModule.kt');
     const ktSrc = fs.readFileSync(ktPath, 'utf8');
-    const ktId = grab(ktSrc, 'val CHANNEL_ID =', String.fromCharCode(34));
+    const ktId = grab(ktSrc, 'val CHANNEL_ID =', String.fromCharCode(34)), ktOld = grab(ktSrc, 'val OLD_CHANNEL_ID =', String.fromCharCode(34));
 
-    expect(jsId).toBe('timer-ongoing');
-    expect(ktId).toBe(jsId);
+    expect(jsOld).toBe('timer-ongoing'); expect(ktOld).toBe(jsOld);
+    expect(ktId).not.toBe(ktOld); // 채널의 등급은 같은 이름으로는 못 올린다
+    expect(ktSrc).toMatch(/Function\("channelId"\) \{\s*return@Function CHANNEL_ID\s*\}/);
+    // 잠금화면이 「소리 나는 알림만」이어도 보이려면 DEFAULT여야 하고, 그래도 소리와 진동은 없어야 한다
+    expect(ktSrc).toMatch(/else -> NotificationManager\.IMPORTANCE_DEFAULT/); expect(ktSrc).toContain('ch.setSound(null, null)'); expect(ktSrc).toContain('ch.enableVibration(false)');
+    // 꺼 둔 사람의 알림이 업데이트로 되살아나지 않는다
+    expect(ktSrc).toMatch(/old\.importance < NotificationManager\.IMPORTANCE_LOW -> old\.importance/);
   });
+
+  const ask = (native) => { let id; jest.isolateModules(() => {
+    jest.doMock('react-native', () => ({ Platform: { OS: 'android' }, AppState: { currentState: 'active' } }));
+    jest.doMock('../../../modules/timer-notif', () => { if (!native) throw new Error('없음'); return { __esModule: true, default: native }; });
+    id = require('../ongoingNotif').ongoingChannelId(); }); return id; };
+  it('새 판에서는 네이티브가 말한 이름, 옛 판(함수 없음)과 모듈이 없는 곳에서는 옛 이름', () => {
+    expect(ask({ channelId: () => 'timer-ongoing-2' })).toBe('timer-ongoing-2');
+    expect(ask({ show: () => {} })).toBe('timer-ongoing'); expect(ask(null)).toBe('timer-ongoing');
+    expect(ask({ channelId: () => { throw new Error('x'); } })).toBe('timer-ongoing');
+  });
+});
+
+// 새 이름의 채널은 타이머를 한 번 돌려야 생긴다. 그전에는 1.0.46까지 쓰던 이름을 봐야 꺼 둔 것을 짚는다 (2026-12-26 검토)
+describe('설정 탭 — 알림이 꺼져 있다고 짚는 자리', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../screens/SettingsScreen.js'), 'utf8').replace(/\r\n/g, '\n');
+  const from = src.indexOf('const refreshNotifDiag = useCallback(') + 'const refreshNotifDiag = useCallback('.length;
+  const body = src.slice(from, src.indexOf('\n  }, []);', from) + 4);
+  const run = async (channels) => {
+    let said; const asked = [];
+    const Notifications = { AndroidImportance: { NONE: 0 }, getPermissionsAsync: async () => ({}), getNotificationChannelAsync: async (id) => { asked.push(id); return channels[id] ?? null; } };
+    await new Function('Platform', 'Notifications', 'ongoingChannelId', 'OLD_CHANNEL_ID', 'notifPermView', 'setNotifDiag', `return (${body})()`)(
+      { OS: 'android', Version: 34 }, Notifications, () => 'new', 'old', () => 'granted', (v) => { said = v; });
+    return said;
+  };
+  test.each([
+    ['새 채널이 있으면 그것만 본다', { new: { importance: 3 }, old: { importance: 0 } }, false, 'new'],
+    ['새 채널을 껐다', { new: { importance: 0 } }, true, 'new'],
+    ['★옛 채널을 꺼 둔 채 업데이트했다', { old: { importance: 0 } }, true, 'old'],
+    ['둘 다 없으면 단정하지 않는다', {}, false, 'old'],
+  ])('%s', async (_, channels, channelOff, channelId) => {
+    expect(await run(channels)).toEqual({ granted: true, channelOff, channelId });
+  });
+  test('바로가기는 꺼진 그 채널로 간다', () => { expect(src).toContain('openChannelSettings(diag.channelId)'); });
 });
