@@ -434,6 +434,7 @@
 "미니":"Mini",
 "기본@@view":"Standard",
 "전체@@view":"Penuh",
+"전체@@period":"Semua",
 "시계":"Jam",
 "■ 종료 버튼으로 먼저 타이머를 종료해주세요":"Tamatkan pemasa dahulu dengan butang ■ Tamat",
 "쉬는 중 · {0}분 후 다음 항목":"Sedang rehat · Seterusnya dalam {0} min",

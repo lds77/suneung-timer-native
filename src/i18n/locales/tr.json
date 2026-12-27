@@ -434,6 +434,7 @@
 "미니":"Mini",
 "기본@@view":"Standart",
 "전체@@view":"Tam",
+"전체@@period":"Tüm zamanlar",
 "시계":"Saat",
 "■ 종료 버튼으로 먼저 타이머를 종료해주세요":"Önce ■ Bitir düğmesiyle sayacı bitir",
 "쉬는 중 · {0}분 후 다음 항목":"Moladasın · {0} dk sonra sıradaki",

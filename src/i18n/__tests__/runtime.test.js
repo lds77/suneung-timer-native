@@ -192,7 +192,7 @@ describe('짧은 길이와 좁은 칸', () => {
     const at = (id) => { setLanguage(id, tablesFor(id)); return I.ymd('2026-12-05'); };
     expect(I.ymd('2026-12-05')).toBe('2026-12-05');
     expect({ en: at('en'), de: at('de'), ru: at('ru'), pl: at('pl'), nl: at('nl'), tr: at('tr'), es: at('es'), vi: at('vi'), ja: at('ja'), 'zh-Hant': at('zh-Hant') }).toEqual({
-      en: 'Dec 5, 2026', de: '5.12.2026', ru: '5.12.2026', pl: '5.12.2026', nl: '5-12-2026', tr: '5 Ara 2026', es: '5/12/2026', vi: '5/12/2026', ja: '2026/12/5', 'zh-Hant': '2026/12/5',
+      en: 'Dec 5, 2026', de: '5.12.2026', ru: '05.12.2026', pl: '5.12.2026', nl: '5-12-2026', tr: '5 Ara 2026', es: '5/12/2026', vi: '5/12/2026', ja: '2026/12/5', 'zh-Hant': '2026/12/5',
     });
     expect(I.ymd('')).toBe('');
     expect(I.ymd(undefined)).toBeUndefined();

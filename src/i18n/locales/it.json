@@ -434,6 +434,7 @@
 "미니":"Mini",
 "기본@@view":"Base",
 "전체@@view":"Intero",
+"전체@@period":"Sempre",
 "시계":"Orologio",
 "■ 종료 버튼으로 먼저 타이머를 종료해주세요":"Prima termina il timer con il pulsante ■ Fine",
 "쉬는 중 · {0}분 후 다음 항목":"Pausa · Si riparte tra {0} min",

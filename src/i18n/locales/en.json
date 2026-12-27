@@ -434,6 +434,7 @@
 "미니":"Mini",
 "기본@@view":"Standard",
 "전체@@view":"Full",
+"전체@@period":"All time",
 "시계":"Clock",
 "■ 종료 버튼으로 먼저 타이머를 종료해주세요":"Please end the timer first with the ■ End button",
 "쉬는 중 · {0}분 후 다음 항목":"On break · Next in {0} min",

@@ -434,6 +434,7 @@
 "미니":"Mini",
 "기본@@view":"Standard",
 "전체@@view":"Pełny",
+"전체@@period":"Cały czas",
 "시계":"Zegar",
 "■ 종료 버튼으로 먼저 타이머를 종료해주세요":"Najpierw zakończ timer przyciskiem ■ Koniec",
 "쉬는 중 · {0}분 후 다음 항목":"Przerwa · następny element za {0} min",

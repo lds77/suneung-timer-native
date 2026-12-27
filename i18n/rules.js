@@ -22,6 +22,7 @@ const F = 'src/screens/';
 const CONTEXT = [
   { text: '기본', files: [`${F}FocusScreen.js`], ctx: 'view' },              // 화면 크기(미니·기본·전체·시계). 다른 자리는 「기본값」
   { text: '전체', files: [`${F}FocusScreen.js`], ctx: 'view' },              // 화면 크기 「가득」. 다른 자리는 「모두」
+  { text: '전체', files: [`${F}StatsScreen.js`], ctx: 'period' },            // 기간 「이번주 · 이번달 · 전체」
   { text: '시작', files: [`${F}StatsScreen.js`], ctx: 'time' },              // 시작 시각 칸. 다른 자리는 시작 단추
   { text: '완료', files: ['src/utils/reviewNotes.js', 'src/widgets/TodayPlanWidget.js', `${F}PlannerScreen.js`], ctx: 'state' }, // 끝난 상태. 다른 자리는 닫는 단추
   { text: '새벽', files: [`${F}stats/helpers.js`], ctx: 'zone' },            // 시간대(0~6시)
