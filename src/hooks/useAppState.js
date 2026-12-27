@@ -270,6 +270,7 @@ export function AppProvider({ children }) {
 
   // 전역 집중모드 선택 대기 콜백
   const [pendingModeAction, setPendingModeAction] = useState(null);
+  const modeStarting = useRef(false); // 모드를 켜고 타이머가 시작되기를 기다리는 0.05초 — 그 사이에는 모드를 풀지 않는다
   const [pendingReportTab, setPendingReportTab] = useState(null);
   // 스터디룸 초대 딥링크(yeolgong://join?code=)로 받은 코드 — StatsScreen이 모달을 열고
   // StudyRoomScreen이 소비(입장 제안)한 뒤 클리어. 클립보드 감지와 같은 joinByCode 경로 사용
@@ -687,7 +688,11 @@ export function AppProvider({ children }) {
     // setSettings는 다음 렌더에 반영되므로 즉시 쓰는 경로에는 값을 직접 넘긴다
     if (lv === 'normal') activateScreenOffMode();
     else activateScreenOnMode(lv);
-    setPendingModeAction(prev => { if (prev) { setTimeout(prev, 50); } return null; });
+    // 알림 허용 창이 닫히며 앱이 돌아오면 그 순간 타이머 목록이 새로 만들어져, 아래 「타이머가 없으면 모드 해제」가 방금 켠 모드를 풀었다(2026-12-28)
+    setPendingModeAction(prev => {
+      if (prev) { modeStarting.current = true; setTimeout(() => { modeStarting.current = false; prev(); }, 50); }
+      return null;
+    });
   }, [activateScreenOnMode, activateScreenOffMode]);
 
   const cancelModeSelect = useCallback(() => {
@@ -1172,7 +1177,7 @@ export function AppProvider({ children }) {
   // 모든 타이머 완료/삭제 시 모드 자동 해제
   useEffect(() => {
     const hasActive = timers.some(t => t.status === 'running' || t.status === 'paused');
-    if (!hasActive && focusMode) {
+    if (!hasActive && focusMode && !modeStarting.current) {
       deactivateFocusMode();
     }
   }, [timers]);
