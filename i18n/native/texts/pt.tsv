@@ -30,7 +30,7 @@ plan_done	Plano concluído!
 done	Feito
 min_of	{0}/{1} min
 min	{0} min
-goal	Meta {0}%
+goal	{0}% da meta
 streak	{0} {0|dia seguido|dias seguidos}
 this_week	Esta semana
 total	Total

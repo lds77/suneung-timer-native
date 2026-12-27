@@ -9,7 +9,7 @@ w_dday_d	顯示離考試還有幾天，越近的排越前面
 dday_left	剩 {0} 天
 dday_today	今天
 dday_past	已過 {0} 天
-w_subject	快速開始科目
+w_subject	快速開始
 w_subject_d	點一下最愛的科目，馬上開始計時
 w_plan	今日計畫
 w_plan_d	查看計畫表的今日計畫，點一下就能開始

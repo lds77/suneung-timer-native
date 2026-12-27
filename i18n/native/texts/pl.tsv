@@ -30,7 +30,7 @@ plan_done	Plan wykonany!
 done	Zrobione
 min_of	{0}/{1} min
 min	{0} min
-goal	Cel {0}%
+goal	{0}% celu
 streak	Seria: {0} {0|dzień|dni|dni}
 this_week	Ten tydzień
 total	Razem
