@@ -34,14 +34,14 @@ import { usageStats, cleanupOrphans, formatBytes } from '../utils/attachments';
 import { backupFileName, buildArchive, openArchive, restoreFiles, finishRestore, filesToRestore, isZipFile } from '../utils/backupArchive';
 import { openExactAlarmSettings, openAppNotifSettings, openChannelSettings } from '../utils/permissions';
 import { exactAlarmSwitchable } from '../utils/notifAsk';
-import { ONGOING_CHANNEL_ID } from '../utils/ongoingNotif';
+import { OLD_CHANNEL_ID, ongoingChannelId } from '../utils/ongoingNotif';
 import * as Notifications from 'expo-notifications';
 // 폰트 미리보기용 맵
 import { FONT_FAMILY_MAP } from '../constants/fonts';
 import { Ionicons } from '@expo/vector-icons';
 import TimeField from '../components/TimeField';
 import { sheetMax } from '../utils/sheetMax';
-import { PIN_WIDGETS, canPinWidget, pinWidget } from '../utils/widgetPin';
+import { PIN_WIDGETS, askToPin, canPinWidget } from '../utils/widgetPin';
 
 
 // 모듈 레벨 스타일 참조 — SettingsScreen 렌더 시 갱신
@@ -246,7 +246,7 @@ function OngoingNotifDiag({ T, diag }) {
     : null;
   const onPress = !diag ? null
     : !diag.granted ? openAppNotifSettings
-    : diag.channelOff ? () => openChannelSettings(ONGOING_CHANNEL_ID)
+    : diag.channelOff ? () => openChannelSettings(diag.channelId)
     : null;
   if (!blocked) {
     // 정상인데도 안 보인다면 대부분 기기의 잠금화면 알림 설정 — 앱은 이 값을 조회할 수 없다
@@ -411,7 +411,7 @@ export default function SettingsScreen() {
   const [canPin] = useState(canPinWidget);
   const putWidget = (name) => {
     if (app.timers.some((t) => t.type !== 'lap' && t.status === 'running')) { app.showToastCustom('타이머가 끝난 뒤에 놓을 수 있어요', 'toru'); return; }
-    if (!pinWidget(name)) app.showToastCustom('아래 순서대로 손으로 놓아 주세요', 'toru');
+    askToPin(name, () => app.showToastCustom('아래 순서대로 손으로 놓아 주세요', 'toru'));
   };
   const onPickerShow = () => { backdropLocked.current = false; };
   useEffect(() => {
@@ -459,16 +459,19 @@ export default function SettingsScreen() {
   // 조용히 false를 반환할 뿐이라 앱 안에 아무 단서가 없었다 — "잠금화면에 안 뜬다"는
   // 문의가 그래서 나온다(2026-08-22 Play 리뷰). 실제 상태를 읽어 원인과 바로가기를 준다.
   // ※기기 설정의 "잠금화면에 알림 내용 숨김"은 앱이 조회할 수 없다 → 안내 문구로만 다룬다.
-  const [notifDiag, setNotifDiag] = useState(null); // { granted, channelOff } | null(조회 전/실패)
+  const [notifDiag, setNotifDiag] = useState(null); // { granted, channelOff, channelId } | null(조회 전/실패)
   const refreshNotifDiag = useCallback(async () => {
     if (Platform.OS !== 'android') return;
     try {
       const perm = await Notifications.getPermissionsAsync();
-      // 채널은 타이머를 한 번 돌려야 만들어진다 → 없으면(null) 판단 보류(꺼짐으로 단정 금지)
-      const ch = await Notifications.getNotificationChannelAsync(ONGOING_CHANNEL_ID);
+      // 채널은 타이머를 한 번 돌려야 만들어진다 → 없으면(null) 판단 보류(꺼짐으로 단정 금지).
+      // 새 이름의 채널이 아직 없으면 1.0.46까지 쓰던 이름을 본다 — 그것을 꺼 둔 사람은 새 채널도 꺼진 채 만들어진다
+      let channelId = ongoingChannelId();
+      let ch = await Notifications.getNotificationChannelAsync(channelId);
+      if (!ch) { channelId = OLD_CHANNEL_ID; ch = await Notifications.getNotificationChannelAsync(channelId); }
       const channelOff = !!ch && ch.importance === Notifications.AndroidImportance.NONE;
       // 권한은 있는데 앱 알림을 꺼 둔 경우(granted:true·status:'denied')도 꺼짐으로 본다 — 온보딩·시작과 같은 판단(notifPermView)
-      setNotifDiag({ granted: notifPermView(perm, { platform: Platform.OS, apiLevel: Platform.Version }) === 'granted', channelOff });
+      setNotifDiag({ granted: notifPermView(perm, { platform: Platform.OS, apiLevel: Platform.Version }) === 'granted', channelOff, channelId });
     } catch { setNotifDiag(null); }
   }, []);
   useEffect(() => {

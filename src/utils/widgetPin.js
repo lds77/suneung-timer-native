@@ -4,7 +4,7 @@
 //     안드로이드 8부터는 앱이 폰의 「홈 화면에 추가할까요?」 창을 바로 띄울 수 있다 — 놓는 것은 그 창에서 사용자가 정한다.
 // 아이폰에는 이런 기능이 없다(손으로 놓는 안내만). 옛 설치본의 네이티브에도 없다 → canPinWidget()이 false다.
 
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 let mod = null;
 if (Platform.OS === 'android') {
@@ -27,6 +27,17 @@ export const canPinWidget = () => {
 /** 폰의 「추가할까요?」 창을 띄운다. 창이 떴으면 true — 놓았다는 뜻은 아니다 */
 export const pinWidget = (name) => {
   try { return mod?.pinWidget?.(name) === true; } catch { return false; }
+};
+
+/**
+ * 창을 띄우고, 안 떴으면 onMissing을 부른다. 「띄웠다」고 답하고 아무 창도 안 보이는 폰이 있다(샤오미에서 「홈 화면 바로가기」 권한이 꺼져 있을 때,
+ * 화면을 고정해 둔 때). 창이 뜨면 앱이 뒤로 가므로, 1.5초가 지나도 그대로 앞에 있으면 안 뜬 것으로 본다
+ */
+export const askToPin = (name, onMissing, wait = 1500) => {
+  if (!pinWidget(name)) { onMissing(); return; }
+  let left = false;
+  const sub = AppState.addEventListener('change', (s) => { if (s !== 'active') left = true; });
+  setTimeout(() => { sub.remove(); if (!left) onMissing(); }, wait);
 };
 
 /** 홈 화면에 놓여 있는 우리 위젯 수. 못 셌으면 null (그때는 권하지 않는다) */
