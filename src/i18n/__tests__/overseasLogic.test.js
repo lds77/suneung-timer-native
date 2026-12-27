@@ -164,10 +164,8 @@ describe('다른 나라 사람이 처음 여는 화면 (2026-12-26, 첫 사용 �
     expect(appJs).toContain('useState(CHARACTER_LIST[0])');
   });
 
-  test('아무것도 하기 전에 폰 설정으로 보내는 「정확한 알람」 창은 한국어에서만 뜬다', () => {
-    const src = read('src/hooks/useAppState.js');
-    const effect = src.slice(src.indexOf('// 정확한 알람 권한 안내'), src.indexOf('exactAlarmGuideShown: true'));
-    expect(effect).toContain('if (!I.ko) return;');
+  test('아무것도 하기 전에 폰 설정으로 보내는 「정확한 알람」 창은 어느 언어에도 없다 — 1.0.47부터 창 자체를 없앴다', () => {
+    for (const f of ['src/hooks/useAppState.js', 'App.js']) expect(read(f)).not.toMatch(/exactAlarmGuideShown|show\w*ExactAlarm\w*Modal/i);
   });
 
   test('한 번도 고른 적이 없으면 「지난번 선택」을 붙이지 않는다', () => {
