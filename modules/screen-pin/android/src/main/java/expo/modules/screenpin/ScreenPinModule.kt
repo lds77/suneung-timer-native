@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.app.AlarmManager
 import android.app.KeyguardManager
 import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -278,6 +279,31 @@ class ScreenPinModule : Module() {
         promise.resolve(true)
       } catch (t: Throwable) {
         promise.resolve(false)
+      }
+    }
+
+    // 홈 화면에 위젯 놓기 (2026-12-28, 안드로이드 8부터). 폰이 위젯의 미리보기와 함께 「추가할까요?」를 묻고, 놓는 것은 그 창에서
+    // 사용자가 정한다. 홈 앱이 이 기능을 모르면 false — 화면은 그때 손으로 놓는 법만 보여 준다.
+    Function("canPinWidget") {
+      val ctx = appContext.reactContext ?: return@Function false
+      return@Function try {
+        Build.VERSION.SDK_INT >= 26 && AppWidgetManager.getInstance(ctx).isRequestPinAppWidgetSupported
+      } catch (t: Throwable) {
+        false
+      }
+    }
+
+    // name은 app.config.js의 widgets[].name(StudyTime 등) — 위젯을 받는 클래스 이름의 끝과 같다
+    Function("pinWidget") { name: String ->
+      val ctx = appContext.reactContext ?: return@Function false
+      if (Build.VERSION.SDK_INT < 26) return@Function false
+      return@Function try {
+        val mgr = AppWidgetManager.getInstance(ctx)
+        val info = mgr.getInstalledProvidersForPackage(ctx.packageName, null)
+          .firstOrNull { it.provider.className.substringAfterLast('.') == name }
+        info != null && mgr.requestPinAppWidget(info.provider, null, null)
+      } catch (t: Throwable) {
+        false
       }
     }
   }

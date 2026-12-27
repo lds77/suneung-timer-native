@@ -41,6 +41,7 @@ import { FONT_FAMILY_MAP } from '../constants/fonts';
 import { Ionicons } from '@expo/vector-icons';
 import TimeField from '../components/TimeField';
 import { sheetMax } from '../utils/sheetMax';
+import { PIN_WIDGETS, canPinWidget, pinWidget } from '../utils/widgetPin';
 
 
 // 모듈 레벨 스타일 참조 — SettingsScreen 렌더 시 갱신
@@ -406,6 +407,12 @@ export default function SettingsScreen() {
   // Modal 열릴 때 Row touch-up이 backdrop으로 새어들어가는 걸 방지
   const backdropLocked = useRef(false);
   const openPicker = (setter) => { backdropLocked.current = true; setter(true); };
+  // 홈 화면에 위젯 놓기 (안드로이드) — 폰의 「추가할까요?」 창이 뜬다. 타이머가 도는 중이면 그 창이 이탈로 잡히므로 막는다
+  const [canPin] = useState(canPinWidget);
+  const putWidget = (name) => {
+    if (app.timers.some((t) => t.type !== 'lap' && t.status === 'running')) { app.showToastCustom('타이머가 끝난 뒤에 놓을 수 있어요', 'toru'); return; }
+    if (!pinWidget(name)) app.showToastCustom('아래 순서대로 손으로 놓아 주세요', 'toru');
+  };
   const onPickerShow = () => { backdropLocked.current = false; };
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -967,11 +974,11 @@ export default function SettingsScreen() {
                 앱을 열지 않아도 홈 화면에서 바로 공부 현황을 확인하고 타이머를 시작할 수 있어요.
               </Text>
               {[
-                { icon: 'today-outline', title: '오늘 공부', desc: '오늘·이번 주 공부량과 목표 달성률' },
-                { icon: 'calendar-number-outline', title: 'D-Day', desc: '시험까지 남은 일수를 한눈에' },
-                { icon: 'play-circle-outline', title: '과목 바로 시작', desc: '탭 한 번으로 그 과목 타이머 시작' },
-                { icon: 'checkbox-outline', title: '오늘 계획', desc: '플래너의 오늘 계획을 눌러서 바로 시작' },
-                { icon: 'checkmark-done-outline', title: '오늘 할 일', desc: Platform.OS === 'android' ? '남은 할 일을 위젯에서 바로 체크' : '오늘 할 일 진행률과 다음 할 일을 한눈에' },
+                { icon: 'today-outline', title: '오늘 공부', desc: '오늘·이번 주 공부량과 목표 달성률', pin: PIN_WIDGETS.study },
+                { icon: 'calendar-number-outline', title: 'D-Day', desc: '시험까지 남은 일수를 한눈에', pin: PIN_WIDGETS.dday },
+                { icon: 'play-circle-outline', title: '과목 바로 시작', desc: '탭 한 번으로 그 과목 타이머 시작', pin: PIN_WIDGETS.subject },
+                { icon: 'checkbox-outline', title: '오늘 계획', desc: '플래너의 오늘 계획을 눌러서 바로 시작', pin: PIN_WIDGETS.plan },
+                { icon: 'checkmark-done-outline', title: '오늘 할 일', desc: Platform.OS === 'android' ? '남은 할 일을 위젯에서 바로 체크' : '오늘 할 일 진행률과 다음 할 일을 한눈에', pin: PIN_WIDGETS.todo },
               ].map((w) => (
                 <View key={w.title} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
                   <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: T.surface, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
@@ -981,10 +988,17 @@ export default function SettingsScreen() {
                     <Text style={{ fontSize: 14, fontWeight: '800', color: T.text }}>{w.title}</Text>
                     <Text style={{ fontSize: 12, color: T.sub, marginTop: 1 }}>{w.desc}</Text>
                   </View>
+                  {/* 놓기 — 폰의 「홈 화면에 추가할까요?」 창이 뜬다. 안드로이드이고 홈 앱이 지원할 때만 (utils/widgetPin) */}
+                  {canPin && (
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={w.title + ' 위젯을 홈 화면에 놓기'} onPress={() => putWidget(w.pin)}
+                      style={{ marginLeft: 8, minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: T.accent }}>
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: T.accent }}>놓기</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               ))}
               <View style={{ backgroundColor: T.surface, borderRadius: 14, padding: 14, marginTop: 4 }}>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: T.text, marginBottom: 8 }}>추가하는 법</Text>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: T.text, marginBottom: 8 }}>{canPin ? '손으로 놓는 법' : '추가하는 법'}</Text>
                 {(Platform.OS === 'ios' ? [
                   '홈 화면 빈 곳을 길게 누르세요',
                   '왼쪽 위 "+" 버튼을 누르세요',
