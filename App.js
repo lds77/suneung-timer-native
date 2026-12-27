@@ -274,7 +274,7 @@ function OnboardingScreen() {
                   onPress={() => setSelected(cId)}>
                   <CharacterAvatar characterId={cId} size={56} mood={active ? 'happy' : 'normal'} />
                   <Text style={[styles.charName, { color: active ? T.accent : T.text }]}>{c.name}</Text>
-                  <Text style={[styles.charDesc, { color: T.sub }]} numberOfLines={1}>{c.desc}</Text>
+                  <Text style={[styles.charDesc, { color: T.sub }]} numberOfLines={3}>{c.desc}</Text>
                 </TouchableOpacity>
               );
             })}
