@@ -175,3 +175,29 @@ describe('pureStudySec — 순공 시간', () => {
     }
   });
 });
+
+// 통계 탭의 「밀도 점수 기준」 카드가 실제 셈과 다른 말을 하고 있었다 (2026-12-28): 집중모드도 +15인 것처럼 읽혔고(실제 +10),
+// +3점을 주는 단추는 불꽃 「완전 집중」인데 번개 아이콘을 그려 두었다.
+describe('점수 기준 카드의 말 = 실제 셈', () => {
+  const fs = require('fs'), path = require('path');
+  const read = (p) => fs.readFileSync(path.join(__dirname, '../../screens', p), 'utf8');
+  const row = (label) => { const m = read('StatsScreen.js').match(new RegExp(`label: '${label}[^']*', desc: '([^']+)'`)); return m ? m[1] : ''; };
+  const mode = (p) => getDensityBreakdown({ ...base, ...p }).declarationBonus;
+
+  test('선언 보너스 — 모드마다 이탈 0회의 값, 이탈하면 줄어든다', () => {
+    const ultra = { focusMode: 'screen_on', ultraFocusLevel: 'exam' }, focus = { focusMode: 'screen_on', ultraFocusLevel: 'focus' }, desc = row('선언 보너스');
+    expect(desc).toContain(`울트라모드 +${mode({ ...ultra, exitCount: 0 })}`);
+    expect(desc).toContain(`집중모드 +${mode({ ...focus, exitCount: 0 })}`);
+    expect(desc).toContain(`최대 +${mode({ focusMode: 'screen_off', timerType: 'countdown', completionRatio: 1 })}`);
+    for (const m of [ultra, focus]) expect(mode({ ...m, exitCount: 3 })).toBeLessThan(mode({ ...m, exitCount: 0 }));
+    expect(mode({ focusMode: 'screen_off', timerType: 'countdown', completionRatio: 0.4 })).toBe(0);
+  });
+
+  test('자가평가 보너스 — +3점을 주는 단추의 이름을 그대로 부른다', () => {
+    const buttons = [...read('focus/ResultModal.js').matchAll(/label: '([^']+)', value: '([^']+)', bonus: '([^']+)'/g)].map((m) => ({ label: m[1], value: m[2], bonus: m[3] }));
+    expect(buttons).toHaveLength(3);
+    const best = buttons.filter((b) => getDensityBreakdown({ ...base, selfRating: b.value }).selfBonus === 3);
+    expect(best.map((b) => b.bonus)).toEqual(['+3점']);
+    expect(row('자가평가 보너스')).toContain(`"${best[0].label}"을 고르면 +3점`);
+  });
+});
