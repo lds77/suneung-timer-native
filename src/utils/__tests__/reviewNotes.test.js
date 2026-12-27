@@ -79,6 +79,15 @@ describe('groupBySubjectChapter', () => {
     expect(gone.subjectLabel).toBe('삭제과목');
   });
 
+  // 안내가 「미분류로 남아요」라고 적혀 있었다 — 지운 과목의 오답은 그 과목 이름에 표시가 붙은 묶음으로 남는다
+  test('사용법의 안내가 오답노트 화면이 붙이는 표시를 그대로 말한다', () => {
+    const read = (p) => require('fs').readFileSync(require('path').join(__dirname, '../..', p), 'utf8');
+    const line = read('screens/SettingsScreen.js').match(/과목을 지워도 오답은[^\\\n]*/)[0];
+    const label = read('screens/ReviewNotesScreen.js').match(/g\.deletedSubject && [^\n]*?(\(삭제된 과목\))/)[1];
+    expect(line).toContain(label);
+    expect(line).not.toContain(UNCATEGORIZED);
+  });
+
   test('챕터는 이름순 + 미분류 맨 끝, 노트는 updatedAt desc', () => {
     const g = groupBySubjectChapter(notes, subjects);
     const math = g[0];

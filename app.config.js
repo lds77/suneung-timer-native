@@ -181,6 +181,7 @@ module.exports = {
               name: 'StudyTime',                  // 코드에서 참조하는 위젯 이름
               label: '오늘 공부시간',
               description: '오늘 공부한 시간과 목표 달성률을 보여줘요',
+              previewImage: './assets/widget-previews/StudyTime.png', // 폰의 위젯 목록과 「추가할까요?」 창에 보이는 모양
               minWidth: '70dp',                   // 1x1까지 축소 가능
               minHeight: '70dp',
               targetCellWidth: 2,                 // 기본 2x1
@@ -194,6 +195,7 @@ module.exports = {
               name: 'DDay',
               label: 'D-Day (시험 카운트다운)',
               description: '시험까지 남은 날을 임박한 순으로 보여줘요',
+              previewImage: './assets/widget-previews/DDay.png', // 폰의 위젯 목록과 「추가할까요?」 창에 보이는 모양
               minWidth: '70dp',                   // 1x1까지 축소 가능
               minHeight: '70dp',
               targetCellWidth: 2,
@@ -207,6 +209,7 @@ module.exports = {
               name: 'SubjectLauncher',
               label: '과목 바로 시작',
               description: '즐겨찾는 과목을 눌러 바로 타이머를 시작해요',
+              previewImage: './assets/widget-previews/SubjectLauncher.png', // 폰의 위젯 목록과 「추가할까요?」 창에 보이는 모양
               minWidth: '70dp',                   // 1x1까지 축소 가능
               minHeight: '70dp',
               targetCellWidth: 2,
@@ -220,6 +223,7 @@ module.exports = {
               name: 'TodayPlan',
               label: '오늘 계획',
               description: '플래너의 오늘 계획을 확인하고 눌러서 바로 시작해요',
+              previewImage: './assets/widget-previews/TodayPlan.png', // 폰의 위젯 목록과 「추가할까요?」 창에 보이는 모양
               minWidth: '70dp',                   // 1x1까지 축소 가능
               minHeight: '70dp',
               targetCellWidth: 2,
@@ -233,6 +237,7 @@ module.exports = {
               name: 'TodayTodo',
               label: '오늘 할 일',
               description: '오늘 할 일을 확인하고 위젯에서 바로 체크해요',
+              previewImage: './assets/widget-previews/TodayTodo.png', // 폰의 위젯 목록과 「추가할까요?」 창에 보이는 모양
               minWidth: '70dp',                   // 1x1까지 축소 가능
               minHeight: '70dp',
               targetCellWidth: 2,

@@ -30,6 +30,7 @@ import { planOwns } from './planner/helpers';
 
 import LoungeSeats from '../components/LoungeSeats';
 import LoungeEntry from './focus/LoungeEntry';
+import WidgetOffer from './focus/WidgetOffer';
 import { isStudyRoomAvailable } from '../utils/studyRoom';
 import { isLoungeCode } from '../utils/studyRoomCore';
 import FocusSoundCard from './focus/FocusSoundCard';
@@ -858,6 +859,9 @@ export default function FocusScreen() {
             </TouchableOpacity>
           );
         })()}
+
+        {/* 첫 기록이 남은 뒤 한 번: 홈 화면에 위젯 놓기 (안드로이드) — 위의 첫 공부 카드가 있던 자리 */}
+        <WidgetOffer app={app} T={T} busy={nonLapActive.length > 0} style={isTablet && !isLandscape && S.tabletBlock} />
 
         {/* 헤더 */}
         {(() => {

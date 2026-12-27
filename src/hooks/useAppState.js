@@ -150,6 +150,7 @@ const DEFAULT_SETTINGS = {
   guideLock: false,     // 잠금 화면 설명
   widgetGuideSeen: false, // 홈 화면 위젯 1회성 안내 표시 여부 (Android)
   iosWidgetGuideSeen: false, // 홈 화면 위젯 1회성 안내 표시 여부 (iOS) — 기존 사용자도 1회 노출되도록 별도 플래그
+  widgetOfferSeen: false, // 집중 탭 「홈 화면에 위젯을 놓아 볼까요?」를 이미 봤는가 (안드로이드, focus/WidgetOffer)
   giveUpCount: 0, giveUpDate: '', // 오늘 그만하기 횟수 추적
   lastTodoResetDate: '', // 할일 자동 초기화 날짜 추적 (할 일의 하루 — currentTodoDay)
   // 할 일의 하루가 바뀌는 시각 0~6시 (2026-12-02 Play 리뷰: 새벽까지 공부하면 전날 할 일을 체크 못 했다).
