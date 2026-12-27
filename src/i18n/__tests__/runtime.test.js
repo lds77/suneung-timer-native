@@ -255,7 +255,7 @@ describe('짧은 길이와 좁은 칸', () => {
 
   test('「지난주」를 문장 가운데에 넣을 때는 소문자로 — 독일어와 문장 첫머리는 그대로', () => {
     const line = (id) => { setLanguage(id, tablesFor(id)); return I.t('{0} 대비', I.t('지난주')); };
-    expect(['en', 'es', 'fr', 'id', 'pt', 'de', 'tr', 'nl'].map(line)).toEqual(['vs. last week', 'vs. semana pasada', 'vs sem. dernière', 'vs. minggu lalu', 'vs. semana passada', 'vs. Vorwoche', 'Geçen hafta ile fark', 'Vorige week · verschil']);
+    expect(['en', 'es', 'fr', 'id', 'pt', 'de', 'tr', 'nl'].map(line)).toEqual(['vs. last week', 'vs. semana pasada', 'vs sem. dernière', 'vs. minggu lalu', 'vs. semana passada', 'vs. Vorwoche', 'Geçen hafta ile fark', 'T.o.v. vorige week']);
     setLanguage('ko', {}); expect(I.t('{0} 대비', '지난주')).toBe('지난주 대비');
   });
 });
