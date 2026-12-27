@@ -6,11 +6,12 @@ const parser = require('@babel/parser');
 const mockNative = {};
 let mockOS = 'android';
 let mockPlaced = {};
-let mockAppState = null;
+const mockListeners = new Set(); // 앱이 앞뒤로 오갈 때 듣는 곳들(카드와 「창이 떴나」 확인)
+const appState = (s) => [...mockListeners].forEach((fn) => fn(s));
 jest.mock('../../../modules/screen-pin', () => ({ default: mockNative }));
 jest.mock('react-native', () => ({
   Platform: { get OS() { return mockOS; } },
-  AppState: { addEventListener: (_, fn) => { mockAppState = fn; return { remove: () => { mockAppState = null; } }; } },
+  AppState: { addEventListener: (_, fn) => { mockListeners.add(fn); return { remove: () => mockListeners.delete(fn) }; } },
   Pressable: 'Pressable', Text: 'Text', View: 'View',
 }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
@@ -31,7 +32,7 @@ jest.mock('react', () => {
   return { __esModule: true, default: { useState, useEffect, createElement }, useState, useEffect, createElement };
 });
 
-const { PIN_WIDGETS, canPinWidget, countPlacedWidgets, pinWidget, shouldOfferWidget } = require('../widgetPin');
+const { PIN_WIDGETS, askToPin, canPinWidget, countPlacedWidgets, pinWidget, shouldOfferWidget } = require('../widgetPin');
 const WidgetOffer = require('../../screens/focus/WidgetOffer').default;
 const read = (f) => fs.readFileSync(path.join(__dirname, '../../..', f), 'utf8');
 
@@ -51,7 +52,7 @@ const words = (node) => (typeof node === 'string' ? node : Array.isArray(node) ?
 const button = (tree, name) => all(tree).find((n) => n.type === 'Pressable' && (words(n) === name || n.props.accessibilityLabel === name));
 
 beforeEach(() => {
-  mockHooks.list = []; mockOS = 'android'; mockPlaced = {}; mockAppState = null;
+  mockHooks.list = []; mockOS = 'android'; mockPlaced = {}; mockListeners.clear();
   for (const k of Object.keys(mockNative)) delete mockNative[k];
   mockNative.canPinWidget = jest.fn(() => true); mockNative.pinWidget = jest.fn(() => true);
 });
@@ -86,6 +87,16 @@ describe('옛 설치본과 못 하는 홈 앱', () => {
     mockNative.canPinWidget = () => { throw Error('x'); }; mockNative.pinWidget = () => { throw Error('x'); };
     expect(canPinWidget()).toBe(false); expect(pinWidget('StudyTime')).toBe(false);
   });
+  it('띄웠다고 하고 아무 창도 안 보이는 폰에서는 손으로 놓는 법을 말한다. 창이 뜨면 앱이 뒤로 가므로 조용하다', () => {
+    jest.useFakeTimers();
+    try {
+      const ask = (during, native = () => true) => { const missing = jest.fn(); mockNative.pinWidget = native; askToPin('StudyTime', missing); const now = missing.mock.calls.length; during(); jest.advanceTimersByTime(1500); return [now, missing.mock.calls.length, mockListeners.size]; };
+      expect(ask(() => {})).toEqual([0, 1, 0]);
+      expect(ask(() => appState('background'))).toEqual([0, 0, 0]);
+      expect(ask(() => { appState('background'); appState('active'); })).toEqual([0, 0, 0]); // 창에서 바로 취소하고 돌아왔다
+      expect(ask(() => {}, () => false)).toEqual([1, 1, 0]); // 못 띄운다고 하면 기다리지 않는다
+    } finally { jest.useRealTimers(); }
+  });
   it('놓인 수를 못 세면 null — 0으로 착각해 이미 놓은 분에게 권하지 않는다', async () => {
     mockPlaced = { StudyTime: 1, TodayTodo: 2 }; expect(await countPlacedWidgets()).toBe(3);
     mockPlaced = 'broken'; expect(await countPlacedWidgets()).toBeNull();
@@ -95,7 +106,7 @@ describe('옛 설치본과 못 하는 홈 앱', () => {
 
 describe('권유 카드의 한살이', () => {
   it('기록이 없으면 세지도 띄우지도 않고, 첫 기록이 남은 뒤에 뜬다', async () => {
-    const fresh = makeApp({}, 0); draw(fresh); await tick(); expect(draw(fresh)).toBeNull(); expect(mockAppState).toBeNull();
+    const fresh = makeApp({}, 0); draw(fresh); await tick(); expect(draw(fresh)).toBeNull(); expect(mockListeners.size).toBe(0);
     mockHooks.list = [];
     const app = makeApp(); expect(draw(app)).toBeNull(); await tick(); expect(words(draw(app))).toContain('홈 화면에 위젯을 놓아 볼까요?');
   });
@@ -103,9 +114,17 @@ describe('권유 카드의 한살이', () => {
     const app = makeApp(); draw(app); await tick(); const tree = draw(app);
     button(tree, '오늘 공부시간 놓기').props.onPress(); button(tree, '과목 바로 시작 놓기').props.onPress();
     expect(mockNative.pinWidget.mock.calls).toEqual([['StudyTime'], ['SubjectLauncher']]); expect(app.settings.widgetOfferSeen).toBeUndefined();
-    mockAppState('background'); mockAppState('active'); await tick(); expect(draw(app)).not.toBeNull(); // 창을 취소하고 돌아왔다
-    mockPlaced = { StudyTime: 1 }; mockAppState('active'); await tick(); expect(draw(app)).toBeNull(); expect(app.settings.widgetOfferSeen).toBe(true);
+    appState('background'); appState('active'); await tick(); expect(draw(app)).not.toBeNull(); // 창을 취소하고 돌아왔다
+    mockPlaced = { StudyTime: 1 }; appState('active'); await tick(); expect(draw(app)).toBeNull(); expect(app.settings.widgetOfferSeen).toBe(true);
     mockPlaced = {}; mockHooks.list = []; draw(app); await tick(); expect(draw(app)).toBeNull(); // 나중에 위젯을 떼도 또 권하지 않는다
+  });
+  it('홈 앱이 위젯을 늦게 붙이는 폰 — 돌아온 뒤 조금 있다 한 번 더 세어 카드를 걷는다', async () => {
+    const app = makeApp(); draw(app); await tick(); draw(app);
+    const later = jest.spyOn(global, 'setTimeout').mockImplementation((fn) => { later.fn = fn; return 1; });
+    try {
+      appState('active'); await tick(); expect(draw(app)).not.toBeNull(); // 막 돌아왔을 때는 아직 0
+      mockPlaced = { StudyTime: 1 }; later.fn(); await tick(); expect(draw(app)).toBeNull(); expect(app.settings.widgetOfferSeen).toBe(true);
+    } finally { later.mockRestore(); }
   });
   it('X를 누르면 어디서 놓는지 말하고 끝낸다', async () => {
     const app = makeApp(); draw(app); await tick(); button(draw(app), '위젯 권유 닫기').props.onPress();
@@ -127,7 +146,7 @@ describe('화면에 이어져 있다', () => {
   const src = read('src/screens/SettingsScreen.js'); const ast = parser.parse(src, { sourceType: 'module', plugins: ['jsx'] });
   it('설정의 「놓기」는 타이머가 도는 동안 막고(폰의 창이 이탈로 잡힌다), 쉬는 때에는 그 위젯을 연다', () => {
     const put = find(ast.program, (n) => n.type === 'VariableDeclarator' && n.id.name === 'putWidget');
-    const run = (timers) => { const app = { ...makeApp(), timers }; const pin = jest.fn(() => true); new Function('app', 'pinWidget', `return (${src.slice(put.init.start, put.init.end)})`)(app, pin)('DDay'); return [pin.mock.calls.length, app.toasts.length]; };
+    const run = (timers) => { const app = { ...makeApp(), timers }; const pin = jest.fn(); new Function('app', 'askToPin', `return (${src.slice(put.init.start, put.init.end)})`)(app, pin)('DDay'); return [pin.mock.calls.length, app.toasts.length]; };
     expect(run([{ type: 'countdown', status: 'running' }])).toEqual([0, 1]);
     expect(run([{ type: 'countdown', status: 'finished' }, { type: 'lap', status: 'running' }])).toEqual([1, 0]);
   });

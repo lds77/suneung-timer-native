@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { AppState, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { PIN_WIDGETS, canPinWidget, countPlacedWidgets, pinWidget, shouldOfferWidget } from '../../utils/widgetPin';
+import { PIN_WIDGETS, askToPin, canPinWidget, countPlacedWidgets, shouldOfferWidget } from '../../utils/widgetPin';
 
 export default function WidgetOffer({ app, T, busy, style }) {
   const [can] = useState(canPinWidget);
@@ -12,14 +12,14 @@ export default function WidgetOffer({ app, T, busy, style }) {
   const sessions = app.sessions.length;
   const waiting = can && !seen && sessions > 0;
 
-  // 폰의 창에서 놓고 돌아오면(또는 손으로 놓고 오면) 다시 센다
+  // 폰의 창에서 놓고 돌아오면(또는 손으로 놓고 오면) 다시 센다. 홈 앱이 위젯을 늦게 붙이는 폰도 있어 조금 뒤에 한 번 더
   useEffect(() => {
     if (!waiting) return undefined;
-    let alive = true;
+    let alive = true, later;
     const read = () => { countPlacedWidgets().then((n) => { if (alive) setPlaced(n); }); };
     read();
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') read(); });
-    return () => { alive = false; sub.remove(); };
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') { read(); clearTimeout(later); later = setTimeout(read, 1500); } });
+    return () => { alive = false; clearTimeout(later); sub.remove(); };
   }, [waiting]);
   useEffect(() => {
     if (waiting && placed > 0) app.updateSettings({ widgetOfferSeen: true });
@@ -28,7 +28,7 @@ export default function WidgetOffer({ app, T, busy, style }) {
   if (!shouldOfferWidget({ can, seen, sessions, placed, busy })) return null;
 
   const put = (name) => {
-    if (!pinWidget(name)) app.showToastCustom('홈 화면 빈 곳을 길게 누르고 「위젯」에서 열공메이트를 찾아 주세요', 'toru');
+    askToPin(name, () => app.showToastCustom('홈 화면 빈 곳을 길게 누르고 「위젯」에서 열공메이트를 찾아 주세요', 'toru'));
   };
   const close = () => {
     app.updateSettings({ widgetOfferSeen: true });
