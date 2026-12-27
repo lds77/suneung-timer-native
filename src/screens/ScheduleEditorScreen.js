@@ -20,6 +20,7 @@ import { Ionicons } from '@expo/vector-icons';
 import TimeField from '../components/TimeField';
 import { I } from '../i18n/runtime';
 import { SHEET_GAP, sheetMax } from '../utils/sheetMax';
+import { switchTrack } from '../utils/switchTrack';
 
 const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const DAY_LABELS = ['월', '화', '수', '목', '금', '토', '일'];
@@ -466,7 +467,7 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
             <Switch
               value={ws?.enabled === true}
               onValueChange={handleToggle}
-              trackColor={{ true: T.accent }}
+              trackColor={switchTrack(T)}
               thumbColor="white"
             />
           </View>
