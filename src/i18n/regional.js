@@ -20,7 +20,7 @@ export const EXAMS = {
   fr: S(['Contrôle', 'Brevet', 'Brevet blanc'], ['Bac', 'Bac blanc', 'Contrôle', 'Grand oral'], ['Partiels', 'Rattrapages', 'Soutenance'], ['Concours', 'Concours blanc', 'Oral']),
   it: S(['Verifica', 'Interrogazione', 'Esame'], ['Maturità', 'Verifica', 'Interrogazione'], ['Esame', 'Appello', 'Laurea'], ['Concorso', 'Simulazione', 'Orale']),
   ru: S(['Экзамен', 'Контрольная', 'Пробник'], ['Выпускной экзамен', 'Пробник', 'Контрольная'], ['Зачёт', 'Экзамен', 'Сессия', 'Диплом'], ['Экзамен', 'Пробник', 'Собеседование']),
-  pl: S(['Egzamin 8-klas.', 'Sprawdzian', 'Kartkówka'], ['Matura', 'Próbna matura', 'Sprawdzian'], ['Kolokwium', 'Egzamin', 'Sesja', 'Obrona'], ['Egzamin', 'Próbny egzamin', 'Rozmowa']),
+  pl: S(['Egzamin 8-klasisty', 'Sprawdzian', 'Kartkówka'], ['Matura', 'Próbna matura', 'Sprawdzian'], ['Kolokwium', 'Egzamin', 'Sesja', 'Obrona'], ['Egzamin', 'Próbny egzamin', 'Rozmowa']),
   nl: S(['Proefwerk', 'Toetsweek', 'SO'], ['Eindexamen', 'Schoolexamen', 'Toetsweek'], ['Tentamen', 'Hertentamen', 'Scriptie'], ['Examen', 'Proefexamen', 'Gesprek']),
   // 중국 본토에는 내지 않는다 — 유학생에게 맞춘다(말레이시아·싱가포르는 아래 지역 표)
   'zh-Hans': S(['期中考试', '期末考试', '模拟考'], ['升学考试', '期中考试', '期末考试', '模拟考'], ['期中考试', '期末考试', '雅思', '毕业'], ['考证', '模拟考', '面试']),
