@@ -171,7 +171,7 @@ describe('휴식 항목 중에는 화면이 공부로 세지 않는다', () => {
   });
 
   test('잠금화면 표시', () => {
-    jest.doMock('react-native', () => ({ Platform: { OS: 'ios' }, AppState: {} }), { virtual: true });
+    jest.doMock('react-native', () => ({ Platform: { OS: 'ios' }, AppState: {} }));
     jest.doMock('../../constants/colors', () => ({ getTheme: () => ({}) }));
     const { buildSubtitle } = require('../liveActivity');
     expect(buildSubtitle(rest)).toBe('쉬는 시간');
