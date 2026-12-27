@@ -294,3 +294,43 @@ test.each([false, true])('실제 addTodo → 체크 → 수정 경로 (반복=%s
   expect(stored.memo).toBe('새 메모');
   expect(stored.done).toBe(false);
 });
+
+// 메모나 세부 항목을 적다가 창 바깥을 누르거나 뒤로 가면 통째로 사라졌다 (2026-12-28)
+describe('적던 메모와 세부 항목을 말없이 버리지 않는다', () => {
+  const { todoNotesWouldBeLost } = require('../todoUtils');
+  const saved = { ...parent, memo: '공식 정리' };
+  const row = (text) => ({ id: 'x' + text, text, done: false });
+
+  test('제목만 적었거나 열어 보기만 했으면 묻지 않는다', () => {
+    expect(todoNotesWouldBeLost({ memo: '', subtasks: [row('')] }, { text: '수학' })).toBe(false);
+    expect(todoNotesWouldBeLost({ memo: '', subtasks: [] }, undefined)).toBe(false);
+    expect(todoNotesWouldBeLost({ memo: '공식 정리 ', subtasks: [...steps, row('')] }, saved)).toBe(false);
+    expect(todoNotesWouldBeLost({ memo: '', subtasks: [row('')] }, saved)).toBe(false); // 지우기만 한 것은 닫아도 잃는 글이 없다
+  });
+
+  test('메모나 세부 항목을 적었으면 묻는다', () => {
+    expect(todoNotesWouldBeLost({ memo: '개념 부족', subtasks: [] }, {})).toBe(true);
+    expect(todoNotesWouldBeLost({ memo: '', subtasks: [row('12쪽'), row('')] }, {})).toBe(true);
+    expect(todoNotesWouldBeLost({ memo: '공식 정리와 예제', subtasks: steps }, saved)).toBe(true);
+    expect(todoNotesWouldBeLost({ memo: '공식 정리', subtasks: [...steps, row('하나 더')] }, saved)).toBe(true);
+  });
+
+  test('창 — 뒤로 가기, 바깥 두 곳, X가 모두 물음을 지난다', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../../screens/focus/TodoFormSheet.js'), 'utf8').replace(/\r\n/g, '\n');
+    const body = src.match(/ const close = \(\) => \{[\s\S]*?\n {2}\};/)[0];
+    expect(src.replace(body, '').match(/(onPress|onRequestClose)=\{onClose\}/g)).toBeNull();
+    expect(src.match(/onRequestClose=\{close\}/g)).toHaveLength(1);
+    expect(src.match(/onPress=\{close\}/g)).toHaveLength(3);
+    const run = (memo) => {
+      const seen = { closed: 0, asked: null };
+      new Function('todoNotesWouldBeLost', 'memo', 'subtasks', 'initial', 'onClose', 'Alert', `${body}\nclose();`)(
+        todoNotesWouldBeLost, memo, [], {}, () => { seen.closed += 1; }, { alert: (title, message, buttons) => { seen.asked = buttons; } });
+      return seen;
+    };
+    expect(run('')).toEqual({ closed: 1, asked: null });
+    const seen = run('적던 메모');
+    expect([seen.closed, seen.asked.map((b) => b.text), seen.asked[0].onPress]).toEqual([0, ['계속 쓰기', '닫기'], undefined]);
+    seen.asked[1].onPress();
+    expect(seen.closed).toBe(1);
+  });
+});
