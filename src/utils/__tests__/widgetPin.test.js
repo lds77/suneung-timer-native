@@ -66,10 +66,15 @@ describe('놓을 위젯의 이름', () => {
   it('다섯 위젯마다 폰의 위젯 목록에 보일 미리보기 그림이 있다 — 없으면 앱 아이콘만 보여 무엇인지 모른다', () => {
     const conf = read('app.config.js');
     for (const name of Object.values(PIN_WIDGETS)) {
-      const file = `assets/widget-previews/${name}.png`;
-      expect(conf).toMatch(new RegExp(`name: '${name}',[\\s\\S]{0,400}?previewImage: './${file}'`));
-      const png = fs.readFileSync(path.join(__dirname, '../../..', file));
-      expect(png.readUInt32BE(16)).toBeGreaterThan(400); expect(png[25]).toBe(6); // 폭, 그리고 비치는 모서리(색 + 알파)
+      expect(conf).toMatch(new RegExp(`name: '${name}',[\\s\\S]{0,400}?previewImage: './assets/widget-previews/en/${name}.png'`)); // 번역이 없는 폰에는 영어
+    }
+    // 여는 말마다 제 그림이 있다. 브라질 포르투갈어는 포르투갈어 그림을, 아직 안 여는 아랍어는 영어 그림을 쓴다
+    const { LANGUAGES } = require('../../i18n/languages'), dir = path.join(__dirname, '../../../assets/widget-previews');
+    const open = LANGUAGES.filter((l) => l.ready !== false).map((l) => l.id).filter((c) => c !== 'pt-BR');
+    expect(fs.readdirSync(dir).sort()).toEqual([...new Set(['ko', 'en', ...open])].sort());
+    for (const lang of fs.readdirSync(dir)) for (const name of Object.values(PIN_WIDGETS)) {
+      const png = fs.readFileSync(path.join(dir, lang, name + '.png'));
+      expect([lang, name, png.readUInt32BE(16), png[25]]).toEqual([lang, name, 456, 6]); // 폭, 그리고 비치는 모서리(색 + 알파)
     }
   });
   it('네이티브가 그 이름을 클래스 이름의 끝에서 찾고, 안드로이드 8 아래에서는 부르지 않는다', () => {

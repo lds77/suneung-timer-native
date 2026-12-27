@@ -33,10 +33,11 @@ function koreanTexts(config) {
 }
 
 // 안드로이드의 폴더 이름. 인도네시아어는 옛 표시 in을 써야 찾는다(자바가 id를 in으로 바꿔 찾는다)
-const folderOf = (lang) => {
-  if (lang === 'id') return 'values-in';
-  return lang.includes('-') ? `values-b+${lang.replace(/-/g, '+')}` : `values-${lang}`;
+const qualifierOf = (lang) => {
+  if (lang === 'id') return 'in';
+  return lang.includes('-') ? `b+${lang.replace(/-/g, '+')}` : lang;
 };
+const folderOf = lang => `values-${qualifierOf(lang)}`;
 
 const escapeXml = text => String(text)
   .replace(/\\/g, '\\\\').replace(/['"]/g, '\\$&').replace(/^[@?]/, '\\$&').replace(/\n/g, '\\n')
@@ -100,3 +101,4 @@ module.exports = function withNativeTexts(config) {
     return cfg;
   });
 };
+module.exports.qualifierOf = qualifierOf; // withWidgetPreviews.js도 같은 폴더 규칙을 쓴다

@@ -148,6 +148,7 @@ module.exports = {
       // 안드로이드 앱 이름·위젯 이름을 폰의 언어로. ★맨 앞에 둘 것★ — 앞에 적은 것이 나중에 돌아,
       // 아래 위젯 플러그인이 이름을 적은 다음에 고친다 (파일 주석 참고). 이 줄을 지우면 안드로이드는 전처럼 한국어만
       './i18n/withNativeTexts',
+      './i18n/withWidgetPreviews', // 위젯 미리보기 그림도 폰의 언어로
       // SDK 56의 compileSdk/targetSdk 기본값(36) 사용. RN과 알림이 리소스를 이름으로 찾으므로
       // 리소스 축소는 기본값(false)으로 둔다. Play의 코드 축소는 아래 R8이 맡는다.
       ['expo-build-properties', {
@@ -181,7 +182,7 @@ module.exports = {
               name: 'StudyTime',                  // 코드에서 참조하는 위젯 이름
               label: '오늘 공부시간',
               description: '오늘 공부한 시간과 목표 달성률을 보여줘요',
-              previewImage: './assets/widget-previews/StudyTime.png', // 폰의 위젯 목록과 「추가할까요?」 창에 보이는 모양
+              previewImage: './assets/widget-previews/en/StudyTime.png', // 폰의 위젯 목록과 「추가할까요?」 창에 보이는 모양
               minWidth: '70dp',                   // 1x1까지 축소 가능
               minHeight: '70dp',
               targetCellWidth: 2,                 // 기본 2x1
@@ -195,7 +196,7 @@ module.exports = {
               name: 'DDay',
               label: 'D-Day (시험 카운트다운)',
               description: '시험까지 남은 날을 임박한 순으로 보여줘요',
-              previewImage: './assets/widget-previews/DDay.png', // 폰의 위젯 목록과 「추가할까요?」 창에 보이는 모양
+              previewImage: './assets/widget-previews/en/DDay.png', // 폰의 위젯 목록과 「추가할까요?」 창에 보이는 모양
               minWidth: '70dp',                   // 1x1까지 축소 가능
               minHeight: '70dp',
               targetCellWidth: 2,
@@ -209,7 +210,7 @@ module.exports = {
               name: 'SubjectLauncher',
               label: '과목 바로 시작',
               description: '즐겨찾는 과목을 눌러 바로 타이머를 시작해요',
-              previewImage: './assets/widget-previews/SubjectLauncher.png', // 폰의 위젯 목록과 「추가할까요?」 창에 보이는 모양
+              previewImage: './assets/widget-previews/en/SubjectLauncher.png', // 폰의 위젯 목록과 「추가할까요?」 창에 보이는 모양
               minWidth: '70dp',                   // 1x1까지 축소 가능
               minHeight: '70dp',
               targetCellWidth: 2,
@@ -223,7 +224,7 @@ module.exports = {
               name: 'TodayPlan',
               label: '오늘 계획',
               description: '플래너의 오늘 계획을 확인하고 눌러서 바로 시작해요',
-              previewImage: './assets/widget-previews/TodayPlan.png', // 폰의 위젯 목록과 「추가할까요?」 창에 보이는 모양
+              previewImage: './assets/widget-previews/en/TodayPlan.png', // 폰의 위젯 목록과 「추가할까요?」 창에 보이는 모양
               minWidth: '70dp',                   // 1x1까지 축소 가능
               minHeight: '70dp',
               targetCellWidth: 2,
@@ -237,7 +238,7 @@ module.exports = {
               name: 'TodayTodo',
               label: '오늘 할 일',
               description: '오늘 할 일을 확인하고 위젯에서 바로 체크해요',
-              previewImage: './assets/widget-previews/TodayTodo.png', // 폰의 위젯 목록과 「추가할까요?」 창에 보이는 모양
+              previewImage: './assets/widget-previews/en/TodayTodo.png', // 폰의 위젯 목록과 「추가할까요?」 창에 보이는 모양
               minWidth: '70dp',                   // 1x1까지 축소 가능
               minHeight: '70dp',
               targetCellWidth: 2,
