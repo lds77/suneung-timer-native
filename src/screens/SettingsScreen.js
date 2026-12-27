@@ -46,7 +46,7 @@ import { I } from '../i18n/runtime';
 import { sheetMax } from '../utils/sheetMax';
 import { privacyUrl, withPhoneName } from '../i18n/links';
 import { schoolAllowed } from '../i18n/regional';
-import { PIN_WIDGETS, canPinWidget, pinWidget } from '../utils/widgetPin';
+import { PIN_WIDGETS, askToPin, canPinWidget } from '../utils/widgetPin';
 
 
 // 모듈 레벨 스타일 참조 — SettingsScreen 렌더 시 갱신
@@ -416,7 +416,7 @@ export default function SettingsScreen() {
   const [canPin] = useState(canPinWidget);
   const putWidget = (name) => {
     if (app.timers.some((t) => t.type !== 'lap' && t.status === 'running')) { app.showToastCustom('타이머가 끝난 뒤에 놓을 수 있어요', 'toru'); return; }
-    if (!pinWidget(name)) app.showToastCustom('아래 순서대로 손으로 놓아 주세요', 'toru');
+    askToPin(name, () => app.showToastCustom('아래 순서대로 손으로 놓아 주세요', 'toru'));
   };
   const onPickerShow = () => { backdropLocked.current = false; };
   useEffect(() => {
