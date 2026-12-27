@@ -4,6 +4,8 @@
  *
  *   node scripts/ios-shots/android.cjs <언어,…|all> [장면,…|all]      그림: <RAW>/<언어>/play/<이름>.png (RAW는 환경 변수, 없으면 shots)
  *
+ *   DEVICE=tab node scripts/ios-shots/android.cjs …    10인치 태블릿(1200×2000, 240dpi)을 눕혀서 다섯 장면(집중 탭은 타이머가 도는 ring) → <RAW>/<언어>/tab/. 끝나면 폰 크기로 되돌린다
+ *
  * 장면 widgets는 이름을 적었을 때만 찍는다 — 가상 폰의 홈 화면 둘째 쪽에 우리 위젯 다섯을 놓아 두어야 한다(위젯은 손으로 한 번만 놓으면 언어를 따라 바뀐다).
  * 먼저: 가상 폰에 시작 파일을 entry.js로 바꾼 시험판(com.yeolgong.timer.preview)이 깔려 있어야 한다. 그 앱의 기록은 시험 기록으로 덮인다.
  * ★ 가상 폰 전용이다. 진짜 폰이면 멈춘다. 시계는 앱 안에서만 옮긴다(tour-clock.json) — 폰의 시계는 건드리지 않는다.
@@ -15,7 +17,8 @@ const env = { ...process.env, MSYS_NO_PATHCONV: '1' };
 const adb = (...a) => cp.execFileSync(ADB, a, { env, encoding: 'utf8', maxBuffer: 1 << 27, stdio: ['ignore', 'pipe', 'pipe'] });
 const sh = (c) => adb('shell', c), wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, 'data.json'), 'utf8')), { scenes } = require('./scenes.cjs');
-const [langs = 'en', names = 'all'] = process.argv.slice(2), only = names === 'all' ? null : names.split(',');
+const TAB = process.env.DEVICE === 'tab', TAB_SCENES = ['ring', 'result', 'week', 'heat', 'notes'];
+const [langs = 'en', names = 'all'] = process.argv.slice(2), only = names === 'all' ? (TAB ? TAB_SCENES : null) : names.split(',');
 if (!/ranchu|goldfish/.test(sh('getprop ro.hardware'))) throw Error('가상 폰이 아니다 — 앱 자료를 덮는 도구라 진짜 폰에서는 돌리지 않는다');
 adb('root'); wait(1200); fs.mkdirSync(WORK, { recursive: true });
 
@@ -46,9 +49,9 @@ function tour(tag, steps) {
 }
 
 const table = (l) => require('./table.cjs')(l, DATA.tag[l]), en = table('en'), bad = [];
-sh('settings put system accelerometer_rotation 0; settings put system user_rotation 0; settings put system font_scale 1.0; settings put global sysui_demo_allowed 1; settings put global hide_error_dialogs 1; wm size 1080x2316; wm density 480');
+sh('settings put system accelerometer_rotation 0; settings put system user_rotation 0; ' + (TAB ? 'wm size 1200x2000; wm density 240; wm user-rotation lock 1' : 'wm size 1080x2316; wm density 480; wm user-rotation lock 0') + '; settings put system font_scale 1.0; settings put global sysui_demo_allowed 1; settings put global hide_error_dialogs 1');
 for (const lang of langs === 'all' ? Object.keys(DATA.words) : langs.split(',')) {
-  const t0 = Date.now(), own = DATA.words[lang], mine = table(lang), out = path.join(RAW, lang, 'play'); fs.mkdirSync(out, { recursive: true });
+  const t0 = Date.now(), own = DATA.words[lang], mine = table(lang), out = path.join(RAW, lang, TAB ? 'tab' : 'play'); fs.mkdirSync(out, { recursive: true });
   let short = null; // 위젯과 주간표에만: 좁은 칸에서 끊기지 않는 짧은 이름
   const w = (s) => { const v = short?.[s] || own[s] || mine[s] || en[s]; if (!v && /[가-힣]/.test(s)) throw Error(`${lang}: 「${s}」의 번역이 없다`); return (v || s).replaceAll('%APP%', NAME); };
   const turn = (v) => (typeof v === 'string' ? (/[가-힣]/.test(v) ? w(v) : v) : Array.isArray(v) ? v.map(turn) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, turn(x)])) : v);
@@ -62,15 +65,16 @@ for (const lang of langs === 'all' ? Object.keys(DATA.words) : langs.split(','))
       ...Object.entries(saved).map(([k, v]) => `INSERT INTO catalystLocalStorage VALUES ('@yeolgong/${k}', '${v.replace(/'/g, "''")}');`), 'COMMIT;'].join('\n'));
     sh(`O=$(stat -c %u:%g ${DIR}); sqlite3 ${DIR}/databases/RKStorage < ${DIR}/files/data.sql; rm -f ${DIR}/files/data.sql; chown -R $O ${DIR}/databases; restorecon -R ${DIR}/databases`);
     put('ui-language.txt', lang); put('tour-clock.json', JSON.stringify({ now: DATA.now }));
-    const done = tour(lang, steps); sh(`input keyevent 224; input keyevent 82; monkey -p ${APP} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1`); done();
+    const done = tour(lang, steps); sh(`input keyevent 224; input keyevent 82; monkey -p ${APP} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1${TAB ? '; wm user-rotation lock 1' : ''}`); done(); // monkey는 끝나면서 화면 방향의 잠금을 푼다
   };
   const snap = (name) => fs.writeFileSync(path.join(out, `${name}.png`), cp.execFileSync(ADB, ['exec-out', 'screencap', '-p'], { env, maxBuffer: 1 << 27 }));
   if (only?.includes('widgets')) {
     short = DATA.short?.[lang]?.widgets;
     try { bar(DATA.now); open([{ see: w('오늘의 계획') }, { wait: 2500 }]); sh('input keyevent 3; sleep 1; input keyevent 3; sleep 2; input swipe 900 1500 150 1500 200; sleep 2'); snap('widgets'); } catch (e) { bad.push(`${lang} widgets`); console.log(`안 됨  ${lang} widgets — ${e.message.slice(0, 600)}`); }
   }
-  for (const set of scenes(w, DATA.now)) {
-    if (only && !set.some(([name]) => only.includes(name))) continue;
+  for (const all of scenes(w, DATA.now)) {
+    if (only && !all.some(([name]) => only.includes(name))) continue;
+    const set = TAB ? all.slice(0, all.findLastIndex(([name]) => only.includes(name)) + 1) : all; // 태블릿은 쓸 장면까지만 넘긴다
     short = set.some(([name]) => name === 'week') ? DATA.short?.[lang]?.week : null;
     let at = '';
     try {
@@ -80,4 +84,5 @@ for (const lang of langs === 'all' ? Object.keys(DATA.words) : langs.split(','))
   console.log(`${lang} ${Math.round((Date.now() - t0) / 1000)}초`);
 }
 sh(`am force-stop ${APP}; am broadcast -a com.android.systemui.demo -e command exit >/dev/null`); fs.rmSync(WORK, { recursive: true, force: true });
+if (TAB) sh('wm size 1080x2316; wm density 480; wm user-rotation lock 0');
 if (bad.length) { console.log(`안 된 장면 ${bad.length}: ${bad.join(' · ')}`); process.exitCode = 1; }
