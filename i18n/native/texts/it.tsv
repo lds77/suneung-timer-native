@@ -30,7 +30,7 @@ plan_done	Piano completato!
 done	Fatto
 min_of	{0}/{1} min
 min	{0} min
-goal	Obiettivo {0}%
+goal	{0}% raggiunto
 streak	{0} {0|giorno|giorni} di fila
 this_week	Questa settimana
 total	Totale
