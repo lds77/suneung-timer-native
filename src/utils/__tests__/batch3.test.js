@@ -362,7 +362,7 @@ async function widget(native = false, plan = false, restartAt, disk = { ok: true
     scheduleTimerNotif: jest.fn(), scheduleCapNotif: jest.fn(),
   }));
   const startFromPlan = callback('startFromPlan', { ...format, ...require('../../screens/planner/helpers'), sessionsRef: ref([]), addTimer });
-  const resolveModeSelect = callback('resolveModeSelect', { setPendingModeAction,
+  const resolveModeSelect = callback('resolveModeSelect', { setPendingModeAction, modeStarting: ref(false),
     updateSettings: jest.fn(), activateScreenOnMode: jest.fn(), activateScreenOffMode: jest.fn() });
   Object.assign(state, hook.contextActions({ addTimer, startFromPlan, resolveModeSelect }));
   const mode = renderer(app, app.effect('MainApp', 'a.settings.modeAutoStart'));
