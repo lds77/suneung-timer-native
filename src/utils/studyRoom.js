@@ -100,16 +100,17 @@ const initApp = () => {
 // 이 폰에 저장된 익명 계정만 되살린다 → uid (없으면 null). ★새 계정은 만들지 않는다★
 // 스터디룸을 열어 보기만 한 사람의 계정이 서버에 생기지 않게 (2026-12-26 — 방침은 「직접 켜기 전에는 서버와
 // 통신하지 않는다」고 적었는데, 화면을 열기만 해도 여기서 계정이 만들어졌다)
-const restoreSession = async () => {
-  if (!initApp()) return null;
-  if (auth.currentUser) return auth.currentUser.uid;
+// known이 false면 「계정이 없다」가 아니라 「못 봤다」이다 — 지우기는 이 둘을 가려야 한다(eraseMine)
+const findSession = async () => {
+  if (!initApp()) return { uid: null, known: false };
+  if (auth.currentUser) return { uid: auth.currentUser.uid, known: true };
   // 영속된 세션 복원 대기 (첫 프레임에 currentUser가 아직 null일 수 있음)
-  const restored = await new Promise(resolve => {
-    const timer = setTimeout(() => { unsub(); resolve(null); }, 4000);
-    const unsub = auth.onAuthStateChanged(u => { clearTimeout(timer); unsub(); resolve(u); });
+  return new Promise(resolve => {
+    const timer = setTimeout(() => { unsub(); resolve({ uid: null, known: false }); }, 4000);
+    const unsub = auth.onAuthStateChanged(u => { clearTimeout(timer); unsub(); resolve({ uid: u?.uid || null, known: true }); });
   });
-  return restored?.uid || null;
 };
+const restoreSession = async () => (await findSession()).uid;
 
 // 익명 로그인 보장 → uid 반환 (실패/비활성 시 null). 없으면 새로 만든다 — 사용자가 시작·참여를 누른 뒤에만 부를 것
 export const ensureSignedIn = async () => {
@@ -530,8 +531,8 @@ const removeSentCheers = async (roomId, uid) => {
 const DELETE_WAIT_MS = 20000; // 지우는 도중에 연결이 끊기면 답이 영영 안 온다 — 그때는 「못 지웠다」고 말한다
 const eraseMine = async () => {
   try {
-    const uid = await restoreSession();
-    if (!uid) return { ok: true }; // 이 폰에 계정이 없다 = 서버에 맡긴 것이 없다
+    const { uid, known } = await findSession();
+    if (!uid) return { ok: known }; // 이 폰에 계정이 없으면 서버에 맡긴 것도 없다. 확인하지 못했으면 지웠다고 말하지 않는다
     if (!await isOnline()) return { ok: false };
     const mine = await get(ref(db, `users/${uid}/roomId`));
     const roomId = mine.exists() ? mine.val() : cachedRoomId || null;
