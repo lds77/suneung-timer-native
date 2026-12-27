@@ -81,6 +81,12 @@ export default function ResultModal() {
     // 스토어 리뷰 요청 — 모달 닫힘 애니메이션 후 (정책·빈도 제한은 reviewAsk가 판정)
     setTimeout(() => maybeAskReview(app.sessions.length, app.settings, app.updateSettings), 700);
   };
+  // 「완료」를 누르지 않고 닫아도(건너뛰기 · 뒤로 가기) 적어 둔 한 줄 메모는 남긴다 — 자기평가를 건너뛴 것이지 메모를 지운 것이 아니다
+  const leaveResult = () => {
+    const data = app.completedResultData, id = data?.seqSessionIds?.length ? data.seqSessionIds[data.seqSessionIds.length - 1] : data?.sessionId;
+    if (id && resultMemo.trim()) app.updateSessionMemo(id, resultMemo);
+    closeResultModal();
+  };
 
   return (
     <>
@@ -95,7 +101,7 @@ export default function ResultModal() {
           예전엔 수정 시트가 별도 Modal이라 자기 onRequestClose로 처리됐는데, 오버레이로
           바꾸면서 이 분기가 없으면 뒤로가기 한 번에 결과 모달까지 통째로 닫힌다 */}
       <Modal visible={!!app.completedResultData} transparent animationType="slide"
-        onRequestClose={() => { if (editingDuration) setEditingDuration(false); else closeResultModal(); }}>
+        onRequestClose={() => { if (editingDuration) setEditingDuration(false); else leaveResult(); }}>
         <KeyboardRoom style={{ flex: 1 }}>
         <View style={[S.mo, { justifyContent: 'flex-end' }]}>
           <View style={[S.selfRatingSheet, sheetMax(0.94), { backgroundColor: T.bg }, isTablet && { maxWidth: contentMaxW, width: '100%', alignSelf: 'center', borderLeftWidth: 1, borderRightWidth: 1, borderColor: T.border }]}>
@@ -269,7 +275,7 @@ export default function ResultModal() {
                       <Text numberOfLines={1} {...I.fit} style={{ fontSize: 13, color: '#E8575A', fontWeight: '700', ...(I.ko ? null : { flexShrink: 1 }) }}>기록 삭제</Text>
                     </TouchableOpacity>
                   )}
-                  <TouchableOpacity onPress={closeResultModal} style={cell}>
+                  <TouchableOpacity onPress={leaveResult} style={cell}>
                     <Ionicons name="play-skip-forward-outline" size={14} color={T.sub} />
                     <Text numberOfLines={1} {...I.fit} style={{ fontSize: 13, color: T.sub, fontWeight: '700', ...(I.ko ? null : { flexShrink: 1 }) }}>건너뛰기</Text>
                   </TouchableOpacity>

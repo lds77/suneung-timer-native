@@ -629,3 +629,20 @@ describe('오래 안 본 뽀모도로 세트는 묻고 기록한다', () => {
     expect(h.timer().heldSets).toBeUndefined();
   });
 });
+
+// 한 줄 메모를 적고 「건너뛰기」나 뒤로 가기를 누르면 메모까지 버려졌다 (2026-12-28)
+test('결과 창 — 「완료」를 누르지 않고 닫아도 적어 둔 메모는 남는다', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../../screens/focus/ResultModal.js'), 'utf8').replace(/\r\n/g, '\n');
+  expect(src).toMatch(/onRequestClose=\{\(\) => \{ if \(editingDuration\) setEditingDuration\(false\); else leaveResult\(\); \}\}/);
+  expect(src).toMatch(/onPress=\{leaveResult\}[\s\S]{0,400}건너뛰기/);
+  const body = src.match(/ const leaveResult = \(\) => \{[\s\S]*?\n {2}\};/)[0];
+  const leave = (data, memo) => {
+    const seen = []; const app = { completedResultData: data, updateSessionMemo: (id, m) => seen.push([id, m]) };
+    new Function('app', 'resultMemo', 'closeResultModal', `${body}\nleaveResult();`)(app, memo, () => seen.push('닫음'));
+    return seen;
+  };
+  expect(leave({ sessionId: 's1' }, '함수 그래프')).toEqual([['s1', '함수 그래프'], '닫음']);
+  expect(leave({ seqSessionIds: ['a', 'b'] }, '연속')).toEqual([['b', '연속'], '닫음']);
+  expect(leave({ sessionId: 's1' }, '  ')).toEqual(['닫음']);
+  expect(leave(null, '메모')).toEqual(['닫음']);
+});
