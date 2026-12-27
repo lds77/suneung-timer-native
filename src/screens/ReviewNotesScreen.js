@@ -202,7 +202,7 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
   };
   const deleteFromEditor = () => {
     if (!editor?.id) { closeEditor(); return; }
-    Alert.alert('오답 삭제', '이 오답을 삭제할까요? 첨부한 사진도 함께 삭제돼요.', [
+    Alert.alert('오답 삭제', '이 오답을 삭제할까요? 첨부한 사진과 녹음도 함께 삭제돼요.', [
       { text: '취소', style: 'cancel' },
       { text: '삭제', style: 'destructive', onPress: () => {
         discardAddedFiles(editor);              // 저장 안 한 새 사진 정리
