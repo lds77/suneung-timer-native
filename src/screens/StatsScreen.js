@@ -2762,7 +2762,7 @@ export default function StatsScreen() {
                       <View key={d.date} style={{ alignItems: 'center', gap: 4, ...(I.ko ? null : { flex: 1, paddingHorizontal: 1 }) }}>
                         <Text style={{ fontSize: 11, color: isToday ? T.accent : T.sub, fontWeight: isToday ? '800' : '600' }}>{d.day}</Text>
                         <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: d.sec === 0 ? T.surface2 : met ? T.accent + '20' : T.surface2, borderWidth: 1.5, borderColor: d.sec === 0 ? T.border : met ? T.accent : T.border, alignItems: 'center', justifyContent: 'center' }}>
-                          <Text style={{ fontSize: 12 }}>{d.sec === 0 ? '' : met ? '✓' : '·'}</Text>
+                          <Text style={{ fontSize: 12, color: met ? T.accent : T.sub }}>{d.sec === 0 ? '' : met ? '✓' : '·'}</Text>
                         </View>
                         {/* 다른 언어는 일곱 칸을 똑같이 나누고 그 안에서 줄인다 — 「5h 44min」이 옆 요일의 시간과 붙어 한 줄로 읽혔다(포르투갈어 화면 검토, 12/27) */}
                         <Text {...I.fit} style={{ fontSize: 11, color: T.sub, ...(I.ko ? null : { alignSelf: 'stretch', textAlign: 'center' }) }}>{d.sec > 0 ? formatShort(d.sec) : '-'}</Text>

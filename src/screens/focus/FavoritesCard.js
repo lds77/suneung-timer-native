@@ -91,7 +91,7 @@ export default function FavoritesCard({ app, T, onStarted }) {
                   );
                   return (
                     <TouchableOpacity key={`ecd${i}`} style={[S.favCell, { backgroundColor: T.surface2, borderColor: T.border, borderStyle: 'dashed' }]} onPress={() => setShowFavMgr(true)}>
-                      <Text style={S.favCellIcon}>+</Text>
+                      <Text style={[S.favCellIcon, { color: T.sub }]}>+</Text>
                       <Text {...I.fit} style={[S.favCellLabel, { color: T.sub }]}>추가</Text>
                     </TouchableOpacity>
                   );
@@ -115,7 +115,7 @@ export default function FavoritesCard({ app, T, onStarted }) {
                   );
                   return (
                     <TouchableOpacity key={`ecu${i}`} style={[S.favCell, { backgroundColor: T.surface2, borderColor: T.border, borderStyle: 'dashed' }]} onPress={() => setShowCountupFavMgr(true)}>
-                      <Text style={S.favCellIcon}>+</Text>
+                      <Text style={[S.favCellIcon, { color: T.sub }]}>+</Text>
                       <Text {...I.fit} style={[S.favCellLabel, { color: T.sub }]}>추가</Text>
                     </TouchableOpacity>
                   );
