@@ -460,12 +460,17 @@ describe('정확한 알람 — 직접 켜야 하는 폰에만 안내한다', () 
     expect(exactAlarmSwitchable({ platform: 'ios', apiLevel: '18.1' })).toBe(false);
     expect(exactAlarmSwitchable()).toBe(false);
   });
-  it('시작 직후의 창과 설정 탭의 줄이 같은 판단을 쓴다', () => {
-    const hook = read('../../hooks/useAppState.js'); const settings = read('../../screens/SettingsScreen.js');
-    const effect = hook.slice(hook.indexOf('// 정확한 알람 권한 안내'), hook.indexOf('setShowExactAlarmModal(true)'));
-    expect(effect).toContain('if (!exactAlarmSwitchable({ platform: Platform.OS, apiLevel: Platform.Version })) return;');
+  // 새로 깐 사람이 온보딩을 마친 첫 화면에서, 켤 것도 없는 창이 저절로 떠 화면을 덮으면 안 된다 (2026-12-27)
+  it('시작하고 저절로 뜨는 창은 없고, 설정 탭의 줄로만 켠다', () => {
+    const hook = read('../../hooks/useAppState.js'); const app = read('../../../App.js'); const settings = read('../../screens/SettingsScreen.js');
+    for (const src of [hook, app]) { expect(src).not.toMatch(/show\w*ExactAlarm\w*Modal|openExactAlarmSettings/i); expect(src).not.toContain('exactAlarmGuideShown'); }
     const row = settings.slice(0, settings.indexOf('label="정확한 알람 권한"'));
     expect(row.slice(row.lastIndexOf('&& (') - 90)).toContain('exactAlarmSwitchable({ platform: Platform.OS, apiLevel: Platform.Version }) && (');
+    expect(settings).toContain('onPress={openExactAlarmSettings}');
+  });
+  // App.js의 창(Modal)은 사용자가 무언가를 한 뒤에만 뜬다 — 앱 상태가 저절로 여는 창(visible={!!app.…})을 다시 넣지 말 것
+  it('App.js에는 앱 상태로 저절로 여는 창(Modal)이 없다', () => {
+    expect(read('../../../App.js')).not.toMatch(/<Modal[^>]*visible=\{[^}]*app\./);
   });
   // 이 권한을 빼면 13 이상에서도 다시 사용자가 켜야 한다 — 그때는 위 판단부터 고칠 것
   it('저절로 허용되는 권한(USE_EXACT_ALARM)이 앱에 들어 있다', () => {

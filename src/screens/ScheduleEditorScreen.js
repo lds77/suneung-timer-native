@@ -4,13 +4,13 @@
 import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
-  Modal, TextInput, Switch, Alert, StyleSheet, Platform, KeyboardAvoidingView, Keyboard, Dimensions, useWindowDimensions,
-} from 'react-native';
+  Modal, TextInput, Switch, Alert, StyleSheet, Platform, Keyboard, Dimensions, useWindowDimensions } from 'react-native';
 
 const { width: SW } = Dimensions.get('window');
 const isTablet = SW >= 600;
 const TABLET_MAX_W = 680;
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import KeyboardRoom from '../components/KeyboardRoom';
 import { getTheme } from '../constants/colors';
 import { FIXED_TYPES } from '../constants/presets';
 import { generateId } from '../utils/format';
@@ -621,7 +621,7 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
           onRequestClose={() => { setShowAddFixed(false); resetFixedForm(); }}>
           {/* 안드 Modal은 별도 창이라 softwareKeyboardLayoutMode:'pan'이 안 먹어 키보드가
               시간 입력칸을 덮는다 — 아래 계획 모달과 같은 방식으로 통일 (2026-08-02) */}
-          <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+          <KeyboardRoom style={{ flex: 1 }}>
           <View style={[s.sheetBg, Platform.OS === 'android' && { justifyContent: 'center' }]}>
             <View style={[s.sheet, sheetMax(0.92), { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center', width: '100%' }]}>
               <Text style={[s.sheetTitle, { color: T.text }]}>{editingFixedId ? '고정 일정 수정' : '고정 일정 추가'}</Text>
@@ -683,13 +683,13 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
               </View>
             </View>
           </View>
-          </KeyboardAvoidingView>
+          </KeyboardRoom>
         </Modal>
 
         {/* ── 공부 계획 추가/수정 모달 ── */}
         <Modal visible={showAddPlan} transparent animationType="slide"
           onRequestClose={() => { setShowAddPlan(false); resetPlanForm(); }}>
-          <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+          <KeyboardRoom style={{ flex: 1 }}>
           <View style={s.sheetBg}>
             <View style={[s.sheet, sheetMax(0.92), { backgroundColor: T.bg }, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center', width: '100%' }]}>
               <Text style={[s.sheetTitle, { color: T.text }]}>{editingPlanId ? '과목 수정' : '과목 추가'}</Text>
@@ -852,7 +852,7 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
               </View>
             </View>
           </View>
-          </KeyboardAvoidingView>
+          </KeyboardRoom>
         </Modal>
 
         {/* ── 요일 복사 모달 ── */}

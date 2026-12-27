@@ -2,7 +2,8 @@
 // 오답노트 — 영구 학습 노트(과목·챕터별). 과목 탭/할일 양쪽에서 { visible, onClose }로 재사용.
 // 설계: docs/review-notes-design.md. 순수 로직: utils/reviewNotes.js
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Alert, StyleSheet, Platform, KeyboardAvoidingView, Image } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Alert, StyleSheet, Platform, Image } from 'react-native';
+import KeyboardRoom from '../components/KeyboardRoom';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
@@ -574,12 +575,11 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
               <TouchableOpacity onPress={saveEditor} style={S.hBtn}><Text style={{ color: T.accent, fontSize: 15, fontWeight: '800' }}>저장</Text></TouchableOpacity>
             </View>
             {editor && (
-              /* 안드로이드는 창 자체가 pan으로 밀려 올라간다(app.config softwareKeyboardLayoutMode).
-                 거기에 behavior='height'까지 걸면 키보드 높이가 바뀔 때마다(한글 추천단어 줄이
-                 떴다 사라질 때) 컨테이너 높이도 같이 줄었다 늘어 화면 맨 아래 요소가 깜박인다.
-                 → 안드는 OS의 pan에만 맡긴다. iOS는 pan이 없으므로 padding 유지 */
-              <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-                {/* paddingBottom을 넉넉히 — pan 방식에서 맨 아래 버튼이 키보드에 가려도 스크롤로 닿게 */}
+              /* 화면 끝까지 그리는 요즘 안드로이드에서는 이 창이 밀려 올라가지 않는다(app.config의 pan은 본 화면에만 듣는다).
+                 그래서 아래쪽의 「챕터」 칸이 키보드에 통째로 가려졌다 → 다른 창들처럼 키보드만큼 비운다.
+                 ('height'는 쓰지 말 것 — 한글 추천 단어 줄이 떴다 사라질 때마다 맨 아래가 깜박였다) */
+              <KeyboardRoom style={{ flex: 1 }}>
+                {/* paddingBottom을 넉넉히 — 맨 아래 단추까지 넘겨서 닿게 */}
                 <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator contentContainerStyle={{ padding: 18, paddingBottom: 140 }}>
                   <TextInput value={editor.title} onChangeText={t => setEditor(e => ({ ...e, title: t }))}
                     placeholder="제목 (예: 이차함수 판별식)" placeholderTextColor={T.sub}
@@ -733,7 +733,7 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
                     </TouchableOpacity>
                   )}
                 </ScrollView>
-              </KeyboardAvoidingView>
+              </KeyboardRoom>
             )}
             {/* ★Modal 안에서는 App.js 루트의 Toast가 보이지 않는다★ — 안드 Modal은 별도 창이라
                 그 아래 렌더된 것이 통째로 가린다(스터디룸에서 먼저 밟은 함정, 2026-07-25).

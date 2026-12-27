@@ -7,7 +7,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
   StatusBar, ActivityIndicator, Modal,
-  TextInput, ScrollView, Platform, Dimensions,
+  TextInput, ScrollView, Platform,
   Animated, PanResponder, useWindowDimensions, Linking, Alert, AppState,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,13 +22,15 @@ import { CHARACTERS, CHARACTER_LIST } from './src/constants/characters';
 import { SCHOOL_DEFAULT_SUBJECTS } from './src/constants/presets';
 import { buildDefaultSchedule, hasScheduleTemplate } from './src/utils/scheduleTemplate';
 import { normalizeRoomCode, isValidRoomCode } from './src/utils/studyRoomCore';
-import { openExactAlarmSettings, openAppNotifSettings } from './src/utils/permissions';
+import { openAppNotifSettings } from './src/utils/permissions';
 import * as Notifications from 'expo-notifications';
 import { notifPermView } from './src/utils/notifAsk';
 import { askedHereAsync } from './src/utils/notifAskMarker';
 import { getToday } from './src/utils/format';
 import { initialWidgetIntentId } from './src/utils/screenPin';
 import { nextSuneung } from './src/utils/suneungDate';
+import { startedOnTablet } from './src/utils/tabletScreen';
+import { useTabletRotation } from './src/hooks/useTabletRotation';
 import { FONT_MAP, FONT_FAMILY_MAP } from './src/constants/fonts';
 import CharacterAvatar from './src/components/CharacterAvatar';
 import Toast from './src/components/Toast';
@@ -50,8 +52,8 @@ const Tab = createBottomTabNavigator();
 // 폰트 설정 데이터를 별도 파일로 분리했습니다.
 // 필요 시 FONT_MAP, FONT_FAMILY_MAP를 가져다 쓰면 됩니다.
 
-// 태블릿(iPad) 전용 텍스트 스케일 — 폰 대비 15% 크게
-const _isTablet = Dimensions.get('window').width >= 600;
+// 태블릿 전용 텍스트 스케일 — 폰 대비 15% 크게
+const _isTablet = startedOnTablet();
 const _TABLET_FONT_SCALE = 1.15;
 
 // RN 0.81에서 Text는 순수 함수 컴포넌트 — Text.render 패치 불가.
@@ -563,12 +565,14 @@ function WidgetIntroOverlay() {
 function LockOverlay() {
   const app = useApp();
   const insets = useSafeAreaInsets();
-  const { width: winW } = useWindowDimensions();
+  const { width: winW, height: winH } = useWindowDimensions();
   const isTabletLock = winW >= 600;
+  // 가로로 든 태블릿은 높이가 낮아(600~800dp) 한 줄로 세우면 밀기 단추가 글자 위에 겹친다 → 왼쪽 곰·글, 오른쪽 시간·밀기로 나눈다
+  const wideLock = isTabletLock && winW > winH;
   const T = getTheme(app.settings.darkMode, app.settings.accentColor, app.settings.fontScale);
   const fs = T.fontScale;
 
-  const SLIDE_WIDTH = isTabletLock ? Math.min(winW - 80, 360) : winW - 80;
+  const SLIDE_WIDTH = isTabletLock ? Math.min((wideLock ? winW / 2 : winW) - 80, 360) : winW - 80;
   const THUMB_SIZE = 56;
   const SLIDE_THRESHOLD = SLIDE_WIDTH - THUMB_SIZE - 10;
   const slideThresholdRef = useRef(SLIDE_THRESHOLD);
@@ -639,83 +643,106 @@ function LockOverlay() {
   const subFontSize = Math.round((isTabletLock ? 17 : 14) * fs);
   const CONTENT_MAX_WIDTH = isTabletLock ? 520 : undefined;
 
+  // 위: 안내 한 줄 + 곰 + 한마디
+  const head = (
+    <>
+      {/* 첫 사용 한 줄 가이드 */}
+      {!app.settings.guideLock && (
+        <TouchableOpacity onPress={() => app.updateSettings({ guideLock: true })}
+          style={{ backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 8, paddingVertical: 8, paddingHorizontal: 14, marginBottom: 16 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <Ionicons name="lock-closed" size={isTabletLock ? 16 : 13} color="rgba(255,255,255,0.8)" />
+            <Text style={{ flexShrink: 1, fontSize: isTabletLock ? 15 : 13, color: 'rgba(255,255,255,0.8)', fontWeight: '700', textAlign: 'center' }}>화면을 덮어두고 공부하세요! 옆으로 밀면 해제돼요{'\n'}화면이 꺼져도 기록은 계속돼요</Text>
+          </View>
+        </TouchableOpacity>
+      )}
+
+      {/* 캐릭터 + 메시지 */}
+      <View style={{ alignItems: 'center', marginBottom: 30 }}>
+        <CharacterAvatar characterId={app.settings.mainCharacter} size={avatarSize} />
+        <Text style={{ fontSize: bodyFontSize, fontWeight: '800', color: 'white', marginTop: 14, textAlign: 'center' }}>
+          {app.ultraFocus?.exitCount === 0 ? '집중 잘하고 있어!' : `이탈 ${app.ultraFocus?.exitCount}회... 다시 집중!`}
+        </Text>
+      </View>
+    </>
+  );
+  // 가운데: 남은 시간 + 인증 상태 + 같이 앉은 자리 + 잠깐 쉬기
+  const body = (
+    <>
+      {/* 타이머 표시 */}
+      <Text style={{ fontSize: timerFontSize, fontWeight: '900', color: 'white', letterSpacing: 4, marginBottom: 6 }}>
+        {timerDisplay}
+      </Text>
+      {/* Verified 상태 — 이탈 0회면 '진행 중'(얻을 것), 이탈하면 '놓침'(잃은 것)을 명시해 손실 회피 자극 */}
+      {(app.ultraFocus?.exitCount || 0) === 0 ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 20 }}>
+          <Ionicons name="shield-checkmark" size={isTabletLock ? 18 : 14} color="#4CAF50" />
+          {/* 짧게 쓴다 — 「완료하면 인증 획득」은 좁은 폰에서 마지막 한 글자만 아랫줄로 떨어졌다 (2026-12-23 아이폰 캡처) */}
+          <Text style={{ flexShrink: 1, textAlign: 'center', fontSize: subFontSize, fontWeight: '700', color: '#4CAF50' }}>Verified 진행 중 · 이탈 없이 끝내면 인증</Text>
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 20 }}>
+          <Ionicons name="alert-circle" size={isTabletLock ? 18 : 14} color="#FF6B6B" />
+          <Text style={{ flexShrink: 1, textAlign: 'center', fontSize: subFontSize, fontWeight: '700', color: '#FF6B6B' }}>Verified 놓침 · 이탈 {app.ultraFocus?.exitCount}회 · 밀도 감점 중</Text>
+        </View>
+      )}
+
+      {/* 잠금 화면은 상태만 표시하고, 방 이동은 잠금 해제 후 집중 탭에서 한다. */}
+      {app.settings.studyRoomEnabled && app.myStudyRoom && (
+        <LoungeSeats snapshot={app.roomSeatsSnapshot} hidden={app.blockedRoomMembers.uids} T={T}
+          publicRoom={isLoungeCode(app.myStudyRoom)} arrival={app.loungeSeats.arrival}
+          groupFocus={!isLoungeCode(app.myStudyRoom) && app.roomFocusActive}
+          color="#F9C46C" muted="#D6D8DA" fontScale={fs} />
+      )}
+
+      {/* 사전·검색 잠깐 (내부 이름 allowPause, 옛 문구 '잠깐 쉬기') */}
+      {!app.ultraFocus?.pauseAllowed && app.settings.ultraFocusLevel !== 'exam' && (
+        <TouchableOpacity onPress={() => { allowPauseRef.current?.(); setScreenLockedRef.current?.(false); }}
+          style={{ paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20, borderWidth: 1, borderColor: '#FFB74D60', marginBottom: 20 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Ionicons name="pause" size={isTabletLock ? 18 : 14} color="#FFB74D" />
+            <Text style={{ fontSize: subFontSize, fontWeight: '700', color: '#FFB74D' }}>사전·검색 잠깐 (60초)</Text>
+          </View>
+        </TouchableOpacity>
+      )}
+    </>
+  );
+  const slide = (
+    <>
+      <Animated.View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, opacity: slideOpacity }}>
+        <Ionicons name="lock-open-outline" size={isTabletLock ? 16 : 13} color="rgba(255,255,255,0.5)" />
+        <Text style={{ fontSize: subFontSize, fontWeight: '700', color: 'rgba(255,255,255,0.5)', marginBottom: 14, letterSpacing: 1 }}>옆으로 밀어서 잠금 해제</Text>
+      </Animated.View>
+      <View style={{ height: 56, borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', width: SLIDE_WIDTH }}>
+        <Animated.View style={{ width: 56, height: 54, borderRadius: 27, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', transform: [{ translateX: slideX }] }} {...panResponder.panHandlers}>
+          <Text style={{ fontSize: 22, color: '#000000', fontWeight: '900' }}>→</Text>
+        </Animated.View>
+      </View>
+    </>
+  );
+
   return (
     <View
       // 마지막 터치 시각 기록 — iOS에서 '화면 꺼짐'과 '앱 나감'을 가르는 단서.
       // capture 단계에서 훔쳐보기만 하고 false를 돌려줘 슬라이드 해제 PanResponder를 방해하지 않는다
       onStartShouldSetResponderCapture={() => { try { app.noteUserTouch?.(); } catch {} return false; }}
       style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.95)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 30, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      {/* 컨텐츠 래퍼 — 태블릿에서 maxWidth로 중앙 정렬 */}
-      <View style={{ width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignItems: 'center' }}>
-        {/* 첫 사용 한 줄 가이드 */}
-        {!app.settings.guideLock && (
-          <TouchableOpacity onPress={() => app.updateSettings({ guideLock: true })}
-            style={{ backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 8, paddingVertical: 8, paddingHorizontal: 14, marginBottom: 16 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-              <Ionicons name="lock-closed" size={isTabletLock ? 16 : 13} color="rgba(255,255,255,0.8)" />
-              <Text style={{ flexShrink: 1, fontSize: isTabletLock ? 15 : 13, color: 'rgba(255,255,255,0.8)', fontWeight: '700', textAlign: 'center' }}>화면을 덮어두고 공부하세요! 옆으로 밀면 해제돼요{'\n'}화면이 꺼져도 기록은 계속돼요</Text>
-            </View>
-          </TouchableOpacity>
-        )}
-
-        {/* 캐릭터 + 메시지 */}
-        <View style={{ alignItems: 'center', marginBottom: 30 }}>
-          <CharacterAvatar characterId={app.settings.mainCharacter} size={avatarSize} />
-          <Text style={{ fontSize: bodyFontSize, fontWeight: '800', color: 'white', marginTop: 14, textAlign: 'center' }}>
-            {app.ultraFocus?.exitCount === 0 ? '집중 잘하고 있어!' : `이탈 ${app.ultraFocus?.exitCount}회... 다시 집중!`}
-          </Text>
-        </View>
-
-        {/* 타이머 표시 */}
-        <Text style={{ fontSize: timerFontSize, fontWeight: '900', color: 'white', letterSpacing: 4, marginBottom: 6 }}>
-          {timerDisplay}
-        </Text>
-        {/* Verified 상태 — 이탈 0회면 '진행 중'(얻을 것), 이탈하면 '놓침'(잃은 것)을 명시해 손실 회피 자극 */}
-        {(app.ultraFocus?.exitCount || 0) === 0 ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 20 }}>
-            <Ionicons name="shield-checkmark" size={isTabletLock ? 18 : 14} color="#4CAF50" />
-            {/* 짧게 쓴다 — 「완료하면 인증 획득」은 좁은 폰에서 마지막 한 글자만 아랫줄로 떨어졌다 (2026-12-23 아이폰 캡처) */}
-            <Text style={{ flexShrink: 1, textAlign: 'center', fontSize: subFontSize, fontWeight: '700', color: '#4CAF50' }}>Verified 진행 중 · 이탈 없이 끝내면 인증</Text>
+      {wideLock ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 32, width: '100%', maxWidth: 940 }}>
+          <View style={{ flex: 1, alignItems: 'center' }}>{head}</View>
+          <View style={{ flex: 1, alignItems: 'center' }}>
+            {body}
+            <View style={{ alignItems: 'center', marginTop: 12 }}>{slide}</View>
           </View>
-        ) : (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 20 }}>
-            <Ionicons name="alert-circle" size={isTabletLock ? 18 : 14} color="#FF6B6B" />
-            <Text style={{ flexShrink: 1, textAlign: 'center', fontSize: subFontSize, fontWeight: '700', color: '#FF6B6B' }}>Verified 놓침 · 이탈 {app.ultraFocus?.exitCount}회 · 밀도 감점 중</Text>
-          </View>
-        )}
-
-        {/* 잠금 화면은 상태만 표시하고, 방 이동은 잠금 해제 후 집중 탭에서 한다. */}
-        {app.settings.studyRoomEnabled && app.myStudyRoom && (
-          <LoungeSeats snapshot={app.roomSeatsSnapshot} hidden={app.blockedRoomMembers.uids} T={T}
-            publicRoom={isLoungeCode(app.myStudyRoom)} arrival={app.loungeSeats.arrival}
-            groupFocus={!isLoungeCode(app.myStudyRoom) && app.roomFocusActive}
-            color="#F9C46C" muted="#D6D8DA" fontScale={fs} />
-        )}
-
-        {/* 사전·검색 잠깐 (내부 이름 allowPause, 옛 문구 '잠깐 쉬기') */}
-        {!app.ultraFocus?.pauseAllowed && app.settings.ultraFocusLevel !== 'exam' && (
-          <TouchableOpacity onPress={() => { allowPauseRef.current?.(); setScreenLockedRef.current?.(false); }}
-            style={{ paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20, borderWidth: 1, borderColor: '#FFB74D60', marginBottom: 20 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Ionicons name="pause" size={isTabletLock ? 18 : 14} color="#FFB74D" />
-              <Text style={{ fontSize: subFontSize, fontWeight: '700', color: '#FFB74D' }}>사전·검색 잠깐 (60초)</Text>
-            </View>
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {/* 슬라이드 해제 */}
-      <View style={{ alignItems: 'center', position: 'absolute', left: 0, right: 0, bottom: Math.max(80, insets.bottom + 40) }}>
-        <Animated.View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, opacity: slideOpacity }}>
-          <Ionicons name="lock-open-outline" size={isTabletLock ? 16 : 13} color="rgba(255,255,255,0.5)" />
-          <Text style={{ fontSize: subFontSize, fontWeight: '700', color: 'rgba(255,255,255,0.5)', marginBottom: 14, letterSpacing: 1 }}>옆으로 밀어서 잠금 해제</Text>
-        </Animated.View>
-        <View style={{ height: 56, borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', width: SLIDE_WIDTH }}>
-          <Animated.View style={{ width: 56, height: 54, borderRadius: 27, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', transform: [{ translateX: slideX }] }} {...panResponder.panHandlers}>
-            <Text style={{ fontSize: 22, color: '#000000', fontWeight: '900' }}>→</Text>
-          </Animated.View>
         </View>
-      </View>
+      ) : (
+        <>
+          {/* 컨텐츠 래퍼 — 태블릿에서 maxWidth로 중앙 정렬 */}
+          <View style={{ width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignItems: 'center' }}>{head}{body}</View>
+          {/* 슬라이드 해제 */}
+          <View style={{ alignItems: 'center', position: 'absolute', left: 0, right: 0, bottom: Math.max(80, insets.bottom + 40) }}>{slide}</View>
+        </>
+      )}
     </View>
   );
 }
@@ -863,35 +890,13 @@ function MainApp() {
 
       <Toast message={app.toast.message} characterId={app.toast.char} visible={app.toast.visible} colors={T} />
 
-      {/* ⏰ 정확한 알람 권한 안내 모달 (Android 12+, 최초 1회) */}
-      <Modal visible={!!app.showExactAlarmModal} transparent animationType="fade" onRequestClose={app.dismissExactAlarmModal}>
-        <View style={{ flex: 1, backgroundColor: '#00000088', justifyContent: 'flex-end' }}>
-          <View style={[{ backgroundColor: T.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 36 }, _isTablet && { maxWidth: 540, alignSelf: 'center', width: '100%' }]}>
-            <Text style={{ fontSize: 22, textAlign: 'center', marginBottom: 8 }}>⏰</Text>
-            <Text style={{ fontSize: 17, fontWeight: '900', color: T.text, textAlign: 'center', marginBottom: 10 }}>정확한 알람 권한 필요</Text>
-            <Text style={{ fontSize: 14, color: T.sub, textAlign: 'center', lineHeight: 22, marginBottom: 24 }}>
-              {'타이머가 정확한 시간에 알림을 보내려면\n정확한 알람 권한이 필요해요.\n\n허용하지 않으면 알림이 늦게 오거나\n오지 않을 수 있어요.'}
-            </Text>
-            <TouchableOpacity
-              onPress={() => {
-                app.dismissExactAlarmModal();
-                openExactAlarmSettings();
-              }}
-              style={{ backgroundColor: T.accent, borderRadius: 14, paddingVertical: 16, alignItems: 'center', marginBottom: 10 }}>
-              <Text style={{ fontSize: 16, fontWeight: '900', color: 'white' }}>설정하기 →</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={app.dismissExactAlarmModal} style={{ paddingVertical: 10, alignItems: 'center' }}>
-              <Text style={{ fontSize: 14, color: T.sub }}>나중에 하기</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
       {/* 전역 집중모드 선택 오버레이 (Modal 대신 absolute View — iOS Modal 중첩 freeze 방지)
           modeAutoStart면 아예 그리지 않는다 — 위 effect가 바로 해소하므로 그리면 한 프레임 깜빡인다 */}
       {!!app.pendingModeAction && !app.settings.modeAutoStart && (
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#00000088', justifyContent: 'center', alignItems: 'center', padding: 24, zIndex: 9999 }}>
-          <View style={{ backgroundColor: T.card, borderRadius: 20, padding: 22, width: '100%', maxWidth: 380, alignItems: 'center' }}>
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#00000088', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24,
+          paddingTop: Math.max(24, insets.top + 8), paddingBottom: Math.max(24, insets.bottom + 8), zIndex: 9999 }}>
+          {/* 낮은 화면(가로로 든 작은 태블릿)에서는 창이 화면을 넘긴다 → 안에서 넘어가게. 다 들어가면 전과 똑같이 보인다 */}
+          <ScrollView bounces={false} style={{ flexGrow: 0, backgroundColor: T.card, borderRadius: 20, width: '100%', maxWidth: 380 }} contentContainerStyle={{ padding: 22, alignItems: 'center' }}>
             <CharacterAvatar characterId={app.settings.mainCharacter} size={50} mood="happy" />
             <Text style={{ fontSize: 18, fontWeight: '900', color: T.text, marginTop: 10, marginBottom: 3 }}>어떻게 공부할래?</Text>
             <Text style={{ fontSize: 12, color: T.sub, marginBottom: 16, textAlign: 'center' }}>고른 모드에 따라 집중 점수 보너스가 달라져요</Text>
@@ -953,7 +958,7 @@ function MainApp() {
             <TouchableOpacity onPress={app.cancelModeSelect}>
               <Text style={{ fontSize: 13, color: T.sub, fontWeight: '600' }}>취소</Text>
             </TouchableOpacity>
-          </View>
+          </ScrollView>
         </View>
       )}
     </View>
@@ -961,6 +966,7 @@ function MainApp() {
 }
 
 function Root() {
+  useTabletRotation(); // 온보딩보다 먼저 — 태블릿을 가로로 들고 처음 켜도 바로 선 화면으로 본다
   const app = useApp();
   const [fontsLoaded, setFontsLoaded] = useState(false);
   const [loadedFont, setLoadedFont] = useState('default');

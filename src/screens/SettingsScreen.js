@@ -7,6 +7,7 @@ import {
   TextInput, Switch, Modal, Alert, StyleSheet, Platform, Linking, Share, KeyboardAvoidingView, useWindowDimensions,
   Keyboard, Dimensions, AppState,
 } from 'react-native';
+import KeyboardRoom from '../components/KeyboardRoom';
 import { useApp } from '../hooks/useAppState';
 import { shieldSupported, requestShieldAuth, presentShieldPicker, getShieldBlockedCount, presentAllowPicker, getShieldAllowedCount, allowAllSupported } from '../utils/focusShield';
 import { LIGHT, DARK, getTheme, HEADER_BG_PRESETS } from '../constants/colors';
@@ -567,7 +568,8 @@ export default function SettingsScreen() {
 
 
   return (
-    <KeyboardAvoidingView style={[styles.container, { backgroundColor: T.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    // 'height'는 처음 잰 화면 높이를 기억해 두고 쓴다 — 태블릿을 돌린 뒤 키보드를 열면 옛 높이로 그려져 칸이 가려진다. 그래서 어디서나 'padding'
+    <KeyboardAvoidingView style={[styles.container, { backgroundColor: T.bg }]} behavior="padding">
       <RunningTimersBar />
       <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scroll, isTablet && { maxWidth: tabletMaxW, alignSelf: 'center', width: '100%' }]}
         keyboardShouldPersistTaps="always" keyboardDismissMode="none"
@@ -1201,7 +1203,7 @@ export default function SettingsScreen() {
       </ScrollView>
 
       {/* 📖 사용 가이드 모달 */}
-      <Modal visible={showGuide} transparent animationType="fade">
+      <Modal visible={showGuide} transparent onRequestClose={() => setShowGuide(false)} animationType="fade">
         <View style={{ flex: 1 }}>
           <TouchableOpacity style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.5)' }]} activeOpacity={1} onPress={() => setShowGuide(false)} />
           <View style={{ position: 'absolute', bottom: 0, left: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, right: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, ...sheetMax(isLandscape ? 0.95 : 0.92), backgroundColor: T.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 36 }}>
@@ -1326,216 +1328,230 @@ export default function SettingsScreen() {
       </Modal>
 
       {/* 공부 모드 피커 */}
-      <Modal visible={showFocusPicker} transparent animationType="slide" onShow={onPickerShow}>
+      <Modal visible={showFocusPicker} transparent onRequestClose={() => setShowFocusPicker(false)} animationType="slide" onShow={onPickerShow}>
         <TouchableOpacity style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} activeOpacity={1} onPress={() => { if (!backdropLocked.current) setShowFocusPicker(false); }} />
         <View style={{ position: 'absolute', bottom: 0, left: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, right: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, ...sheetMax(isLandscape ? 0.95 : 0.92), backgroundColor: T.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingBottom: 36 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, paddingBottom: 12 }}>
             <Text style={{ fontSize: 16, fontWeight: '900', color: T.text }}>기본 공부 모드</Text>
             <TouchableOpacity onPress={() => setShowFocusPicker(false)}><Text style={{ fontSize: 14, color: T.sub }}>닫기</Text></TouchableOpacity>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 24, marginBottom: 12 }}>
-            <Ionicons name="information-circle-outline" size={13} color={T.sub} />
-            <Text style={{ fontSize: 12, color: T.sub }}>타이머를 시작할 때마다 고를 수 있어요 · 여기서 정한 건 기본 선택값</Text>
-          </View>
-          {FOCUS_LEVELS.map(lv => {
-            const sel = (app.settings.ultraFocusLevel || 'normal') === lv.id;
-            const isExam = lv.id === 'exam';
-            const isNormal = lv.id === 'normal';
-            const icon = isExam ? 'flame' : isNormal ? 'leaf' : 'shield-half';
-            return (
-              <TouchableOpacity key={lv.id} onPress={() => { app.updateSettings({ ultraFocusLevel: lv.id }); setShowFocusPicker(false); }}
-                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 20, marginHorizontal: 12, marginBottom: 6, backgroundColor: sel ? lv.color + '15' : T.surface2, borderRadius: 12, borderWidth: sel ? 1.5 : 1, borderColor: sel ? lv.color + '50' : T.border }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, marginRight: 12 }}>
-                  <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: sel ? lv.color + '25' : T.bg, alignItems: 'center', justifyContent: 'center' }}>
-                    <Ionicons name={icon} size={17} color={sel ? lv.color : T.sub} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text style={{ fontSize: 15, fontWeight: sel ? '800' : '500', color: sel ? lv.color : T.text }}>{lv.label}</Text>
-                      {isExam && !sel && <View style={{ backgroundColor: '#FF6B6B20', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}><Text style={{ fontSize: 10, fontWeight: '700', color: '#FF6B6B' }}>도전!</Text></View>}
-                    </View>
-                    <Text style={{ fontSize: 12, color: sel ? lv.color + 'BB' : T.sub, marginTop: 3, lineHeight: 16 }}>{lv.desc}</Text>
-                  </View>
-                </View>
-                {sel && <Ionicons name="checkmark-circle" size={20} color={lv.color} />}
-              </TouchableOpacity>
-            );
-          })}
-          {(app.settings.ultraFocusLevel || 'normal') !== 'exam' && (
-            <View style={{ marginHorizontal: 24, marginTop: 6, marginBottom: 4 }}>
-              <Text style={{ fontSize: 11.5, color: '#FF6B6B', textAlign: 'center', fontWeight: '500', lineHeight: 17 }}>울트라모드에 도전해보세요! 공부의 밀도가 올라갑니다.</Text>
+          <ScrollView style={{ flexGrow: 0 }} bounces={false} persistentScrollbar>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 24, marginBottom: 12 }}>
+              <Ionicons name="information-circle-outline" size={13} color={T.sub} />
+              <Text style={{ fontSize: 12, color: T.sub }}>타이머를 시작할 때마다 고를 수 있어요 · 여기서 정한 건 기본 선택값</Text>
             </View>
-          )}
+            {FOCUS_LEVELS.map(lv => {
+              const sel = (app.settings.ultraFocusLevel || 'normal') === lv.id;
+              const isExam = lv.id === 'exam';
+              const isNormal = lv.id === 'normal';
+              const icon = isExam ? 'flame' : isNormal ? 'leaf' : 'shield-half';
+              return (
+                <TouchableOpacity key={lv.id} onPress={() => { app.updateSettings({ ultraFocusLevel: lv.id }); setShowFocusPicker(false); }}
+                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 20, marginHorizontal: 12, marginBottom: 6, backgroundColor: sel ? lv.color + '15' : T.surface2, borderRadius: 12, borderWidth: sel ? 1.5 : 1, borderColor: sel ? lv.color + '50' : T.border }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, marginRight: 12 }}>
+                    <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: sel ? lv.color + '25' : T.bg, alignItems: 'center', justifyContent: 'center' }}>
+                      <Ionicons name={icon} size={17} color={sel ? lv.color : T.sub} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text style={{ fontSize: 15, fontWeight: sel ? '800' : '500', color: sel ? lv.color : T.text }}>{lv.label}</Text>
+                        {isExam && !sel && <View style={{ backgroundColor: '#FF6B6B20', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}><Text style={{ fontSize: 10, fontWeight: '700', color: '#FF6B6B' }}>도전!</Text></View>}
+                      </View>
+                      <Text style={{ fontSize: 12, color: sel ? lv.color + 'BB' : T.sub, marginTop: 3, lineHeight: 16 }}>{lv.desc}</Text>
+                    </View>
+                  </View>
+                  {sel && <Ionicons name="checkmark-circle" size={20} color={lv.color} />}
+                </TouchableOpacity>
+              );
+            })}
+            {(app.settings.ultraFocusLevel || 'normal') !== 'exam' && (
+              <View style={{ marginHorizontal: 24, marginTop: 6, marginBottom: 4 }}>
+                <Text style={{ fontSize: 11.5, color: '#FF6B6B', textAlign: 'center', fontWeight: '500', lineHeight: 17 }}>울트라모드에 도전해보세요! 공부의 밀도가 올라갑니다.</Text>
+              </View>
+            )}
+          </ScrollView>
         </View>
       </Modal>
 
       {/* 테마 컬러 피커 */}
-      <Modal visible={showColorPicker} transparent animationType="slide" onShow={onPickerShow}>
+      <Modal visible={showColorPicker} transparent onRequestClose={() => setShowColorPicker(false)} animationType="slide" onShow={onPickerShow}>
         <TouchableOpacity style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} activeOpacity={1} onPress={() => { if (!backdropLocked.current) setShowColorPicker(false); }} />
         <View style={{ position: 'absolute', bottom: 0, left: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, right: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, ...sheetMax(isLandscape ? 0.95 : 0.92), backgroundColor: T.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingBottom: 36 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, paddingBottom: 16 }}>
             <Text style={{ fontSize: 16, fontWeight: '900', color: T.text }}>테마 컬러</Text>
             <TouchableOpacity onPress={() => setShowColorPicker(false)}><Text style={{ fontSize: 14, color: T.sub }}>닫기</Text></TouchableOpacity>
           </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20, paddingBottom: 8, gap: 12 }}>
-            {THEME_COLORS.map(tc => {
-              const sel = (app.settings.accentColor || 'pink') === tc.id;
-              return (
-                <TouchableOpacity key={tc.id} onPress={() => { app.updateSettings({ accentColor: tc.id }); setShowColorPicker(false); }}
-                  style={{ width: (winW - (isTablet ? (winW - tabletMaxW) : 0) - 40 - 72) / 7, alignItems: 'center', gap: 6 }}>
-                  <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: tc.color, borderWidth: sel ? 3 : 1.5, borderColor: sel ? T.text : tc.color + '60' }} />
-                  <Text style={{ fontSize: 12, fontWeight: sel ? '800' : '500', color: sel ? T.text : T.sub }}>{tc.label}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+          <ScrollView style={{ flexGrow: 0 }} bounces={false} persistentScrollbar>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20, paddingBottom: 8, gap: 12 }}>
+              {THEME_COLORS.map(tc => {
+                const sel = (app.settings.accentColor || 'pink') === tc.id;
+                return (
+                  <TouchableOpacity key={tc.id} onPress={() => { app.updateSettings({ accentColor: tc.id }); setShowColorPicker(false); }}
+                    style={{ width: (winW - (isTablet ? (winW - tabletMaxW) : 0) - 40 - 72) / 7, alignItems: 'center', gap: 6 }}>
+                    <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: tc.color, borderWidth: sel ? 3 : 1.5, borderColor: sel ? T.text : tc.color + '60' }} />
+                    <Text style={{ fontSize: 12, fontWeight: sel ? '800' : '500', color: sel ? T.text : T.sub }}>{tc.label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </ScrollView>
         </View>
       </Modal>
 
       {/* 헤더 배경 피커 */}
-      <Modal visible={showHeaderBgPicker} transparent animationType="slide" onShow={onPickerShow}>
+      <Modal visible={showHeaderBgPicker} transparent onRequestClose={() => setShowHeaderBgPicker(false)} animationType="slide" onShow={onPickerShow}>
         <TouchableOpacity style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} activeOpacity={1} onPress={() => { if (!backdropLocked.current) setShowHeaderBgPicker(false); }} />
         <View style={{ position: 'absolute', bottom: 0, left: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, right: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, ...sheetMax(isLandscape ? 0.95 : 0.92), backgroundColor: T.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingBottom: 36 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, paddingBottom: 16 }}>
             <Text style={{ fontSize: 16, fontWeight: '900', color: T.text }}>헤더 배경</Text>
             <TouchableOpacity onPress={() => setShowHeaderBgPicker(false)}><Text style={{ fontSize: 14, color: T.sub }}>닫기</Text></TouchableOpacity>
           </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20, paddingBottom: 8, gap: 12 }}>
-            {HEADER_BG_PRESETS.map(preset => {
-              const sel = (app.settings.headerBgPreset ?? 0) === preset.id;
-              return (
-                <TouchableOpacity key={preset.id}
-                  onPress={() => { app.updateSettings({ headerBgPreset: preset.id }); setShowHeaderBgPicker(false); }}
-                  style={{ width: (winW - (isTablet ? (winW - tabletMaxW) : 0) - 40 - 72) / 7, alignItems: 'center', gap: 6 }}>
-                  {preset.type === 'gradient' ? (
-                    <GradientView colors={preset.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                      style={{ width: 44, height: 44, borderRadius: 22, borderWidth: sel ? 3 : 1.5, borderColor: sel ? T.text : 'transparent' }} />
-                  ) : preset.type === 'solid' ? (
-                    <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: preset.color, borderWidth: sel ? 3 : 1.5, borderColor: sel ? T.text : preset.color + '60' }} />
-                  ) : (
-                    <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: T.surface2, borderWidth: sel ? 3 : 1.5, borderColor: sel ? T.text : T.border, alignItems: 'center', justifyContent: 'center' }}>
-                      <Text style={{ fontSize: 16, color: T.sub }}>✕</Text>
-                    </View>
-                  )}
-                  <Text style={{ fontSize: 12, fontWeight: sel ? '800' : '500', color: sel ? T.text : T.sub }}>{preset.label}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+          <ScrollView style={{ flexGrow: 0 }} bounces={false} persistentScrollbar>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20, paddingBottom: 8, gap: 12 }}>
+              {HEADER_BG_PRESETS.map(preset => {
+                const sel = (app.settings.headerBgPreset ?? 0) === preset.id;
+                return (
+                  <TouchableOpacity key={preset.id}
+                    onPress={() => { app.updateSettings({ headerBgPreset: preset.id }); setShowHeaderBgPicker(false); }}
+                    style={{ width: (winW - (isTablet ? (winW - tabletMaxW) : 0) - 40 - 72) / 7, alignItems: 'center', gap: 6 }}>
+                    {preset.type === 'gradient' ? (
+                      <GradientView colors={preset.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                        style={{ width: 44, height: 44, borderRadius: 22, borderWidth: sel ? 3 : 1.5, borderColor: sel ? T.text : 'transparent' }} />
+                    ) : preset.type === 'solid' ? (
+                      <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: preset.color, borderWidth: sel ? 3 : 1.5, borderColor: sel ? T.text : preset.color + '60' }} />
+                    ) : (
+                      <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: T.surface2, borderWidth: sel ? 3 : 1.5, borderColor: sel ? T.text : T.border, alignItems: 'center', justifyContent: 'center' }}>
+                        <Text style={{ fontSize: 16, color: T.sub }}>✕</Text>
+                      </View>
+                    )}
+                    <Text style={{ fontSize: 12, fontWeight: sel ? '800' : '500', color: sel ? T.text : T.sub }}>{preset.label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </ScrollView>
         </View>
       </Modal>
 
       {/* 스타일 프리셋 피커 */}
-      <Modal visible={showStylePicker} transparent animationType="slide" onShow={onPickerShow}>
+      <Modal visible={showStylePicker} transparent onRequestClose={() => setShowStylePicker(false)} animationType="slide" onShow={onPickerShow}>
         <TouchableOpacity style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} activeOpacity={1} onPress={() => { if (!backdropLocked.current) setShowStylePicker(false); }} />
         <View style={{ position: 'absolute', bottom: 0, left: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, right: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, ...sheetMax(isLandscape ? 0.95 : 0.92), backgroundColor: T.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingBottom: 36 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, paddingBottom: 16 }}>
             <Text style={{ fontSize: 16, fontWeight: '900', color: T.text }}>타이머 스타일</Text>
             <TouchableOpacity onPress={() => setShowStylePicker(false)}><Text style={{ fontSize: 14, color: T.sub }}>닫기</Text></TouchableOpacity>
           </View>
-          <View style={{ paddingHorizontal: 20, paddingBottom: 8, gap: 10 }}>
-            {[
-              { id: 'cute',    label: '귀여운',  desc: '둥글고 컬러풀한 스타일' },
-              { id: 'minimal', label: '✦ 미니멀',   desc: '각지고 단정한 스타일' },
-            ].map(p => {
-              const sel = (app.settings.stylePreset || 'minimal') === p.id;
-              return (
-                <TouchableOpacity key={p.id} onPress={() => { app.updateSettings({ stylePreset: p.id }); setShowStylePicker(false); }}
-                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 16, borderRadius: 12, borderWidth: sel ? 2 : 1, borderColor: sel ? T.accent : T.border, backgroundColor: sel ? T.accent + '12' : 'transparent' }}>
-                  <View>
-                    <Text style={{ fontSize: 15, fontWeight: '700', color: sel ? T.accent : T.text }}>{p.label}</Text>
-                    <Text style={{ fontSize: 12, color: T.sub, marginTop: 2 }}>{p.desc}</Text>
-                  </View>
-                  {sel && <Text style={{ fontSize: 18, color: T.accent }}>✓</Text>}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+          <ScrollView style={{ flexGrow: 0 }} bounces={false} persistentScrollbar>
+            <View style={{ paddingHorizontal: 20, paddingBottom: 8, gap: 10 }}>
+              {[
+                { id: 'cute',    label: '귀여운',  desc: '둥글고 컬러풀한 스타일' },
+                { id: 'minimal', label: '✦ 미니멀',   desc: '각지고 단정한 스타일' },
+              ].map(p => {
+                const sel = (app.settings.stylePreset || 'minimal') === p.id;
+                return (
+                  <TouchableOpacity key={p.id} onPress={() => { app.updateSettings({ stylePreset: p.id }); setShowStylePicker(false); }}
+                    style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 16, borderRadius: 12, borderWidth: sel ? 2 : 1, borderColor: sel ? T.accent : T.border, backgroundColor: sel ? T.accent + '12' : 'transparent' }}>
+                    <View>
+                      <Text style={{ fontSize: 15, fontWeight: '700', color: sel ? T.accent : T.text }}>{p.label}</Text>
+                      <Text style={{ fontSize: 12, color: T.sub, marginTop: 2 }}>{p.desc}</Text>
+                    </View>
+                    {sel && <Text style={{ fontSize: 18, color: T.accent }}>✓</Text>}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </ScrollView>
         </View>
       </Modal>
 
       {/* 글꼴 피커 */}
-      <Modal visible={showFontPicker} transparent animationType="slide" onShow={onPickerShow}>
+      <Modal visible={showFontPicker} transparent onRequestClose={() => setShowFontPicker(false)} animationType="slide" onShow={onPickerShow}>
         <TouchableOpacity style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} activeOpacity={1} onPress={() => { if (!backdropLocked.current) setShowFontPicker(false); }} />
         <View style={{ position: 'absolute', bottom: 0, left: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, right: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, ...sheetMax(isLandscape ? 0.95 : 0.92), backgroundColor: T.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingBottom: 36 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, paddingBottom: 16 }}>
             <Text style={{ fontSize: 16, fontWeight: '900', color: T.text }}>글꼴</Text>
             <TouchableOpacity onPress={() => setShowFontPicker(false)}><Text style={{ fontSize: 14, color: T.sub }}>닫기</Text></TouchableOpacity>
           </View>
-          <View style={{ paddingHorizontal: 20, paddingBottom: 8, gap: 8 }}>
-            {[
-              { id: 'default',     label: '기본',         sample: '시스템 기본 글꼴' },
-              { id: 'pretendard',  label: 'Pretendard',   sample: '깔끔한 고딕체' },
-              { id: 'gowunDodum',  label: '고운돋움',     sample: '부드러운 느낌' },
-              { id: 'nanumSquare', label: '나눔스퀘어',   sample: '단정한 느낌' },
-              { id: 'cookieRun',   label: '쿠키런',       sample: '귀여운 느낌' },
-              { id: 'maplestory',  label: '메이플스토리', sample: '재밌는 느낌' },
-            ].map(f => {
-              const sel = (app.settings.fontFamily || 'default') === f.id;
-              const fam = f.id === 'default' ? undefined : FONT_FAMILY_MAP[f.id];
-              return (
-                <TouchableOpacity key={f.id} onPress={() => { app.updateSettings({ fontFamily: f.id }); setShowFontPicker(false); }}
-                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 13, paddingHorizontal: 16, borderRadius: 12, borderWidth: sel ? 2 : 1, borderColor: sel ? T.accent : T.border, backgroundColor: sel ? T.accent + '12' : 'transparent' }}>
-                  <View>
-                    <Text testID="font-preview" style={{ fontSize: 15, fontWeight: '700', color: sel ? T.accent : T.text, fontFamily: fam }}>{f.label}</Text>
-                    <Text testID="font-preview" style={{ fontSize: 12, color: T.sub, marginTop: 1, fontFamily: fam }}>{f.sample}</Text>
-                  </View>
-                  {sel && <Text style={{ fontSize: 18, color: T.accent }}>✓</Text>}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-          <Text style={{ fontSize: 11, color: T.sub, textAlign: 'center', paddingBottom: 4 }}>폰트를 변경하면 앱이 잠시 다시 로딩돼요</Text>
+          <ScrollView style={{ flexGrow: 0 }} bounces={false} persistentScrollbar>
+            <View style={{ paddingHorizontal: 20, paddingBottom: 8, gap: 8 }}>
+              {[
+                { id: 'default',     label: '기본',         sample: '시스템 기본 글꼴' },
+                { id: 'pretendard',  label: 'Pretendard',   sample: '깔끔한 고딕체' },
+                { id: 'gowunDodum',  label: '고운돋움',     sample: '부드러운 느낌' },
+                { id: 'nanumSquare', label: '나눔스퀘어',   sample: '단정한 느낌' },
+                { id: 'cookieRun',   label: '쿠키런',       sample: '귀여운 느낌' },
+                { id: 'maplestory',  label: '메이플스토리', sample: '재밌는 느낌' },
+              ].map(f => {
+                const sel = (app.settings.fontFamily || 'default') === f.id;
+                const fam = f.id === 'default' ? undefined : FONT_FAMILY_MAP[f.id];
+                return (
+                  <TouchableOpacity key={f.id} onPress={() => { app.updateSettings({ fontFamily: f.id }); setShowFontPicker(false); }}
+                    style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 13, paddingHorizontal: 16, borderRadius: 12, borderWidth: sel ? 2 : 1, borderColor: sel ? T.accent : T.border, backgroundColor: sel ? T.accent + '12' : 'transparent' }}>
+                    <View>
+                      <Text testID="font-preview" style={{ fontSize: 15, fontWeight: '700', color: sel ? T.accent : T.text, fontFamily: fam }}>{f.label}</Text>
+                      <Text testID="font-preview" style={{ fontSize: 12, color: T.sub, marginTop: 1, fontFamily: fam }}>{f.sample}</Text>
+                    </View>
+                    {sel && <Text style={{ fontSize: 18, color: T.accent }}>✓</Text>}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <Text style={{ fontSize: 11, color: T.sub, textAlign: 'center', paddingBottom: 4 }}>폰트를 변경하면 앱이 잠시 다시 로딩돼요</Text>
+          </ScrollView>
         </View>
       </Modal>
 
       {/* 일일 목표 시간 피커 */}
-      <Modal visible={showGoalPicker} transparent animationType="slide" onShow={onPickerShow}>
+      <Modal visible={showGoalPicker} transparent onRequestClose={() => setShowGoalPicker(false)} animationType="slide" onShow={onPickerShow}>
         <TouchableOpacity style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} activeOpacity={1} onPress={() => { if (!backdropLocked.current) setShowGoalPicker(false); }} />
         <View style={{ position: 'absolute', bottom: 0, left: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, right: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, ...sheetMax(isLandscape ? 0.95 : 0.92), backgroundColor: T.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingBottom: 36 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, paddingBottom: 12 }}>
             <Text style={{ fontSize: 16, fontWeight: '900', color: T.text }}>일일 목표 시간</Text>
             <TouchableOpacity onPress={() => setShowGoalPicker(false)}><Text style={{ fontSize: 14, color: T.sub }}>닫기</Text></TouchableOpacity>
           </View>
-          {DAILY_GOAL_OPTIONS.map(min => {
-            const sel = app.settings.dailyGoalMin === min;
-            return (
-              <TouchableOpacity key={min} onPress={() => { app.updateSettings({ dailyGoalMin: min }); setShowGoalPicker(false); }}
-                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 24, backgroundColor: sel ? T.accent + '15' : 'transparent' }}>
-                <Text style={{ fontSize: 15, fontWeight: sel ? '900' : '600', color: sel ? T.accent : T.text }}>{min / 60}시간</Text>
-                {sel && <Text style={{ fontSize: 16, color: T.accent }}>✓</Text>}
-              </TouchableOpacity>
-            );
-          })}
+          <ScrollView style={{ flexGrow: 0 }} bounces={false} persistentScrollbar>
+            {DAILY_GOAL_OPTIONS.map(min => {
+              const sel = app.settings.dailyGoalMin === min;
+              return (
+                <TouchableOpacity key={min} onPress={() => { app.updateSettings({ dailyGoalMin: min }); setShowGoalPicker(false); }}
+                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 24, backgroundColor: sel ? T.accent + '15' : 'transparent' }}>
+                  <Text style={{ fontSize: 15, fontWeight: sel ? '900' : '600', color: sel ? T.accent : T.text }}>{min / 60}시간</Text>
+                  {sel && <Text style={{ fontSize: 16, color: T.accent }}>✓</Text>}
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
         </View>
       </Modal>
 
       {/* 학교급 피커 */}
-      <Modal visible={showSchoolPicker} transparent animationType="slide" onShow={onPickerShow}>
+      <Modal visible={showSchoolPicker} transparent onRequestClose={() => setShowSchoolPicker(false)} animationType="slide" onShow={onPickerShow}>
         <TouchableOpacity style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} activeOpacity={1} onPress={() => { if (!backdropLocked.current) setShowSchoolPicker(false); }} />
         <View style={{ position: 'absolute', bottom: 0, left: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, right: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, ...sheetMax(isLandscape ? 0.95 : 0.92), backgroundColor: T.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingBottom: 36 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, paddingBottom: 12 }}>
             <Text style={{ fontSize: 16, fontWeight: '900', color: T.text }}>학교급</Text>
             <TouchableOpacity onPress={() => setShowSchoolPicker(false)}><Text style={{ fontSize: 14, color: T.sub }}>닫기</Text></TouchableOpacity>
           </View>
-          {SCHOOL_LEVELS.map(s => {
-            const sel = (app.settings.schoolLevel || 'high') === s.id;
-            return (
-              <TouchableOpacity key={s.id} onPress={() => { pickSchoolLevel(s); }}
-                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 24, backgroundColor: sel ? T.accent + '15' : 'transparent' }}>
-                <View>
-                  <Text style={{ fontSize: 15, fontWeight: sel ? '900' : '600', color: sel ? T.accent : T.text }}>{s.label}</Text>
-                  <Text style={{ fontSize: 12, color: sel ? T.accent + 'AA' : T.sub, marginTop: 1 }}>{s.sub}</Text>
-                </View>
-                {sel && <Text style={{ fontSize: 16, color: T.accent }}>✓</Text>}
-              </TouchableOpacity>
-            );
-          })}
+          <ScrollView style={{ flexGrow: 0 }} bounces={false} persistentScrollbar>
+            {SCHOOL_LEVELS.map(s => {
+              const sel = (app.settings.schoolLevel || 'high') === s.id;
+              return (
+                <TouchableOpacity key={s.id} onPress={() => { pickSchoolLevel(s); }}
+                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 24, backgroundColor: sel ? T.accent + '15' : 'transparent' }}>
+                  <View>
+                    <Text style={{ fontSize: 15, fontWeight: sel ? '900' : '600', color: sel ? T.accent : T.text }}>{s.label}</Text>
+                    <Text style={{ fontSize: 12, color: sel ? T.accent + 'AA' : T.sub, marginTop: 1 }}>{s.sub}</Text>
+                  </View>
+                  {sel && <Text style={{ fontSize: 16, color: T.accent }}>✓</Text>}
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
         </View>
       </Modal>
 
       {/* 할 일 — 하루가 바뀌는 시각 피커 */}
-      <Modal visible={showTodoDayPicker} transparent animationType="slide" onShow={onPickerShow}>
+      <Modal visible={showTodoDayPicker} transparent onRequestClose={() => setShowTodoDayPicker(false)} animationType="slide" onShow={onPickerShow}>
         <TouchableOpacity style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} activeOpacity={1} onPress={() => { if (!backdropLocked.current) setShowTodoDayPicker(false); }} />
         <View style={{ position: 'absolute', bottom: 0, left: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, right: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, ...sheetMax(isLandscape ? 0.95 : 0.92), backgroundColor: T.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingBottom: 36 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, paddingBottom: 6 }}>
@@ -1563,7 +1579,7 @@ export default function SettingsScreen() {
       </Modal>
 
       {/* 리마인더 시간 피커 */}
-      <Modal visible={showReminderPicker} transparent animationType="slide"
+      <Modal visible={showReminderPicker} transparent onRequestClose={() => setShowReminderPicker(false)} animationType="slide"
         onShow={() => {
           backdropLocked.current = false;
           const h = app.settings.dailyReminderHour ?? 21;
@@ -1573,7 +1589,7 @@ export default function SettingsScreen() {
       >
         {/* 안드 Modal은 별도 창이라 키보드가 시트를 덮는다. KeyboardAvoidingView의 padding은
             position:'absolute' 자식을 밀어내지 못하므로 시트를 flex-end 배치로 바꿨다 (2026-08-02) */}
-        <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end' }}>
+        <KeyboardRoom style={{ flex: 1, justifyContent: 'flex-end' }}>
         <TouchableOpacity style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} activeOpacity={1} onPress={() => { if (!backdropLocked.current) setShowReminderPicker(false); }} />
         <View style={{ marginLeft: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, marginRight: isTablet ? Math.max(0, (winW - tabletMaxW) / 2) : 0, backgroundColor: T.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 36 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
@@ -1595,7 +1611,7 @@ export default function SettingsScreen() {
             <Text style={{ fontSize: 15, fontWeight: '800', color: '#fff' }}>확인</Text>
           </TouchableOpacity>
         </View>
-        </KeyboardAvoidingView>
+        </KeyboardRoom>
       </Modal>
 
     </KeyboardAvoidingView>

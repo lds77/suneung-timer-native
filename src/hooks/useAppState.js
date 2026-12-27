@@ -20,7 +20,7 @@ import { makeNoteFromTodo } from '../utils/reviewNotes';
 import { deleteFiles as deleteAttachmentFiles } from '../utils/attachments';
 import { shouldNudgeBackup } from '../utils/backupNudge';
 import { validateManualEntry, buildManualSession, isManualSession, liveStudySpans, durationEditClash, durationEditMessage, MANUAL_LABEL } from '../utils/manualSession';
-import { createNotifAsker, turnsOnNotifSetting, shouldAskNotifPermission, notifDismissedUnanswered, exactAlarmSwitchable } from '../utils/notifAsk';
+import { createNotifAsker, turnsOnNotifSetting, shouldAskNotifPermission, notifDismissedUnanswered } from '../utils/notifAsk';
 import { askedHereAsync, markAskedHereAsync, clearAskedHereAsync } from '../utils/notifAskMarker';
 import { updateAllWidgets } from '../widgets/updateStudyWidget';
 import { pomoPhaseTargetSec } from '../utils/pomo';
@@ -147,7 +147,6 @@ const DEFAULT_SETTINGS = {
   guideLock: false,     // 잠금 화면 설명
   widgetGuideSeen: false, // 홈 화면 위젯 1회성 안내 표시 여부 (Android)
   iosWidgetGuideSeen: false, // 홈 화면 위젯 1회성 안내 표시 여부 (iOS) — 기존 사용자도 1회 노출되도록 별도 플래그
-  exactAlarmGuideShown: false, // Android 12+ 정확한 알람 권한 안내 표시 여부
   giveUpCount: 0, giveUpDate: '', // 오늘 그만하기 횟수 추적
   lastTodoResetDate: '', // 할일 자동 초기화 날짜 추적 (할 일의 하루 — currentTodoDay)
   // 할 일의 하루가 바뀌는 시각 0~6시 (2026-12-02 Play 리뷰: 새벽까지 공부하면 전날 할 일을 체크 못 했다).
@@ -270,7 +269,6 @@ export function AppProvider({ children }) {
 
   // 전역 집중모드 선택 대기 콜백
   const [pendingModeAction, setPendingModeAction] = useState(null);
-  const [showExactAlarmModal, setShowExactAlarmModal] = useState(false);
   const [pendingReportTab, setPendingReportTab] = useState(null);
   // 스터디룸 초대 딥링크(yeolgong://join?code=)로 받은 코드 — StatsScreen이 모달을 열고
   // StudyRoomScreen이 소비(입장 제안)한 뒤 클리어. 클립보드 감지와 같은 joinByCode 경로 사용
@@ -2857,19 +2855,10 @@ export function AppProvider({ children }) {
     }
   }, [timers, loading, focusMode]);
 
-  // 정확한 알람 권한 안내 (안드로이드 12만, 최초 1회) — 13부터는 저절로 허용되고 스위치가 잠겨 있다(utils/notifAsk.js exactAlarmSwitchable)
-  // 온보딩 완료 후 첫 홈화면에서만 뜨도록 게이트 (온보딩 중 방해 방지)
-  useEffect(() => {
-    if (loading) return;
-    if (!exactAlarmSwitchable({ platform: Platform.OS, apiLevel: Platform.Version })) return;
-    if (!settings.onboardingDone) return; // 온보딩 끝난 뒤에만
-    if (settings.exactAlarmGuideShown) return;
-    const timer = setTimeout(() => {
-      setShowExactAlarmModal(true);
-      updateSettings({ exactAlarmGuideShown: true });
-    }, 1500);
-    return () => clearTimeout(timer);
-  }, [loading, settings.onboardingDone, settings.exactAlarmGuideShown]);
+  // ★온보딩을 마친 첫 화면에 저절로 뜨는 창을 두지 말 것★ (2026-12-27)
+  // 여기서 1.5초 뒤 「정확한 알람 권한 필요」 창을 한 번 띄웠다. 12는 앱을 깔 때 이미 허용돼 있고 13부터는 스위치가 잠겨 있어
+  // 켤 것이 없는 창인데, 새로 깐 사람이 첫 화면에서 맨 먼저 만나는 것이었다(안드로이드 사용자의 대부분이 13 이상이다).
+  // 직접 끈 사람은 설정 탭의 「정확한 알람 권한」 줄에서 켠다(utils/notifAsk.js exactAlarmSwitchable)
 
   // 통계
   const todaySessions = sessions.filter(s => s.date === getToday());
@@ -3492,7 +3481,6 @@ export function AppProvider({ children }) {
       completedResultData, setCompletedResultData,
       pendingModeAction, requestModeSelect, resolveModeSelect, cancelModeSelect,
       updateNotifSettings,
-      showExactAlarmModal, dismissExactAlarmModal: () => setShowExactAlarmModal(false),
       pendingReportTab, clearPendingReportTab: () => setPendingReportTab(null),
       pendingStudyRoomCode, setPendingStudyRoomCode,
       roomFocusActive, blockedRoomMembers,

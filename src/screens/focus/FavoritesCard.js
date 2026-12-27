@@ -126,7 +126,7 @@ export default function FavoritesCard({ app, T, onStarted }) {
       </View>
 
       {/* ═══ 즐겨찾기 편집 모달 ═══ */}
-      <Modal visible={showFavMgr} transparent animationType="fade">
+      <Modal visible={showFavMgr} transparent onRequestClose={() => setShowFavMgr(false)} animationType="fade">
         <View style={S.mo}><View style={[S.moScroll, isTablet && { alignItems: 'center' }, { justifyContent: 'center', flex: 1 }]}><View style={[S.modal, { backgroundColor: T.card, borderColor: T.border }, isTablet && { maxWidth: tabletModalW, width: '100%' }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Ionicons name="star" size={16} color="#F0B429" />
@@ -157,7 +157,7 @@ export default function FavoritesCard({ app, T, onStarted }) {
       </Modal>
 
       {/* ═══ 공부량 즐겨찾기 편집 모달 ═══ */}
-      <Modal visible={showCountupFavMgr} transparent animationType="fade">
+      <Modal visible={showCountupFavMgr} transparent onRequestClose={() => setShowCountupFavMgr(false)} animationType="fade">
         <View style={S.mo}><ScrollView style={{ flex: 1 }} contentContainerStyle={[S.moScroll, isTablet && { alignItems: 'center' }]}><View style={[S.modal, { backgroundColor: T.card, borderColor: T.border }, isTablet && { maxWidth: tabletModalW, width: '100%' }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Ionicons name="trending-up-outline" size={16} color={T.accent} />

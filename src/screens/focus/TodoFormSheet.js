@@ -3,8 +3,9 @@
 // 반복/우선순위/메모는 요약 칩으로 접어 탭하면 펼치는 구조. 폼 상태는 시트가 소유하고
 // visible 시 initial로 초기화, 저장 시 onSave(fields)로 전달만 한다 (데이터 로직은 TodoSection).
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Keyboard, KeyboardAvoidingView } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Keyboard } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import KeyboardRoom from '../../components/KeyboardRoom';
 import { dateChipLabel, buildMonthCells, DAYS_KR, normalizeSubtasks, syncSubtaskRows } from '../../utils/todoUtils';
 import { generateId } from '../../utils/format';
 import { SHEET_GAP, sheetMax } from '../../utils/sheetMax';
@@ -132,8 +133,10 @@ export default function TodoFormSheet({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <TouchableOpacity style={{ flex: 1, minHeight: SHEET_GAP, backgroundColor: 'rgba(0,0,0,0.5)' }} activeOpacity={1} onPress={onClose} />
+      <KeyboardRoom style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }}>
+        {/* 막은 화면 전체에 깐다 — 태블릿에서는 창이 화면보다 좁아 양옆이 밝은 채였고, 옆을 눌러도 닫히지 않았다 */}
+        <TouchableOpacity style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} activeOpacity={1} onPress={onClose} />
+        <TouchableOpacity style={{ flex: 1, minHeight: SHEET_GAP }} activeOpacity={1} onPress={onClose} />
         <View style={[S.addTodoSheet, sheetMax(0.88), { backgroundColor: T.card, borderColor: T.border }, isTablet && { maxWidth: sheetMaxW, width: '100%', alignSelf: 'center', borderLeftWidth: 1, borderRightWidth: 1 }]}>
           {/* 헤더 */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -373,7 +376,7 @@ export default function TodoFormSheet({
             </TouchableOpacity>
           </ScrollView>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </Modal>
   );
 }

@@ -24,7 +24,7 @@ module.exports = {
       url: 'https://u.expo.dev/ff1ee02a-77f5-4799-96d9-accb8eab8b36',
       fallbackToCacheTimeout: 0, // OTA 확인이 느려도 기존 번들로 즉시 시작 (시작 지연 없음)
     },
-    orientation: 'portrait',
+    orientation: 'portrait', // 폰과 아이폰. 안드로이드 태블릿은 plugins/withTabletRotation이 풀어 준다
     icon: './assets/icons/app-icon.png',
     userInterfaceStyle: 'light',
     splash: {
@@ -109,7 +109,9 @@ module.exports = {
       // vc79 = 1.0.44: R8 켜기 + 16KB datastore
       // vc80 = 1.0.45 (예정): 라운지 같이 앉기·함께한 시간 + 새 집중 사운드 — screen.portrait not-required 확인(체크리스트 0-AAAAR)
       // vc81 = 1.0.46 (2026-12-09): vc80 + 12/5·12/7·12/9 OTA의 JS. 네이티브는 vc80과 같다
-      versionCode: 81, // 1.0.40(vc72): 시간 입력 개편 + 스터디룸 2건 + 첨부 백업 제외(withAttachmentsNotBackedUp)
+      // vc82 = 1.0.47 (2026-12-27 준비): 새로 깐 사람이 처음 켤 때 보는 묶음을 바꾼다 — 스토어 판에 든 묶음은 업데이트로 못 고친다.
+      //        첫 화면에 저절로 뜨던 알람 권한 창을 없앰 + 태블릿 가로 화면(withTabletRotation) + 12월 업데이트들의 JS
+      versionCode: 82, // 1.0.40(vc72): 시간 입력 개편 + 스터디룸 2건 + 첨부 백업 제외(withAttachmentsNotBackedUp)
       //           + 사진 포함 백업(zip) + 오답노트 음성 메모(RECORD_AUDIO·withMicrophoneNotRequired).
       //           ★권한 추가 — Play 검토의 '지원 기기 변경사항' 반드시 확인(규칙 12)★
       // vc70=1.0.39(2026-08-01 제출, 심사 중): 화면 끄기/잠금은 이탈 아님 + 🔥모드 화면 꺼짐을 시스템에 맡김.
@@ -240,6 +242,8 @@ module.exports = {
       './plugins/withMicrophoneNotRequired',
       // 세로 화면도 선택 하드웨어로 (세로 고정이 screen.portrait 필수를 암시 — 1.0.44 Play 빠른 검사, 파일 주석 참고)
       './plugins/withPortraitNotRequired',
+      // 안드로이드 태블릿만 가로로 돌게 한다(폰은 세로 그대로) — 갤럭시탭에서 가로 배치를 볼 수 없던 것 (2026-12-27)
+      './plugins/withTabletRotation',
       // 오답노트 첨부 폴더를 안드 클라우드 백업에서 제외 (25MB 상한 초과 시 백업 자체가
       // 실패해 재설치 후 uid·공부 데이터 복원이 조용히 깨지던 문제 — 파일 주석 참고)
       './plugins/withAttachmentsNotBackedUp',

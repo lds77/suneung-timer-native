@@ -21,9 +21,14 @@ test('글자판이 올라오는 창은 위쪽에 틈을 남긴다 — 남기지 
   expect(SHEET_GAP).toBeGreaterThanOrEqual(32);
   expect(of('src/screens/ScheduleEditorScreen.js')).toMatch(/sheetBg: \{[^}]*paddingTop: SHEET_GAP/);
   expect(of('src/screens/stats/styles.js')).toMatch(/moBottom: \{[^}]*paddingTop: SHEET_GAP/);
-  // 바깥 막이 창의 형제인 곳 — KeyboardAvoidingView 바로 아래의 누르는 막
+  // 바깥 막이 창의 형제인 곳 — 막은 화면 전체에 깔고(태블릿에서는 창 양옆까지), 창 위의 누르는 자리가 틈을 남긴다
   for (const f of ['src/screens/PlannerScreen.js', 'src/screens/focus/TodoFormSheet.js']) {
-    const veils = [...of(f).matchAll(/<KeyboardAvoidingView[^>]*>\s*<TouchableOpacity style=\{\{([^}]*)\}\}/g)].map(m => m[1]);
-    expect(veils.length).toBeGreaterThan(0); expect(veils.filter(v => !v.includes('minHeight: SHEET_GAP'))).toEqual([]);
+    const veils = [...of(f).matchAll(/<KeyboardRoom style=\{\{([^}]*)\}\}>([\s\S]*?)<View /g)];
+    expect(veils.length).toBeGreaterThan(0);
+    for (const [, room, inner] of veils) {
+      expect(room).toContain('backgroundColor:');
+      expect(inner).toMatch(/position: 'absolute', left: 0, right: 0, top: 0, bottom: 0/);
+      expect(inner).toContain('minHeight: SHEET_GAP');
+    }
   }
 });
