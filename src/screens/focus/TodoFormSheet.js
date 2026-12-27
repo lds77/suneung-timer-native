@@ -3,9 +3,9 @@
 // 반복/우선순위/메모는 요약 칩으로 접어 탭하면 펼치는 구조. 폼 상태는 시트가 소유하고
 // visible 시 initial로 초기화, 저장 시 onSave(fields)로 전달만 한다 (데이터 로직은 TodoSection).
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Keyboard, KeyboardAvoidingView } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Modal, Keyboard, KeyboardAvoidingView, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { dateChipLabel, buildMonthCells, DAYS_KR, normalizeSubtasks, syncSubtaskRows } from '../../utils/todoUtils';
+import { dateChipLabel, buildMonthCells, DAYS_KR, normalizeSubtasks, syncSubtaskRows, todoNotesWouldBeLost } from '../../utils/todoUtils';
 import { generateId } from '../../utils/format';
 import { SHEET_GAP, sheetMax } from '../../utils/sheetMax';
 
@@ -102,6 +102,15 @@ export default function TodoFormSheet({
     });
   };
 
+  // 메모나 세부 항목을 적다가 창 바깥을 누르거나 뒤로 가면 통째로 사라졌다 — 그 둘을 적었을 때만 묻는다. 제목 한 줄은 전처럼 바로 닫는다
+  const close = () => {
+    if (!todoNotesWouldBeLost({ memo, subtasks }, initial)) { onClose(); return; }
+    Alert.alert('저장하지 않고 닫을까요?', '적은 메모와 세부 항목이 사라져요.', [
+      { text: '계속 쓰기', style: 'cancel' },
+      { text: '닫기', style: 'destructive', onPress: onClose },
+    ]);
+  };
+
   const filledSubtaskCount = subtasks.filter(s => s.text.trim()).length;
   const changeSubtaskText = (id, value) => {
     setSubtasks(prev => {
@@ -131,9 +140,9 @@ export default function TodoFormSheet({
   const toggleExpand = (key) => { Keyboard.dismiss(); setExpanded(prev => (prev === key ? null : key)); };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <TouchableOpacity style={{ flex: 1, minHeight: SHEET_GAP, backgroundColor: 'rgba(0,0,0,0.5)' }} activeOpacity={1} onPress={onClose} />
+        <TouchableOpacity style={{ flex: 1, minHeight: SHEET_GAP, backgroundColor: 'rgba(0,0,0,0.5)' }} activeOpacity={1} onPress={close} />
         <View style={[S.addTodoSheet, sheetMax(0.88), { backgroundColor: T.card, borderColor: T.border }, isTablet && { maxWidth: sheetMaxW, width: '100%', alignSelf: 'center', borderLeftWidth: 1, borderRightWidth: 1 }]}>
           {/* 헤더 */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -141,7 +150,7 @@ export default function TodoFormSheet({
               <Ionicons name={mode === 'add' ? 'add-circle-outline' : 'create-outline'} size={18} color={T.accent} />
               <Text style={{ fontSize: 16, fontWeight: '800', color: T.text }}>{mode === 'add' ? '할 일 추가' : '할 일 수정'}</Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={{ padding: 10 }} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+            <TouchableOpacity onPress={close} style={{ padding: 10 }} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
               <Ionicons name="close" size={20} color={T.sub} />
             </TouchableOpacity>
           </View>

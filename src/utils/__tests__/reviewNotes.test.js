@@ -123,3 +123,48 @@ describe('noteSorter', () => {
       .toEqual(['none', 10, 50]);
   });
 });
+
+// 키보드를 내리려고 누른 뒤로 가기가 한 번 더 눌리면 적던 글과 찍은 사진·녹음이 말없이 지워졌다 (2026-12-28)
+describe('적던 오답을 말없이 버리지 않는다', () => {
+  const { noteWouldBeLost } = require('../reviewNotes');
+  const fresh = { id: null, subjectId: 's1', chapter: '', title: '', body: '', color: '#E8575A', attachments: [], origFiles: [] };
+  const saved = { id: 'n1', subjectId: 's1', chapter: '2단원', title: '판별식', body: '부호', attachments: [{ file: 'a.jpg' }] };
+  const open = { ...saved, color: null, origFiles: ['a.jpg'] };
+
+  test('새 오답 — 과목이나 색만 골랐으면 그냥 닫고, 적은 것이 하나라도 있으면 묻는다', () => {
+    expect(noteWouldBeLost(null)).toBe(false);
+    expect(noteWouldBeLost(fresh)).toBe(false);
+    expect(noteWouldBeLost({ ...fresh, title: '  ' })).toBe(false);
+    for (const add of [{ title: 'ㄱ' }, { body: 'ㄱ' }, { chapter: 'ㄱ' }, { attachments: [{ file: 'b.jpg' }] }, { attachments: [{ file: 'c.m4a', type: 'audio' }] }]) expect(noteWouldBeLost({ ...fresh, ...add })).toBe(true);
+  });
+
+  test('고치던 오답 — 열어 보기만 했으면 그냥 닫고, 바꾼 것이 있으면 묻는다', () => {
+    expect(noteWouldBeLost(open, saved)).toBe(false);
+    expect(noteWouldBeLost({ ...open, body: '부호 ' }, saved)).toBe(false);
+    for (const add of [{ title: '판별식 2' }, { body: '' }, { chapter: '' }, { subjectId: null }, { color: '#E8575A' }, { attachments: [] }, { attachments: [{ file: 'a.jpg' }, { file: 'b.jpg' }] }]) expect(noteWouldBeLost({ ...open, ...add }, saved)).toBe(true);
+  });
+
+  test('화면 — 뒤로 가기와 「닫기」가 같은 길을 지나고, 「계속 쓰기」를 고르면 그대로 남는다', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../../screens/ReviewNotesScreen.js'), 'utf8').replace(/\r\n/g, '\n');
+    expect(src).toMatch(/<Modal visible=\{!!editor\}[^\n]*onRequestClose=\{closeEditor\}/);
+    expect(src).toMatch(/onPress=\{closeEditor\}[^\n]*닫기/);
+    const body = src.match(/ const closeEditor = \(\) => \{[\s\S]*?\n {2}\};/)[0];
+    const close = (editor, recording = false) => {
+      const seen = { dropped: 0, asked: null };
+      new Function('blockedByRecording', 'noteWouldBeLost', 'editor', 'notes', 'dropEditor', 'Alert', `${body}\ncloseEditor();`)(
+        () => recording, noteWouldBeLost, editor, [saved], () => { seen.dropped += 1; }, { alert: (title, message, buttons) => { seen.asked = buttons; } });
+      return seen;
+    };
+    expect(close(fresh)).toEqual({ dropped: 1, asked: null });
+    expect(close(open)).toEqual({ dropped: 1, asked: null });
+    for (const editor of [{ ...fresh, body: '적던 글' }, { ...open, body: '고친 글' }]) {
+      const seen = close(editor);
+      expect(seen.dropped).toBe(0);
+      expect(seen.asked.map((b) => b.text)).toEqual(['계속 쓰기', '닫기']);
+      expect(seen.asked[0].onPress).toBeUndefined();
+      seen.asked[1].onPress();
+      expect(seen.dropped).toBe(1);
+    }
+    expect(close({ ...fresh, body: '적던 글' }, true)).toEqual({ dropped: 0, asked: null }); // 녹음 중이면 전처럼 먼저 막는다
+  });
+});
