@@ -2,15 +2,15 @@
   "en": {
     "app_name": "Amiguma",
     "widget_studytime_label": "Study time today",
-    "widget_studytime_description": "Shows today's study time and goal progress",
+    "widget_studytime_description": "Shows today’s study time and goal progress",
     "widget_dday_label": "Exam countdown",
     "widget_dday_description": "Shows days left until your exams, soonest first",
     "widget_subjectlauncher_label": "Quick start",
     "widget_subjectlauncher_description": "Tap a favorite subject to start its timer",
-    "widget_todayplan_label": "Today's plan",
-    "widget_todayplan_description": "See today's plan and tap to start",
-    "widget_todaytodo_label": "Today's to-dos",
-    "widget_todaytodo_description": "See today's to-dos and check them off"
+    "widget_todayplan_label": "Today’s plan",
+    "widget_todayplan_description": "See today’s plan and tap to start",
+    "widget_todaytodo_label": "Today’s to-dos",
+    "widget_todaytodo_description": "See today’s to-dos and check them off"
   },
   "ja": {
     "app_name": "Amiguma",
@@ -238,7 +238,7 @@
     "widget_studytime_label": "आज की पढ़ाई का समय",
     "widget_studytime_description": "आज की पढ़ाई का समय और टारगेट की प्रोग्रेस दिखाता है",
     "widget_dday_label": "परीक्षा काउंटडाउन",
-    "widget_dday_description": "परीक्षाओं में बाकी दिन दिखाता है, सबसे पास वाली पहले",
+    "widget_dday_description": "परीक्षा तक बाकी दिन दिखाता है, सबसे नज़दीकी पहले",
     "widget_subjectlauncher_label": "क्विक स्टार्ट",
     "widget_subjectlauncher_description": "फ़ेवरेट विषय पर टैप करें और टाइमर तुरंत शुरू करें",
     "widget_todayplan_label": "आज का प्लान",
