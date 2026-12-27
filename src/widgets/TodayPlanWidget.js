@@ -40,11 +40,14 @@ const nameRoom = (p, cell, time = shortTime(p), mark = !p.done) => cell - 41 - t
 // 열 수를 정할 때 쓰는 폭 — 「50/50」이 그 계획에서 나올 수 있는 가장 긴 짧은 시간이다. 얼마를 했든 같다
 const columnRoom = (p, cell) => nameRoom(p, cell, `${p.targetMin}/${p.targetMin}`, false);
 // 이름이 안 들어가면 차례로: 시간을 짧게 → 글자를 11까지 → 재생 표시를 뺀다(줄을 누르면 시작하는 것은 같다) → 「분」을 뺀다
+// → 시간을 통째로 뺀다. 홈 화면이 다섯 칸인 폰의 두 칸 위젯(폭 124dp)에서 「사… 120분」은 무슨 계획인지 모른다. 빼도 안 들어가는 긴 이름이면 시간을 남긴다
 const fitRow = (p, cell) => {
   const time = planTimeText(p);
   if (!(cell > 0) || textWidth(p.label, 13) <= nameRoom(p, cell, time)) return { time, mark: !p.done, size: 13 };
   const tries = [[shortTime(p), !p.done], [shortTime(p), false], [bareTime(p), false]];
-  const [text, mark] = tries.find(([t, m]) => textWidth(p.label, 11) <= nameRoom(p, cell, t, m)) || tries[2];
+  const need = textWidth(p.label, 11), hit = tries.find(([t, m]) => need <= nameRoom(p, cell, t, m));
+  if (!hit && need <= cell - 36) return { time: '', mark: false, size: fitSize(p.label, cell - 36, 13) };
+  const [text, mark] = hit || tries[2];
   return { time: text, mark, size: fitSize(p.label, nameRoom(p, cell, text, mark), 13) };
 };
 
@@ -66,10 +69,12 @@ function PlanRow({ plan, accent, t, pad, grid = false, cell }) {
         marginLeft={7}
         style={{ fontSize: size, color: plan.done ? t.sub : t.text, fontWeight: '600' }}
       />
-      <TextWidget
-        text={time}
-        style={{ fontSize: 12, color: plan.done ? t.sub : accent, fontWeight: '700', marginLeft: 5 }}
-      />
+      {time !== '' && (
+        <TextWidget
+          text={time}
+          style={{ fontSize: 12, color: plan.done ? t.sub : accent, fontWeight: '700', marginLeft: 5 }}
+        />
+      )}
       {/* 미완료 항목엔 재생 표시 → '눌러서 실행' 어포던스 */}
       {mark && (
         <TextWidget text="▶" style={{ fontSize: 9, color: accent, marginLeft: 4, paddingRight: 3 }} />

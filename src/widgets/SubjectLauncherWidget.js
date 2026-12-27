@@ -24,7 +24,10 @@ const nameRoom = (s, cell, time = weekTime(s)) => cell - 41 - textWidth(time, 12
 // 분은 늘 두 자리로 보고 잰다 — 「1h 9m」이 「1h」가 되었다가 「2h 5m」으로 돌아오지 않게
 const fitTime = (s, cell) => {
   const sec = s.weekSec || 0, hours = sec - (sec % 3600);
-  return cell > 0 && hours > 0 && textWidth(s.name, 11) > nameRoom(s, cell, formatShort(hours + 58 * 60)) ? formatShort(hours) : weekTime(s);
+  const need = textWidth(s.name, 11), time = cell > 0 && hours > 0 && need > nameRoom(s, cell, formatShort(hours + 58 * 60)) ? formatShort(hours) : weekTime(s);
+  // 홈 화면이 다섯 칸인 폰의 두 칸 위젯(폭 124dp)은 그래도 「생활… 11h」다 — 시간까지 빼서 이름이 다 들어가면 뺀다.
+  // 「88h」로도 보는 것은 「2h」에 보였다가 「10h」에 사라지지 않게. 빼도 안 들어가는 긴 이름이면 시간을 남긴다
+  return cell > 0 && need <= cell - 36 && need > Math.min(nameRoom(s, cell, time), nameRoom(s, cell, '88h')) ? '' : time;
 };
 // 열 수를 정할 때 쓰는 폭 — 분을 뺀 시간 가운데 가장 긴 것(「58m」이나 「88h」)으로 본다. 이번 주에 얼마를 했든 같다
 const columnRoom = (s, cell) => Math.min(...[58 * 60, 88 * 3600].map(sec => nameRoom(s, cell, formatShort(sec))));
@@ -45,9 +48,9 @@ function SubjectChip({ subject, accent, t, pad, cell }) {
       <FlexText
         text={subject.name}
         marginLeft={7}
-        style={{ fontSize: fitSize(subject.name, cell > 0 ? nameRoom(subject, cell, time) : 0, 13), color: studied ? t.text : t.sub, fontWeight: '600' }}
+        style={{ fontSize: fitSize(subject.name, cell > 0 ? (time ? nameRoom(subject, cell, time) : cell - 36) : 0, 13), color: studied ? t.text : t.sub, fontWeight: '600' }}
       />
-      <TextWidget text={time} style={{ fontSize: 12, color: studied ? accent : t.dim, fontWeight: studied ? '700' : '500', marginLeft: 5 }} />
+      {time !== '' && <TextWidget text={time} style={{ fontSize: 12, color: studied ? accent : t.dim, fontWeight: studied ? '700' : '500', marginLeft: 5 }} />}
     </FlexWidget>
   );
 }

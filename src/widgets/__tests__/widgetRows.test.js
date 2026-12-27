@@ -219,7 +219,7 @@ test('영어 — 이름이 안 들어가면 시간을 짧게, 글자는 11까지
   }
   expect(cut).toEqual([]);
   // 줄여도 안 들어가는 긴 이름은 작게 만들지 않고 끝을 자른다
-  expect(names(Plan, four(['Computer Science']), 152)[0].size).toBe(13);
+  expect(names(Plan, four(['Environmental Science and Society']), 152)[0].size).toBe(13);
 });
 
 test('두 칸 위젯 — 긴 과목 이름은 분을 빼고라도 다 보인다', () => {
@@ -337,4 +337,23 @@ test('이모지가 낀 이름도 제 폭으로 센다', () => {
   expect(textWidth('📚', 10) / 10.2).toBeCloseTo(1.25, 2);
   expect(textWidth('👨‍👩‍👧', 10)).toBeCloseTo(textWidth('👨👩👧', 10), 5); // 잇는 글자는 폭이 없다
   expect(textWidth('▶', 10) / 10.2).toBeCloseTo(1, 2);
+});
+
+test('홈 화면이 다섯 칸인 폰의 두 칸 위젯(폭 124dp) — 시간을 빼고라도 이름이 다 보인다', () => {
+  const lines = (W, d) => draw(W, 124, 193, d).children.slice(1).map(textsOf), set = ['생활과 윤리', '국어', '생명과학'];
+  expect(lines(SubjectLauncherWidget, four(set))).toEqual([['생활과 윤리'], ['국어', '5h'], ['생명과학']]);
+  expect(lines(TodayPlanWidget, four(set))).toEqual([['생활과 윤리'], ['국어', '50분'], ['생명과학']]);
+  for (const W of [SubjectLauncherWidget, TodayPlanWidget]) for (const r of names(W, four(set), 124)) if (r.need > r.room) throw new Error(`${W.name}: 「${r.text}」 자리 ${r.room.toFixed(0)}dp, 이름 ${r.need.toFixed(0)}dp`);
+  // 이번 주에 얼마를 했든 시간이 있다 없다 하지 않는다
+  const week = (name, sec) => textsOf(draw(SubjectLauncherWidget, 124, 193, { ...data, launcherSubjects: [{ id: 's', name, weekSec: sec, color: '#000' }] }).children[1]).length;
+  expect([0, 540, 3480, 7200, 41400, 90 * 3600].map((sec) => week('생명과학', sec))).toEqual([1, 1, 1, 1, 1, 1]);
+  expect([0, 540, 3480, 7200, 41400, 90 * 3600].map((sec) => week('국어', sec))).toEqual([2, 2, 2, 2, 2, 2]);
+  // 빼도 안 들어가는 긴 이름이면 시간을 남긴다
+  expect(lines(SubjectLauncherWidget, data)[0]).toEqual([LONG, '1h']);
+  expect(lines(TodayPlanWidget, data)[0]).toEqual([LONG, '120분']);
+});
+
+test('영어 — 좁은 두 칸 위젯에서도 과목 이름이 다 보인다', () => {
+  const { Launcher, Plan } = widgetsIn('en');
+  for (const W of [Launcher, Plan]) for (const r of names(W, four(['English', 'Math', 'Spanish', 'Physics']), 124)) if (r.need > r.room) throw new Error(`${W.name}: 「${r.text}」 자리 ${r.room.toFixed(0)}dp, 이름 ${r.need.toFixed(0)}dp`);
 });
