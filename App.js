@@ -325,7 +325,7 @@ function OnboardingScreen() {
         <View style={styles.obStep}>
           <Ionicons name="calendar-outline" size={36} color={T.accent} />
           <Text style={[styles.obTitle, { color: T.text }]}>시험 D-Day를 설정해!</Text>
-          <Text style={[styles.obSub, { color: T.sub }]}>나중에 설정에서 추가/수정할 수 있어</Text>
+          <Text style={[styles.obSub, { color: T.sub }]}>나중에 플래너 &gt; 월간에서 추가·수정할 수 있어</Text>
           <View style={styles.obPresetRow}>
             {DDAY_PRESETS.map(p => (
               <TouchableOpacity key={p.label} style={[styles.obPreset, { borderColor: ddLabel === p.label ? T.accent : T.border, backgroundColor: ddLabel === p.label ? T.accent + '15' : T.card }]}
@@ -914,7 +914,7 @@ function MainApp() {
             )}
 
             {MODE_CHOICES.map(c => {
-              const isLast = (app.settings.ultraFocusLevel || 'focus') === c.id;
+              const isLast = !!app.settings.guideMode && (app.settings.ultraFocusLevel || 'focus') === c.id; // 처음 여는 창에는 지난번이 없다
               const streak = c.id === 'exam' ? (app.settings.ultraStreak || 0) : 0;
               return (
                 <TouchableOpacity key={c.id}
