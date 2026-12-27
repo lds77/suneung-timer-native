@@ -83,8 +83,12 @@ export const I = {
     if (!p) return '';
     const y = +p[1], m = +p[2], d = +p[3], wd = I.wd(new Date(y, m - 1, d).getDay()), other = thisYear && y !== thisYear;
     if (I.ko) return `${other ? `${y}/` : ''}${m}/${d}(${wd})`;
-    return `${other ? I.ymd(s) : I.md(m, d)}${/^(ja|zh)/.test(lang) ? '' : ' '}(${wd})`;
+    return `${other ? I.ymd(s) : I.md(m, d)}${lang === 'ja' ? `(${wd})` : /^zh/.test(lang) ? `（${wd}）` : ` (${wd})`}`;
   },
+  // 「06시」의 시 — 「6時」·「6点」에는 앞에 0을 붙이지 않는다. 나머지는 06:00 · 06 Uhr처럼 두 자리
+  hh: h => (lang === 'ja' || lang === 'zh-Hans' ? String(h) : String(h).padStart(2, '0')),
+  // 이름 뒤에 붙는 「(3/12)」 — 중국어는 전각 괄호
+  of: (n, max) => (/^zh/.test(lang) ? `（${n}/${max}）` : `(${n}/${max})`),
   // 첫 글자를 대문자로 — 문장 가운데에 넣으려고 소문자로 적은 말(evening · malam)이 홀로 이름으로 설 때
   cap: s => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s),
   // 백분율 — 튀르키예어는 %가 앞(%75), 프랑스어는 사이에 빈칸(75 %). 아이폰 위젯의 pctLabel과 같아야 한다

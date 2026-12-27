@@ -70,7 +70,8 @@ test('손으로 지은 이름은 그대로다 — 처음부터 지은 것, 바�
   const { followNames } = own('en');
   const mine = { settings: {}, subjects: [{ id: 'a', name: '수학 심화' }, { id: 'b', name: 'Math' }, { id: 'c', name: '수학' }], favs: [{ id: 'f', label: '우리 반 루틴' }] };
   const got = followNames(mine);
-  expect(got.subjects).toBe(mine.subjects); expect(got.favs).toBe(mine.favs); // 「Math」가 이미 있어 「수학」을 겹치게 바꾸지 않는다
+  const names = d => d.subjects.map(x => x.name);
+  expect(names(got)).toEqual(names(mine)); expect(names(own('ko').followNames(got))).toEqual(names(mine)); expect(got.favs).toBe(mine.favs); // 「Math」가 이미 있어 「수학」을 겹치게 바꾸지 않는다
   const moved = followNames({ settings: {}, subjects: [{ id: 'a', name: '국어' }] });
   const renamed = { ...moved, subjects: [{ ...moved.subjects[0], name: 'Korean poems' }] };
   expect(own('ko').followNames(renamed).subjects[0].name).toBe('Korean poems');
@@ -106,4 +107,71 @@ test('할 일 칸의 처음 이름은 언어와 상관없는 표시로 저장된
   expect(src).toMatch(/todoLists: \[\{ id: 'week', name: WEEK_LIST \}\],\s+todoLabelToday: TODAY_LIST,/);
   expect(src.match(/= followNames\(\{/g)).toHaveLength(2); expect(src.match(/followWeek\(ws,/g)).toHaveLength(2); // 처음 읽을 때와 백업을 되돌릴 때
   expect(todo.match(/updateSettings\(\{ todoLists: [^;]*;/g).filter(x => /\btodoLists\.(map|filter)|\.\.\.todoLists/.test(x))).toEqual([]); // 번역된 이름을 저장하지 않는다
+});
+
+// ── 2026-12-27 오후 독립 검토에서 나온 것 — 언어를 바꾼 사람의 이름과 기록 ──
+test('손으로 적은 이름이 다녀온 언어의 앱 이름과 같아도(한국어 화면의 「Math」) 돌아오면 그대로다', () => {
+  const english = { 국어: 'Korean', 수학: 'Math', 학교: 'School' };
+  for (const path of [['en'], ['en', 'ja'], ['ja', 'en'], ['de', 'en', 'hi'], ['en', 'en']]) {
+    const mine = {
+      data: { settings: {}, subjects: ['국어', english.수학, '영어'].map((name, i) => ({ id: 's' + i, name })), todos: [{ id: 't', subjectId: 's1', subjectLabel: 'Math' }], countupFavs: [{ id: 'c', label: 'Math' }], favs: [], ddays: [], reviewNotes: [] },
+      week: Object.fromEntries(DAYS.map(d => [d, { fixed: [{ id: 'f' + d, label: english.학교 }, { id: 'g' + d, label: '취침' }], plans: [{ id: 'p' + d, label: 'Math', subjectId: 's1' }] }])),
+    };
+    const back = move('ko', path.reduce((x, l) => move(l, x), mine));
+    const names = x => JSON.parse(JSON.stringify(x, (k, v) => (k === 'nameLang' || k === 'own' ? undefined : v)));
+    expect([path, names(back)]).toEqual([path, names(mine)]);
+  }
+  // 거꾸로도 — 영어로 쓰면서 손으로 적은 「수학」
+  const en = { settings: { nameLang: 'en' }, subjects: [{ id: 'a', name: '수학' }] };
+  expect(own('en').followNames(own('ko').followNames(en)).subjects).toEqual(en.subjects);
+});
+
+test('번호 없이 이름만 든 기록이 언어를 바꿔도 과목에 붙는다', () => {
+  const subjectOf = (l, label, subjects) => loadInLanguage(l, 'src/screens/stats/helpers.js').getSessionSubject({ label }, subjects).id;
+  // 영어로 시작해 잰 「Math」 — 한국어·독일어로 바꾼 뒤에도 그 과목이다
+  const start = firstRun('en', 'middle');
+  for (const l of OTHERS.filter(x => x !== 'en').concat('ko')) { const { subjects } = move(l, start).data; expect([l, ...start.data.subjects.map(s => subjectOf(l, s.name, subjects))]).toEqual([l, 's0', 's1', 's2', 's3', 's4']); }
+  // 적힌 글자 그대로의 과목이 먼저다 — 손으로 만든 「Math」가 있어 「수학」이 안 바뀐 사람, 표에는 있고 앱이 짓지는 않는 과목(물리)
+  expect(['수학', 'Math', '물리'].map(x => subjectOf('en', x, [{ id: 'm', name: 'Math' }, { id: 's', name: '수학' }, { id: 'p', name: '물리' }]))).toEqual(['s', 'm', 'p']);
+  // 위젯도 같은 규칙
+  const widget = require('fs').readFileSync('src/widgets/widgetData.js', 'utf8');
+  expect(widget).toMatch(/subjIdByName\[label\] \|\| subjIdByName\[pastName\(label\)\] \|\| subjIdByFirst\[label\]/);
+});
+
+test('한국어가 아닌 화면에서 잰 기록에는 이름이 같은 과목의 번호를 적는다 — 한국어는 하던 그대로', () => {
+  const src = require('fs').readFileSync('src/hooks/useAppState.js', 'utf8');
+  const line = /const spec = (I\.ko \|\| given\.subjectId[^\n]*?);\r?\n/.exec(src)[1];
+  const run = (l, given, subjects) => new Function('I', 'given', 'subjectNamed', 'subjectsRef', 'return ' + line)(own(l) && made[l].I, given, own(l).subjectNamed, { current: subjects }).subjectId;
+  const list = [{ id: 'k', name: 'Korean' }, { id: 'm', name: 'Math' }];
+  expect([run('en', { label: 'Math' }, list), run('en', { label: '수학' }, list), run('en', { label: 'Math', subjectId: 'x' }, list), run('en', { label: 'Free' }, list), run('en', { label: '' }, null)]).toEqual(['m', 'm', 'x', null, null]);
+  const given = { label: '수학' }; expect(run('ko', given, [{ id: 'm', name: '수학' }])).toBeUndefined();
+  expect(src).toMatch(/const newSess = buildSessionRecord\(spec, \{/);
+});
+
+test('「이번 주만」 고친 계획은 원래 이름도 따라간다 — 안 따라가면 고치기 전 공부를 놓친다', () => {
+  const week = { mon: { fixed: [], plans: [{ id: 'q', label: '독서', fromPlan: { id: 'p', subjectId: null, label: '독서' } }] } };
+  const en = own('en').followWeek(week, undefined), [plan] = en.mon.plans;
+  expect(plan.fromPlan.label).toBe(plan.label); expect(HANGUL.test(plan.label)).toBe(false);
+  expect(own('ko').followWeek(en, 'en')).toEqual(week);
+  expect(own('ko').followWeek(week, undefined)).toBe(week);
+});
+
+test('영어 이름은 Math로 지었든 Maths로 지었든 알아본다. 지역의 표는 한 번만 만든다', () => {
+  const at = (l, region) => load(l, { 'src/i18n/boot.js': { phoneRegion: () => { at.asked++; return region; } } }).load('src/i18n/ownNames.js');
+  at.asked = 0;
+  const subject = name => ({ settings: { nameLang: 'en' }, subjects: [{ id: 'm', name }] });
+  expect(['Math', 'Maths'].flatMap(n => ['GB', 'US', ''].map(r => at('ko', r).followNames(subject(n)).subjects[0].name))).toEqual(Array(6).fill('수학'));
+  const gb = at('en', 'GB'); at.asked = 0;
+  expect(Array.from({ length: 300 }, () => gb.pastName('수학')).every(x => x === 'Maths')).toBe(true); expect(at.asked).toBe(1);
+});
+
+test('첫 안내를 마치기 전에 언어를 고르면 처음 타이머를 그 언어로 다시 깔고, 할 일 칸은 번역된 말로도 처음 이름을 알아본다', () => {
+  const src = require('fs').readFileSync('src/hooks/useAppState.js', 'utf8');
+  const line = /if \((s && !s\.onboardingDone[^\n]*)\) cuf = null;\r?\n\s+\(\{ settings: s,[^\n]*followNames/.exec(src)[1];
+  const reset = (s, now) => !!new Function('s', 'namedIn', 'currentLanguage', 'return ' + line)(s, s?.nameLang, () => now);
+  expect([reset({ onboardingDone: false, nameLang: 'en' }, 'ko'), reset({ onboardingDone: true, nameLang: 'en' }, 'ko'), reset({ onboardingDone: false }, 'ko'), reset({ onboardingDone: false }, 'en'), reset(null, 'en')]).toEqual([true, false, false, true, false]);
+  const babel = require('@babel/core');
+  const todo = babel.transformSync(require('fs').readFileSync('src/screens/focus/TodoSection.js', 'utf8'), { filename: require('path').resolve('src/screens/focus/TodoSection.js'), babelrc: false, configFile: false, parserOpts: { plugins: ['jsx'] }, plugins: [[require('../../../i18n/babel-plugin'), { root: process.cwd() }]] }).code;
+  expect(todo).toMatch(/name === appNames\.today \? TODAY_LIST/); expect(todo).toMatch(/name === appNames\.week \? WEEK_LIST/);
+  expect(/const appNames = \{[^}]*\}/.exec(todo)[0]).not.toMatch(/today: ["']오늘["']/); // 번역을 거친 말이어야 견줄 수 있다
 });

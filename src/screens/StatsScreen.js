@@ -739,7 +739,7 @@ export default function StatsScreen() {
             <View style={[S.barTrack, { backgroundColor: T.surface2 }]}>
               <View style={[S.barFill, { width: `${Math.max(1, (d.sec / weekMax) * 100)}%`, backgroundColor: d.isToday ? T.accent : T.purple || '#6C5CE7' }]} />
             </View>
-            <Text numberOfLines={1} {...I.fit} style={[S.barTime, { color: d.sec > 0 ? T.text : T.sub }]}>{d.sec > 0 ? formatShort(d.sec) : '-'}</Text>
+            <Text {...I.fit} style={[S.barTime, { color: d.sec > 0 ? T.text : T.sub }]}>{d.sec > 0 ? formatShort(d.sec) : '-'}</Text>
             {i === weekBestDayIdx && d.sec > 0 && <Ionicons name="trophy" size={13} color={T.gold} style={{ marginLeft: 3 }} />}
           </View>
         </TouchableOpacity>
@@ -2373,7 +2373,7 @@ export default function StatsScreen() {
                   return (
                     <View key={hour} style={{ marginBottom: 10 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <Text {...I.fit} style={{ fontSize: 14, fontWeight: '800', color: T.sub, width: I.ko ? 34 : 46 }}>{String(hour).padStart(2, '0')}시</Text>
+                        <Text {...I.fit} style={{ fontSize: 14, fontWeight: '800', color: T.sub, width: I.ko ? 34 : 46 }}>{I.hh(hour)}시</Text>
                         <View style={{ flex: 1, height: 14, backgroundColor: T.surface2, borderRadius: 4, overflow: 'hidden', flexDirection: 'row' }}>
                           {subjects.map((subj, si) => {
                             const subjPct = Math.min(100, (subj.sec / 3600) * 100);

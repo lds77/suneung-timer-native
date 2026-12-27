@@ -302,7 +302,7 @@ const ProfileInput = React.memo(function ProfileInput({ nickname, motto, onSave,
   return (
     <View style={{ gap: 10 }}>
       <View>
-        <Text style={{ fontSize: 12, fontWeight: '600', color: T.sub, marginBottom: 5 }}>닉네임 <Text style={{ fontWeight: '400' }}>({nick.length}/12)</Text></Text>
+        <Text style={{ fontSize: 12, fontWeight: '600', color: T.sub, marginBottom: 5 }}>닉네임 <Text style={{ fontWeight: '400' }}>{I.of(nick.length, 12)}</Text></Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <TextInput
             style={{ flex: 1, borderWidth: 1, borderColor: T.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 14, color: T.text, backgroundColor: T.bg }}
@@ -320,7 +320,7 @@ const ProfileInput = React.memo(function ProfileInput({ nickname, motto, onSave,
         </View>
       </View>
       <View>
-        <Text style={{ fontSize: 12, fontWeight: '600', color: T.sub, marginBottom: 5 }}>오늘의 한마디 <Text style={{ fontWeight: '400' }}>({mot.length}/{I.max(20)})</Text></Text>
+        <Text style={{ fontSize: 12, fontWeight: '600', color: T.sub, marginBottom: 5 }}>오늘의 한마디 <Text style={{ fontWeight: '400' }}>{I.of(mot.length, I.max(20))}</Text></Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <TextInput
             style={{ flex: 1, borderWidth: 1, borderColor: T.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 14, color: T.text, backgroundColor: T.bg }}

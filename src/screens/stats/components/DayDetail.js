@@ -14,6 +14,7 @@ import SubjectDonut from './SubjectDonut';
 import { isManualSession, MANUAL_LABEL } from '../../../utils/manualSession';
 import { sessionSpanEnd } from '../../../utils/timerCore';
 import { I } from '../../../i18n/runtime';
+import { pastName } from '../../../i18n/ownNames';
 
 // 「직접 입력」 표시 — 타이머 없이 넣은 기록은 어디서 보이든 이 표시가 붙는다 (2026-12-15 사용자 요청).
 // 밀도 점수 배지 자리에 대신 들어간다(점수가 없으므로).
@@ -161,7 +162,7 @@ export function DayDetailContent({ dayDetail, subjects, todoLog, todoMissed, T, 
             <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 3 }}>
               <Ionicons name="checkmark-circle" size={14} color={e.subjectColor || '#27AE60'} />
               <Text style={{ fontSize: 13, color: T.text, flex: 1 }} numberOfLines={2}>{e.text}</Text>
-              {e.subjectLabel && <Text style={{ fontSize: 11, color: T.sub }}>{e.subjectLabel}</Text>}
+              {e.subjectLabel && <Text style={{ fontSize: 11, color: T.sub }}>{pastName(e.subjectLabel)}</Text>}
             </View>
           ))}
         </View>
@@ -176,7 +177,7 @@ export function DayDetailContent({ dayDetail, subjects, todoLog, todoMissed, T, 
               <Text style={{ fontSize: 13, color: T.text, flex: 1 }} numberOfLines={2}>{e.text}</Text>
               {/* 지워지지 않고 다음 날 할 일로 이어진 항목 */}
               {e.carried && <Text style={{ fontSize: 11, color: T.sub }}>다음 날로</Text>}
-              {e.subjectLabel && <Text style={{ fontSize: 11, color: T.sub }}>{e.subjectLabel}</Text>}
+              {e.subjectLabel && <Text style={{ fontSize: 11, color: T.sub }}>{pastName(e.subjectLabel)}</Text>}
             </View>
           ))}
         </View>

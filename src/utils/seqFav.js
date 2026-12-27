@@ -4,8 +4,11 @@
 // 앱이 만드는 휴식 항목의 이름과 색. 표시가 빠진 채 저장돼 있는 옛 즐겨찾기를 알아본다.
 const APP_REST_ITEMS = [['쉬는시간', '#27AE60'], ['점심시간', '#27AE60'], ['완전 휴식', '#B2BEC3']];
 
+// 언어를 바꾸며 앱이 옮긴 이름이면 처음 이름으로 견준다(i18n/ownNames의 own) — 「Full rest」로 보여도 휴식이다
+const firstLabel = (it) => (it?.own && it.own.as === it.label ? it.own.n : it?.label);
+
 export const isRestItem = (it) =>
-  !!it?.isBreak || APP_REST_ITEMS.some(([label, color]) => it?.label === label && it?.color === color);
+  !!it?.isBreak || APP_REST_ITEMS.some(([label, color]) => firstLabel(it) === label && it?.color === color);
 
 // 실행 중인 연속모드 타이머 → 즐겨찾기에 담을 칸
 export const seqFavFields = (t) => ({

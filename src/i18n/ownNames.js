@@ -8,6 +8,9 @@
 //   2) 바꾼 것에는 처음 이름을 함께 적는다(own: l 처음 언어 · n 처음 이름 · as 지금 보이는 이름). 돌아오면 번역을 거꾸로 하지 않고 처음 이름을 쓴다
 //   3) 지난 기록은 고쳐 쓰지 않는다. 보일 때만 읽어 준다(pastName)
 //   4) 한국어로만 쓰는 사람의 자료는 읽기만 하고 그대로 돌려준다(같은 객체)
+//   5) 손으로 지은 이름이 새 언어의 앱 이름과 글자가 같으면(한국어 화면에서 적은 「Math」) 그것도 own에 적어 둔다 — 안 적으면 돌아올 때 「수학」으로 바뀐다
+//
+// ★해외판이 나간 뒤에는 KINDS의 번역을 바꾸지 말 것★ — 그 전에 그 말로 지은 이름이 손으로 지은 것으로 보여 더는 따라가지 않는다
 //
 // ★한국 학생의 「국어·영어」는 번역표를 쓰지 않는다★ — 표의 「국어」는 그 나라의 국어 시간(영어판 English · 힌디어판 हिंदी)이라,
 //   그대로 쓰면 국어를 공부한 기록이 영어 기록으로 읽힌다. 「한국어」와 「영어」라는 뜻으로 따로 적는다.
@@ -33,14 +36,19 @@ export const KINDS = {
 };
 const SUNEUNG = /^수능( \d{4})?$/; // 디데이 프리셋(utils/suneungDate). 한국의 시험 이름이라 뜻을 옮기지 않고 소리대로
 
-const dictOf = (l) => { const d = tablesFor(l).dict || {}; return l === 'en' ? englishFor(d, phoneRegion()) : d; };
+// 영어는 나라에 따라 Math와 Maths다 — 지을 때는 폰의 지역 것(mine)으로, 알아볼 때는 둘 다 본다(다른 나라에서 만든 백업·지역을 바꾼 폰).
+// 한 번만 만든다: 부를 때마다 표를 새로 베끼면 옛 기록이 많은 사람의 통계가 멈칫한다
+let en = null;
+const english = () => { const base = tablesFor('en').dict || {}; return en?.base === base ? en : (en = { base, other: englishFor(base, 'GB'), mine: englishFor(base, phoneRegion()) }); };
+const dictOf = (l) => (l === 'en' ? english().mine : tablesFor(l).dict || {});
+const dictsOf = (l) => (l === 'en' ? [english().base, english().other] : [dictOf(l)]);
 
 // 그 언어로 적힌 이름 → 앱의 이름(한국어 열쇠). 앱이 지은 이름이 아니면 null
 const keyOf = (name, kind, l) => {
   if (kind === 'dday') return l === 'ko' && SUNEUNG.test(name) ? name : null;
   if (l === 'ko') return KINDS[kind].includes(name) || (kind === 'timer' && name in dictOf('en')) ? name : null; // 별표한 루틴(평일 기본)까지
-  const d = dictOf(l);
-  return KINDS[kind].find(k => (SPOKEN[k] ? SPOKEN[k][l] || (k === '영어' && d[k]) : d[k]) === name) || null;
+  const dicts = dictsOf(l);
+  return KINDS[kind].find(k => (SPOKEN[k]?.[l] ? SPOKEN[k][l] === name : (!SPOKEN[k] || k === '영어') && dicts.some(d => d[k] === name))) || null;
 };
 const nameIn = (key, l) => {
   if (l === 'ko') return key;
@@ -49,11 +57,12 @@ const nameIn = (key, l) => {
 };
 
 const one = (item, field, kind, l, langs) => {
+  const was = langs[langs.length - 1]; // 바로 전까지 쓰던 언어
   const name = item?.[field];
   if (typeof name !== 'string' || !name) return item;
   const own = item.own?.as === name ? item.own : null; // 앱이 바꿔 둔 그대로다. 그 뒤에 손으로 고쳤으면 글자가 달라 쓰이지 않는다
   const from = own ? own.l : langs.find(x => x !== l && keyOf(name, kind, x));
-  if (!from) return item;
+  if (!from) return was !== l && keyOf(name, kind, l) ? { ...item, own: { l: was, n: name, as: name } } : item; // 규칙 5
   const first = own ? own.n : name;
   if (from === l) { const { own: _drop, ...rest } = item; return { ...rest, [field]: first }; }
   const next = nameIn(keyOf(first, kind, from), l);
@@ -65,7 +74,7 @@ const all = (list, f, alone) => {
   if (!Array.isArray(list)) return list;
   const used = alone && new Set(list.map(x => x?.[alone]));
   let touched = false;
-  const out = list.map(x => { const y = f(x); if (y === x || (used && used.has(y[alone]))) return x; touched = true; used?.add(y[alone]); return y; });
+  const out = list.map(x => { const y = f(x); if (y === x || (used && y[alone] !== x[alone] && used.has(y[alone]))) return x; touched = true; used?.add(y[alone]); return y; });
   return touched ? out : list;
 };
 
@@ -98,7 +107,10 @@ export const followWeek = (week, named, l = currentLanguage()) => {
   const langs = langsOf(named);
   let out = week;
   for (const day of ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']) for (const part of ['fixed', 'plans']) {
-    const list = all(week[day]?.[part], b => one(b, 'label', 'block', l, langs));
+    const list = all(week[day]?.[part], b => {
+      const c = one(b, 'label', 'block', l, langs), from = one(c?.fromPlan, 'label', 'block', l, langs); // 「이번 주만」 고친 계획이 기억하는 원래 이름도
+      return from === c?.fromPlan ? c : { ...c, fromPlan: from };
+    });
     if (list !== week[day]?.[part]) out = { ...out, [day]: { ...out[day], [part]: list } };
   }
   return out;
@@ -108,4 +120,11 @@ export const followWeek = (week, named, l = currentLanguage()) => {
 export const pastName = (label) => {
   if (I.ko || !label || !/[가-힣]/.test(label)) return label;
   return nameIn(label, currentLanguage()) || label;
+};
+
+// 번호 없이 이름만 든 기록의 과목 — 적힌 그대로 → 지금 언어로 읽은 이름 → 언어를 바꾸기 전의 처음 이름
+export const subjectNamed = (subjects, label) => {
+  if (!label || !Array.isArray(subjects)) return null;
+  const at = n => subjects.find(s => s?.name === n);
+  return at(label) || at(pastName(label)) || subjects.find(s => s?.own?.n === label) || null;
 };

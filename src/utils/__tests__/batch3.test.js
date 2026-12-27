@@ -25,7 +25,7 @@ function read(file) {
   const ast = parser.parse(source, { sourceType: 'module', plugins: ['jsx'] });
   const code = n => source.slice(n.start, n.end);
   const fn = name => ast.program.body.map(n => n.declaration || n).find(n => n.id?.name === name);
-  const evaluate = (node, deps) => new Function(...Object.keys(deps), 'return (' + code(node) + ')')(...Object.values(deps));
+  const evaluate = (node, given) => { const deps = { I: { ko: true }, ...given }; return new Function(...Object.keys(deps), 'return (' + code(node) + ')')(...Object.values(deps)); }; // I: 한국어로 쓰는 사람의 길
   const effect = (owner, marker) => fn(owner).body.body.find(n =>
     n.expression?.callee?.name === 'useEffect' && code(n).includes(marker))?.expression;
   const init = (name, owner = 'AppProvider') => fn(owner).body.body.flatMap(n => n.declarations || []).find(n => n.id.name === name)?.init;

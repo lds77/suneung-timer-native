@@ -197,3 +197,17 @@ describe('휴식 항목의 이탈 판정과 옛 타이머 복원', () => {
     expect(seqFlipCore({ ...r.timer, elapsedSec: t.totalSec }, 1000000).session).toBeNull();
   });
 });
+
+test('언어를 바꿔 이름이 옮겨진 옛 ★의 휴식도 휴식이다 (2026-12-27)', () => {
+  const load = require('../../i18n/__tests__/loadInLanguage');
+  const old = { id: 'f', label: '52/17', seqBreak: 5, seqItems: [{ label: '집중', color: '#E8575A', min: 52 }, { label: '완전 휴식', color: '#B2BEC3', min: 17 }, { label: '쉬는시간', color: '#27AE60', min: 10 }] };
+  const ko = seqStartFromFav(old);
+  for (const l of ['en', 'ja', 'de', 'vi']) {
+    const [moved] = load(l).load('src/i18n/ownNames.js').followNames({ settings: {}, favs: [old] }).favs;
+    expect(moved.seqItems[1].label).not.toBe('완전 휴식');
+    const got = seqStartFromFav(moved);
+    expect([l, got.breakSec, got.items.map(it => it.isBreak)]).toEqual([l, ko.breakSec, [false, true, true]]);
+    expect(seqFavFields({ seqItems: moved.seqItems.map(it => ({ ...it, totalSec: it.min * 60 })), seqBreakSec: 0 }).seqItems.map(it => it.isBreak)).toEqual([false, true, true]);
+  }
+  expect(isRestItem({ label: 'Full rest', color: '#B2BEC3' })).toBe(false); // 손으로 지은 같은 이름은 아니다
+});

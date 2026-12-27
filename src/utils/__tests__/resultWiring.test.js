@@ -6,7 +6,8 @@ const parser = require('@babel/parser');
 const source = fs.readFileSync(path.join(__dirname, '../../hooks/useAppState.js'), 'utf8');
 const ast = parser.parse(source, { sourceType: 'module', plugins: ['jsx'] });
 const provider = ast.program.body.find(n => n.declaration?.id?.name === 'AppProvider').declaration;
-const callback = (name, bindings) => {
+const callback = (name, given) => {
+  const bindings = { I: { ko: true }, ...given }; // 한국어로 쓰는 사람의 길
   const declaration = provider.body.body.flatMap(n => n.declarations || []).find(n => n.id.name === name);
   const fn = declaration.init.type === 'CallExpression' ? declaration.init.arguments[0] : declaration.init;
   return new Function(...Object.keys(bindings), `return (${source.slice(fn.start, fn.end)});`)(...Object.values(bindings));

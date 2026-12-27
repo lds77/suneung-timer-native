@@ -4,7 +4,7 @@ import { formatDuration, formatShort } from '../../utils/format';
 import { calcAverageDensity } from '../../utils/density';
 import { planTotals } from '../planner/helpers';
 import { I, stripIcon } from '../../i18n/runtime';
-import { pastName } from '../../i18n/ownNames';
+import { pastName, subjectNamed } from '../../i18n/ownNames';
 import { dayOfWeekIndex } from '../../utils/week';
 
 export const DAYS_KR = ['일', '월', '화', '수', '목', '금', '토'];
@@ -363,7 +363,7 @@ export function getSessionSubject(sess, subjects) {
 
   if (sess.label) {
     const cleanLabel = stripLeadingEmoji(sess.label);
-    const exact = subjects.find(s => s.name === cleanLabel);
+    const exact = subjectNamed(subjects, I.ko ? cleanLabel : stripIcon(sess.label));
     if (exact) return { id: exact.id, name: exact.name, color: exact.color };
     const sortedUser = [...subjects].sort((a, b) => b.name.length - a.name.length);
     const partial = sortedUser.find(s => mentions(cleanLabel, s.name));

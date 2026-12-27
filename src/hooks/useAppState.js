@@ -43,7 +43,7 @@ import { getRandomMessage } from '../constants/characters';
 import { spanMinutes, tidyWeeklySchedule, planDoneSec, isPlanInWeek } from '../screens/planner/helpers';
 import { dayOfWeekIndex } from '../utils/week';
 import { I, currentLanguage } from '../i18n/runtime';
-import { followNames, followWeek, TODAY_LIST, WEEK_LIST } from '../i18n/ownNames';
+import { followNames, followWeek, subjectNamed, TODAY_LIST, WEEK_LIST } from '../i18n/ownNames';
 import { enqueueResult, nextPendingResult, resultSessionId, updatePendingResult, sequenceResultData } from '../utils/pendingResults';
 
 // 이탈 인정 최소 시간 — 플랫폼의 첫 알림 시각에서 파생된다(focusAway.awayMinMs 주석 참조).
@@ -2309,6 +2309,8 @@ export function AppProvider({ children }) {
       if (!Array.isArray(fv)) fv = null;
       // 언어를 바꾼 사람이면 앱이 지은 이름(기본 과목·예시 계획·처음 타이머)을 새 언어로. 한국어로만 쓰면 그대로 돌아온다
       const namedIn = s?.nameLang;
+      // 첫 안내를 마치기 전에 언어를 골랐으면 처음 타이머를 그 언어의 것으로 다시 깐다 — 아직 사용자가 만든 것이 없다
+      if (s && !s.onboardingDone && (namedIn || 'ko') !== currentLanguage()) cuf = null;
       ({ settings: s, subjects: subj, ddays: dd, todos: td, reviewNotes: rn, favs: fv, countupFavs: cuf } = followNames({ settings: s, subjects: subj, ddays: dd, todos: td, reviewNotes: rn, favs: fv, countupFavs: cuf }));
       if (Array.isArray(tl)) setTodoLog(tl);
       if (Array.isArray(rn)) setReviewNotes(rn);
@@ -2955,7 +2957,10 @@ export function AppProvider({ children }) {
 
   // 세션 기록 — 레코드 생성(밀도/날짜/verified 규칙)은 timerCore.buildSessionRecord,
   // 여기서는 멱등 가드(dedupeKey)와 상태 반영(sessions/subjects/스트릭)만 담당
-  const recordSessionInternal = useCallback((spec) => {
+  const recordSessionInternal = useCallback((given) => {
+    // 처음부터 있는 카운트업 타이머 같은 것은 과목 이름만 있고 번호가 없다. 언어를 바꾸면 이름이 달라져 과목과 이어지지 않으므로,
+    // 한국어가 아닌 화면에서는 이름이 같은 과목의 번호를 적어 둔다(한국어는 하던 그대로)
+    const spec = I.ko || given.subjectId ? given : { ...given, subjectId: subjectNamed(subjectsRef.current, given.label)?.id ?? null };
     const { dedupeKey = null, subjectId = null, durationSec, focusMode: fm = 'screen_off' } = spec;
     if (dedupeKey) {
       const cached = sessionDedupeRef.current.get(dedupeKey);

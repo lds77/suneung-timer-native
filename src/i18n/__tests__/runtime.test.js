@@ -138,10 +138,16 @@ describe('짧은 길이와 좁은 칸', () => {
     setLanguage('ru', {}); expect(I.hm(2, 5)).toBe('2ч 5м');
     // 앱 화면의 짧은 길이 — 분만 있을 때 「50m」는 유럽에서 50미터로 읽힌다. 좁은 위젯은 짧은 꼴 그대로(hm)
     const short = (l, h, m) => { setLanguage(l, tablesFor(l)); return [I.short(h, m), I.hm(h, m)]; };
-    expect(['es', 'de', 'ru', 'id', 'ja', 'th'].map((l) => short(l, 0, 50))).toEqual([['50 min', '50min'], ['50 min', '50min'], ['50 мин', '50м'], ['50 mnt', '50m'], ['50m', '50m'], ['50m', '50m']]);
+    expect(['es', 'de', 'ru', 'id', 'ja', 'th'].map((l) => short(l, 0, 50))).toEqual([['50 min', '50min'], ['50 min', '50min'], ['50 мин', '50м'], ['50 mnt', '50m'], ['50分', '50m'], ['50 นาที', '50m']]);
     expect([short('es', 1, 20), short('ko', 0, 50), short('ko', 1, 20)]).toEqual([['1h 20min', '1h 20min'], ['50m', '50m'], ['1h 20m', '1h 20m']]);
     // 프랑스어는 「1 h 20」 — 뒤의 분에는 글자를 붙이지 않는다. 분만 있으면 붙인다
     expect([short('fr', 1, 20), short('fr', 2, 0), short('fr', 0, 50)]).toEqual([['1 h 20', '1 h 20'], ['2 h', '2 h'], ['50\u00a0min', '50min']]);
+  });
+  test('통계 「요일별 공부량」의 시간은 한국어에서 가려지지 않는다 — 태블릿이나 큰 글자에서 「10h 45m」이 안 들면 두 줄로 꺾인다', () => {
+    const [line] = require('fs').readFileSync('src/screens/StatsScreen.js', 'utf8').match(/<Text[^>]*S\.barTime[^>]*>/);
+    expect(line).not.toMatch(/numberOfLines/); // 한 줄로 묶는 것은 글자를 줄여 맞추는 다른 언어뿐이다(I.fit)
+    setLanguage('ko', {}); expect(I.fit).toBeNull();
+    setLanguage('de', tablesFor('de')); expect(I.fit.numberOfLines).toBe(1);
   });
   test('쓴 사람의 한마디는 그 나라 따옴표로 감싼다 — 한국어는 그대로', () => {
     const say = (l) => { setLanguage(l, tablesFor(l)); return I.quote('한 걸음'); };
@@ -272,7 +278,10 @@ describe('다른 언어의 화면에서 걸리던 것 (2026-12-26)', () => {
     expect([I.mdw('2026-12-22'), I.mdw('2025-12-22', 2026), I.mdw('')]).toEqual(['12/22(화)', '2025/12/22(월)', '']);
     use('en'); expect([I.mdw('2026-12-22'), I.mdw('2025-12-22', 2026)]).toEqual(['Dec 22 (Tue)', 'Dec 22, 2025 (Mon)']);
     use('es'); expect(I.mdw('2026-12-22')).toBe('22/12 (mar)');
-    use('ja'); expect(I.mdw('2026-12-22')).toBe('12/22(火)');
+    use('ja'); expect([I.mdw('2026-12-22'), I.hh(6), I.of(3, 12)]).toEqual(['12/22(火)', '6', '(3/12)']);
+    use('zh-Hans'); expect([I.mdw('2026-12-06'), `${I.hh(6)}点`, I.of(0, 12)]).toEqual(['12/6（日）', '6点', '（0/12）']);
+    use('de'); expect(I.hh(6)).toBe('06');
+    use('ko'); expect([I.hh(6), I.of(3, 12)]).toEqual(['06', '(3/12)']);
   });
 
   test('주간 칸의 이름 — 한국어는 그대로, 다른 언어는 긴 낱말이 드는 크기로 줄이고 두 낱말은 두 줄로', () => {

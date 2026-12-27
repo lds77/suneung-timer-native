@@ -159,6 +159,7 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
   const savedLists = app.settings.todoLists ?? [{ id: 'week', name: WEEK_LIST }];
   const todoLists = savedLists.map(l => (l.id === 'week' && l.name === WEEK_LIST ? { ...l, name: '이번주' } : l));
   const todayLabel = (app.settings.todoLabelToday || TODAY_LIST) === TODAY_LIST ? '오늘' : app.settings.todoLabelToday;
+  const appNames = { today: '오늘', week: '이번주' }; // 지금 언어로 보이는 처음 이름 — 그대로 저장하면 표시로 되돌려 적는다
   const examLabel = (app.settings.todoLabelExam || 'D-Day') === 'D-Day' ? I.examList() : app.settings.todoLabelExam; // 'D-Day'는 이름을 안 바꾼 사람의 처음 값
   const todoScopeName = (scope) =>
     scope === 'exam' ? examLabel
@@ -203,11 +204,11 @@ export default function TodoSection({ app, T, S, isTablet, isLandscape, contentM
     if (!isRename) {
       app.updateSettings({ todoLists: [...savedLists, { id: generateId('list_'), name }] });
     } else if (target === 'today') {
-      app.updateSettings({ todoLabelToday: name === '오늘' ? TODAY_LIST : name });
+      app.updateSettings({ todoLabelToday: name === appNames.today ? TODAY_LIST : name });
     } else if (target === 'exam') {
       app.updateSettings({ todoLabelExam: name });
     } else {
-      app.updateSettings({ todoLists: savedLists.map(l => l.id === target ? { ...l, name: target === 'week' && name === '이번주' ? WEEK_LIST : name } : l) });
+      app.updateSettings({ todoLists: savedLists.map(l => l.id === target ? { ...l, name: target === 'week' && name === appNames.week ? WEEK_LIST : name } : l) });
     }
     setTodoListModal(null);
   };

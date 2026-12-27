@@ -10,9 +10,9 @@ export const APP_NAME = 'Amiguma';
 export const LANGUAGES = [
   { id: 'ko', name: '한국어', clock: 12 },
   { id: 'en', name: 'English', clock: 12, min: true },
-  { id: 'ja', name: '日本語', clock: 24 },
-  { id: 'zh-Hant', name: '繁體中文', clock: 12 },
-  { id: 'th', name: 'ไทย', clock: 24 },
+  { id: 'ja', name: '日本語', clock: 24, min: true },
+  { id: 'zh-Hant', name: '繁體中文', clock: 12, min: true },
+  { id: 'th', name: 'ไทย', clock: 24, min: true },
   { id: 'vi', name: 'Tiếng Việt', clock: 24, hm: ['h', 'p'] },
   { id: 'id', name: 'Bahasa Indonesia', clock: 24, hm: ['j', 'm'], min: true },
   { id: 'tr', name: 'Türkçe', clock: 24, hm: ['sa', 'dk'] },
@@ -25,7 +25,7 @@ export const LANGUAGES = [
   { id: 'ru', name: 'Русский', clock: 24, hm: ['ч', 'м'], min: true },
   { id: 'pl', name: 'Polski', clock: 24, hm: ['h', 'min'], min: true },
   { id: 'nl', name: 'Nederlands', clock: 24, hm: ['u', 'min'], min: true },
-  { id: 'zh-Hans', name: '简体中文', clock: 24 },
+  { id: 'zh-Hans', name: '简体中文', clock: 24, min: true },
   { id: 'ms', name: 'Bahasa Melayu', clock: 12, hm: ['j', 'm'], min: true },
   { id: 'hi', name: 'हिन्दी', clock: 12, hm: [' घं', ' मि'] },
   // 아랍어는 글이 오른쪽에서 왼쪽으로 가고 화면도 뒤집힌다. 폰에서 못 봤으므로 잠가 둔다

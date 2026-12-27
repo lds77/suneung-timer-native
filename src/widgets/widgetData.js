@@ -137,15 +137,18 @@ export const getWidgetData = async () => {
   // 연속모드 항목은 subjectId 없이 라벨만 있어서(예: '국어') 폴백 없이는 과목별 합산에서 빠진다.
   const subjById = {};
   const subjIdByName = {};
+  const subjIdByFirst = {}; // 언어를 바꾸기 전의 처음 이름(i18n/ownNames의 own)
   subjArr.forEach(sub => {
     if (!sub?.id) return;
     subjById[sub.id] = sub;
     const nm = (sub.name || '').trim();
     if (nm && !subjIdByName[nm]) subjIdByName[nm] = sub.id;
+    if (sub.own?.n && !subjIdByFirst[sub.own.n]) subjIdByFirst[sub.own.n] = sub.id;
   });
   const sessionSubjectId = (s) => {
     if (s.subjectId && subjById[s.subjectId]) return s.subjectId;
-    return subjIdByName[pastName((s.label || '').trim())] || null;
+    const label = (s.label || '').trim();
+    return subjIdByName[label] || subjIdByName[pastName(label)] || subjIdByFirst[label] || null;
   };
 
   const goalMin = settings?.dailyGoalMin || 0;
