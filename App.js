@@ -122,19 +122,20 @@ function OnboardingScreen() {
   const selectedAccent = 'pink';
   const [selectedSchool, setSelectedSchool] = useState('high');
   const [selectedElemGrade, setSelectedElemGrade] = useState('upper');
-  const [selectedGoalMin, setSelectedGoalMin] = useState(360);
+  const [selectedGoalMin, setSelectedGoalMin] = useState(180); // 아래 고등학생의 처음 목표와 같게
   const T = getTheme(false, selectedAccent, 'medium'); // 온보딩은 기본 테마 색으로 보인다
 
 
-  // ── 학교급 옵션
+  // ── 학교급 옵션. goal은 처음 정해지는 하루 목표(분) — 도움말의 「지금 하는 시간보다 조금만 높게」처럼 첫날에도 닿을 만큼으로 둔다.
+  // 첫날 화면이 「0분 / 6시간」이던 것을 낮췄다. 쓰던 분의 목표는 바뀌지 않고, 설정에서 언제든 올린다
   const SCHOOL_OPTIONS = [
     { school: 'elementary', grade: 'lower', label: '초등 1~3학년', icon: 'leaf-outline', goal: 60 },
     { school: 'elementary', grade: 'upper', label: '초등 4~6학년', icon: 'flower-outline', goal: 120 },
-    { school: 'middle',     grade: null,    label: '중학생',        icon: 'book-outline', goal: 240 },
-    { school: 'high',       grade: null,    label: '고등학생',      icon: 'flame-outline', goal: 360 },
-    { school: 'nsuneung',   grade: null,    label: 'N수생',         icon: 'library-outline', goal: 480 },
-    { school: 'university', grade: null,    label: '대학생',        icon: 'school-outline', goal: 300 },
-    { school: 'exam_prep',  grade: null,    label: '공시생/자격증', icon: 'document-text-outline', goal: 480 },
+    { school: 'middle',     grade: null,    label: '중학생',        icon: 'book-outline', goal: 120 },
+    { school: 'high',       grade: null,    label: '고등학생',      icon: 'flame-outline', goal: 180 },
+    { school: 'nsuneung',   grade: null,    label: 'N수생',         icon: 'library-outline', goal: 300 },
+    { school: 'university', grade: null,    label: '대학생',        icon: 'school-outline', goal: 180 },
+    { school: 'exam_prep',  grade: null,    label: '공시생/자격증', icon: 'document-text-outline', goal: 300 },
   ];
   const handleSchoolSelect = (opt) => {
     setSelectedSchool(opt.school);
