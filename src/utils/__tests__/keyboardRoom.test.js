@@ -59,6 +59,7 @@ test('글자 칸이 있는 창은 모두 키보드 자리를 비운다 — 일�
     const s = fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
     // 가장 바깥 창을 하나씩 떼어 본다 (안에 든 창은 바깥 것과 따로 센다)
     const opens = [...s.matchAll(/<Modal\b[\s\S]*?animationType="\w+"/g)];
+    expect([e.name, opens.length]).toEqual([e.name, (s.match(/<Modal\b/g) || []).length]); // 하나라도 못 떼면 그 뒤로 짝이 밀린다
     for (const o of opens) {
       let depth = 0, end = s.length; const tag = /<Modal\b|<\/Modal>/g; tag.lastIndex = o.index; let t;
       while ((t = tag.exec(s))) { if (t[0] === '</Modal>') { if (--depth === 0) { end = t.index; break; } } else depth++; }
@@ -70,7 +71,7 @@ test('글자 칸이 있는 창은 모두 키보드 자리를 비운다 — 일�
   expect(bare).toEqual(['PlannerScreen.js showDDayModal']);
 });
 
-test('창 안에서는 모두 이 부품을 쓴다 — KeyboardAvoidingView를 바로 쓰는 곳은 화면 자체를 감싼 둘뿐이다', () => {
+test('창 안에서는 모두 이 부품을 쓴다 — KeyboardAvoidingView를 바로 쓰는 곳은 집중 탭의 화면 자체뿐이다(안드로이드에서는 아무 일도 안 한다)', () => {
   const root = path.join(__dirname, '../..'); const found = [];
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).forEach((e) => {
     const p = path.join(dir, e.name);
@@ -79,7 +80,7 @@ test('창 안에서는 모두 이 부품을 쓴다 — KeyboardAvoidingView를 �
     for (const m of fs.readFileSync(p, 'utf8').matchAll(/<KeyboardAvoidingView[^>]*>/g)) found.push([e.name, m[0]]);
   });
   walk(root);
-  expect(found.map(([f]) => f).sort()).toEqual(['FocusScreen.js', 'SettingsScreen.js']);
-  // 'height'는 처음 잰 화면 높이를 기억한다 — 태블릿을 돌린 뒤에는 옛 높이로 그린다
-  expect(found.filter(([, tag]) => tag.includes("'height'"))).toEqual([]);
+  // 다른 화면을 감싸면 안 된다 — 키보드가 닫힌 뒤에도 마지막 값을 쥐고 있다가 태블릿을 돌리는 순간 그 값으로 자리를 비운다
+  expect(found.map(([f]) => f).sort()).toEqual(['FocusScreen.js']);
+  expect(found[0][1]).toContain("behavior={Platform.OS === 'ios' ? 'padding' : undefined}");
 });

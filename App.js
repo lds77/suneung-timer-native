@@ -617,6 +617,9 @@ function LockOverlay() {
     })
   ).current;
 
+  // 미는 도중에 태블릿을 돌리면 손잡이가 새로 붙어 놓은 줄을 모른다 — 처음 자리로
+  useEffect(() => { slideX.setValue(0); slideOpacity.setValue(1); }, [wideLock]);
+
   if (!app.screenLocked) return null;
 
   const rt = app.timers?.find(t => t.status === 'running');

@@ -470,7 +470,12 @@ describe('정확한 알람 — 직접 켜야 하는 폰에만 안내한다', () 
   });
   // App.js의 창(Modal)은 사용자가 무언가를 한 뒤에만 뜬다 — 앱 상태가 저절로 여는 창(visible={!!app.…})을 다시 넣지 말 것
   it('App.js에는 앱 상태로 저절로 여는 창(Modal)이 없다', () => {
-    expect(read('../../../App.js')).not.toMatch(/<Modal[^>]*visible=\{[^}]*app\./);
+    const app = read('../../../App.js');
+    expect(app).not.toMatch(/<Modal[^>]*visible=\{[^}]*app\./);
+    // 조건으로 그려 놓고 늘 보이는 창은 하나 — 위젯 안내. 전부터 쓰던 사람에게만 뜬다(온보딩을 마치는 순간 「봤음」으로 적는다)
+    expect(app.match(/<Modal visible /g)).toHaveLength(1);
+    const done = app.slice(app.indexOf('onboardingDone: true,') - 400, app.indexOf('onboardingDone: true,') + 300);
+    expect(done).toMatch(/\bwidgetGuideSeen: true,/); expect(done).toMatch(/\biosWidgetGuideSeen: true,/);
   });
   // 이 권한을 빼면 13 이상에서도 다시 사용자가 켜야 한다 — 그때는 위 판단부터 고칠 것
   it('저절로 허용되는 권한(USE_EXACT_ALARM)이 앱에 들어 있다', () => {

@@ -6,7 +6,8 @@
 // 안드로이드 16부터는 큰 화면에서 이 묶음을 시스템이 무시하므로, 그 아래 판도 같게 맞추는 셈이다.
 //
 // 안드로이드 문서의 권장 방식(큰 화면은 풀고 작은 화면만 코드로 묶기):
-//   ① 매니페스트는 fullUser — 태블릿을 가로로 들고 켰을 때 세로로 돌아갔다 오는 일이 없다
+//   ① 매니페스트는 behind(바로 뒤 화면을 따름) — 켜는 순간에는 홈 화면과 같은 방향으로 뜬다. portrait면 가로로 든 태블릿이, fullUser면 옆으로 든 폰이
+//      시작 그림에서 한 번 돌아갔다 온다(폰의 홈 화면은 거의 다 세로로 고정돼 있고, 태블릿의 홈 화면은 기기를 따라 돈다)
 //   ② MainActivity가 뜨는 순간, 작은 화면(짧은 변 600dp 미만)이면 세로로 묶는다
 //   ③ 접는 폰을 펴고 접거나 창을 나누면 onConfigurationChanged에서 다시 정한다
 // fullUser는 기기의 「자동 회전」이 꺼져 있으면 돌지 않는다.
@@ -49,7 +50,7 @@ function addRotation(src) {
 
 module.exports = function withTabletRotation(config) {
   config = withAndroidManifest(config, (cfg) => {
-    AndroidConfig.Manifest.getMainActivityOrThrow(cfg.modResults).$['android:screenOrientation'] = 'fullUser';
+    AndroidConfig.Manifest.getMainActivityOrThrow(cfg.modResults).$['android:screenOrientation'] = 'behind';
     return cfg;
   });
   return withMainActivity(config, (cfg) => {
