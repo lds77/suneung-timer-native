@@ -104,6 +104,8 @@ export const I = {
     if (h > 0 && m > 0) return `${h}${uh} ${m}${um}`;
     return h > 0 ? `${h}${uh}` : `${m}${um}`;
   },
+  // 앱 화면의 짧은 길이 — 시간이 있으면 hm과 같고, 분만 있으면 그 나라 말로(50 min). 자리가 좁은 위젯은 hm을 그대로 쓴다
+  short: (h, m) => (h > 0 || !languageOf(lang)?.min ? I.hm(h, m) : fill(lookup('{0}분'), [m]).join('')),
   // 「Effective 277h 48m」이 두 줄로 나뉠 때 시간이 가운데서 끊기지 않게 — 숫자와 숫자, 숫자와 끝의 단위(2 h 49 min) 사이를 붙은 빈칸으로. 한국어는 그대로
   whole: s => (lang === 'ko' ? s : s.replace(/\d+ ?[^\s\d]+ \d+(?: ?[^\s\d]+)?/g, m => m.replace(/ /g, '\u00a0')).replace(/(\d) (?=[^\s\d]{1,5}$)/, '$1\u00a0')),
   // 시험까지 남은 날 — 한국어는 D-24 · D-Day · D+3. 다른 나라 학생에게는 낯선 꼴이라 번역표가 그 나라 말로 적는다

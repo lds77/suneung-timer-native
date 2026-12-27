@@ -136,6 +136,10 @@ describe('짧은 길이와 좁은 칸', () => {
   test('h·m이 낯선 언어는 그 나라 글자로', () => {
     setLanguage('en', {}); expect([I.hm(2, 5), I.hm(2, 0), I.hm(0, 0)]).toEqual(['2h 5m', '2h', '0m']);
     setLanguage('ru', {}); expect(I.hm(2, 5)).toBe('2ч 5м');
+    // 앱 화면의 짧은 길이 — 분만 있을 때 「50m」는 유럽에서 50미터로 읽힌다. 좁은 위젯은 짧은 꼴 그대로(hm)
+    const short = (l, h, m) => { setLanguage(l, tablesFor(l)); return [I.short(h, m), I.hm(h, m)]; };
+    expect(['es', 'de', 'ru', 'id', 'ja', 'th'].map((l) => short(l, 0, 50))).toEqual([['50 min', '50m'], ['50 min', '50m'], ['50 мин', '50м'], ['50 mnt', '50m'], ['50m', '50m'], ['50m', '50m']]);
+    expect([short('es', 1, 20), short('ko', 0, 50), short('ko', 1, 20)]).toEqual([['1h 20m', '1h 20m'], ['50m', '50m'], ['1h 20m', '1h 20m']]);
   });
   // 「D-24」는 한국과 K팝을 아는 사람의 표기다 — 일본·대만 화면을 읽은 교정자들이 모두 낯설다고 했다 (2026-12-27)
   test('시험까지 남은 날은 그 나라 말로 — 한국어는 그대로', () => {

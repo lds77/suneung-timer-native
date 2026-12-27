@@ -966,7 +966,7 @@
 "오늘 계획 달성률":"Fortschritt im Tagesplan",
 "오늘 공부 타임라인":"Deine Timeline heute",
 "탭: 시간대 상세 ▸":"Tippen: Details nach Uhrzeit ▸",
-"{0}시":"{0}:00",
+"{0}시":"{0:02}:00",
 "미분류":"Nicht zugeordnet",
 "{0}% 완료":"{0}% geschafft",
 "+ {0}개 더":"+ {0} weitere",

@@ -9,7 +9,7 @@ const load = ({ tag, os = 'android', mirror = null, stored = {} }) => {
   }));
   jest.doMock('expo-file-system', () => ({
     Paths: { document: 'doc' },
-    File: class { constructor() { calls.file += 1; } get exists() { return mirror !== null || calls.written !== null; } textSync() { return mirror; } create() {} write(v) { calls.written = v; } },
+    File: class { constructor() { calls.file += 1; } get exists() { return mirror !== null || calls.written !== null; } textSync() { return mirror; } create() {} write(v) { calls.written = v; } delete() { calls.deleted = true; calls.written = null; } },
   }));
   jest.doMock('@react-native-async-storage/async-storage', () => ({ __esModule: true, default: {
     getItem: async (k) => { calls.storage += 1; return stored[k] ?? null; }, setItem: async (k, v) => { calls.set[k] = v; },
@@ -153,6 +153,20 @@ describe('이름이 바뀐 것을 한 번 알린다', () => {
     const r = await run(o);
     expect([await r.show(), r.said]).toEqual([false, []]);
   });
+});
+test('한국어 폰에서 처음 고른 언어를 저장소에 못 적었으면 작은 파일을 지운다 — 다음에 켜도 한국어다', async () => {
+  const fail = async (tag) => { const h = load({ tag }); require('@react-native-async-storage/async-storage').default.setItem = async () => { throw new Error('disk full'); };
+    await expect(h.boot.saveChoice('en')).rejects.toThrow('disk full'); return [h.calls.deleted === true, h.calls.written]; };
+  expect(await fail('ko_KR')).toEqual([true, null]);
+  expect(await fail('ja_JP')).toEqual([false, 'en']); // 처음 켠 다른 나라 사람의 것은 남긴다 — 지우면 다음에 한국어로 연다
+});
+test('안드로이드 알림 채널의 이름도 앱과 같은 차례로 언어를 정한다 — 적어 둔 언어가 먼저다', () => {
+  const fs = require('fs'), path = require('path');
+  for (const f of ['timer-notif/android/src/main/java/expo/modules/timernotif/TimerNotifTexts.kt', 'screen-pin/android/src/main/java/expo/modules/screenpin/ScreenPinTexts.kt']) {
+    const body = fs.readFileSync(path.resolve(__dirname, '../../../modules', f), 'utf8').match(/fun language\([\s\S]*?\n {2}\}/)[0];
+    expect(body).toMatch(/ui-language\.txt[\s\S]*if \(saved == "ko" \|\| TABLES\.containsKey\(saved\)\) saved else phone/);
+    expect(body).not.toMatch(/if \(phone == "ko"\) return/); // 한국어 폰에서 고른 언어를 건너뛰지 않는다
+  }
 });
 test('언어를 저장소에 못 적었으면 작은 파일도 되돌린다 — 다음에 켜도 전의 말이다', async () => {
   const h = load({ tag: 'ja_JP', mirror: 'auto' });

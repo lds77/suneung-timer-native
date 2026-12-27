@@ -50,7 +50,7 @@ export const formatShort = (totalSec) => {
   const sec = Math.max(0, Math.floor(totalSec));
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
-  if (!I.ko) return I.hm(h, m);
+  if (!I.ko) return I.short(h, m);
   if (h > 0 && m > 0) return `${h}h ${m}m`;
   if (h > 0) return `${h}h`;
   return `${m}m`;

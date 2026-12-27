@@ -70,7 +70,8 @@ export function createStyles(fs) { return StyleSheet.create({
   barDay: { width: I.ko ? 14 : Math.round(30 * fs), fontSize: Math.round(12 * fs), fontWeight: '700', textAlign: 'center' },
   barTrack: { flex: 1, height: 8, borderRadius: 4, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 4 },
-  barTime: { width: 35, fontSize: Math.round(12 * fs), fontWeight: '600', textAlign: 'right' },
+  // 「10h 45m」이 한 줄에 드는 폭 — 35일 때는 거의 늘 두 줄로 꺾였다. 줄마다 폭이 같아야 막대를 견줄 수 있다
+  barTime: { width: Math.round((I.ko ? 52 : 58) * fs), fontSize: Math.round(12 * fs), fontWeight: '600', textAlign: 'right' },
 
   densityChart: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'flex-end', height: 80 },
   densityCol: { alignItems: 'center', gap: 3 },

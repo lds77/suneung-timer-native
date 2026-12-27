@@ -738,7 +738,7 @@ export default function StatsScreen() {
             <View style={[S.barTrack, { backgroundColor: T.surface2 }]}>
               <View style={[S.barFill, { width: `${Math.max(1, (d.sec / weekMax) * 100)}%`, backgroundColor: d.isToday ? T.accent : T.purple || '#6C5CE7' }]} />
             </View>
-            <Text style={[S.barTime, { color: d.sec > 0 ? T.text : T.sub }]}>{d.sec > 0 ? formatShort(d.sec) : '-'}</Text>
+            <Text numberOfLines={1} {...I.fit} style={[S.barTime, { color: d.sec > 0 ? T.text : T.sub }]}>{d.sec > 0 ? formatShort(d.sec) : '-'}</Text>
             {i === weekBestDayIdx && d.sec > 0 && <Ionicons name="trophy" size={13} color={T.gold} style={{ marginLeft: 3 }} />}
           </View>
         </TouchableOpacity>
@@ -874,7 +874,7 @@ export default function StatsScreen() {
                   <View style={[S.calDot, { backgroundColor: getHeatColor(cell.sec) }]}>
                     <Text style={[S.calDay, { color: cell.sec > 0 ? (cell.sec / monthMaxSec > 0.5 ? 'white' : T.text) : T.sub }]}>{cell.day}</Text>
                   </View>
-                  {cell.sec > 0 && <Text style={[S.calTime, { color: T.sub }]}>{cell.sec >= 3600 ? I.hm(Math.floor(cell.sec / 3600), 0) : I.hm(0, Math.floor(cell.sec / 60))}</Text>}
+                  {cell.sec > 0 && <Text {...I.fit} style={[S.calTime, { color: T.sub }]}>{cell.sec >= 3600 ? I.hm(Math.floor(cell.sec / 3600), 0) : I.short(0, Math.floor(cell.sec / 60))}</Text>}
                 </TouchableOpacity>
               );
             })}

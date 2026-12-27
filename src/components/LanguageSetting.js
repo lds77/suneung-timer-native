@@ -1,4 +1,4 @@
-// 설정 > 테마의 「언어」 줄과 고르는 창 (2026-12-24)
+// 설정 > 테마와 첫 안내 화면(App.js)의 「언어」 줄, 고르는 창 (2026-12-24)
 // 번역과 상관없이 찾을 수 있게 지구 그림과 그 나라 글자 이름을 쓴다. 한국어 화면에서는 「언어 (Language)」 — 한국어를 못 읽는 사람도 찾게.
 import React, { useState } from 'react';
 import { Alert, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -7,8 +7,17 @@ import { changeLanguage, currentChoice, currentLanguage, languageChoices } from 
 import { languageOf } from '../i18n/languages';
 import { I } from '../i18n/runtime';
 
-// Row는 설정 화면의 줄 그대로 — 위아래 줄(테마 컬러 · 글꼴)과 왼쪽 끝과 글자 크기가 같아야 한다
-export default function LanguageSetting({ T, Row, running }) {
+// 첫 안내 화면의 줄 — 설정의 Row는 설정 화면이 열려야 쓸 수 있다
+const PlainRow = ({ T, label, right, onPress }) => (
+  <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.6}>
+    <Text style={{ flex: 1, fontSize: 14, fontWeight: '600', color: T.text }}>{label}</Text>
+    {right}
+  </TouchableOpacity>
+);
+
+// Row는 설정 화면의 줄 그대로 — 위아래 줄(테마 컬러 · 글꼴)과 왼쪽 끝과 글자 크기가 같아야 한다.
+// ★ 안 넘기는 곳(App.js 첫 안내)이 있으므로 기본값을 빼지 말 것 — 빠지면 다른 나라에서 처음 켜자마자 앱이 꺼진다
+export default function LanguageSetting({ T, Row = PlainRow, running }) {
   const [open, setOpen] = useState(false);
   const now = languageOf(currentLanguage());
   const choice = currentChoice();
@@ -60,6 +69,7 @@ export default function LanguageSetting({ T, Row, running }) {
 }
 
 const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 13 },
   item: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1 },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '85%', borderTopLeftRadius: 20, borderTopRightRadius: 20, width: '100%', maxWidth: 640, alignSelf: 'center' },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, paddingBottom: 14 },

@@ -14,13 +14,12 @@ internal object ScreenPinTexts {
   }
 
   // 앱 화면과 같은 언어를 고른다 (src/i18n/boot.js와 같은 차례):
-  // 한국어 폰이면 한국어 → 앱이 적어 둔 언어(ui-language.txt) → 폰의 첫 언어.
+  // 앱이 적어 둔 언어(ui-language.txt) → 폰의 첫 언어. 한국어 폰에서도 설정에서 다른 언어를 고를 수 있다(12/27).
   // 파일을 보는 까닭: 다른 언어의 폰에서 전부터 쓰던 사람은 앱이 한국어로 남는다
   private fun language(ctx: Context): String {
     val phone = match(ctx.resources.configuration.locales.get(0)?.toLanguageTag() ?: "")
-    if (phone == "ko") return phone
     val saved = try { File(ctx.filesDir, "ui-language.txt").readText().trim() } catch (_: Throwable) { "" }
-    return if (saved.isEmpty() || saved == "auto") phone else saved
+    return if (saved == "ko" || TABLES.containsKey(saved)) saved else phone // 'auto'와 모르는 글은 폰의 언어
   }
 
   // 폰의 언어 표시 → 우리 언어 (src/i18n/languages.js matchLanguage와 같은 규칙)
