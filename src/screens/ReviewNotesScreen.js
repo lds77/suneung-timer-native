@@ -159,7 +159,7 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
     id: null,
     subjectId: (filterSubject !== 'all' && filterSubject !== 'null') ? filterSubject : null,
     chapter: '', title: '', body: '', color: null,
-    attachments: [], origFiles: [],
+    attachments: [], origFiles: [], key: Date.now(),
   });
   const openEdit = (note) => {
     // ★{ file }만 뽑으면 음성의 type·durationMs가 날아간다 — normalizeAttachments가 지킨다★
@@ -167,7 +167,7 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
     setEditor({
       id: note.id, subjectId: note.subjectId ?? null, chapter: note.chapter ?? '',
       title: note.title ?? '', body: note.body ?? '', color: note.color ?? null,
-      attachments: atts, origFiles: atts.map(a => a.file),
+      attachments: atts, origFiles: atts.map(a => a.file), key: Date.now(),
     });
   };
   // 저장 없이 닫을 때: 이번에 새로 추가했다가 남은 사진 파일을 정리(고아 방지)
@@ -176,6 +176,13 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
     const added = (e.attachments || []).map(a => a.file).filter(f => f && !e.origFiles.includes(f));
     if (added.length) deleteFiles(added);
   };
+  // 고른 사진을 줄이거나 녹음을 저장하는 사이에 편집기가 닫히거나 다른 오답으로 바뀔 수 있다. 그때 만든 파일은 붙을 곳이 없으니
+  // 바로 지운다 — 전에는 아무 데도 안 붙은 채 폰에 남았고, 그사이 연 다른 오답에 붙을 수도 있었다
+  const attachTo = (key, items) => setEditor((e) => {
+    if (!e || e.key !== key) { deleteFiles(items.map(a => a.file)); return e; }
+    return { ...e, attachments: [...(e.attachments || []), ...items] };
+  });
+  const addingSince = useRef(0); // 사진을 넣기 시작한 때. 0이면 넣는 중이 아니다
   // ★녹음 중에는 닫기·저장을 막는다★ — 예전엔 그대로 진행돼 편집기가 사라진 뒤 정리 effect가
   // finishRecording을 부르는 바람에 **녹음이 통째로 사라졌다**(닫기 경로에서는 discardAddedFiles가
   // 먼저 돌아 고아 파일까지 남았다). 정지 버튼 경로만 검증해서는 안 밟히던 자리(4.9절).
@@ -200,6 +207,8 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
     if (!e) return;
     if (blockedByRecording()) return;
     if (!e.title.trim() && !e.body.trim()) { app.showToastCustom('제목이나 내용을 입력하세요', 'paengi'); return; }
+    // 고른 사진이 아직 안 붙었는데 저장하면 그 사진만 말없이 빠진다. 끝내 안 끝나는 폰에서 저장까지 막히지 않게 10초까지만 기다린다
+    if (addingSince.current && Date.now() - addingSince.current < 10000) { app.showToastCustom('사진을 넣는 중이에요. 잠시 뒤에 저장해 주세요', 'paengi'); return; }
     const subj = subjects.find(s => s.id === e.subjectId);
     const patch = {
       subjectId: e.subjectId ?? null,
@@ -224,7 +233,7 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
   };
   // 사진 추가 — 카메라(1장)/앨범(여러 장) → 리사이즈·압축 저장 → 파일명만 편집기에 추가
   const pickFrom = async (source) => {
-    const remaining = photoSlotsLeft(editor?.attachments, MAX_ATTACH);
+    const key = editor?.key, remaining = photoSlotsLeft(editor?.attachments, MAX_ATTACH);
     if (remaining <= 0) { app.showToastCustom(`사진은 최대 ${MAX_ATTACH}장까지예요`, 'paengi'); return; }
     try {
       let res;
@@ -237,6 +246,7 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
       }
       if (res.canceled) return;
       const assets = (res.assets || []).slice(0, remaining);
+      addingSince.current = Date.now();
       const files = [];
       for (const a of assets) {
         if (!a?.uri) continue;
@@ -244,10 +254,12 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
         if (file) files.push({ file });
       }
       if (files.length === 0) { app.showToastCustom('사진 저장에 실패했어요', 'paengi'); return; }
-      setEditor(e => (e ? { ...e, attachments: [...(e.attachments || []), ...files] } : e));
+      attachTo(key, files);
       if ((res.assets || []).length > remaining) app.showToastCustom(`최대 ${MAX_ATTACH}장까지만 담았어요`, 'paengi');
     } catch {
       app.showToastCustom('사진을 불러오지 못했어요', 'paengi');
+    } finally {
+      addingSince.current = 0;
     }
   };
   const addPhoto = () => {
@@ -295,8 +307,7 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
       if (!check.ok) { Alert.alert('첨부할 수 없어요', check.reason); return; }
       const item = await saveAudioFile(asset.uri, check.ext);
       if (!item) { app.showToastCustom('파일을 저장하지 못했어요', 'paengi'); return; }
-      // null 가드: 비동기(피커·저장) 사이에 편집기가 닫히면 e가 null이라 `e.attachments`에서 터진다
-      setEditor(e => (e ? { ...e, attachments: [...(e.attachments || []), item] } : e));
+      attachTo(editor?.key, [item]);
     } catch {
       app.showToastCustom('파일을 불러오지 못했어요', 'paengi');
     }
@@ -323,8 +334,7 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
       if (!uri || isTooShort(ms)) { app.showToastCustom('너무 짧아서 저장하지 않았어요', 'paengi'); return; }
       const item = await saveRecording(uri, ms);
       if (!item) { app.showToastCustom('녹음 저장에 실패했어요', 'paengi'); return; }
-      // null 가드: 비동기(피커·저장) 사이에 편집기가 닫히면 e가 null이라 `e.attachments`에서 터진다
-      setEditor(e => (e ? { ...e, attachments: [...(e.attachments || []), item] } : e));
+      attachTo(editor?.key, [item]);
     } catch {
       // ★녹음기가 정말 멈췄을 때만 세션을 되돌리고 집중 사운드를 다시 켠다 (2026-12-02 검토·아스트라 검증).
       //   stop()이 던졌는데 녹음이 아직 돌면 그대로 둔다 — 소리를 되살리면 녹음에 섞이고, 화면을 「녹음 끝」으로

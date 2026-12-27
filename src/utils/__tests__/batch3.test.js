@@ -524,11 +524,29 @@ describe('3-5 위젯', () => {
   test.each([['exam', [['exam']]], ['method', [['method']]], ['없는 칸', []], [undefined, []]])('과목 탭이 받은 칸 %s', (section, opened) => {
     const subjects = read('../../screens/SubjectsScreen.js'), changeTab = jest.fn(), navigation = { setParams: jest.fn() };
     const tabs = subjects.evaluate(subjects.init('tabs', 'SubjectsScreen'), { EXAM_TEXT: { tab: '시험 타이머' } });
-    const run = subjects.evaluate(subjects.effect('SubjectsScreen', 'setParams({ section'), { useEffect: (fn, deps) => { expect(deps).toEqual([section]); fn(); },
+    const run = subjects.evaluate(subjects.effect('SubjectsScreen', 'setParams({ section'), { useEffect: (fn, deps) => { expect(deps).toEqual([section]); return fn(); },
       section: subjects.evaluate(subjects.init('section', 'SubjectsScreen'), { route: { params: { section } } }), tabs, changeTab, navigation });
-    expect(run).toBeUndefined();
+    expect(changeTab).not.toHaveBeenCalled(); // 한 박자 늦게 — 아래 시험의 까닭
+    jest.advanceTimersByTime(1);
+    expect(typeof run).toBe(section ? 'function' : 'undefined'); // 치울 때 부를 함수
     expect(changeTab.mock.calls).toEqual(opened);
     expect(navigation.setParams.mock.calls).toEqual(section ? [[{ section: undefined }]] : []);
+  });
+  // 과목 탭을 한 번 본 뒤 다른 탭에 있다가 오면, 화면의 effect(칸 열기)가 먼저 돌고 「탭에 들어오면 내 과목으로」가 나중에 돈다.
+  // 처음 켠 때는 순서가 반대다. 어느 쪽이든 받은 칸이 열려 있어야 한다 (2026-12-28 독립 검토)
+  test.each([['칸 열기 → 탭에 들어옴', [0, 1]], ['탭에 들어옴 → 칸 열기', [1, 0]]])('과목 탭이 받은 칸은 순서와 상관없이 열린다 (%s)', (_, order) => {
+    const subjects = read('../../screens/SubjectsScreen.js'), section = 'exam', navigation = { setParams: jest.fn() };
+    let tab = 'method'; const setTab = (t) => { tab = t; }, setEditMode = () => {};
+    const changeTab = subjects.evaluate(subjects.init('changeTab', 'SubjectsScreen'), { setTab, setEditMode });
+    const tabs = subjects.evaluate(subjects.init('tabs', 'SubjectsScreen'), { EXAM_TEXT: { tab: '시험 타이머' } });
+    const enter = subjects.fn('SubjectsScreen').body.body.find(n => n.expression?.callee?.name === 'useFocusEffect').expression;
+    const steps = [
+      () => subjects.evaluate(subjects.effect('SubjectsScreen', 'setParams({ section'), { useEffect: (fn) => fn(), section, tabs, changeTab, navigation }),
+      () => subjects.evaluate(enter, { useFocusEffect: (fn) => fn(), useCallback: (fn) => fn, setTab, setEditMode }),
+    ];
+    order.forEach((i) => steps[i]());
+    jest.advanceTimersByTime(1);
+    expect(tab).toBe('exam');
   });
   test('MainApp 재마운트에도 초기 URL은 한 번만 읽는다', async () => {
     expect((await widget()).getInitialURL).toHaveBeenCalledTimes(1);
