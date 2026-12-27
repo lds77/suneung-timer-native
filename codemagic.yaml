@@ -43,31 +43,19 @@ workflows:
         script: bash scripts/widget-shots/run.sh "$SHOT_LANGS"
     artifacts:
       - widget-shots.tar.gz
+  # 이 가지에서만 — 아이폰 새 판에서 사진 고르기의 부름 하나를 확인한다(scripts/ios-probe). 앱을 만들지 않는다. 서명도 비밀 값도 없다
   ios-sim-check:
-    name: yeolgong compile check (iPhone simulator)
+    name: yeolgong photo picker probe (iPhone simulator)
     instance_type: mac_mini_m2
-    max_build_duration: 40
+    max_build_duration: 12
     environment:
       node: 24.13.0
-      xcode: 26.4
-      vars:
-        EXPO_NO_TELEMETRY: "1"
-        LANG: en_US.UTF-8
+      xcode: 27.2
     scripts:
-      - name: Install dependencies
-        script: npm ci
-      - name: Build the app and its widgets for the simulator
-        script: |
-          set -eu
-          npx expo prebuild --platform ios --no-install
-          (cd ios && pod install)
-          app="$(basename "$(ls -d ios/*.xcworkspace)" .xcworkspace)"
-          xcodebuild -workspace "ios/$app.xcworkspace" -scheme "$app" -configuration Release -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO -quiet
-          ls -d build/Build/Products/Release-iphonesimulator/*.app/PlugIns/*.appex
-          (cd build/Build/Products/Release-iphonesimulator && zip -qry "$CM_BUILD_DIR/yeolgong-sim.zip" *.app)
+      - name: Ask the simulators
+        script: bash scripts/ios-probe/run.sh 2>&1 | tee probe.log
     artifacts:
-      - yeolgong-sim.zip
+      - probe.log
   # 해외 스토어에 쓸 아이폰·아이패드 화면 — 앱이 스스로 화면을 넘기고 맥은 사진만 찍는다(scripts/ios-shots). 서명도 비밀 값도 쓰지 않는다
   ios-shots:
     name: yeolgong store pictures (iPhone and iPad simulators)
