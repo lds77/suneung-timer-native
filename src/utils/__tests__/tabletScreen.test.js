@@ -14,12 +14,12 @@ function load({ os = 'android', window: win, screen, lock = jest.fn(() => Promis
   let onChange = null;
   const removed = jest.fn(), dismiss = jest.fn();
   let cleanup;
-  jest.doMock('react', () => ({ useEffect: (f) => { cleanup = f(); } }), { virtual: true });
+  jest.doMock('react', () => ({ useEffect: (f) => { cleanup = f(); } }));
   jest.doMock('react-native', () => ({
     Platform: { OS: os }, Keyboard: { dismiss },
     Dimensions: { get: (k) => dims[k], addEventListener: (_n, f) => { onChange = f; return { remove: removed }; } },
-  }), { virtual: true });
-  jest.doMock('expo-screen-orientation', () => { if (missing) throw new Error('Cannot find native module'); return { lockPlatformAsync: lock }; }, { virtual: true });
+  }));
+  jest.doMock('expo-screen-orientation', () => { if (missing) throw new Error('Cannot find native module'); return { lockPlatformAsync: lock }; });
   const util = require('../tabletScreen');
   const { useTabletRotation } = require('../../hooks/useTabletRotation');
   return { ...util, useTabletRotation, lock, removed, dismiss, resize: (s) => onChange({ window: s, screen: s }), unmount: () => cleanup?.() };
@@ -95,7 +95,7 @@ describe('화면 돌리기', () => {
 });
 
 describe('새 스토어 판의 플러그인', () => {
-  jest.doMock('expo/config-plugins', () => ({ withAndroidManifest: (c) => c, withMainActivity: (c) => c, AndroidConfig: {} }), { virtual: true });
+  jest.doMock('expo/config-plugins', () => ({ withAndroidManifest: (c) => c, withMainActivity: (c) => c, AndroidConfig: {} }));
   const plugin = require('../../../plugins/withTabletRotation');
   const KT = 'package x\n\nimport android.os.Build\nimport android.os.Bundle\n\nclass MainActivity : ReactActivity() {\n  override fun onCreate(savedInstanceState: Bundle?) {\n    setTheme(R.style.AppTheme);\n    super.onCreate(null)\n  }\n}\n';
 
@@ -110,7 +110,7 @@ describe('새 스토어 판의 플러그인', () => {
   it('매니페스트는 켜는 순간 홈 화면의 방향을 따른다 — 세로로 묶거나 처음부터 풀면 태블릿이나 폰이 시작 그림에서 한 번 돈다', () => {
     const activity = { $: { 'android:name': '.MainActivity', 'android:screenOrientation': 'portrait' } };
     jest.resetModules();
-    jest.doMock('expo/config-plugins', () => ({ withAndroidManifest: (c, f) => { f({ modResults: {} }); return c; }, withMainActivity: (c) => c, AndroidConfig: { Manifest: { getMainActivityOrThrow: () => activity } } }), { virtual: true });
+    jest.doMock('expo/config-plugins', () => ({ withAndroidManifest: (c, f) => { f({ modResults: {} }); return c; }, withMainActivity: (c) => c, AndroidConfig: { Manifest: { getMainActivityOrThrow: () => activity } } }));
     require('../../../plugins/withTabletRotation')({});
     expect(activity.$['android:screenOrientation']).toBe('behind');
   });

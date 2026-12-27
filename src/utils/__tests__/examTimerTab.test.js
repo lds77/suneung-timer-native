@@ -13,7 +13,7 @@ jest.mock('react', () => {
   return { __esModule: true, default: api, ...api };
 });
 jest.mock('react-native', () => ({ View: 'View', Text: 'Text', TouchableOpacity: 'TouchableOpacity', TextInput: 'TextInput', StyleSheet: { create: (o) => o } }));
-jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }), { virtual: true });
+jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 
 const React = require('react');
 const fs = require('fs');

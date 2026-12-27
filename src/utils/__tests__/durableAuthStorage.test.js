@@ -1,7 +1,7 @@
 // 계정 영속 어댑터 — 재설치 복구/미러/실패 내성 (설계: docs/account-persistence-design.md)
-jest.mock('@react-native-async-storage/async-storage', () => ({ __esModule: true, default: {} }), { virtual: true });
-jest.mock('react-native', () => ({ Platform: { OS: 'ios' } }), { virtual: true });
-jest.mock('expo-secure-store', () => ({}), { virtual: true });
+jest.mock('@react-native-async-storage/async-storage', () => ({ __esModule: true, default: {} }));
+jest.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
+jest.mock('expo-secure-store', () => ({}));
 
 const { createDurableStorage } = require('../durableAuthStorage');
 

@@ -11,7 +11,7 @@ jest.mock('expo-file-system/legacy', () => ({
     mockFiles[to] = mockFiles[from];
   }),
   moveAsync: jest.fn(async ({ from, to }) => { mockFiles[to] = mockFiles[from]; delete mockFiles[from]; }),
-}), { virtual: true });
+}));
 
 const { restoreFiles, ARCHIVE_DIR } = require('../backupArchive');
 const { ATTACH_SUBDIR } = require('../attachments');
