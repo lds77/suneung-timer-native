@@ -28,6 +28,15 @@ export const makeNoteFromTodo = (todo) => {
   };
 };
 
+// 저장하지 않고 닫으면 잃는 것이 있는가. 새 오답은 적은 글이나 첨부가 하나라도 있으면(과목·색만 고른 것은 아니다), 고치던 오답은 저장된 것(saved)과 다르면
+export const noteWouldBeLost = (editor, saved) => {
+  if (!editor) return false;
+  const files = (n) => (Array.isArray(n?.attachments) ? n.attachments : []).map((a) => a?.file).filter(Boolean).join('|');
+  if (!editor.id) return !!(clean(editor.title) || clean(editor.body) || clean(editor.chapter) || files(editor));
+  return ['title', 'body', 'chapter'].some((k) => clean(editor[k]) !== clean(saved?.[k]))
+    || ['subjectId', 'color'].some((k) => (editor[k] ?? null) !== (saved?.[k] ?? null)) || files(editor) !== files(saved);
+};
+
 // 그 과목의 기존 챕터 목록(비어있지 않은 것) — 자동완성용. locale 정렬, 중복 제거.
 export const chapterSuggestions = (notes, subjectId) => {
   const set = new Set();

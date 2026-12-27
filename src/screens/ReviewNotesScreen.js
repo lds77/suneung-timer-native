@@ -14,7 +14,7 @@ import {
 import { useApp } from '../hooks/useAppState';
 import Toast from '../components/Toast';
 import { getTheme } from '../constants/colors';
-import { groupBySubjectChapter, chapterSuggestions, UNCATEGORIZED } from '../utils/reviewNotes';
+import { groupBySubjectChapter, chapterSuggestions, noteWouldBeLost, UNCATEGORIZED } from '../utils/reviewNotes';
 import { saveImage, albumOptions, deleteFiles, resolveUri, canAddMore, MAX_ATTACH } from '../utils/attachments';
 import {
   VOICE_RECORDING_OPTIONS, MAX_AUDIO, MAX_AUDIO_MS,
@@ -184,7 +184,17 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
     app.showToastCustom('녹음을 먼저 정지해주세요', 'paengi');
     return true;
   };
-  const closeEditor = () => { if (blockedByRecording()) return; discardAddedFiles(editor); setEditor(null); };
+  // 사진을 아직 넣는 중일 수 있어, 버릴 파일은 누른 때의 편집기에서 센다
+  const dropEditor = () => setEditor((e) => { discardAddedFiles(e); return null; });
+  // ★적은 것이 있으면 닫기 전에 묻는다★ — 키보드를 내리려고 누른 뒤로 가기가 한 번 더 눌리면 적던 글과 찍은 사진·녹음이 말없이 지워졌다
+  const closeEditor = () => {
+    if (blockedByRecording()) return;
+    if (!noteWouldBeLost(editor, notes.find((n) => n.id === editor?.id))) { dropEditor(); return; }
+    Alert.alert('저장하지 않고 닫을까요?', '적은 글과 새로 넣은 사진·녹음이 사라져요.', [
+      { text: '계속 쓰기', style: 'cancel' },
+      { text: '닫기', style: 'destructive', onPress: dropEditor },
+    ]);
+  };
   const saveEditor = () => {
     const e = editor;
     if (!e) return;
