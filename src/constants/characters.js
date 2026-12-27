@@ -2,10 +2,10 @@
 import { I } from '../i18n/runtime';
 
 export const CHARACTERS = {
-  toru: { id: 'toru', name: '토루', emoji: '🐰', desc: '따뜻하고 다정한 분홍 토끼', bgColor: '#FDDCCC', image: require('../../assets/characters/toru.png') },
+  toru: { id: 'toru', name: '토루', emoji: '🐻', desc: '따뜻하고 다정한 분홍 곰', bgColor: '#FDDCCC', image: require('../../assets/characters/toru.png') },
   paengi: { id: 'paengi', name: '팽이', emoji: '🐧', desc: '진지하고 걱정 많은 펭귄', bgColor: '#D6EDFF', image: require('../../assets/characters/paengi.png') },
   taco: { id: 'taco', name: '타코', emoji: '🐰', desc: '활발하고 긍정적인 토끼', bgColor: '#E2F5D3', image: require('../../assets/characters/taco.png') },
-  totoru: { id: 'totoru', name: '토토루', emoji: '🐰', desc: '묵직하고 듬직한 회색 토끼', bgColor: '#E4D8F0', image: require('../../assets/characters/totoru.png') },
+  totoru: { id: 'totoru', name: '토토루', emoji: '🐻', desc: '묵직하고 듬직한 회색 곰', bgColor: '#E4D8F0', image: require('../../assets/characters/totoru.png') },
 };
 // 해외판은 이름(Amiguma)도 아이콘도 곰이다 — 곰을 맨 앞에 두고 처음 고른 친구로 한다
 export const CHARACTER_LIST = I.ko ? ['toru', 'paengi', 'taco', 'totoru'] : ['totoru', 'toru', 'paengi', 'taco'];
