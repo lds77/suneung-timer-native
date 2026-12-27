@@ -9,6 +9,7 @@ import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import { FlexText } from './FlexText';
 import { fitRows, textHeight } from './fitRows';
+import { columns, fitSize, textWidth } from './fitText';
 
 const OPEN_FOCUS_PLANS = { uri: 'yeolgong://open?tab=focus&section=plans' };
 const OPEN_PLANNER = { uri: 'yeolgong://open?tab=planner' };
@@ -29,7 +30,23 @@ const planTimeText = (p) => {
   return `${p.targetMin}분`;
 };
 
-function PlanRow({ plan, accent, t, pad, grid = false }) {
+// 이름이 안 들어가면 진행 중인 계획의 「분」도 뺀다 (20/50분 → 20/50)
+const bareTime = (p) => (!p.done && p.doneSec > 0 ? `${Math.floor(p.doneSec / 60)}/${p.targetMin}` : planTimeText(p));
+// 폭이 cell인 줄에서 이름이 쓸 수 있는 폭: 줄의 양옆 여백 20 · 점 9 · 이름 앞 7 · 시간 앞 5 · 재생 표시를 뺀 나머지
+const nameRoom = (p, cell, time = planTimeText(p), mark = !p.done) => cell - 41 - textWidth(time, 12) - (mark ? 7 + textWidth('▶', 9) : 0);
+// 열 수를 정할 때 쓰는 폭 — 「50/50」이 그 계획에서 나올 수 있는 가장 긴 짧은 시간이다. 얼마를 했든 같다
+const columnRoom = (p, cell) => nameRoom(p, cell, `${p.targetMin}/${p.targetMin}`, false);
+// 이름이 안 들어가면 차례로: 글자를 11까지 → 재생 표시를 뺀다(줄을 누르면 시작하는 것은 같다) → 「분」을 뺀다
+const fitRow = (p, cell) => {
+  const time = planTimeText(p);
+  if (!(cell > 0) || textWidth(p.label, 13) <= nameRoom(p, cell, time)) return { time, mark: !p.done, size: 13 };
+  const tries = [[planTimeText(p), !p.done], [planTimeText(p), false], [bareTime(p), false]];
+  const [text, mark] = tries.find(([t, m]) => textWidth(p.label, 11) <= nameRoom(p, cell, t, m)) || tries[2];
+  return { time: text, mark, size: fitSize(p.label, nameRoom(p, cell, text, mark), 13) };
+};
+
+function PlanRow({ plan, accent, t, pad, grid = false, cell }) {
+  const { time, mark, size } = fitRow(plan, cell);
   return (
     <FlexWidget
       clickAction="OPEN_URI"
@@ -37,21 +54,21 @@ function PlanRow({ plan, accent, t, pad, grid = false }) {
       style={{
         height: 'wrap_content', flexDirection: 'row', alignItems: 'center',
         backgroundColor: t.chip, borderRadius: 11, paddingVertical: pad, paddingHorizontal: 10,
-        ...(grid ? { flex: 1, margin: 3 } : { width: 'match_parent', marginTop: 5 }),
+        ...(grid ? { width: 0, flex: 1, margin: 3 } : { width: 'match_parent', marginTop: 5 }),
       }}
     >
       <FlexWidget style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: plan.done ? DONE_GREEN : (plan.color || accent) }} />
       <FlexText
         text={plan.label}
         marginLeft={7}
-        style={{ fontSize: 13, color: plan.done ? t.sub : t.text, fontWeight: '600' }}
+        style={{ fontSize: size, color: plan.done ? t.sub : t.text, fontWeight: '600' }}
       />
       <TextWidget
-        text={planTimeText(plan)}
+        text={time}
         style={{ fontSize: 12, color: plan.done ? t.sub : accent, fontWeight: '700', marginLeft: 5 }}
       />
       {/* 미완료 항목엔 재생 표시 → '눌러서 실행' 어포던스 */}
-      {!plan.done && (
+      {mark && (
         <TextWidget text="▶" style={{ fontSize: 9, color: accent, marginLeft: 4, paddingRight: 3 }} />
       )}
     </FlexWidget>
@@ -88,11 +105,13 @@ export function TodayPlanWidget({ data, width = 0, height = 0 }) {
     );
   }
 
+  // 제목도 이름처럼 자르기 전에 줄인다(9.5까지). 25 = 바깥 여백 22 + 글자 앞 3, 9 = 숫자의 앞뒤
+  const title = '오늘 계획', titleRoom = width > 0 ? width - 25 - (planPct >= 0 ? 9 + textWidth(`${planPct}%`, 12) : 0) : 0;
   return (
     <FlexWidget style={rootStyle}>
       {/* 헤더: 제목 + 전체 달성률 (탭 → 집중탭 계획 카드) */}
-      <FlexWidget clickAction="OPEN_URI" clickActionData={OPEN_FOCUS_PLANS} style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <TextWidget text="오늘 계획" style={{ fontSize: 12, color: t.sub, fontWeight: '600', marginLeft: 3 }} maxLines={1} />
+      <FlexWidget clickAction="OPEN_URI" clickActionData={OPEN_FOCUS_PLANS} style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center' }}>
+        <FlexText text={title} marginLeft={3} style={{ fontSize: fitSize(title, titleRoom, 12, 9.5), color: t.sub, fontWeight: '600' }} />
         {planPct >= 0 && (
           <TextWidget text={`${planPct}%`} style={{ fontSize: 12, color: planPct >= 100 ? GOLD : accent, fontWeight: '800', marginLeft: 6, paddingRight: 3 }} maxLines={1} />
         )}
@@ -104,8 +123,8 @@ export function TodayPlanWidget({ data, width = 0, height = 0 }) {
       ) : (() => {
         // 완료 계획은 하단으로 (남은 할 일이 먼저, 원래 순서 유지)
         const sorted = [...plans.filter(p => !p.done), ...plans.filter(p => p.done)];
-        // 너비로 열 수 결정 (과목바로시작과 동일 기준) — 3칸 이상이면 2열 x 3행 = 6개
-        const cols = width >= 200 ? 2 : 1;
+        // 너비로 열 수 결정 (과목바로시작과 동일 기준) — 2열이면 최대 3행 = 6개
+        const cols = columns(width, sorted, p => p.label, columnRoom);
         // 줄 수와 줄 여백은 높이·글꼴 크기로
         const { rows: rowsFit, pad } = fitRows(height, {
           used: 22 + textHeight(12), line: textHeight(13), gap: cols === 1 ? 5 : 6, pad: 8, max: cols === 1 ? Infinity : 3,
@@ -113,15 +132,15 @@ export function TodayPlanWidget({ data, width = 0, height = 0 }) {
         if (cols === 1) {
           return sorted
             .slice(0, rowsFit)
-            .map((p) => <PlanRow key={p.id} plan={p} accent={accent} t={t} pad={pad} />);
+            .map((p) => <PlanRow key={p.id} plan={p} accent={accent} t={t} pad={pad} cell={width - 22} />);
         }
         const shown = sorted.slice(0, cols * rowsFit);
         const rows = [];
         for (let i = 0; i < shown.length; i += cols) rows.push(shown.slice(i, i + cols));
         return rows.map((row, ri) => (
           <FlexWidget key={ri} style={{ width: 'match_parent', flexDirection: 'row' }}>
-            {row.map((p) => <PlanRow key={p.id} plan={p} accent={accent} t={t} pad={pad} grid />)}
-            {row.length < cols && <FlexWidget style={{ flex: 1, margin: 3 }} />}
+            {row.map((p) => <PlanRow key={p.id} plan={p} accent={accent} t={t} pad={pad} grid cell={(width - 22) / cols - 6} />)}
+            {row.length < cols && <FlexWidget style={{ width: 0, flex: 1, margin: 3 }} />}
           </FlexWidget>
         ));
       })()}

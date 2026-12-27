@@ -7,6 +7,7 @@ import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import { FlexText } from './FlexText';
 import { fitRows, fontScale, textHeight } from './fitRows';
+import { columns, fitSize, textWidth } from './fitText';
 import { formatShort } from './widgetData';
 
 const theme = (darkMode) => darkMode
@@ -15,15 +16,27 @@ const theme = (darkMode) => darkMode
 
 const startUri = (id) => ({ uri: `yeolgong://start?subjectId=${encodeURIComponent(id)}` });
 
-// 과목 칩 (그리드 셀). flex:1로 1열/2열 모두 대응.
-function SubjectChip({ subject, accent, t, pad }) {
-  const studied = (subject.weekSec || 0) > 0;
+const weekTime = (s) => formatShort(s.weekSec || 0);
+// 폭이 cell인 칩에서 이름이 쓸 수 있는 폭: 양옆 여백 20 · 점 9 · 이름 앞 7 · 시간 앞 5를 뺀 나머지
+const nameRoom = (s, cell, time = weekTime(s)) => cell - 41 - textWidth(time, 12);
+// 이름이 가장 작은 글자(11)로도 안 들어가면 시간에서 분을 뺀다 — 「생활… 4h 11m」보다 「생활과 윤리 4h」가 무엇을 누르는지 안다.
+// 분은 늘 두 자리로 보고 잰다 — 「1h 9m」이 「1h」가 되었다가 「2h 5m」으로 돌아오지 않게
+const fitTime = (s, cell) => {
+  const sec = s.weekSec || 0, hours = sec - (sec % 3600);
+  return cell > 0 && hours > 0 && textWidth(s.name, 11) > nameRoom(s, cell, formatShort(hours + 58 * 60)) ? formatShort(hours) : weekTime(s);
+};
+// 열 수를 정할 때 쓰는 폭 — 분을 뺀 시간 가운데 가장 긴 것(「58m」이나 「88h」)으로 본다. 이번 주에 얼마를 했든 같다
+const columnRoom = (s, cell) => Math.min(...[58 * 60, 88 * 3600].map(sec => nameRoom(s, cell, formatShort(sec))));
+
+// 과목 칩 (그리드 셀). 폭 0 + flex 1 → 1열이면 온 폭, 2열이면 똑같이 반씩.
+function SubjectChip({ subject, accent, t, pad, cell }) {
+  const studied = (subject.weekSec || 0) > 0, time = fitTime(subject, cell);
   return (
     <FlexWidget
       clickAction="OPEN_URI"
       clickActionData={startUri(subject.id)}
       style={{
-        flex: 1, height: 'wrap_content', flexDirection: 'row', alignItems: 'center',
+        width: 0, flex: 1, height: 'wrap_content', flexDirection: 'row', alignItems: 'center',
         backgroundColor: t.chip, borderRadius: 11, paddingVertical: pad, paddingHorizontal: 10, margin: 3,
       }}
     >
@@ -31,9 +44,9 @@ function SubjectChip({ subject, accent, t, pad }) {
       <FlexText
         text={subject.name}
         marginLeft={7}
-        style={{ fontSize: 13, color: studied ? t.text : t.sub, fontWeight: '600' }}
+        style={{ fontSize: fitSize(subject.name, cell > 0 ? nameRoom(subject, cell, time) : 0, 13), color: studied ? t.text : t.sub, fontWeight: '600' }}
       />
-      <TextWidget text={formatShort(subject.weekSec || 0)} style={{ fontSize: 12, color: studied ? accent : t.dim, fontWeight: studied ? '700' : '500', marginLeft: 5 }} />
+      <TextWidget text={time} style={{ fontSize: 12, color: studied ? accent : t.dim, fontWeight: studied ? '700' : '500', marginLeft: 5 }} />
     </FlexWidget>
   );
 }
@@ -81,18 +94,19 @@ export function SubjectLauncherWidget({ data, width = 0, height = 0 }) {
       {launcherSubjects.length === 0 ? (
         <TextWidget text="과목을 추가해보세요" style={{ fontSize: 13, color: t.sub, marginLeft: 3, marginTop: 6 }} maxLines={2} />
       ) : (() => {
-        // 너비로 열 수(넓으면 2열). 행은 높이·글꼴 크기에 맞춰 최대 3 → 2x2=3, 3x2=6.
-        const cols = width >= 200 ? 2 : 1;
+        // 너비로 열 수(넓으면 2열). 행은 높이·글꼴 크기에 맞춰 최대 3 → 2x2=3, 4x2=6. 세 칸 폭에 한 줄로 서도 높이가 되면 여섯까지.
+        // 두 줄이면 여섯만 보이므로 그 여섯의 이름만 본다
+        const cols = columns(width, launcherSubjects.slice(0, 6), s => s.name, columnRoom);
         const { rows: rowsFit, pad } = fitRows(height, {
-          used: 22 + textHeight(12), line: textHeight(13), gap: 6, pad: 9, max: 3,
+          used: 22 + textHeight(12), line: textHeight(13), gap: 6, pad: 9, max: cols === 1 && width >= 200 ? 6 : 3,
         });
         const shown = launcherSubjects.slice(0, cols * rowsFit);
         const rows = [];
         for (let i = 0; i < shown.length; i += cols) rows.push(shown.slice(i, i + cols));
         return rows.map((row, ri) => (
           <FlexWidget key={ri} style={{ width: 'match_parent', flexDirection: 'row' }}>
-            {row.map((s) => <SubjectChip key={s.id} subject={s} accent={accent} t={t} pad={pad} />)}
-            {row.length < cols && <FlexWidget style={{ flex: 1, margin: 3 }} />}
+            {row.map((s) => <SubjectChip key={s.id} subject={s} accent={accent} t={t} pad={pad} cell={(width - 22) / cols - 6} />)}
+            {row.length < cols && <FlexWidget style={{ width: 0, flex: 1, margin: 3 }} />}
           </FlexWidget>
         ));
       })()}
