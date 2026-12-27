@@ -114,3 +114,9 @@ test('복원 물음의 백업 날짜는 이 폰의 날짜다 — 아침 9시 전
   expect(backupDay(new Date(2026, 11, 26, 23, 59).toISOString())).toBe('2026-12-26');
   expect([backupDay(undefined), backupDay('어제')]).toEqual(['', '']);
 });
+
+test('통계 「요일별 공부량」의 시간은 가려지지 않는다 — 태블릿이나 큰 글자에서 「10h 45m」이 칸에 안 들면 두 줄로 꺾인다 (2026-12-27)', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../screens/StatsScreen.js'), 'utf8');
+  const [line] = src.match(/<Text[^>]*S\.barTime[^>]*>/);
+  expect(line).not.toMatch(/numberOfLines/);
+});
