@@ -10,7 +10,8 @@
 //   4) 한국어로만 쓰는 사람의 자료는 읽기만 하고 그대로 돌려준다(같은 객체)
 //   5) 손으로 지은 이름이 새 언어의 앱 이름과 글자가 같으면(한국어 화면에서 적은 「Math」) 그것도 own에 적어 둔다 — 안 적으면 돌아올 때 「수학」으로 바뀐다
 //
-// ★해외판이 나간 뒤에는 KINDS의 번역을 바꾸지 말 것★ — 그 전에 그 말로 지은 이름이 손으로 지은 것으로 보여 더는 따라가지 않는다
+// ★해외판이 나간 뒤에 KINDS나 SPOKEN의 번역을 고치면 옛 말을 PAST에 적을 것★ — 안 적으면 그 말로 지은 이름이 손으로 지은 것으로 보여 더는 따라가지 않는다.
+//   내보낸 이름은 __tests__/ownNamesFrozen.json에 적혀 있고(scripts/own-names.js), 못 알아보게 되면 테스트가 어느 말인지 알려 준다
 //
 // ★한국 학생의 「국어·영어」는 번역표를 쓰지 않는다★ — 표의 「국어」는 그 나라의 국어 시간(영어판 English · 힌디어판 हिंदी)이라,
 //   그대로 쓰면 국어를 공부한 기록이 영어 기록으로 읽힌다. 「한국어」와 「영어」라는 뜻으로 따로 적는다.
@@ -34,6 +35,8 @@ export const KINDS = {
   block: [...SUBJECT, '독서', '야간자율학습', '점심 식사', '저녁 식사', '취침', '학교', '학원', '과외', '운동', '식사', '출근/아르바이트', '이동'],
   timer: [...SUBJECT, '탐구', '자유', '뽀모 10+5', '뽀모 15+5', '뽀모 25+5', '뽀모 50+10', '15분', '20분', '25분', '30분', '45분', '90분', '1시간', '2시간'],
 };
+// 내보낸 뒤에 고친 옛 번역 — { 언어: { 한국어 열쇠: ['옛 말'] } }. 알아보기만 하고 새로 지을 때는 쓰지 않는다
+export const PAST = {};
 const SUNEUNG = /^수능( \d{4})?$/; // 디데이 프리셋(utils/suneungDate). 한국의 시험 이름이라 뜻을 옮기지 않고 소리대로
 
 // 영어는 나라에 따라 Math와 Maths다 — 지을 때는 폰의 지역 것(mine)으로, 알아볼 때는 둘 다 본다(다른 나라에서 만든 백업·지역을 바꾼 폰).
@@ -48,8 +51,13 @@ const keyOf = (name, kind, l) => {
   if (kind === 'dday') return l === 'ko' && SUNEUNG.test(name) ? name : null;
   if (l === 'ko') return KINDS[kind].includes(name) || (kind === 'timer' && typeof dictOf('en')[name] === 'string') ? name : null; // 별표한 루틴(평일 기본)까지
   const dicts = dictsOf(l);
-  return KINDS[kind].find(k => (SPOKEN[k]?.[l] ? SPOKEN[k][l] === name : (!SPOKEN[k] || k === '영어') && dicts.some(d => d[k] === name))) || null;
+  return KINDS[kind].find(k => (SPOKEN[k]?.[l] ? SPOKEN[k][l] === name : (!SPOKEN[k] || k === '영어') && dicts.some(d => d[k] === name)))
+    || KINDS[kind].find(k => PAST[l]?.[k]?.includes(name)) || null; // 지금 말을 먼저 본다 — 옛 말이 다른 이름의 지금 말이 되었을 수 있다
 };
+// 그 언어에서 앱이 지어 온 이름 모두(테스트와 scripts/own-names.js가 쓴다) — [갈래, 열쇠, 이름]
+export const madeIn = (l) => Object.entries(KINDS).flatMap(([kind, keys]) => keys.flatMap(k =>
+  [...new Set(SPOKEN[k]?.[l] ? [SPOKEN[k][l]] : SPOKEN[k] && k !== '영어' ? [] : dictsOf(l).map(d => d[k]).filter(Boolean))].map(name => [kind, k, name])));
+export const knows = (name, kind, l) => keyOf(name, kind, l);
 const nameIn = (key, l) => {
   if (l === 'ko') return key;
   if (SUNEUNG.test(key)) return key.replace(SUNEUNG, (_, y) => 'Suneung' + (y || ''));

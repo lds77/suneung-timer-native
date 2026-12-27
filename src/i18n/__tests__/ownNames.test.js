@@ -225,3 +225,28 @@ test('날짜 고르는 칩의 괄호는 그 말의 것이다. 중국어의 이�
   expect(['ko', 'zh-Hant', 'zh-Hans', 'ja', 'en'].map(chip)).toEqual(['12/31(목)', '12/31（四）', '12/31（四）', '12/31(木)', 'Dec 31 (Thu)']);
   for (const l of ['zh-Hans', 'zh-Hant']) { own(l); expect(made[l].I.t('닉네임 {0}', made[l].I.of(3, 12))).toMatch(/^\S+（3\/12）$/); }
 });
+
+// ── 내보낸 뒤에 번역을 고칠 때 ──
+const FROZEN = require('./ownNamesFrozen.json'); // scripts/own-names.js가 적는다
+
+test('한 번 적어 둔 이름은 번역을 고친 뒤에도 앱이 지은 이름으로 알아본다 — 못 알아보면 그 말로 지은 과목이 언어를 따라가지 않는다', () => {
+  const lost = [], fresh = [];
+  expect(Object.keys(FROZEN.names).sort()).toEqual([...OTHERS].sort());
+  for (const l of OTHERS) {
+    const o = own(l);
+    for (const [kind, keys] of Object.entries(FROZEN.names[l])) for (const [key, names] of Object.entries(keys)) for (const n of names) if (o.knows(n, kind, l) !== key) lost.push(`${l} ${kind} 「${key}」 ${n}`);
+    for (const [kind, key, n] of o.madeIn(l)) if (!FROZEN.names[l][kind]?.[key]?.includes(n)) fresh.push(`${l} ${kind} 「${key}」 ${n}`);
+  }
+  // 고친 번역이 있으면: 내보내기 전(released가 null)에는 node scripts/own-names.js --write, 내보낸 뒤에는 ownNames.js의 PAST에 옛 말을 적고 --write
+  expect({ lost, fresh }).toEqual({ lost: [], fresh: [] });
+});
+
+test('옛 번역(PAST)으로 지은 과목도 언어를 따라가고, 돌아오면 그때의 말 그대로다. 새로 짓는 이름은 지금 번역이다', () => {
+  const en = own('en'), de = own('de'); en.PAST.en = { 수학: ['Arithmetic'] }; de.PAST.en = { 수학: ['Arithmetic'] };
+  try {
+    const old = { settings: { nameLang: 'en' }, subjects: [{ id: 'a', name: 'Arithmetic' }, { id: 'b', name: 'Arithmetic II' }] };
+    const there = de.followNames(old); expect(there.subjects.map(x => x.name)).toEqual(['Mathe', 'Arithmetic II']);
+    expect(en.followNames(there).subjects.map(x => x.name)).toEqual(['Arithmetic', 'Arithmetic II']);
+    expect(en.followNames({ settings: {}, subjects: [{ id: 'a', name: '수학' }] }).subjects[0].name).toMatch(/^Maths?$/);
+  } finally { delete en.PAST.en; delete de.PAST.en; }
+});
