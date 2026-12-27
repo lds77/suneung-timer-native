@@ -30,7 +30,7 @@ plan_done	Plan tamam!
 done	Bitti
 min_of	{0}/{1} dk
 min	{0} dk
-goal	Hedef %{0}
+goal	%{0} tamam
 streak	{0} günlük seri
 this_week	Bu hafta
 total	Toplam
