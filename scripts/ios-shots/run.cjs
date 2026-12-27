@@ -1,7 +1,7 @@
 /**
  * run.cjs — 스토어에 쓸 아이폰·아이패드 화면을 시뮬레이터에서 찍는다 (2026-12-26). 맥에서만 돈다(codemagic.yaml의 ios-shots).
  *
- *   node scripts/ios-shots/run.cjs <앱.app> <iphone|ipad> <언어,…|all> [장면,…]
+ *   node scripts/ios-shots/run.cjs <앱.app> <iphone|ipad> <언어,…|all> [장면,…]     ko는 한국 스토어용이다(장면에 시험 타이머가 더 있다)
  *
  * 앱은 시작 파일을 entry.js로 바꿔 시뮬레이터용으로 빌드한 것이다 — 앱이 시킨 대로 스스로 화면을 넘기고, 여기서는 사진만 찍는다.
  * 기록은 안드로이드 그림과 같은 지어낸 학생의 것(data.json)이고, 그림은 shots/<언어>/<iphone|ipad>/<이름>.png에 놓는다.
@@ -20,7 +20,8 @@ if (process.platform !== 'darwin' || !APP_PATH || !['iphone', 'ipad'].includes(d
 const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, 'data.json'), 'utf8'));
 const NAME = process.env.APP_NAME || 'Amiguma';
 const MODEL = { iphone: /^iPhone 17$/, ipad: /^iPad Pro 13-inch/ }[device]; // 1206×2622 · 2064×2752
-const only = names && names !== 'all' ? names.split(',') : null, LANGS = what === 'all' ? Object.keys(DATA.words) : what.split(',');
+const only = names && names !== 'all' ? names.split(',') : null, LANGS = what === 'all' ? ['ko', ...Object.keys(DATA.words)] : what.split(',');
+Object.assign(DATA.tag, { ko: 'ko-KR' }); Object.assign(DATA.exam, { ko: '2027-11-18' }); // 한국어는 번역표가 없다 — 적힌 글이 그대로 화면의 글이다
 /** 맥 작업은 정한 시간에서 끊기고, 끊기면 찍은 것도 못 받는다. 이만큼 지나면 거기까지만 싸서 나온다 */
 const UNTIL = Date.now() + Number(process.env.SHOT_MINUTES || 34) * 60e3;
 const MIN = 60000;
@@ -55,10 +56,10 @@ const stop = () => spawnSync('xcrun', ['simctl', 'terminate', id, BUNDLE]);
 const locale = (l) => require('./table.cjs')(l, DATA.tag[l]), en = locale('en');
 
 for (const lang of LANGS) {
-  const table = locale(lang), own = DATA.words[lang], out = path.join(OUT, lang, device);
+  const KO = lang === 'ko', table = KO ? {} : locale(lang), own = KO ? {} : DATA.words[lang], out = path.join(OUT, lang, device);
   fs.mkdirSync(out, { recursive: true });
   let short = null; // 주간표에만: 좁은 칸에서 끊기지 않는 짧은 이름(안드로이드와 같다)
-  const w = (s) => { const v = short?.[s] || own[s] || table[s] || en[s]; if (!v && /[가-힣]/.test(s)) throw Error(`${lang}: 「${s}」의 번역이 없다`); return (v || s).replaceAll('%APP%', NAME); };
+  const w = (s) => { if (KO) return s.replaceAll('%APP%', '열공메이트'); const v = short?.[s] || own[s] || table[s] || en[s]; if (!v && /[가-힣]/.test(s)) throw Error(`${lang}: 「${s}」의 번역이 없다`); return (v || s).replaceAll('%APP%', NAME); };
   const turn = (v) => (typeof v === 'string' ? (/[가-힣]/.test(v) ? w(v) : v) : Array.isArray(v) ? v.map(turn) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, turn(x)])) : v);
   let order = 0;
   /** 시킬 일을 적고, 끝났다는 답을 기다린다 */
@@ -93,7 +94,7 @@ for (const lang of LANGS) {
     done();
   };
   const snap = (name) => { simctl('io', id, 'screenshot', '--type=png', path.join(out, `${name}.png`)); console.log('찍음', device, lang, name); };
-  const SETS = scenes(w, DATA.now);
+  const SETS = scenes(w, DATA.now, KO);
   for (const set of SETS) {
     if (only && !set.some(([n]) => only.includes(n))) continue;
     if (Date.now() > UNTIL) { report.push(...set.map(([name]) => ({ lang, name, ok: false, error: '시간이 다 돼 안 찍음' }))); continue; }
