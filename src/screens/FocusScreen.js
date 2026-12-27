@@ -609,8 +609,9 @@ export default function FocusScreen() {
             <Text style={{ fontSize: 14, fontWeight: '800', color: T.sub }}>■ 종료</Text>
           </TouchableOpacity>
           {isA ? (
-            <TouchableOpacity style={{ flex: 2, paddingVertical: 11, borderRadius: 10, backgroundColor: T.stylePreset === 'minimal' ? T.surface2 : '#E8404720', alignItems: 'center' }} onPress={() => app.pauseTimer(t.id)}>
-              <Text style={{ fontSize: 14, fontWeight: '800', color: T.stylePreset === 'minimal' ? T.sub : '#E84047' }}>⏸ 일시정지</Text>
+            <TouchableOpacity style={{ flex: 2, paddingVertical: 11, borderRadius: 10, backgroundColor: T.stylePreset === 'minimal' ? T.surface2 : '#E8404720', flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4 }} onPress={() => app.pauseTimer(t.id)}>
+              <Ionicons name="pause" size={15} color={T.stylePreset === 'minimal' ? T.sub : '#E84047'} />
+              <Text style={{ fontSize: 14, fontWeight: '800', color: T.stylePreset === 'minimal' ? T.sub : '#E84047' }}>일시정지</Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity style={{ flex: 2, paddingVertical: 11, borderRadius: 10, backgroundColor: ringColor, alignItems: 'center' }} onPress={() => app.resumeTimer(t.id)}>
@@ -700,8 +701,9 @@ export default function FocusScreen() {
             <Text style={{ fontSize: 15, fontWeight: '800', color: T.sub }}>■ 종료</Text>
           </TouchableOpacity>
           {isA ? (
-            <TouchableOpacity style={{ flex: 2, paddingVertical: 14, borderRadius: 12, backgroundColor: T.stylePreset === 'minimal' ? T.surface2 : '#E8404720', alignItems: 'center' }} onPress={() => app.pauseTimer(t.id)}>
-              <Text style={{ fontSize: 15, fontWeight: '800', color: T.stylePreset === 'minimal' ? T.sub : '#E84047' }}>⏸ 일시정지</Text>
+            <TouchableOpacity style={{ flex: 2, paddingVertical: 14, borderRadius: 12, backgroundColor: T.stylePreset === 'minimal' ? T.surface2 : '#E8404720', flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4 }} onPress={() => app.pauseTimer(t.id)}>
+              <Ionicons name="pause" size={16} color={T.stylePreset === 'minimal' ? T.sub : '#E84047'} />
+              <Text style={{ fontSize: 15, fontWeight: '800', color: T.stylePreset === 'minimal' ? T.sub : '#E84047' }}>일시정지</Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity style={{ flex: 2, paddingVertical: 14, borderRadius: 12, backgroundColor: ringColor, alignItems: 'center' }} onPress={() => app.resumeTimer(t.id)}>
@@ -733,8 +735,9 @@ export default function FocusScreen() {
         </Text>
         <TouchableOpacity
           onPress={() => isA ? app.pauseTimer(t.id) : app.resumeTimer(t.id)}
+          accessibilityLabel={isA ? '일시정지' : undefined}
           style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: isA ? (T.stylePreset === 'minimal' ? T.surface2 : '#E8404720') : ringColor + '30' }}>
-          <Text style={{ fontSize: 15, color: isA ? (T.stylePreset === 'minimal' ? T.sub : '#E84047') : ringColor }}>{isA ? '⏸' : '▶'}</Text>
+          {isA ? <Ionicons name="pause" size={17} color={T.stylePreset === 'minimal' ? T.sub : '#E84047'} /> : <Text style={{ fontSize: 15, color: ringColor }}>▶</Text>}
         </TouchableOpacity>
         <View style={{ flexDirection: 'row', backgroundColor: T.surface2, borderRadius: 8, padding: 2, gap: 1 }}>
           {[{ id: 'mini', label: '미니' }, { id: 'default', label: '기본' }, { id: 'full', label: '전체' }, { id: 'analog', label: '시계' }].map(opt => (
@@ -1185,8 +1188,8 @@ export default function FocusScreen() {
             </View>
             <View style={S.lapMiniCtrls}>
               {lapTimer.status === 'running' ? (
-                <TouchableOpacity style={[S.lapMiniBtn, { backgroundColor: T.stylePreset === 'minimal' ? T.surface2 : '#E8404720' }]} onPress={() => app.pauseTimer(lapTimer.id)}>
-                  <Text style={[S.lapMiniBtnT, { color: T.stylePreset === 'minimal' ? T.sub : '#E84047' }]}>⏸</Text></TouchableOpacity>
+                <TouchableOpacity style={[S.lapMiniBtn, { backgroundColor: T.stylePreset === 'minimal' ? T.surface2 : '#E8404720' }]} onPress={() => app.pauseTimer(lapTimer.id)} accessibilityLabel="일시정지">
+                  <Ionicons name="pause" size={18} color={T.stylePreset === 'minimal' ? T.sub : '#E84047'} /></TouchableOpacity>
               ) : (
                 <TouchableOpacity style={[S.lapMiniBtn, { backgroundColor: T.accent + '25', borderWidth: 1, borderColor: T.accent }]} onPress={() => app.resumeTimer(lapTimer.id)}>
                   <Text style={[S.lapMiniBtnT, { color: T.accent }]}>▶</Text></TouchableOpacity>
