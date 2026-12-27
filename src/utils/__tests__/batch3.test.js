@@ -505,6 +505,7 @@ describe('3-5 위젯', () => {
   test.each([
     ['open?tab=planner&view=monthly', ['Planner', { tab: 'monthly' }]],
     ['open?tab=focus&section=todos', ['Focus', { section: 'todos' }]],
+    ['open?tab=subjects&section=exam', ['Subjects', { section: 'exam' }]],
     ['join?code=ABC234', ['Stats']],
   ])('폰트 로딩으로 MainApp이 다시 열려도 %s 목적지와 인자를 복구한다', async (link, destination) => {
     const state = { settings: { onboardingDone: true }, setPendingStudyRoomCode: jest.fn(), addTimer: jest.fn() };
@@ -518,6 +519,16 @@ describe('3-5 위젯', () => {
       if (link.startsWith('join')) expect(state.setPendingStudyRoomCode).toHaveBeenCalledWith('ABC234');
       expect(state.addTimer).not.toHaveBeenCalled();
     }
+  });
+  // 앱스토어 이벤트의 「열기」로 온 사람은 시험 타이머 칸을 바로 본다. 없는 칸이면 보던 칸에 그대로 있는다
+  test.each([['exam', [['exam']]], ['method', [['method']]], ['없는 칸', []], [undefined, []]])('과목 탭이 받은 칸 %s', (section, opened) => {
+    const subjects = read('../../screens/SubjectsScreen.js'), changeTab = jest.fn(), navigation = { setParams: jest.fn() };
+    const tabs = subjects.evaluate(subjects.init('tabs', 'SubjectsScreen'), { EXAM_TEXT: { tab: '시험 타이머' } });
+    const run = subjects.evaluate(subjects.effect('SubjectsScreen', 'setParams({ section'), { useEffect: (fn, deps) => { expect(deps).toEqual([section]); fn(); },
+      section: subjects.evaluate(subjects.init('section', 'SubjectsScreen'), { route: { params: { section } } }), tabs, changeTab, navigation });
+    expect(run).toBeUndefined();
+    expect(changeTab.mock.calls).toEqual(opened);
+    expect(navigation.setParams.mock.calls).toEqual(section ? [[{ section: undefined }]] : []);
   });
   test('MainApp 재마운트에도 초기 URL은 한 번만 읽는다', async () => {
     expect((await widget()).getInitialURL).toHaveBeenCalledTimes(1);

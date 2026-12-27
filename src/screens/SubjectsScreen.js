@@ -130,7 +130,7 @@ const SCHOOL_LABELS = {
 };
 const ELEM_GRADE_KEY = (school) => school;
 
-export default function SubjectsScreen({ navigation }) {
+export default function SubjectsScreen({ navigation, route }) {
   const { width: winW, height: winH } = useWindowDimensions();
   const isTablet = winW >= 600; // 동적 판별 — 회전 시 재계산
   const tabletMaxW = isTablet ? Math.round(winW * 0.83) : winW;
@@ -262,6 +262,13 @@ export default function SubjectsScreen({ navigation }) {
     { id: 'subjects', icon: 'list-outline', label: '내 과목' }, { id: 'method', icon: 'bulb-outline', label: '학습법' },
     { id: 'routine', icon: 'clipboard-outline', label: '추천 루틴' }, { id: 'exam', icon: 'flag-outline', label: EXAM_TEXT.tab },
   ];
+  // 앱스토어 이벤트의 「열기」(yeolgong://open?tab=subjects&section=exam) → 그 칸을 펼친다. 없는 칸이면 그대로 둔다
+  const section = route?.params?.section;
+  useEffect(() => {
+    if (!section) return;
+    if (tabs.some(t => t.id === section)) changeTab(section);
+    navigation.setParams({ section: undefined }); // 소비 — 다시 눌러도 열리게
+  }, [section]);
 
   const startRoutine = (routine) => {
     const items = routine.items.map(it => ({ label: it.label, color: it.color, totalSec: it.min * 60, type: 'countdown' }));

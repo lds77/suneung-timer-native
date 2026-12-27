@@ -41,6 +41,14 @@ export const orphanFiles = (allFiles, notes) => {
 export const canAddMore = (attachments, adding = 1) =>
   (Array.isArray(attachments) ? attachments.length : 0) + adding <= MAX_ATTACH;
 
+// 앨범에서 고를 때의 옵션. 아이폰은 사진을 JPEG로 받는다 — HDR로 갈무리한 화면이나 HDR 사진(10비트 HEIC)은
+// 아래 saveImage가 쓰는 expo-image-manipulator 56이 줄이지 못해 「사진 저장에 실패했어요」가 된다.
+export const albumOptions = (limit) => ({
+  mediaTypes: ['images'], quality: 1,
+  allowsMultipleSelection: true, selectionLimit: limit, // 앨범은 남은 장수만큼 여러 장 선택
+  preferredAssetRepresentationMode: 'compatible',
+});
+
 // ── 네이티브 파일 연산 (lazy require) ──
 
 // SDK 56: 함수형 API(documentDirectory/getInfoAsync/moveAsync 등)는 /legacy에 있음

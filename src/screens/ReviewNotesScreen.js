@@ -14,7 +14,7 @@ import { useApp } from '../hooks/useAppState';
 import Toast from '../components/Toast';
 import { getTheme } from '../constants/colors';
 import { groupBySubjectChapter, chapterSuggestions, UNCATEGORIZED } from '../utils/reviewNotes';
-import { saveImage, deleteFiles, resolveUri, canAddMore, MAX_ATTACH } from '../utils/attachments';
+import { saveImage, albumOptions, deleteFiles, resolveUri, canAddMore, MAX_ATTACH } from '../utils/attachments';
 import {
   VOICE_RECORDING_OPTIONS, MAX_AUDIO, MAX_AUDIO_MS,
   photoAttachments, audioAttachments, canAddAudio, normalizeAttachments, photoSlotsLeft,
@@ -222,10 +222,7 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
         if (!perm.granted) { Alert.alert('권한 필요', '카메라 권한을 허용하면 문제를 찍어 첨부할 수 있어요.'); return; }
         res = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 });
       } else {
-        res = await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: ['images'], quality: 1,
-          allowsMultipleSelection: true, selectionLimit: remaining, // 앨범은 남은 장수만큼 여러 장 선택
-        });
+        res = await ImagePicker.launchImageLibraryAsync(albumOptions(remaining));
       }
       if (res.canceled) return;
       const assets = (res.assets || []).slice(0, remaining);

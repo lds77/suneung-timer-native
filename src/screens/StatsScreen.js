@@ -3098,14 +3098,14 @@ export default function StatsScreen() {
                   { iconName: 'checkmark-circle-outline', label: '완료 점수 (최대 40점)', desc: '타이머 완주할수록 높아요 · 자유모드는 학교급별 기준 시간 적용' },
                   { iconName: 'pause-circle-outline', label: '습관 점수 (최대 30점)', desc: '일시정지를 적게 할수록 높아요' },
                   { iconName: 'timer-outline', label: '지속력 보너스 (최대 15점)', desc: '학교급에 맞는 기준으로 자동 조정 · 내 기준 최대 시간 달성 시 +15점' },
-                  { iconName: 'flame-outline', label: '선언 보너스 (최대 15점)', descEl: (s) => <Text style={{ fontSize: 11, color: s }}><Ionicons name="flame-outline" size={11} color={s} />모드 이탈 0회 Verified +15 / <Ionicons name="book-outline" size={11} color={s} />모드 완료율에 따라 +2~+5</Text> },
-                  { iconName: 'star-outline', label: '자가평가 보너스 (0~+3점)', descEl: (s) => <Text style={{ fontSize: 11, color: s }}><Ionicons name="flash-outline" size={11} color={s} /> 선택 시 +3점! <Ionicons name="moon-outline" size={11} color={s} /> 선택해도 패널티 없어요</Text> },
+                  { iconName: 'flame-outline', label: '선언 보너스 (최대 15점)', desc: '울트라모드 +15 · 집중모드 +10, 이탈하면 줄어요 · 일반모드는 완료율에 따라 최대 +5' },
+                  { iconName: 'star-outline', label: '자가평가 보너스 (0~+3점)', desc: '끝나고 "완전 집중"을 고르면 +3점 · 다른 걸 골라도 깎이지 않아요' },
                 ].map(item => (
                   <View key={item.label} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 6 }}>
                     <Ionicons name={item.iconName} size={14} color={T.text} />
                     <View style={{ flex: 1 }}>
                       <Text style={{ fontSize: 12, fontWeight: '800', color: T.text }}>{item.label}</Text>
-                      {item.descEl ? item.descEl(T.sub) : <Text style={{ fontSize: 11, color: T.sub }}>{item.desc}</Text>}
+                      <Text style={{ fontSize: 11, color: T.sub }}>{item.desc}</Text>
                     </View>
                   </View>
                 ))}

@@ -726,6 +726,7 @@ function LockOverlay() {
 //  yeolgong://start?planId=...              : 오늘 계획 블록에서 남은 시간 카운트다운 시작
 //  yeolgong://open?tab=planner&view=monthly : 플래너탭 특정 뷰로 이동 (D-Day 위젯)
 //  yeolgong://open?tab=focus&section=plans|todos : 집중탭 해당 카드로 스크롤 (오늘계획/오늘할일 위젯)
+//  yeolgong://open?tab=subjects&section=exam : 과목탭의 시험 타이머 칸 (앱스토어 이벤트의 「열기」)
 const navigationRef = createNavigationContainerRef();
 
 function parseDeepLink(url) {
@@ -1009,6 +1010,8 @@ function Root() {
             navigationRef.navigate('Planner', link.view ? { tab: link.view } : undefined);
           } else if (link.tab === 'focus') {
             navigationRef.navigate('Focus', link.section ? { section: link.section } : undefined);
+          } else if (link.tab === 'subjects') {
+            navigationRef.navigate('Subjects', link.section ? { section: link.section } : undefined);
           }
         };
       } else if (link.action === 'joinRoom') {
