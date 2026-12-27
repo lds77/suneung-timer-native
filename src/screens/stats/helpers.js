@@ -2,7 +2,7 @@
 import { getTier } from '../../constants/presets';
 import { formatDuration, formatShort } from '../../utils/format';
 import { calcAverageDensity } from '../../utils/density';
-import { DAY_KEYS, weekStartOf, isPlanInWeek } from '../planner/helpers';
+import { planTotals } from '../planner/helpers';
 
 export const DAYS_KR = ['일', '월', '화', '수', '목', '금', '토'];
 export const dateStr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -18,31 +18,19 @@ export const formatDetailDate = (ds) => {
   const d = new Date(ds + 'T00:00:00');
   return `${d.getMonth() + 1}월 ${d.getDate()}일 (${DAYS_KR[d.getDay()]})`;
 };
+// 'YYYY-MM-DD' → "M/D(요일)" (역대 기록의 날짜). 날짜만 넘기면 UTC 자정으로 읽어, UTC보다 느린 시간대에서 하루 밀린다 (점검 5-1)
+export const formatMonthDay = (ds) => {
+  const d = new Date(ds + 'T00:00:00');
+  return `${d.getMonth() + 1}/${d.getDate()}(${DAYS_KR[d.getDay()]})`;
+};
 
 // 주간 플래너 달성률(%) — weekDates('YYYY-MM-DD'[])의 각 날짜를 그 날이 속한 일요일-주 기준으로
-// onlyWeek/skipWeeks 필터해 목표/실행을 합산. getTodayPlanRate·위젯 planPct와 규칙 통일.
-// (버그: 과거 StatsScreen 인라인 계산은 필터가 없어 '이번 주만' 타 주 계획·'휴무' 계획이
-//  분모에 잡혀 달성률이 부당하게 낮게 나왔음.) 목표 총합 0이면 null.
+// onlyWeek/skipWeeks 필터해 목표/실행을 합산한다. 셈은 주간 플래너와 같은 함수(planTotals)를 쓴다.
+// 플래너를 껐거나 목표 총합이 0이면 null.
 export function calcWeekPlanRate(weekDates, weeklySchedule, sessions) {
   if (!weeklySchedule || !weeklySchedule.enabled) return null;
-  let totalTargetSec = 0;
-  let totalDoneSec = 0;
-  (weekDates || []).forEach(date => {
-    const d = new Date(date + 'T00:00:00');
-    if (isNaN(d.getTime())) return;
-    const dayData = weeklySchedule[DAY_KEYS[d.getDay()]];
-    if (!dayData || !dayData.plans || !dayData.plans.length) return;
-    const ws = weekStartOf(date);
-    dayData.plans.forEach(plan => {
-      if (!isPlanInWeek(plan, ws)) return;
-      totalTargetSec += (plan.targetMin || 0) * 60;
-      totalDoneSec += (sessions || [])
-        .filter(s => s.date === date && s.planId === plan.id)
-        .reduce((sum, s) => sum + (s.durationSec || 0), 0);
-    });
-  });
-  if (totalTargetSec === 0) return null;
-  return Math.min(100, Math.round((totalDoneSec / totalTargetSec) * 100));
+  const { targetSec, pct } = planTotals(weekDates || [], weeklySchedule, sessions);
+  return targetSec > 0 ? pct : null;
 }
 
 // ─── 잔디(히트맵) 계산 — StatsScreen에서 코드 무변경 이동 (순수 함수, 테스트 대상) ───
@@ -361,6 +349,10 @@ export function stripLeadingEmoji(label) {
   return label.replace(/^[^\w\uAC00-\uD7A3]+\s*/, '');
 }
 
+// 과목 이름이 더 긴 낱말의 한 토막이면 그 과목이 아니다 — 「제2외국어」의 국어, 「사회복지사」의 사회, 「지역사회」의 역사, 「화학설비」의 화학 (2026-12-26)
+const PART_OF_A_WORD = { 국어: '외국어', 사회: '사회복지', 역사: '지역사회', 화학: '화학설비' };
+const mentions = (label, name) => (PART_OF_A_WORD[name] ? label.split(PART_OF_A_WORD[name]).join(' ') : label).includes(name);
+
 export function getSessionSubject(sess, subjects) {
   const subj = subjects.find(s => s.id === sess.subjectId);
   if (subj) return { id: sess.subjectId, name: subj.name, color: subj.color };
@@ -370,9 +362,9 @@ export function getSessionSubject(sess, subjects) {
     const exact = subjects.find(s => s.name === cleanLabel);
     if (exact) return { id: exact.id, name: exact.name, color: exact.color };
     const sortedUser = [...subjects].sort((a, b) => b.name.length - a.name.length);
-    const partial = sortedUser.find(s => cleanLabel.includes(s.name));
+    const partial = sortedUser.find(s => mentions(cleanLabel, s.name));
     if (partial) return { id: partial.id, name: partial.name, color: partial.color };
-    const builtin = BUILTIN_SUBJECTS.find(s => cleanLabel.includes(s.name));
+    const builtin = BUILTIN_SUBJECTS.find(s => mentions(cleanLabel, s.name));
     if (builtin) return { id: `builtin_${builtin.name}`, name: builtin.name, color: builtin.color };
     return { id: `lbl_${cleanLabel}`, name: cleanLabel, color: hashLabelColor(cleanLabel) };
   }

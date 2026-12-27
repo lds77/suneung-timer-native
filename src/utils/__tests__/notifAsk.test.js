@@ -1,6 +1,6 @@
 // 알림 권한 묻기 판단 (첫 타이머·설정 알림 토글·온보딩 안내 공용)
 import {
-  NOTIF_SETTING_KEYS, turnsOnNotifSetting, notifPermView, shouldAskNotifPermission, createNotifAsker, notifDismissedUnanswered,
+  NOTIF_SETTING_KEYS, turnsOnNotifSetting, notifPermView, shouldAskNotifPermission, createNotifAsker, notifDismissedUnanswered, exactAlarmSwitchable,
 } from '../notifAsk';
 
 const fs = require('fs');
@@ -450,5 +450,25 @@ describe('훅 연결', () => {
     const fav = read('../../screens/focus/FavoritesCard.js');
     expect(fav).toContain('if (started) onStarted?.();');
     expect(fav).not.toMatch(/\}\s+onStarted\?\.\(\);/);
+  });
+});
+
+describe('정확한 알람 — 직접 켜야 하는 폰에만 안내한다', () => {
+  it('안드로이드 12만 해당한다 (13부터는 저절로 허용되고 스위치가 잠겨 있다)', () => {
+    for (const apiLevel of [31, 32]) expect(exactAlarmSwitchable({ platform: 'android', apiLevel })).toBe(true);
+    for (const apiLevel of [24, 30, 33, 34, 35, 36]) expect(exactAlarmSwitchable({ platform: 'android', apiLevel })).toBe(false);
+    expect(exactAlarmSwitchable({ platform: 'ios', apiLevel: '18.1' })).toBe(false);
+    expect(exactAlarmSwitchable()).toBe(false);
+  });
+  it('시작 직후의 창과 설정 탭의 줄이 같은 판단을 쓴다', () => {
+    const hook = read('../../hooks/useAppState.js'); const settings = read('../../screens/SettingsScreen.js');
+    const effect = hook.slice(hook.indexOf('// 정확한 알람 권한 안내'), hook.indexOf('setShowExactAlarmModal(true)'));
+    expect(effect).toContain('if (!exactAlarmSwitchable({ platform: Platform.OS, apiLevel: Platform.Version })) return;');
+    const row = settings.slice(0, settings.indexOf('label="정확한 알람 권한"'));
+    expect(row.slice(row.lastIndexOf('&& (') - 90)).toContain('exactAlarmSwitchable({ platform: Platform.OS, apiLevel: Platform.Version }) && (');
+  });
+  // 이 권한을 빼면 13 이상에서도 다시 사용자가 켜야 한다 — 그때는 위 판단부터 고칠 것
+  it('저절로 허용되는 권한(USE_EXACT_ALARM)이 앱에 들어 있다', () => {
+    expect(read('../../../app.config.js')).toContain("'android.permission.USE_EXACT_ALARM'");
   });
 });

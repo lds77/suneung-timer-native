@@ -192,3 +192,28 @@ test('새 요청은 옛 재시도 예약을 걷고 제 재시도를 2초부터 �
   expect(cancelled).toEqual([3]); // 15초 예약을 걷었다
   expect(scheduled[3].ms).toBe(2000);
 });
+
+// 위젯으로 시작한 타이머는 디스크에 남은 뒤에야 「시작했다」고 본다 (재검토 6 P2)
+describe('저장된 순간을 알린다', () => {
+  const { createSaveQueue } = require('../saveQueue');
+  const make = (over = {}) => {
+    const saved = jest.fn();
+    const io = { saveSessions: jest.fn(async () => true), saveTimerSnapshot: jest.fn(async () => true), clearTimerSnapshot: jest.fn(async () => true), ...over };
+    return { saved, io, q: createSaveQueue({ ...io, onSnapshotSaved: saved, schedule: () => 0, cancelSchedule: () => {} }) };
+  };
+  test('기록 쓰기를 기다리던 스냅샷이 실제로 저장된 때 한 번', async () => {
+    const { saved, q } = make();
+    const snapshot = { timers: [{ id: 't' }] };
+    await q.requestSnapshot({ snapshot });
+    expect(saved).not.toHaveBeenCalled(); // 첫 기록 쓰기 전이라 들고만 있다
+    await q.persistSessions([]);
+    expect(saved.mock.calls).toEqual([[snapshot]]);
+  });
+  test('실패했을 때와 정리할 때는 부르지 않는다', async () => {
+    const { saved, q } = make({ saveTimerSnapshot: async () => false });
+    await q.persistSessions([]);
+    await q.requestSnapshot({ snapshot: { timers: [] } });
+    await q.requestSnapshot({ clear: true });
+    expect(saved).not.toHaveBeenCalled();
+  });
+});

@@ -217,6 +217,22 @@ describe('getWidgetData 오늘 계획', () => {
     expect(d.planPct).toBe(33);
   });
 
+  test('「이번 주만」 고친 계획은 고치기 전에 한 공부도 센다 — 앱과 같은 셈 (점검 2-3)', async () => {
+    const plans = [
+      { id: 'p1', label: '수학', targetMin: 60, order: 1, skipWeeks: [wkStart] },
+      { id: 'b1', label: '수학', targetMin: 70, order: 1, onlyWeek: wkStart, fromPlan: { id: 'p1', label: '수학' } },
+    ];
+    seed({ subjects: SUBJECTS, weekly: { enabled: true, [dayKey]: { plans } },
+      sessions: [{ id: '1', date: today, planId: 'p1', durationSec: 1200 }, { id: '2', date: today, planId: 'b1', durationSec: 3000 }] });
+    const d = await getWidgetData();
+    expect(d.plans).toEqual([expect.objectContaining({ id: 'b1', doneSec: 4200, done: true })]);
+    expect(d.planPct).toBe(100);
+    // 다른 공부로 바꿨으면 이어받지 않는다
+    seed({ subjects: SUBJECTS, weekly: { enabled: true, [dayKey]: { plans: [plans[0], { ...plans[1], label: '영어' }] } },
+      sessions: [{ id: '1', date: today, planId: 'p1', durationSec: 1200 }] });
+    expect((await getWidgetData()).plans[0].doneSec).toBe(0);
+  });
+
   test('80% 이상이면 done — 집중탭 계획 카드와 동일 기준', async () => {
     seed({
       subjects: SUBJECTS,

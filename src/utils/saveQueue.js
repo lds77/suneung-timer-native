@@ -18,7 +18,9 @@
 
 const RETRY_MS = [2000, 5000, 15000];
 
-export const createSaveQueue = ({ saveSessions, saveTimerSnapshot, clearTimerSnapshot, schedule = setTimeout, cancelSchedule = clearTimeout }) => {
+// onSnapshotSaved: 스냅샷이 디스크에 남은 순간 그 스냅샷으로 부른다 (정리에는 안 부른다)
+
+export const createSaveQueue = ({ saveSessions, saveTimerSnapshot, clearTimerSnapshot, onSnapshotSaved, schedule = setTimeout, cancelSchedule = clearTimeout }) => {
   let requested = null; // 마지막으로 쓰기를 맡긴 기록 목록 (null = 아직 한 번도 안 맡김 = 로딩 전)
   let dirty = false;    // 그 쓰기가 실패했다
   let inflight = null;  // requested를 쓰는 중인 약속 — 같은 목록을 겹쳐 쓰지 않는다
@@ -43,6 +45,7 @@ export const createSaveQueue = ({ saveSessions, saveTimerSnapshot, clearTimerSna
     if (requested === null) return false; // 첫 기록 쓰기 전 — 들고만 있는다
     const ok = req.clear ? await clearTimerSnapshot() : await saveTimerSnapshot(req.snapshot);
     if (ok) {
+      if (!req.clear) onSnapshotSaved?.(req.snapshot);
       if (pending === req) {
         pending = null;
         resetRetry();

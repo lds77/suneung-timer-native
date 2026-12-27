@@ -409,7 +409,8 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
       targets.forEach(k => {
         next[k] = {
           fixed: (src.fixed || []).map(f => ({ ...f, id: generateId('f_') })),
-          plans: (src.plans || []).map(p => ({ ...p, id: generateId('p_') })),
+          // 베낀 것은 새 계획이다 — 원래 계획으로 한 공부를 이어받지 않게 fromPlan은 두고 간다 (planner/helpers의 planOwns)
+          plans: (src.plans || []).map(({ fromPlan, ...p }) => ({ ...p, id: generateId('p_') })),
         };
       });
       return next;

@@ -51,6 +51,10 @@ describe('buildPlannerNotifSpecs', () => {
     expect(build(wk, at(9), [done])).toEqual([]);
     expect(build(wk, at(9), [{ ...done, durationSec: 48 * 60 - 1 }])).toHaveLength(3);
     expect(build(wk, at(9), [{ ...done, date: '2026-12-21' }, { ...done, planId: 'x' }])).toHaveLength(3);
+    // 「이번 주만」 고친 계획은 고치기 전에 한 공부도 센다 (점검 2-3)
+    const edited = { tue: { fixed: [school()], plans: [plan({ id: 'b1', start: '17:00', fromPlan: { id: 'p1', label: '수학' } })] } };
+    expect(build(edited, at(9), [done])).toEqual(build(wk, at(9), [done]));
+    expect(build(edited, at(9), [])).toHaveLength(3);
   });
   it('이번 주만·이번 주 건너뛰기 — 토요일과 일요일 사이에 주가 바뀐다', () => {
     const wk = {

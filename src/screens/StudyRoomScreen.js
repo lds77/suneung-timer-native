@@ -332,10 +332,18 @@ export default function StudyRoomScreen({ visible, onClose }) {
     Alert.alert('스터디룸 끄기', '방에서 나가고 서버의 내 정보(닉네임·공부 상태)를 삭제해요. 공부 기록은 폰에 그대로 남아요.', [
       { text: '취소', style: 'cancel' },
       { text: '끄고 삭제', style: 'destructive', onPress: async () => {
-        await deleteMyData();
+        setBusy(true);
+        const r = await deleteMyData();
+        setBusy(false);
+        // 못 지웠으면 켠 채로 둔다 — 끄고 닫으면 서버에 이름이 남은 줄 모른다
+        if (!r.ok) {
+          Alert.alert('아직 지우지 못했어요', '서버에 연결하지 못해 내 정보가 그대로 남아 있어요. 인터넷에 연결한 뒤 다시 눌러 주세요.');
+          return;
+        }
         app.updateSettings({ studyRoomEnabled: false });
         setProfile(null); setRoomId(null); setRoomData(null);
         onClose();
+        app.showToastCustom('스터디룸을 끄고 서버의 내 정보를 지웠어요', 'toru');
       } },
     ]);
   };
