@@ -41,7 +41,9 @@ const columnRoom = (p, cell) => nameRoom(p, cell, `${p.targetMin}/${p.targetMin}
 const fitRow = (p, cell) => {
   const time = planTimeText(p);
   if (!(cell > 0) || textWidth(p.label, 13) <= nameRoom(p, cell, time)) return { time, mark: !p.done, size: 13 };
-  const tries = [[planTimeText(p), !p.done], [planTimeText(p), false], [bareTime(p), false]];
+  // 「9/50」은 들어가는데 「10/50」이 안 들어가는 폭이 있다 — 하던 중에 시간이 사라지지 않게 목표만이라도 보인다(50분)
+  const goal = `${p.targetMin}분`;
+  const tries = [[planTimeText(p), !p.done], [planTimeText(p), false], [bareTime(p), false], ...(p.done ? [] : [[goal, false]])];
   const need = textWidth(p.label, 11), hit = tries.find(([t, m]) => need <= nameRoom(p, cell, t, m));
   if (!hit && need <= cell - 36) return { time: '', mark: false, size: fitSize(p.label, cell - 36, 13) };
   const [text, mark] = hit || tries[2];

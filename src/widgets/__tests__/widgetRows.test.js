@@ -296,3 +296,21 @@ test('홈 화면이 다섯 칸인 폰의 두 칸 위젯(폭 124dp) — 시간을
   expect(lines(SubjectLauncherWidget, data)[0]).toEqual([LONG, '1h']);
   expect(lines(TodayPlanWidget, data)[0]).toEqual([LONG, '120분']);
 });
+
+// 폭 몇 dp짜리 띠에서 「9m」은 들어가고 「10m」은 안 들어가, 공부를 시작하면 시간이 사라졌다가 한 시간 뒤에 돌아왔다 (2026-12-28 독립 검토)
+test('어느 폭에서도 하던 중에 시간이 사라지지 않는다', () => {
+  const lineOf = (W, d, width) => textsOf(draw(W, width, 193, d).children[1]);
+  const labels = ['국어', '한국사', '생명과학', '생활과 윤리'], seen = { 있음: 0, 없음: 0 };
+  for (mockScale of [1, 1.15, 1.3]) for (let width = 110; width <= 175; width++) for (const label of labels) {
+    const week = (sec) => lineOf(SubjectLauncherWidget, { ...data, launcherSubjects: [{ id: 's', name: label, weekSec: sec, color: '#000' }] }, width).length > 1;
+    for (const sec of [60, 540, 600, 3540, 3600, 7200, 35940, 36000, 88 * 3600]) expect({ mockScale, width, label, sec, 시간: week(sec) }).toEqual({ mockScale, width, label, sec, 시간: week(0) });
+    seen[week(0) ? '있음' : '없음'] += 1;
+    for (const targetMin of [50, 120]) {
+      const plan = (min) => lineOf(TodayPlanWidget, { ...data, plans: [{ id: 'p', label, targetMin, doneSec: min * 60, done: false }] }, width).filter((t) => t !== '▶').length > 1;
+      if (plan(0)) for (const min of [1, 9, 10, targetMin - 1]) expect({ mockScale, width, label, targetMin, min, 시간: plan(min) }).toEqual({ mockScale, width, label, targetMin, min, 시간: true });
+    }
+  }
+  mockScale = 1;
+  expect(seen.있음).toBeGreaterThan(50); // 두 쪽을 다 지났다
+  expect(seen.없음).toBeGreaterThan(50);
+});
