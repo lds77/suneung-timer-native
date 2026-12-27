@@ -52,7 +52,7 @@ class TimerNotifModule : Module() {
     // 같은 id로 다시 만든다 — 안드로이드는 이름과 설명만 바꾸고, 사용자가 고른 소리·중요도는 그대로 둔다
     val now = nm.getNotificationChannel(CHANNEL_ID)
     if (now != null && now.name?.toString() == name) return CHANNEL_ID
-    // 1.0.47까지의 채널은 「무음」 등급(IMPORTANCE_LOW)이었다. 폰의 잠금화면 설정이 「소리 나는 알림만 보이기」면
+    // 1.0.46까지의 채널은 「무음」 등급(IMPORTANCE_LOW)이었다. 폰의 잠금화면 설정이 「소리 나는 알림만 보이기」면
     // 무음 등급은 숨으므로, 앱의 스위치가 모두 켜져 있는데도 잠금화면에 타이머가 없었다 (2026-11-04 Z폴드8 문의).
     // 이제는 「알림」 등급(IMPORTANCE_DEFAULT)이고 소리와 진동만 없다. 화면 위로 튀어나오지도 않는다(그것은 HIGH부터).
     // ★옛 채널에서 사용자가 고른 것은 지킨다★ — 끄거나 최소화해 둔 사람의 알림이 업데이트로 되살아나면 안 되고,

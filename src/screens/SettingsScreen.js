@@ -463,7 +463,7 @@ export default function SettingsScreen() {
     try {
       const perm = await Notifications.getPermissionsAsync();
       // 채널은 타이머를 한 번 돌려야 만들어진다 → 없으면(null) 판단 보류(꺼짐으로 단정 금지).
-      // 새 이름의 채널이 아직 없으면 1.0.47까지 쓰던 이름을 본다 — 그것을 꺼 둔 사람은 새 채널도 꺼진 채 만들어진다
+      // 새 이름의 채널이 아직 없으면 1.0.46까지 쓰던 이름을 본다 — 그것을 꺼 둔 사람은 새 채널도 꺼진 채 만들어진다
       let channelId = ongoingChannelId();
       let ch = await Notifications.getNotificationChannelAsync(channelId);
       if (!ch) { channelId = OLD_CHANNEL_ID; ch = await Notifications.getNotificationChannelAsync(channelId); }
