@@ -40,6 +40,7 @@ import { FONT_FAMILY_MAP } from '../constants/fonts';
 import { Ionicons } from '@expo/vector-icons';
 import TimeField from '../components/TimeField';
 import { sheetMax } from '../utils/sheetMax';
+import { switchTrack } from '../utils/switchTrack';
 
 
 // 모듈 레벨 스타일 참조 — SettingsScreen 렌더 시 갱신
@@ -109,7 +110,7 @@ function AppBlockSettings({ T, app }) {
           <Text style={{ fontSize: 13, fontWeight: '800', color: T.text }}>앱 차단</Text>
           <Text style={{ fontSize: 11, color: T.sub, marginTop: 1 }}>집중모드로 공부하는 동안은 선택한 앱이 잠겨요</Text>
         </View>
-        <Switch value={!!app.settings.appBlockEnabled} onValueChange={onToggle} trackColor={{ true: T.accent }} thumbColor="white" />
+        <Switch value={!!app.settings.appBlockEnabled} onValueChange={onToggle} trackColor={switchTrack(T)} thumbColor="white" />
       </View>
       {!!app.settings.appBlockEnabled && (
         <TouchableOpacity onPress={pickApps}
@@ -125,7 +126,7 @@ function AppBlockSettings({ T, app }) {
               <Text style={{ fontSize: 13, fontWeight: '600', color: T.text }}>울트라모드 전체 차단</Text>
               <Text style={{ fontSize: 11, color: T.sub, marginTop: 1 }}>울트라모드에서는 허용한 앱 빼고 모두 잠겨요</Text>
             </View>
-            <Switch value={!!app.settings.appBlockExamAll} onValueChange={onToggleExamAll} trackColor={{ true: T.accent }} thumbColor="white" />
+            <Switch value={!!app.settings.appBlockExamAll} onValueChange={onToggleExamAll} trackColor={switchTrack(T)} thumbColor="white" />
           </View>
           {!!app.settings.appBlockExamAll && (
             <TouchableOpacity onPress={pickAllowedApps}
@@ -696,7 +697,7 @@ export default function SettingsScreen() {
               <Switch
                 value={!app.settings.modeAutoStart}
                 onValueChange={(v) => app.updateSettings({ modeAutoStart: !v })}
-                trackColor={{ true: T.accent }}
+                trackColor={switchTrack(T)}
                 thumbColor="white"
               />
             )}
@@ -709,7 +710,7 @@ export default function SettingsScreen() {
               <Switch
                 value={app.settings.focusDimBrightness !== false}
                 onValueChange={(v) => app.updateSettings({ focusDimBrightness: v })}
-                trackColor={{ true: T.accent }}
+                trackColor={switchTrack(T)}
                 thumbColor="white"
               />
             )}
@@ -724,7 +725,7 @@ export default function SettingsScreen() {
                 <Switch
                   value={!app.settings.loungeEntryHidden}
                   onValueChange={(v) => app.updateSettings({ loungeEntryHidden: !v })}
-                  trackColor={{ true: T.accent }}
+                  trackColor={switchTrack(T)}
                   thumbColor="white"
                 />
               )}
@@ -766,7 +767,7 @@ export default function SettingsScreen() {
               <Switch
                 value={app.settings.notifEnabled}
                 onValueChange={(v) => app.updateNotifSettings({ notifEnabled: v })}
-                trackColor={{ true: T.accent }}
+                trackColor={switchTrack(T)}
                 thumbColor="white"
               />
             }
@@ -786,7 +787,7 @@ export default function SettingsScreen() {
                       <Switch
                         value={app.settings.timerOngoingNotif !== false}
                         onValueChange={(v) => app.updateNotifSettings({ timerOngoingNotif: v })}
-                        trackColor={{ true: T.accent }}
+                        trackColor={switchTrack(T)}
                         thumbColor="white"
                       />
                     }
@@ -804,7 +805,7 @@ export default function SettingsScreen() {
                   <Switch
                     value={app.settings.dailyReminderEnabled}
                     onValueChange={(v) => app.updateNotifSettings({ dailyReminderEnabled: v })}
-                    trackColor={{ true: T.accent }}
+                    trackColor={switchTrack(T)}
                     thumbColor="white"
                   />
                 }
@@ -831,7 +832,7 @@ export default function SettingsScreen() {
                   <Switch
                     value={app.settings.streakReminderEnabled}
                     onValueChange={(v) => app.updateNotifSettings({ streakReminderEnabled: v })}
-                    trackColor={{ true: T.accent }}
+                    trackColor={switchTrack(T)}
                     thumbColor="white"
                   />
                 }
@@ -844,7 +845,7 @@ export default function SettingsScreen() {
                   <Switch
                     value={app.settings.plannerNotifEnabled}
                     onValueChange={(v) => app.updateNotifSettings({ plannerNotifEnabled: v })}
-                    trackColor={{ true: T.accent }}
+                    trackColor={switchTrack(T)}
                     thumbColor="white"
                   />
                 }
@@ -857,7 +858,7 @@ export default function SettingsScreen() {
                   <Switch
                     value={app.settings.weeklyReportEnabled}
                     onValueChange={(v) => app.updateNotifSettings({ weeklyReportEnabled: v })}
-                    trackColor={{ true: T.accent }}
+                    trackColor={switchTrack(T)}
                     thumbColor="white"
                   />
                 }
@@ -870,7 +871,7 @@ export default function SettingsScreen() {
                   <Switch
                     value={app.settings.monthlyReportEnabled}
                     onValueChange={(v) => app.updateNotifSettings({ monthlyReportEnabled: v })}
-                    trackColor={{ true: T.accent }}
+                    trackColor={switchTrack(T)}
                     thumbColor="white"
                   />
                 }
@@ -903,7 +904,7 @@ export default function SettingsScreen() {
               <Switch
                 value={app.settings.darkMode}
                 onValueChange={(v) => app.updateSettings({ darkMode: v })}
-                trackColor={{ true: T.accent }}
+                trackColor={switchTrack(T)}
                 thumbColor="white"
               />
             }

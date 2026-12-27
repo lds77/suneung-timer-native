@@ -2758,7 +2758,7 @@ export default function StatsScreen() {
                       <View key={d.date} style={{ alignItems: 'center', gap: 4 }}>
                         <Text style={{ fontSize: 11, color: isToday ? T.accent : T.sub, fontWeight: isToday ? '800' : '600' }}>{d.day}</Text>
                         <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: d.sec === 0 ? T.surface2 : met ? T.accent + '20' : T.surface2, borderWidth: 1.5, borderColor: d.sec === 0 ? T.border : met ? T.accent : T.border, alignItems: 'center', justifyContent: 'center' }}>
-                          <Text style={{ fontSize: 12 }}>{d.sec === 0 ? '' : met ? '✓' : '·'}</Text>
+                          <Text style={{ fontSize: 12, color: met ? T.accent : T.sub }}>{d.sec === 0 ? '' : met ? '✓' : '·'}</Text>
                         </View>
                         <Text style={{ fontSize: 11, color: T.sub }}>{d.sec > 0 ? formatShort(d.sec) : '-'}</Text>
                       </View>
