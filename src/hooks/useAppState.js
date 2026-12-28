@@ -12,7 +12,7 @@ import { workKey } from '../utils/loungeOverlap';
 import { readRoomStatus, subscribeRoomConnection, subscribeRoomLayout } from '../utils/studyRoom';
 import { DEFAULT_MIX, migrateSoundSettings } from '../constants/focusMixes';
 import { createFocusMixPlayer } from '../utils/focusMixPlayer';
-import { saveSettings, loadSettings, saveSubjects, loadSubjects, saveSessions, loadSessions, saveDDays, loadDDays, saveTodos, loadTodos, saveTodoLog, loadTodoLog, saveTodoMissed, loadTodoMissed, saveCountupFavs, loadCountupFavs, saveFavs, loadFavs, saveWeeklySchedule, loadWeeklySchedule, saveTimerSnapshot, loadTimerSnapshot, clearTimerSnapshot, consumeWidgetTodoDirty, saveReviewNotes, loadReviewNotes, getUnreadableKeys, isUnreadable, resetReadState, reloadWidgetTodos, holdTimerSnapshot } from '../utils/storage';
+import { saveSettings, loadSettings, saveSubjects, loadSubjects, saveSessions, loadSessions, saveDDays, loadDDays, saveTodos, loadTodos, saveTodoLog, loadTodoLog, saveTodoMissed, loadTodoMissed, saveCountupFavs, loadCountupFavs, saveFavs, loadFavs, saveWeeklySchedule, loadWeeklySchedule, saveTimerSnapshot, loadTimerSnapshot, clearTimerSnapshot, consumeWidgetTodoDirty, saveReviewNotes, loadReviewNotes, getUnreadableKeys, isUnreadable, newScreen, openScreen, isOpenScreen, resetReadState, reloadWidgetTodos, holdTimerSnapshot } from '../utils/storage';
 import { withTodoStore } from '../utils/todoStore';
 import { getToday, toDateStr, getWeekStartStr, generateId, formatDuration, formatRecordedDuration, liveStreak } from '../utils/format';
 import { isTodayVisible, applyReorder, applyDailyTodoReset, sweepOrphanExamTodos, editTodoInPlace, normalizeSubtasks, toggleTodoSubtask, currentTodoDay, todoDayStartHourOf, DEFAULT_TODO_DAY_START_HOUR, recordTodoLog, mergeTodoMissed } from '../utils/todoUtils';
@@ -506,8 +506,13 @@ export function AppProvider({ children }) {
   weeklyScheduleRef.current = weeklySchedule;
   sessionsRef.current = sessions;
   // 기록 쓰기와 타이머 스냅샷 쓰기를 한 줄로 (utils/saveQueue — 점검 3-3·재검토 P1-1·P2-1)
+  // ★저장은 지금 화면만 한다★ — 새 화면이 읽기 시작한 뒤에 앞 화면의 남은 저장이 돌면 읽은 것을 덮거나 지운다 (storage.openScreen, 2026-12-28)
+  const screenRef = useRef(null);
+  const mine = () => isOpenScreen(screenRef.current);
+  const ifMine = (save) => async (...args) => (mine() ? save(...args) : false);
   const saveQueueRef = useRef(null);
-  if (!saveQueueRef.current) saveQueueRef.current = createSaveQueue({ saveSessions, saveTimerSnapshot, clearTimerSnapshot,
+  if (!saveQueueRef.current) saveQueueRef.current = createSaveQueue({
+    saveSessions: ifMine(saveSessions), saveTimerSnapshot: ifMine(saveTimerSnapshot), clearTimerSnapshot: ifMine(clearTimerSnapshot),
     onSnapshotSaved: ({ timers: saved }) => { if (saved.some(t => t.id === pendingWidgetStart.current?.timerId)) consumeWidgetStart(); } });
   const saveQueue = saveQueueRef.current;
   // 직접 입력이 과목 이름을 레코드에 남길 때 최신 목록을 보려고 (addManualSession)
@@ -682,7 +687,8 @@ export function AppProvider({ children }) {
   // 타이머를 시작하는 한 길: 알림을 묻고 → 모드를 정하고 → 목록에 넣는다.
   // ★받아들인 시작이 목록에 들어가기 전에 온 두 번째 시작은 버린다★ — 첫 공부 카드를 톡톡 두 번 누르면 타이머가 둘 돌아 공부 시간이 두 배로 적혔다.
   //   첫 번째는 모드를 켜고 0.05초 뒤에 시작하는데, 그사이 들어온 두 번째는 켜진 모드를 보고 바로 시작했다 (2026-12-28)
-  const beginStart = (start, firstStudy) => askNotifThen(() => {
+  // 그때는 받아들이지 않았다고 답한다(false) — 부른 화면이 시작된 줄 알고 고른 것을 지우거나 집중 탭으로 넘긴다
+  const beginStart = (start, firstStudy) => !modeStarting.current && askNotifThen(() => {
     if (modeStarting.current || hasActiveTimer()) return;
     if (focusModeRef.current) { start(); return; }
     askMode(() => { if (!hasActiveTimer()) start(); });
@@ -2311,6 +2317,9 @@ export function AppProvider({ children }) {
     // 읽는 사이에 화면이 또 새로 만들어졌으면 나머지(하루 정리 · 타이머 되살리기)는 새 화면이 한다. 앞 화면이 늦게 이어서 저장하면
     // 제가 못 읽은 것이 있어도 새 화면의 표만 보고 그대로 써 버린다 (2026-12-28)
     let alive = true;
+    const no = newScreen();
+    // 기다렸다 돌아올 때마다 본다 — 화면이 사라졌거나 새 화면이 이미 읽기 시작했으면 거기서 멈춘다
+    const gone = () => !alive || !isOpenScreen(no);
     (async () => {
       // (2026-11-24) 「알림 미허용 = 재설치」로 보고 정확 알람 안내를 다시 띄우던 분기를 걷어냈다.
       // 알림을 거부한 사람은 켤 때마다 미허용이라, 「나중에 하기」를 눌러도 안내가 계속 되살아났다.
@@ -2318,11 +2327,14 @@ export function AppProvider({ children }) {
       // (2026-12-15) 알림 권한은 여기서 묻지 않는다 — 첫 타이머를 시작할 때 askNotifThen이 한 줄 설명과 함께 묻는다.
       // 켜자마자 설명 없이 OS 창이 떠서 거절하는 학생이 많았고, 거절해도 온보딩은 「알림 설정 완료」라고 했다(사용자 관점 점검).
       await lounge.hydrate();
+      await withTodoStore(() => {}); // 앞 화면(나갈 때의 저장)이나 위젯이 할 일을 쓰는 중이면 다 쓴 다음에 읽는다
+      if (!alive || !openScreen(no)) return;
+      screenRef.current = no; // 이제부터 저장은 이 화면만 한다
       // 읽기 보호를 새로 시작한다. 안드로이드는 앱이 살아 있는 채 화면만 새로 만들 수 있고(글자 크기 바꾸기, 11 이하에서 뒤로 가기로 나갔다 오기),
       // 그때 「아까 잘 읽었다」는 표가 남아 있으면 이번 읽기가 실패해도 저장이 막히지 않아 빈 목록이 원래 기록을 덮는다 (2026-12-28)
       resetReadState({ remount: true });
       let [s, subj, sess, dd, td, cuf, fv, tl, rn] = await Promise.all([loadSettings(), loadSubjects(), loadSessions(), loadDDays(), loadTodos(), loadCountupFavs(), loadFavs(), loadTodoLog(), loadReviewNotes()]);
-      if (!alive) return;
+      if (gone()) return;
       // 형태 방어: 손상된 저장값(비배열 등)이 있으면 그 키만 무시 — .filter/.map 크래시로 앱이 먹통되는 것 방지
       if (s && (typeof s !== 'object' || Array.isArray(s))) s = null;
       if (!Array.isArray(subj)) subj = null;
@@ -2361,7 +2373,7 @@ export function AppProvider({ children }) {
       const today = currentTodoDay(mergedSettings);
       // 못 한 일 기록 — 할 일이 손상돼 아래 리셋을 건너뛰어도 먼저 읽어 둔다(빈 상태로 자동 저장되면 기록이 지워진다)
       const tmRaw = await loadTodoMissed();
-      if (!alive) return;
+      if (gone()) return;
       const prevMissed = Array.isArray(tmRaw) ? tmRaw : [];
       setTodoMissed(prevMissed);
       if (td) {
@@ -2412,17 +2424,19 @@ export function AppProvider({ children }) {
         const nextMissed = mergeTodoMissed(prevMissed, missed);
         if (nextMissed !== prevMissed) setTodoMissed(nextMissed);
         if (needsReset) {
-          await saveTodos(finalTodos); // 크래시 대비 즉시 저장
-          if (nextMissed !== prevMissed) await saveTodoMissed(nextMissed);
+          // 크래시 대비 즉시 저장. 둘을 한꺼번에 맡긴다 — 할 일만 정리해 쓴 채 끊기면 어제 못 한 일이 기록에서 빠진다
+          await Promise.all([nextMissed !== prevMissed && saveTodoMissed(nextMissed), saveTodos(finalTodos)]);
           setSettings(prev => ({ ...prev, lastTodoResetDate: today }));
         } else if (changed || orphanSwept) {
           // 같은 날 재실행의 자가 치유(지난날 중복 정리 등)도 즉시 저장
           await saveTodos(finalTodos);
         }
       }
+      if (gone()) return; // 여기서 안 멈추면 아래 읽기가 새 화면의 표에 적힌다 — 실패하면 새 화면이 고친 주간 계획이 저장되지 않았다
       if (Array.isArray(cuf)) setCountupFavs(cuf);
       if (Array.isArray(fv)) setFavs(fv);
       const ws = await loadWeeklySchedule();
+      if (gone()) return;
       if (ws && typeof ws === 'object' && !Array.isArray(ws)) {
         const tidy = tidyWeeklySchedule(ws, getWeekStartStr(0), getWeekStartStr(-1));
         setWeeklySchedule(tidy);
@@ -2433,13 +2447,14 @@ export function AppProvider({ children }) {
       if (!staleNotifCleanupDone) {
         staleNotifCleanupDone = true;
         await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
+        if (gone()) return;
       }
       // 이전 세션 타이머 복원 (앱 강제종료 대비)
       // 기록을 못 읽은 실행에서는 복원하지 않고 스냅샷을 그대로 둔다 — 복원한 공부를 저장할 곳이 없다
       const sessionsUnread = isUnreadable('SESSIONS');
       if (sessionsUnread) holdTimerSnapshot();
       const snapshot = sessionsUnread ? null : await loadTimerSnapshot();
-      if (!alive) return;
+      if (gone()) return;
       if (snapshot && snapshot.timers && snapshot.timers.length > 0) {
         const gap = Math.floor((Date.now() - (snapshot.savedAt || Date.now())) / 1000);
         const activeTimers = snapshot.timers.filter(t => t.status === 'running' || t.status === 'paused' || t.pendingResult);
@@ -2502,6 +2517,7 @@ export function AppProvider({ children }) {
       }
       // 이전 세션의 Live Activity id 복원 (iOS) — 동기화 effect가 재사용/정리
       await initLiveActivity();
+      if (gone()) return;
       setLoading(false);
       warnUnreadable();
     })();
@@ -2533,7 +2549,7 @@ export function AppProvider({ children }) {
   // ★고치자마자 앱을 나가도 남는다★ — 기다리던 저장은 나갈 때 바로 쓴다(useSoonOrOnLeave). 전에는 0.5초 안에 나가면 시스템이 앱을
   //   끝냈을 때 그 수정이 사라졌고, 안드로이드에서는 그사이 위젯에서 할 일을 체크하기만 해도 방금 고친 할 일이 옛 목록으로 돌아갔다 (2026-12-24)
   const autosave = useSoonOrOnLeave(async () => {
-    if (restoringRef.current) return; // 백업 복원이 시작됐으면 옛 화면의 값을 쓰지 않는다
+    if (restoringRef.current || !mine()) return; // 백업 복원이 시작됐거나 새 화면이 읽기 시작했으면 옛 화면의 값을 쓰지 않는다
     const writes = [saveSettings(settings), saveSubjects(subjects), saveDDays(ddays)];
     // 위젯이 storage의 todos를 직접 수정했으면(오늘할일 체크) 메모리로 덮어쓰지 않고 재로드.
     // 앱 JS가 백그라운드에 살아있는 동안(실행 중 타이머의 포그라운드 서비스) 다른 상태 변화로
@@ -2541,7 +2557,7 @@ export function AppProvider({ children }) {
     // 재로드된 setTodos가 다음 사이클의 autosave를 다시 트리거하므로 저장 누락은 없다.
     // ★나간 뒤에는 바로 저장하므로 위젯이 체크를 쓰는 그 순간과 겹칠 수 있다 — 한 줄로 세운다(withTodoStore)
     writes.push(withTodoStore(async () => {
-      if (restoringRef.current) return; // 앞의 일을 기다리는 사이 복원이 시작됐을 수 있다
+      if (restoringRef.current || !mine()) return; // 앞의 일을 기다리는 사이 복원이 시작됐거나 새 화면이 읽기 시작했을 수 있다
       if (await consumeWidgetTodoDirty()) {
         const fresh = await reloadWidgetTodos();
         if (fresh.todos) setTodos(fresh.todos);

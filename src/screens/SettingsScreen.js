@@ -240,16 +240,18 @@ function Section({ title, icon, children, T }) {
 // 잠금화면 타이머 알림이 왜 안 보이는지 짚어 주는 배너 (안드 전용).
 // 앱 토글이 켜져 있어도 OS가 막으면 알림이 조용히 안 뜬다 — 원인별로 바로가기를 준다.
 // diag가 null이면(조회 전/실패) 단정하지 않고 일반 안내만 보여준다.
-function OngoingNotifDiag({ T, diag }) {
+function OngoingNotifDiag({ T, diag, refresh }) {
   const blocked = diag && (!diag.granted || diag.channelOff);
   const msg = !diag ? null
     : !diag.granted ? '휴대폰 알림 권한이 꺼져 있어 표시되지 않아요'
     : diag.channelOff ? "'집중 진행 상황' 알림이 꺼져 있어 표시되지 않아요"
     : null;
-  const onPress = !diag ? null
-    : !diag.granted ? openAppNotifSettings
-    : diag.channelOff ? () => openChannelSettings(diag.channelId)
-    : null;
+  // 누를 때 다시 읽는다 — 이 줄이 떠 있는 동안 알림 자리가 새 이름으로 바뀌면(1.0.46에서 올라온 사람이 위의 스위치를 켤 때) 지워진 자리를 열었다 (2026-12-28)
+  const onPress = async () => {
+    const now = await refresh();
+    if (!now || !now.granted) openAppNotifSettings();
+    else if (now.channelOff) openChannelSettings(now.channelId);
+  };
   if (!blocked) {
     // 정상인데도 안 보인다면 대부분 기기의 잠금화면 알림 설정 — 앱은 이 값을 조회할 수 없다
     return (
@@ -463,7 +465,7 @@ export default function SettingsScreen() {
   // ※기기 설정의 "잠금화면에 알림 내용 숨김"은 앱이 조회할 수 없다 → 안내 문구로만 다룬다.
   const [notifDiag, setNotifDiag] = useState(null); // { granted, channelOff, channelId } | null(조회 전/실패)
   const refreshNotifDiag = useCallback(async () => {
-    if (Platform.OS !== 'android') return;
+    if (Platform.OS !== 'android') return null;
     try {
       const perm = await Notifications.getPermissionsAsync();
       // 채널은 타이머를 한 번 돌려야 만들어진다 → 없으면(null) 판단 보류(꺼짐으로 단정 금지).
@@ -473,8 +475,10 @@ export default function SettingsScreen() {
       if (!ch) { channelId = OLD_CHANNEL_ID; ch = await Notifications.getNotificationChannelAsync(channelId); }
       const channelOff = !!ch && ch.importance === Notifications.AndroidImportance.NONE;
       // 권한은 있는데 앱 알림을 꺼 둔 경우(granted:true·status:'denied')도 꺼짐으로 본다 — 온보딩·시작과 같은 판단(notifPermView)
-      setNotifDiag({ granted: notifPermView(perm, { platform: Platform.OS, apiLevel: Platform.Version }) === 'granted', channelOff, channelId });
-    } catch { setNotifDiag(null); }
+      const diag = { granted: notifPermView(perm, { platform: Platform.OS, apiLevel: Platform.Version }) === 'granted', channelOff, channelId };
+      setNotifDiag(diag);
+      return diag;
+    } catch { setNotifDiag(null); return null; }
   }, []);
   const refreshOnFocus = useCallback(() => { refreshNotifDiag(); }, [refreshNotifDiag]);
   // 탭을 열 때마다 읽는다. 켜 있는 동안 한 번만 읽으면, 이 탭을 보고 나가 타이머를 켠 사이 알림 자리가 새 이름으로 바뀌어
@@ -810,7 +814,7 @@ export default function SettingsScreen() {
                     }
                   />
                   {app.settings.timerOngoingNotif !== false && (
-                    <OngoingNotifDiag T={T} diag={notifDiag} />
+                    <OngoingNotifDiag T={T} diag={notifDiag} refresh={refreshNotifDiag} />
                   )}
                 </>
               )}

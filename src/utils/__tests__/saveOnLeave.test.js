@@ -61,6 +61,7 @@ const source = fs.readFileSync(path.join(__dirname, '../../hooks/useAppState.js'
 const code = n => source.slice(n.start, n.end);
 const provider = parser.parse(source, { sourceType: 'module', plugins: ['jsx'] }).program.body
   .find(n => n.declaration?.id?.name === 'AppProvider').declaration.body.body;
+const mineCode = code(provider.find(n => n.declarations?.[0].id.name === 'mine').declarations[0].init); // 「지금 화면만 저장한다」
 const first = provider.find(n => n.declarations?.[0].id.name === 'autosave');
 const last = provider.find(n => n.expression && code(n).includes('updateAllWidgets(active)'));
 const block = source.slice(first.start, last.end);
@@ -78,7 +79,7 @@ async function mount({ os = 'android', state = {} } = {}) {
   const slots = [];
   const widgets = []; // 위젯을 그릴 때마다 저장소에서 읽은 것
   const vars = {
-    ...storage, ...mockReact, useSoonOrOnLeave, withTodoStore,
+    ...storage, ...mockReact, useSoonOrOnLeave, withTodoStore, screenRef: { current: storage.newScreen() },
     loading: false, restoring: false, restoringRef: { current: false }, timers: [], timersRef: { current: [] },
     settings: {}, subjects: [], sessions: [], ddays: [], todos: [], todoLog: [], todoMissed: [], countupFavs: [], favs: [],
     weeklySchedule: null, reviewNotes: [],
@@ -86,6 +87,8 @@ async function mount({ os = 'android', state = {} } = {}) {
     shouldNudgeBackup: () => false, showToastCustom: () => {}, rolloverTodoDay: () => {},
     ...state,
   };
+  storage.openScreen(vars.screenRef.current);
+  vars.mine = new Function('scope', `with (scope) { return (${mineCode}); }`)(vars);
   const render = (changes = {}) => {
     Object.assign(vars, changes);
     Object.assign(mockR, { slots, i: 0, effects: [] });
@@ -101,6 +104,7 @@ async function mount({ os = 'android', state = {} } = {}) {
   return {
     vars, render, widgets,
     leave: async (to = 'background') => { change(to); await flush(); },
+    unmount: () => { slots.forEach(s => s?.cleanup?.()); },
     comeBack: async () => { change('active'); new Function('scope', `with (scope) { ${returning} }`)(vars); await flush(); await jest.advanceTimersByTimeAsync(5000); },
   };
 }
@@ -174,6 +178,40 @@ describe('자동 저장', () => {
     await app.comeBack();
     expect(app.vars.todos.map(t => [t.id, t.done])).toEqual([['old', true], ['new', false]]);
     expect(disk('todos').map(t => [t.id, t.done])).toEqual([['old', true], ['new', false]]);
+  });
+});
+
+// 안드로이드는 앱이 살아 있는 채 화면만 새로 만들 수 있다 — 앞 화면의 0.5초 뒤 저장이 새 화면이 읽은 뒤에 돌 수 있다 (2026-12-28)
+describe('화면만 새로 만들어질 때', () => {
+  const openNext = async () => { // 새 화면의 처음 읽기 — 순서는 useAppState의 초기 로드와 같다(storageGuard.test.js가 그 줄을 그대로 돌린다)
+    const no = storage.newScreen();
+    await withTodoStore(() => {});
+    storage.openScreen(no);
+    storage.resetReadState({ remount: true });
+    return storage.loadTodos();
+  };
+
+  test('앞 화면이 못 읽어 비워 둔 할 일을, 새 화면이 잘 읽은 뒤에 쓰지 않는다', async () => {
+    mockDisk.data.set('@yeolgong/todos', '{broken');
+    expect(await storage.loadTodos()).toEqual([]);
+    const app = await mount(); // 앞 화면 — 저장은 막혀 있다
+    mockDisk.data.set('@yeolgong/todos', '[{"id":"old"}]'); // 이번에는 읽힌다(잠깐의 실패였다)
+    app.render({ settings: { dailyGoalMin: 300 } });
+    await jest.advanceTimersByTimeAsync(100); // 0.4초 뒤에 저장하려던 참에
+    expect(await openNext()).toEqual([{ id: 'old' }]);
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(disk('todos')).toEqual([{ id: 'old' }]);
+    expect(disk('settings')).not.toEqual({ dailyGoalMin: 300 }); // 다른 것도 앞 화면은 쓰지 않는다
+    await app.leave();
+    expect(disk('todos')).toEqual([{ id: 'old' }]);
+  });
+
+  test('고치자마자 화면이 새로 만들어져도 그 수정이 남는다', async () => {
+    const app = await mount();
+    app.render({ todos: [{ id: 'a', text: '방금 더한 것' }] });
+    await jest.advanceTimersByTimeAsync(100);
+    app.unmount();
+    expect(await openNext()).toEqual([{ id: 'a', text: '방금 더한 것' }]);
   });
 });
 

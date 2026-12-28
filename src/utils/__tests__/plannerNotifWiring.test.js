@@ -513,11 +513,11 @@ const statement = (type, has) => {
 };
 describe('앱을 켤 때', () => {
   test('「모두 지우기」가 끝난 뒤에 타이머를 되살린다 — 먼저 넘어가면 그 타이머의 완료 알림이 기다린 만큼 늦는다', async () => {
-    const run = new Function('Notifications', `let staleNotifCleanupDone = false; return (async () => { ${
+    const run = new Function('Notifications', 'gone', `let staleNotifCleanupDone = false; return (async () => { ${
       statement('IfStatement', n => code(n.test) === '!staleNotifCleanupDone')} })();`);
     const done = jest.fn();
     let finish;
-    run({ cancelAllScheduledNotificationsAsync: () => new Promise((resolve) => { finish = resolve; }) }).then(done);
+    run({ cancelAllScheduledNotificationsAsync: () => new Promise((resolve) => { finish = resolve; }) }, () => false).then(done);
     await jest.advanceTimersByTimeAsync(60000);
     expect(done).not.toHaveBeenCalled();
     finish();

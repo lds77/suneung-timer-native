@@ -449,7 +449,7 @@ describe('훅 연결', () => {
     // 한 과목과 연속모드가 같은 길로 시작한다 — 알림을 묻는 것이 모드를 고르는 것보다 먼저다
     expect(hook).toContain('return beginStart(doStart, opts.firstStudy);');
     expect(hook).toContain('return beginStart(startAction, firstStudy);');
-    expect(hook).toMatch(/const beginStart = \(start, firstStudy\) => askNotifThen\(\(\) => \{[\s\S]{0,400}askMode\(/);
+    expect(hook).toMatch(/const beginStart = \(start, firstStudy\) => !modeStarting\.current && askNotifThen\(\(\) => \{[\s\S]{0,400}askMode\(/);
     expect(hook.match(/askNotifThen\(/g)).toHaveLength(1);
     const fav = read('../../screens/focus/FavoritesCard.js');
     expect(fav).toContain('if (started) onStarted?.();');

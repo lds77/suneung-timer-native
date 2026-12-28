@@ -53,8 +53,9 @@ describe('설정 탭 — 알림이 꺼져 있다고 짚는 자리', () => {
   const run = async (channels) => {
     let said; const asked = [];
     const Notifications = { AndroidImportance: { NONE: 0 }, getPermissionsAsync: async () => ({}), getNotificationChannelAsync: async (id) => { asked.push(id); return channels[id] ?? null; } };
-    await new Function('Platform', 'Notifications', 'ongoingChannelId', 'OLD_CHANNEL_ID', 'notifPermView', 'setNotifDiag', `return (${body})()`)(
+    const told = await new Function('Platform', 'Notifications', 'ongoingChannelId', 'OLD_CHANNEL_ID', 'notifPermView', 'setNotifDiag', `return (${body})()`)(
       { OS: 'android', Version: 34 }, Notifications, () => 'new', 'old', () => 'granted', (v) => { said = v; });
+    expect(told).toEqual(said); // 바로가기는 돌려받은 것을 본다
     return said;
   };
   test.each([
@@ -65,7 +66,20 @@ describe('설정 탭 — 알림이 꺼져 있다고 짚는 자리', () => {
   ])('%s', async (_, channels, channelOff, channelId) => {
     expect(await run(channels)).toEqual({ granted: true, channelOff, channelId });
   });
-  test('바로가기는 꺼진 그 채널로 간다', () => { expect(src).toContain('openChannelSettings(diag.channelId)'); });
+  // 이 탭에서 표시를 켜는 순간 옛 자리가 지워지고 새 자리가 생긴다 — 화면이 든 이름이 아니라 누른 때의 이름을 연다 (2026-12-28)
+  test('바로가기는 누를 때 다시 읽어, 그때 꺼져 있는 채널로 간다', async () => {
+    const at = src.indexOf('const onPress = async () => {', src.indexOf('function OngoingNotifDiag('));
+    const press = async (now) => {
+      const opened = []; const code = src.slice(at + 'const onPress = '.length, src.indexOf('\n  };', at) + 4);
+      await new Function('refresh', 'openAppNotifSettings', 'openChannelSettings', `return (${code})()`)(async () => now, () => opened.push('앱 알림'), (id) => opened.push(id));
+      return opened;
+    };
+    expect(await press({ granted: true, channelOff: true, channelId: 'new' })).toEqual(['new']);
+    expect(await press({ granted: false, channelOff: true, channelId: 'new' })).toEqual(['앱 알림']);
+    expect(await press(null)).toEqual(['앱 알림']); // 못 읽었다
+    expect(await press({ granted: true, channelOff: false, channelId: 'new' })).toEqual([]); // 그사이 켜졌다 — 안내가 사라진다
+    expect(src).toContain('<OngoingNotifDiag T={T} diag={notifDiag} refresh={refreshNotifDiag} />');
+  });
   // 이 탭을 보고 나가 타이머를 켜면 옛 자리가 지워지고 새 자리가 생긴다 — 탭으로 돌아올 때 다시 읽지 않으면 바로가기가 지워진 자리를 연다
   test('설정 탭을 열 때마다 다시 읽는다', () => {
     expect(src).toContain('const refreshOnFocus = useCallback(() => { refreshNotifDiag(); }, [refreshNotifDiag]);');

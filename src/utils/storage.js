@@ -53,6 +53,17 @@ export const resetReadState = ({ remount = false } = {}) => {
   knownParts = null;
 };
 
+// ── 지금 화면 ──
+// 저장은 지금 화면만 한다. 안드로이드는 앱(JS)이 살아 있는 채 화면만 새로 만들 수 있고, 그때 앞 화면에는 조금 뒤에 하려던 저장이 남는다
+// (0.5초 뒤의 자동 저장 · 2~15초 뒤의 타이머 스냅샷 재시도 · 하루 정리). 새 화면이 읽은 뒤에 그것이 돌면, 앞 화면이 못 읽어 비워 둔 목록이
+// 새 화면의 「잘 읽었다」는 표를 타고 저장되고, 방금 되살린 타이머의 스냅샷도 지워졌다 (2026-12-28)
+let screens = 0; // 만들어진 화면 수
+let opened = 0;  // 지금 읽고 쓰는 화면
+export const newScreen = () => { screens += 1; return screens; };
+// 읽기 시작하는 화면이 부른다. 앞 화면이 늦게 불러도 새 화면의 자리를 빼앗지 못한다 — 그때는 false
+export const openScreen = (n) => { opened = Math.max(opened, n); return opened === n; };
+export const isOpenScreen = (n) => n === opened;
+
 /**
  * 안전하게 JSON 저장
  */

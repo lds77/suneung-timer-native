@@ -39,9 +39,11 @@ export const askToPin = (name, onMissing, wait = 1500) => {
   if (asking) return;
   if (!pinWidget(name)) { onMissing(); return; }
   asking = true;
-  let left = false;
-  const sub = AppState.addEventListener('change', (s) => { if (s !== 'active') left = true; else if (left) asking = false; });
-  setTimeout(() => { sub.remove(); asking = false; if (!left) onMissing(); }, wait);
+  let left = false; let timer = null; let sub = null;
+  // 이 요청이 세운 것은 함께 걷는다 — 기다리던 시계가 남아 있으면 다녀와서 새로 띄운 창의 잠금을 풀어 두 번 받는다
+  const end = () => { clearTimeout(timer); sub.remove(); asking = false; };
+  sub = AppState.addEventListener('change', (s) => { if (s !== 'active') left = true; else if (left) end(); });
+  timer = setTimeout(() => { end(); if (!left) onMissing(); }, wait);
 };
 
 /** 홈 화면에 놓여 있는 우리 위젯 수. 못 셌으면 null (그때는 권하지 않는다) */

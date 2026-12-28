@@ -54,9 +54,13 @@ const FITS = [
 function fitLow(height, hasGoal) {
   if (!(height > 0)) return FITS[0];
   const need = f => f.pad * 2 + textHeight(13) + f.gap + textHeight(f.size) + (hasGoal ? f.top + f.bar : 0);
-  // 그래도 모자라면(글꼴을 아주 키운 폰) 눌린 막대 대신 막대를 빼고 시간을 잘리지 않을 만큼 키운다
-  return FITS.find(f => need(f) <= height)
-    || { pad: 6, gap: 0, size: Math.max(14, Math.min(26, Math.floor((height - 12 - textHeight(13)) / textHeight(1)))), top: 0, bar: 0 };
+  const found = FITS.find(f => need(f) <= height);
+  if (found) return found;
+  // 그래도 모자라면(글꼴을 아주 키운 폰) 눌린 막대 대신 막대를 빼고 시간을 잘리지 않을 만큼 키운다.
+  // 시간이 14보다 작아질 만큼 낮으면 머리글까지 뺀다 — 이 위젯에서 맨 나중까지 보여야 하는 것은 시간이다
+  const sizeFor = (room) => Math.min(26, Math.floor(room / textHeight(1)));
+  const size = sizeFor(height - 12 - textHeight(13));
+  return { pad: 6, gap: 0, size: size >= 14 ? size : Math.max(8, sizeFor(height - 12)), top: 0, bar: 0, bare: size < 14 };
 }
 
 export function StudyTimeWidget({ data, width = 0, height = 0 }) {
@@ -96,16 +100,16 @@ export function StudyTimeWidget({ data, width = 0, height = 0 }) {
   return (
     <FlexWidget clickAction="OPEN_APP" style={rootStyle(t, 'center', undefined, fit.pad)}>
       {/* 헤더 (라벨 flex:1로 폭 제약 → 좁은 폭에서 줄바꿈/밀림 방지) */}
-      <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center' }}>
+      {!fit.bare && <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center' }}>
         <FlexWidget style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
           <TextWidget text={headerLabel} style={{ fontSize: fitSize(headerLabel, labelRoom, 13, 9.5), color: t.sub, fontWeight: '600' }} maxLines={1} truncate="END" />
           {isRunning && <FlexWidget style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: accent, marginLeft: 5 }} />}
         </FlexWidget>
         {hasGoal && <TextWidget text={goalText} style={{ fontSize: 12, color: accent, fontWeight: '700', marginLeft: 6, paddingRight: 3 }} maxLines={1} />}
-      </FlexWidget>
+      </FlexWidget>}
 
       {/* 총 시간 */}
-      <TextWidget text={timeText} style={{ fontSize: fit.size, color: t.text, fontWeight: '800', marginTop: fit.gap }} maxLines={1} />
+      <TextWidget text={timeText} style={{ fontSize: fitSize(timeText, width > 0 ? width - 24 : 0, fit.size, 8), color: t.text, fontWeight: '800', marginTop: fit.gap }} maxLines={1} />
 
       {/* 목표 진행바 */}
       {hasGoal && fit.bar > 0 && (
