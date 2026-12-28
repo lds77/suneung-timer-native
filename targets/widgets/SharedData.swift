@@ -49,10 +49,10 @@ func ddayScale(_ korean: CGFloat) -> CGFloat {
     return L10n.language == "ko" ? korean : 0.35
 }
 
-// 백분율 — src/i18n/runtime.js의 I.pct와 같아야 한다 (튀르키예어 %75 · 프랑스어 75 %)
+// 백분율 — src/i18n/runtime.js의 I.pct와 같아야 한다 (튀르키예어 %75 · 프랑스어·독일어 75 %)
 func pctLabel(_ n: Int) -> String {
     if L10n.language == "tr" { return "%\(n)" }
-    return L10n.language == "fr" ? "\(n)\u{00A0}%" : "\(n)%"
+    return ["fr", "de"].contains(L10n.language) ? "\(n)\u{00A0}%" : "\(n)%"
 }
 
 // 잠금화면 원형 등 아주 좁은 자리용: "3h" / "45m" (1시간 이상이면 분 생략)

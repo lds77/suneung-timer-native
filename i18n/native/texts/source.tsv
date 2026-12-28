@@ -30,7 +30,7 @@ plan_done	오늘 계획 완료!	Plan complete!	widget
 done	완료	Done	widget, state of a finished plan (short)
 min_of	{0}/{1}분	{0}/{1} min	widget, studied minutes / target minutes
 min	{0}분	{0} min	widget, target minutes
-goal	목표 {0}%	Goal {0}%	widget, goal progress
+goal	목표 {0}%	{0}% of goal	widget, goal progress
 streak	{0}일 연속	{0}-day streak	widget
 this_week	이번 주	This week	widget label
 total	누적	Total	widget label

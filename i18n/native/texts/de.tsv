@@ -12,9 +12,9 @@ dday_past	Vor {0} {0|Tag|Tagen}
 w_subject	Schnellstart
 w_subject_d	Tippe auf ein Lieblingsfach und starte den Timer
 w_plan	Tagesplan
-w_plan_d	Sieh deinen Plan für heute und starte mit einem Tipp
+w_plan_d	Sieh dir deinen Tagesplan an und starte mit einem Fingertipp
 w_todo	To-dos für heute
-w_todo_d	Sieh deine To-dos für heute und hake sie direkt im Widget ab
+w_todo_d	Sieh dir deine To-dos für heute an und hake sie direkt im Widget ab
 w_todo_d_ios	Zeigt deine To-dos für heute und deinen Fortschritt
 studied_today	Heute {0}
 today_study	Heute gelernt
@@ -30,7 +30,7 @@ plan_done	Plan geschafft!
 done	Fertig
 min_of	{0}/{1} min
 min	{0} min
-goal	Ziel {0}%
+goal	{0} % vom Ziel
 streak	{0} {0|Tag|Tage} in Folge
 this_week	Diese Woche
 total	Gesamt

@@ -30,7 +30,7 @@ plan_done	ทำครบตามแผนแล้ว!
 done	เสร็จ
 min_of	{0}/{1} นาที
 min	{0} นาที
-goal	เป้า {0}%
+goal	{0}% ของเป้า
 streak	ต่อเนื่อง {0} วัน
 this_week	สัปดาห์นี้
 total	รวม

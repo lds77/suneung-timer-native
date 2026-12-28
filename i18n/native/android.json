@@ -138,9 +138,9 @@
     "widget_subjectlauncher_label": "Schnellstart",
     "widget_subjectlauncher_description": "Tippe auf ein Lieblingsfach und starte den Timer",
     "widget_todayplan_label": "Tagesplan",
-    "widget_todayplan_description": "Sieh deinen Plan für heute und starte mit einem Tipp",
+    "widget_todayplan_description": "Sieh dir deinen Tagesplan an und starte mit einem Fingertipp",
     "widget_todaytodo_label": "To-dos für heute",
-    "widget_todaytodo_description": "Sieh deine To-dos für heute und hake sie direkt im Widget ab"
+    "widget_todaytodo_description": "Sieh dir deine To-dos für heute an und hake sie direkt im Widget ab"
   },
   "fr": {
     "app_name": "Amiguma",
