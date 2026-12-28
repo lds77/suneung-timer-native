@@ -275,6 +275,7 @@ export function AppProvider({ children }) {
 
   // 전역 집중모드 선택 대기 콜백
   const [pendingModeAction, setPendingModeAction] = useState(null);
+  const pendingStart = useRef(null); // 위와 같은 것 — 화면이 다시 그려지기를 기다리지 않고 바로 읽는다
   const modeStarting = useRef(false); // 모드를 켜고 타이머가 시작되기를 기다리는 0.05초 — 그 사이에는 모드를 풀지 않는다
   const [pendingReportTab, setPendingReportTab] = useState(null);
   // 스터디룸 초대 딥링크(yeolgong://join?code=)로 받은 코드 — StatsScreen이 모달을 열고
@@ -373,8 +374,7 @@ export function AppProvider({ children }) {
     // 기록을 못 읽은 실행에서는 시작하지 않는다 — 공부한 것을 저장할 수 없다
     if (isUnreadable('SESSIONS')) { showToastCustom(UNREAD_START_MSG, 'paengi'); return false; }
     // 단일 타이머 제약
-    const hasActive = timersRef.current.some(t => t.type !== 'lap' && (t.status === 'running' || t.status === 'paused'));
-    if (hasActive) { showToastCustom('실행 중인 타이머가 있어요!', 'paengi'); return false; }
+    if (hasActiveTimer()) { showToastCustom('실행 중인 타이머가 있어요!', 'paengi'); return false; }
     const startAction = () => {
       const firstItem = items[0];
       const timerId = generateId('tmr_');
@@ -388,18 +388,14 @@ export function AppProvider({ children }) {
         seqBreakSec: breakSec, seqPhase: 'work',
         seqName, seqIcon, seqColor, seqSessionIds: [],
       };
-      setTimers(prev => [...prev, timer]);
+      pushTimer(timer);
       scheduleAllPhaseNotifs(timer);
       showToast('start');
     };
     // 모드 미선택이면 3지 선택 팝업 (requestModeSelect와 같은 규칙 — 세션당 1회)
     // 알림 권한을 아직 안 물었으면 그보다 먼저 묻는다 (askNotifThen, 2026-12-15)
     // 묻는 중이라 버려졌으면 false — 부르는 쪽(수능 시뮬레이션)이 「시작됐다」고 보고 화면을 넘기지 않게
-    return askNotifThen(() => {
-      if (!focusModeRef.current) setPendingModeAction(() => startAction);
-      else { startAction(); return; }
-      if (firstStudy) startInNormal();
-    });
+    return beginStart(startAction, firstStudy);
   }, []);
 
   // 연속모드 중도 종료 — 완주(seqFlip)·stopTimer와 같은 대접을 한다.
@@ -679,10 +675,25 @@ export function AppProvider({ children }) {
     return asker.askThen(action, body);
   }, []);
 
+  const askMode = (action) => { pendingStart.current = action; setPendingModeAction(() => action); };
   const requestModeSelect = useCallback((action) => {
     if (focusModeRef.current) { action(); return; }
-    setPendingModeAction(() => action);
+    askMode(action);
   }, []);
+
+  const hasActiveTimer = () => timersRef.current.some(t => t.type !== 'lap' && (t.status === 'running' || t.status === 'paused'));
+  // ref에도 바로 넣는다 — 화면이 다시 그려지기 전에 들어온 두 번째 시작이 「도는 타이머 없음」으로 보지 않게
+  const pushTimer = (t) => { timersRef.current = [...timersRef.current, t]; setTimers(prev => [...prev, t]); };
+  // 타이머를 시작하는 한 길: 알림을 묻고 → 모드를 정하고 → 목록에 넣는다.
+  // ★받아들인 시작이 목록에 들어가기 전에 온 두 번째 시작은 버린다★ — 첫 공부 카드를 톡톡 두 번 누르면 타이머가 둘 돌아 공부 시간이 두 배로 적혔다.
+  //   첫 번째는 모드를 켜고 0.05초 뒤에 시작하는데, 그사이 들어온 두 번째는 켜진 모드를 보고 바로 시작했다 (2026-12-28)
+  const beginStart = (start, firstStudy) => askNotifThen(() => {
+    if (modeStarting.current || hasActiveTimer()) return;
+    if (focusModeRef.current) { start(); return; }
+    askMode(() => { if (!hasActiveTimer()) start(); });
+    // 설정에서 자동 시작을 켰거나 울트라모드를 고른 사람은 첫 공부도 그 뜻대로 — 여기서 일반모드로 적으면 정해 둔 것이 지워진다
+    if (firstStudy && !settingsRef.current.modeAutoStart && settingsRef.current.ultraFocusLevel !== 'exam') startInNormal();
+  });
 
   // 팝업 선택 결과 — 잠금강도(normal|focus|exam)와 집중모드를 한 번에 정한다.
   //   일반(normal)=📖편하게 / 집중(focus)=🔥 / 울트라모드(exam)=🔥+엄격
@@ -694,11 +705,13 @@ export function AppProvider({ children }) {
     // setSettings는 다음 렌더에 반영되므로 즉시 쓰는 경로에는 값을 직접 넘긴다
     if (lv === 'normal') activateScreenOffMode();
     else activateScreenOnMode(lv);
+    const start = pendingStart.current;
+    pendingStart.current = null;
+    setPendingModeAction(null);
+    if (!start) return;
     // 알림 허용 창이 닫히며 앱이 돌아오면 그 순간 타이머 목록이 새로 만들어져, 아래 「타이머가 없으면 모드 해제」가 방금 켠 모드를 풀었다(2026-12-28)
-    setPendingModeAction(prev => {
-      if (prev) { modeStarting.current = true; setTimeout(() => { modeStarting.current = false; prev(); }, 50); }
-      return null;
-    });
+    modeStarting.current = true;
+    setTimeout(() => { modeStarting.current = false; start(); }, 50);
   }, [activateScreenOnMode, activateScreenOffMode]);
 
   // 집중 탭의 「첫 공부를 시작해볼까요? · 탭 한 번이면 시작돼요」(기록이 하나도 없을 때만 보인다)는 그 말대로 모드를 묻지 않고 일반모드로 시작한다.
@@ -709,6 +722,7 @@ export function AppProvider({ children }) {
   };
 
   const cancelModeSelect = useCallback(() => {
+    pendingStart.current = null;
     setPendingModeAction(null);
   }, []);
 
@@ -2002,8 +2016,7 @@ export function AppProvider({ children }) {
     // 기록을 못 읽은 실행에서는 시작하지 않는다 — 공부한 것을 저장할 수 없다
     if (isUnreadable('SESSIONS')) { showToastCustom(UNREAD_START_MSG, 'paengi'); return null; }
     // 단일 타이머 제약
-    const hasActive = timersRef.current.some(t => t.type !== 'lap' && (t.status === 'running' || t.status === 'paused'));
-    if (hasActive) { showToastCustom('실행 중인 타이머가 있어요!', 'paengi'); return null; }
+    if (hasActiveTimer()) { showToastCustom('실행 중인 타이머가 있어요!', 'paengi'); return null; }
 
     const doStart = () => {
       const startedAt = Date.now();
@@ -2019,7 +2032,7 @@ export function AppProvider({ children }) {
       else if (t.type === 'pomodoro') scheduleAllPhaseNotifs(t);
       else if (t.type === 'free') scheduleCapNotif(t);
       if (opts.widgetIntentId) pendingWidgetStart.current = { timerId: t.id, intentId: opts.widgetIntentId };
-      setTimers(prev => [...prev, t]);
+      pushTimer(t);
       showToast('start');
     };
 
@@ -2027,11 +2040,7 @@ export function AppProvider({ children }) {
     // 알림 권한을 아직 안 물었으면 그보다 먼저 묻는다 (askNotifThen, 2026-12-15)
     // 받아들였으면 true, 묻는 중이라 버려졌으면 false — 부르는 쪽이 시작되지 않은 타이머 화면으로 넘어가지 않게
     // (2026-12-16 재검토 P3. 막혀서 시작 못 한 경우는 위처럼 null, 랩 타이머는 타이머 객체 그대로)
-    return askNotifThen(() => {
-      if (!focusModeRef.current) setPendingModeAction(() => doStart);
-      else { doStart(); return; }
-      if (opts.firstStudy) startInNormal();
-    });
+    return beginStart(doStart, opts.firstStudy);
   }, []);
 
   const startFromPlan = useCallback((plan, widgetIntentId) => {
@@ -2311,6 +2320,9 @@ export function AppProvider({ children }) {
       // (2026-12-15) 알림 권한은 여기서 묻지 않는다 — 첫 타이머를 시작할 때 askNotifThen이 한 줄 설명과 함께 묻는다.
       // 켜자마자 설명 없이 OS 창이 떠서 거절하는 학생이 많았고, 거절해도 온보딩은 「알림 설정 완료」라고 했다(사용자 관점 점검).
       await lounge.hydrate();
+      // 읽기 보호를 새로 시작한다. 안드로이드는 앱이 살아 있는 채 화면만 새로 만들 수 있고(글자 크기 바꾸기, 11 이하에서 뒤로 가기로 나갔다 오기),
+      // 그때 「아까 잘 읽었다」는 표가 남아 있으면 이번 읽기가 실패해도 저장이 막히지 않아 빈 목록이 원래 기록을 덮는다 (2026-12-28)
+      resetReadState();
       let [s, subj, sess, dd, td, cuf, fv, tl, rn] = await Promise.all([loadSettings(), loadSubjects(), loadSessions(), loadDDays(), loadTodos(), loadCountupFavs(), loadFavs(), loadTodoLog(), loadReviewNotes()]);
       // 형태 방어: 손상된 저장값(비배열 등)이 있으면 그 키만 무시 — .filter/.map 크래시로 앱이 먹통되는 것 방지
       if (s && (typeof s !== 'object' || Array.isArray(s))) s = null;

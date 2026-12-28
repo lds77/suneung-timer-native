@@ -342,7 +342,7 @@ async function widget(native = false, plan = false, restartAt, disk = { ok: true
   const state = { settings: { onboardingDone: true, modeAutoStart: true, guideAutoStart: true },
     subjects: [{ id: 'm' }], getTodaySchedule: () => ({ plans: [{ id: 'p', targetMin: 30, label: '계획' }] }) };
   const timersRef = ref([]);
-  const setPendingModeAction = update => { state.pendingModeAction = update(state.pendingModeAction); };
+  const setPendingModeAction = update => { state.pendingModeAction = typeof update === 'function' ? update(state.pendingModeAction) : update; };
   const started = jest.fn(setter(timersRef));
   const pendingWidgetStart = ref(null);
   // 타이머가 화면에 뜬 것을 보는 effect와, 디스크에 저장된 순간 신호를 소비하는 저장 줄 — 둘 다 실제 코드다
@@ -356,13 +356,15 @@ async function widget(native = false, plan = false, restartAt, disk = { ok: true
     return saveQueue.persistSessions([]);
   };
   await newQueue();
-  const addTimer = jest.fn(callback('addTimer', {
-    ...format, timersRef, pendingWidgetStart, setTimers: started, setPendingModeAction, focusModeRef: ref(null),
+  const pendingStart = ref(null), modeStarting = ref(false);
+  const startDeps = { ...format, timersRef, pendingWidgetStart, pushTimer: t => started(prev => [...prev, t]), setPendingModeAction, focusModeRef: ref(null),
+    pendingStart, modeStarting, settingsRef: ref(state.settings), startInNormal: jest.fn(),
     isUnreadable: () => false, askNotifThen: action => action(), showToast: jest.fn(),
-    scheduleTimerNotif: jest.fn(), scheduleCapNotif: jest.fn(),
-  }));
+    scheduleTimerNotif: jest.fn(), scheduleCapNotif: jest.fn() };
+  for (const name of ['hasActiveTimer', 'askMode', 'beginStart']) startDeps[name] = callback(name, startDeps);
+  const addTimer = jest.fn(callback('addTimer', startDeps));
   const startFromPlan = callback('startFromPlan', { ...format, ...require('../../screens/planner/helpers'), sessionsRef: ref([]), addTimer });
-  const resolveModeSelect = callback('resolveModeSelect', { setPendingModeAction, modeStarting: ref(false),
+  const resolveModeSelect = callback('resolveModeSelect', { setPendingModeAction, pendingStart, modeStarting,
     updateSettings: jest.fn(), activateScreenOnMode: jest.fn(), activateScreenOffMode: jest.fn() });
   Object.assign(state, hook.contextActions({ addTimer, startFromPlan, resolveModeSelect }));
   const mode = renderer(app, app.effect('MainApp', 'a.settings.modeAutoStart'));
@@ -411,7 +413,7 @@ async function widget(native = false, plan = false, restartAt, disk = { ok: true
     jest.clearAllTimers(); // JS만 교체하고 같은 네이티브 Intent를 유지한다.
     started.mockClear();
     timersRef.current = [];
-    pendingWidgetStart.current = null;
+    pendingWidgetStart.current = null; pendingStart.current = null; modeStarting.current = false; // ref는 JS와 함께 새로 생긴다
     await newQueue();
     state.pendingModeAction = null;
     renderMode(true);
@@ -446,7 +448,7 @@ async function widget(native = false, plan = false, restartAt, disk = { ok: true
   const restartJs = async () => {
     jest.clearAllTimers();
     timersRef.current = [];
-    pendingWidgetStart.current = null;
+    pendingWidgetStart.current = null; pendingStart.current = null; modeStarting.current = false; // ref는 JS와 함께 새로 생긴다
     await newQueue();
     await remount();
   };
