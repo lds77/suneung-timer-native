@@ -5,6 +5,7 @@ const parser = require('@babel/parser');
 
 const mockNative = {};
 let mockOS = 'android';
+let mockTag = 'ko_KR'; // 폰의 말
 let mockPlaced = {};
 const mockListeners = new Set(); // 앱이 앞뒤로 오갈 때 듣는 곳들(카드와 「창이 떴나」 확인)
 const appState = (s) => [...mockListeners].forEach((fn) => fn(s));
@@ -13,6 +14,7 @@ jest.mock('react-native', () => ({
   Platform: { get OS() { return mockOS; } },
   AppState: { addEventListener: (_, fn) => { mockListeners.add(fn); return { remove: () => mockListeners.delete(fn) }; } },
   Pressable: 'Pressable', Text: 'Text', View: 'View',
+  I18nManager: { getConstants: () => ({ localeIdentifier: mockTag }) },
 }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 jest.mock('react-native-android-widget', () => ({ getWidgetInfo: async (name) => { if (mockPlaced === 'broken') throw Error('못 읽음'); return Array(mockPlaced[name] || 0).fill({}); } }));
@@ -52,6 +54,7 @@ const words = (node) => (typeof node === 'string' ? node : Array.isArray(node) ?
 const button = (tree, name) => all(tree).find((n) => n.type === 'Pressable' && (words(n) === name || n.props.accessibilityLabel === name));
 
 beforeEach(() => {
+  appState('background'); appState('active'); // 앞 시험이 띄운 창을 다녀온 것으로
   mockHooks.list = []; mockOS = 'android'; mockPlaced = {}; mockListeners.clear();
   for (const k of Object.keys(mockNative)) delete mockNative[k];
   mockNative.canPinWidget = jest.fn(() => true); mockNative.pinWidget = jest.fn(() => true);
@@ -102,6 +105,16 @@ describe('옛 설치본과 못 하는 홈 앱', () => {
       expect(ask(() => {}, () => false)).toEqual([1, 1, 0]); // 못 띄운다고 하면 기다리지 않는다
     } finally { jest.useRealTimers(); }
   });
+  it('창이 뜨기 전에 빠르게 두 번 눌러도 창은 하나만 부르고, 다녀오거나 1.5초가 지나면 다시 받는다', () => {
+    jest.useFakeTimers();
+    try {
+      const names = () => mockNative.pinWidget.mock.calls.map((c) => c[0]);
+      askToPin('StudyTime', () => {}); askToPin('StudyTime', () => {}); askToPin('DDay', () => {}); expect(names()).toEqual(['StudyTime']);
+      appState('background'); appState('active'); askToPin('DDay', () => {}); expect(names()).toEqual(['StudyTime', 'DDay']);
+      jest.advanceTimersByTime(1500); askToPin('TodayPlan', () => {}); expect(names()).toEqual(['StudyTime', 'DDay', 'TodayPlan']);
+      jest.advanceTimersByTime(1500); expect(mockListeners.size).toBe(0);
+    } finally { jest.useRealTimers(); }
+  });
   it('놓인 수를 못 세면 null — 0으로 착각해 이미 놓은 분에게 권하지 않는다', async () => {
     mockPlaced = { StudyTime: 1, TodayTodo: 2 }; expect(await countPlacedWidgets()).toBe(3);
     mockPlaced = 'broken'; expect(await countPlacedWidgets()).toBeNull();
@@ -117,7 +130,7 @@ describe('권유 카드의 한살이', () => {
   });
   it('단추는 그 위젯의 창을 띄우고, 놓고 돌아오면 사라져 다시 안 뜬다', async () => {
     const app = makeApp(); draw(app); await tick(); const tree = draw(app);
-    button(tree, '오늘 공부시간 놓기').props.onPress(); button(tree, '과목 바로 시작 놓기').props.onPress();
+    button(tree, '오늘 공부시간 놓기').props.onPress(); appState('background'); appState('active'); button(tree, '과목 바로 시작 놓기').props.onPress();
     expect(mockNative.pinWidget.mock.calls).toEqual([['StudyTime'], ['SubjectLauncher']]); expect(app.settings.widgetOfferSeen).toBeUndefined();
     appState('background'); appState('active'); await tick(); expect(draw(app)).not.toBeNull(); // 창을 취소하고 돌아왔다
     mockPlaced = { StudyTime: 1 }; appState('active'); await tick(); expect(draw(app)).toBeNull(); expect(app.settings.widgetOfferSeen).toBe(true);
@@ -138,6 +151,11 @@ describe('권유 카드의 한살이', () => {
   it('폰이 창을 못 띄우면 손으로 놓는 법을 말한다', async () => {
     mockNative.pinWidget = () => false; const app = makeApp(); draw(app); await tick(); button(draw(app), '오늘 공부시간 놓기').props.onPress();
     expect(app.toasts.join()).toContain('길게 누르고');
+    expect(app.toasts.join()).toContain('열공메이트를 찾아'); expect(app.toasts.join()).not.toContain('Amiguma');
+  });
+  it('폰은 다른 말인데 앱만 한국어면 위젯 목록에 적힌 해외 이름도 함께 말한다', async () => {
+    mockTag = 'en_US'; mockNative.pinWidget = () => false;
+    try { const app = makeApp(); draw(app); await tick(); button(draw(app), '오늘 공부시간 놓기').props.onPress(); expect(app.toasts.join()).toContain('Amiguma'); } finally { mockTag = 'ko_KR'; }
   });
   it('타이머가 켜져 있는 동안, 이미 놓은 분, 못 하는 폰에는 안 뜬다', async () => {
     const app = makeApp(); draw(app); await tick(); expect(draw(app, { busy: true })).toBeNull(); expect(draw(app)).not.toBeNull();

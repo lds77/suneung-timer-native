@@ -168,6 +168,13 @@ test('안드로이드 알림 채널의 이름도 앱과 같은 차례로 언어�
     expect(body).not.toMatch(/if \(phone == "ko"\) return/); // 한국어 폰에서 고른 언어를 건너뛰지 않는다
   }
 });
+test('적은 뒤에는 고른 말이 바로 그것이다 — 다시 열지 못했을 때 전의 말을 눌러 되돌릴 수 있다', async () => {
+  const h = load({ tag: 'ja_JP', mirror: 'auto' }); h.boot.chooseLanguage();
+  expect(h.boot.currentChoice()).toBe('auto');
+  await h.boot.saveChoice('de'); expect(h.boot.currentChoice()).toBe('de');
+  require('@react-native-async-storage/async-storage').default.setItem = async () => { throw new Error('disk full'); };
+  await expect(h.boot.saveChoice('fr')).rejects.toThrow('disk full'); expect(h.boot.currentChoice()).toBe('de'); // 못 적은 것은 고른 것이 아니다
+});
 test('언어를 저장소에 못 적었으면 작은 파일도 되돌린다 — 다음에 켜도 전의 말이다', async () => {
   const h = load({ tag: 'ja_JP', mirror: 'auto' });
   require('@react-native-async-storage/async-storage').default.setItem = async () => { throw new Error('disk full'); };

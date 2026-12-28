@@ -62,16 +62,17 @@ export const firstChoice = async (storage) => {
   } catch { return null; }
 };
 
-export const saveChoice = async (choice) => {
+export const saveChoice = async (picked) => {
   const before = readMirror();
-  const ok = writeMirror(choice);
-  try { await require('@react-native-async-storage/async-storage').default.setItem(CHOICE_KEY, choice); } catch (e) {
+  const ok = writeMirror(picked);
+  try { await require('@react-native-async-storage/async-storage').default.setItem(CHOICE_KEY, picked); } catch (e) {
     // 화면은 「저장하지 못했어요」라고 한다 — 다음에 켰을 때 바뀌어 있으면 안 된다.
     // 사본이 처음이면 지우지 않고 둔다: 처음 켠 다른 나라 사람의 것을 지우면, 다음에 켤 때 「쓰던 사람」으로 보고 한국어로 연다
     if (before) writeMirror(before);
     else if (isKoreanTag(phoneTag())) { try { mirrorFile().delete(); } catch { /* 다음에 켤 때 다시 본다 */ } } // 한국어 폰은 사본이 없는 것이 처음 상태다
     throw e;
   }
+  choice = picked; // 다시 열지 못한 채 남으면 목록의 표가 저장된 것과 달라, 전의 말을 다시 눌러도 되돌아가지 않았다 (2026-12-28)
   return ok;
 };
 

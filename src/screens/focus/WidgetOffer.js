@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { AppState, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { PIN_WIDGETS, askToPin, canPinWidget, countPlacedWidgets, shouldOfferWidget } from '../../utils/widgetPin';
+import { withPhoneName } from '../../i18n/links';
 
 export default function WidgetOffer({ app, T, busy, style }) {
   const [can] = useState(canPinWidget);
@@ -28,7 +29,7 @@ export default function WidgetOffer({ app, T, busy, style }) {
   if (!shouldOfferWidget({ can, seen, sessions, placed, busy })) return null;
 
   const put = (name) => {
-    askToPin(name, () => app.showToastCustom('홈 화면 빈 곳을 길게 누르고 「위젯」에서 열공메이트를 찾아 주세요', 'toru'));
+    askToPin(name, () => app.showToastCustom(withPhoneName('홈 화면 빈 곳을 길게 누르고 「위젯」에서 열공메이트를 찾아 주세요'), 'toru'));
   };
   const close = () => {
     app.updateSettings({ widgetOfferSeen: true });
