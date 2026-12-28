@@ -1,7 +1,7 @@
 // 나라마다 다른 것 — 시험 이름처럼 번역으로 풀 수 없는 것 (2026-12-24)
 // 한국어에서는 쓰지 않는다(수능·중간고사 등은 원래 코드 그대로). 날짜는 넣지 않는다 — 해마다 바뀌고 틀리면 해롭다.
 // school: 앱의 학교급(elementary_* · middle · high · nsuneung · university · exam_prep)
-import { I, currentLanguage } from './runtime';
+import { currentLanguage } from './runtime';
 import { phoneRegion } from './boot';
 
 const S = (middle, high, univ, prep) => ({ middle, high, univ, prep });
@@ -62,10 +62,6 @@ export const EXAMS_BY_REGION = {
   'ru-KZ': S(['Экзамен', 'СОЧ', 'СОР'], ['ЕНТ', 'Пробник', 'СОЧ'], ['Зачёт', 'Экзамен', 'Сессия', 'Диплом'], ['Экзамен', 'Пробник', 'Собеседование']),
   'ru-KG': S(['Экзамен', 'Контрольная', 'Пробник'], ['ОРТ', 'Пробник', 'Контрольная'], ['Зачёт', 'Экзамен', 'Сессия', 'Диплом'], ['Экзамен', 'Пробник', 'Собеседование']),
 };
-
-// 해외 첫 판은 중학생부터 고른다 — 스토어에 「13세 이상」으로 내면서 초등학생을 고르게 하면 말이 어긋난다.
-// 이미 초등으로 쓰던 사람의 설정은 그대로 둔다. 어린이 규정을 갖추면 이 줄만 바꾸면 된다
-export const schoolAllowed = school => I.ko || !String(school || '').startsWith('elementary');
 
 // D-Day를 만들 때 고르는 이름. 날짜는 사용자가 고른다
 export const examPresets = (school, region = phoneRegion()) => {

@@ -3,7 +3,7 @@ import { I, setLanguage, currentLanguage } from '../runtime';
 import { pluralIndex, FORMS } from '../plural';
 import { matchLanguage, isKoreanTag, LANGUAGES, isReady } from '../languages';
 import { resolveChoice, firstChoice } from '../boot';
-import { examPresets, EXAMS, EXAMS_BY_REGION, schoolAllowed } from '../regional';
+import { examPresets, EXAMS, EXAMS_BY_REGION } from '../regional';
 
 afterEach(() => setLanguage('ko'));
 
@@ -123,12 +123,6 @@ describe('나라별 시험 이름', () => {
     expect(examPresets('high')[0]).toEqual({ label: 'YKS', date: null });
     expect(examPresets('elementary_upper')[0].label).toBe('LGS');
     expect(examPresets('exam_prep')[0].label).toBe('KPSS');
-  });
-  test('해외 첫 판은 중학생부터 고른다. 한국어는 그대로', () => {
-    setLanguage('en', {});
-    expect(['elementary', 'elementary_lower', 'middle', 'high'].filter(schoolAllowed)).toEqual(['middle', 'high']);
-    setLanguage('ko', {});
-    expect(['elementary', 'elementary_lower', 'middle'].every(schoolAllowed)).toBe(true);
   });
 });
 

@@ -47,7 +47,8 @@ import { I } from './src/i18n/runtime';
 import { showRenamedNotice, withPhoneName } from './src/i18n/links';
 import { isStudyRoomAvailable } from './src/utils/studyRoom';
 import LanguageSetting from './src/components/LanguageSetting';
-import { examPresets, schoolAllowed } from './src/i18n/regional';
+import { examPresets } from './src/i18n/regional';
+import { schoolAllowed } from './src/utils/schoolLevels';
 
 // 비활성 탭 화면 동결 — 타이머 실행 중 매초 Context가 갱신될 때 보이지 않는 탭
 // (StatsScreen 등 무거운 화면)까지 리렌더되는 것을 차단 (배터리/버벅임 개선)

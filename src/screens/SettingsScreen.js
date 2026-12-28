@@ -46,7 +46,7 @@ import LanguageSetting from '../components/LanguageSetting';
 import { I } from '../i18n/runtime';
 import { sheetMax } from '../utils/sheetMax';
 import { privacyUrl, withPhoneName } from '../i18n/links';
-import { schoolAllowed } from '../i18n/regional';
+import { schoolAllowed } from '../utils/schoolLevels';
 import { PIN_WIDGETS, askToPin, canPinWidget } from '../utils/widgetPin';
 import { switchTrack } from '../utils/switchTrack';
 
@@ -1572,7 +1572,7 @@ export default function SettingsScreen() {
             <TouchableOpacity onPress={() => setShowSchoolPicker(false)}><Text style={{ fontSize: 14, color: T.sub }}>닫기</Text></TouchableOpacity>
           </View>
           <ScrollView style={{ flexGrow: 0 }} bounces={false} persistentScrollbar>
-            {SCHOOL_LEVELS.filter(s => schoolAllowed(s.id) || s.id === app.settings.schoolLevel).map(s => {
+            {SCHOOL_LEVELS.filter(s => schoolAllowed(s.id, app.settings.schoolLevel)).map(s => {
               const sel = (app.settings.schoolLevel || 'high') === s.id;
               return (
                 <TouchableOpacity key={s.id} onPress={() => { pickSchoolLevel(s); }}
