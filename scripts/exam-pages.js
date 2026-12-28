@@ -224,6 +224,7 @@ ${EXAMS.length >= 8 ? `  <div class="exam-find"><label class="sr-only" for="exam
     <h2>찾는 시험이 없나요?</h2>
     <ul class="exam-list">
       ${MAKE_CARD}
+      <li data-find="뽀모도로 포모도로 공부 타이머 집중 휴식 25분 50분 자습"><a href="../learn/pomodoro.html"><strong>뽀모도로 타이머</strong><span>시험이 아니라 공부를 잴 때. 25분 집중, 5분 휴식</span></a></li>
     </ul>
   </section>
   <article class="prose">

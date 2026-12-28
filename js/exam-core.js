@@ -56,9 +56,20 @@
     return { pool: false, steps: steps };
   }
 
+  /** 집중과 휴식을 count번 되풀이한다. 네 번마다 길게 쉬고, 마지막 집중이 끝나면 끝난다. 휴식이 0분이면 집중만 이어진다 */
+  function planSets(o) {
+    var steps = [];
+    for (var i = 1; i <= o.count; i++) {
+      steps.push({ name: o.count > 1 ? '집중 ' + i + '/' + o.count : '집중', ms: o.focus * MIN, rest: false, wait: false });
+      var big = i % 4 === 0, min = big ? Math.max(o.long || 0, o.rest) : o.rest;
+      if (i < o.count && min > 0) steps.push({ name: big ? '긴 휴식' : '휴식', ms: min * MIN, rest: true, wait: false });
+    }
+    return { pool: false, unit: '세트', whole: o.count === 1, steps: steps };
+  }
+
   /** 시험해 볼 때 — 모든 칸을 sec초로 줄인다. 끝난 자리의 글은 원래 시간(full)으로 보여 준다 */
   function shrink(plan, sec) {
-    return { pool: plan.pool, whole: plan.whole, steps: plan.steps.map(function (s) { return Object.assign({}, s, { ms: s.ms ? sec * 1000 : 0, full: s.ms }); }) };
+    return { pool: plan.pool, whole: plan.whole, unit: plan.unit, steps: plan.steps.map(function (s) { return Object.assign({}, s, { ms: s.ms ? sec * 1000 : 0, full: s.ms }); }) };
   }
 
   function totalMs(plan) { return plan.steps.reduce(function (a, s) { return a + s.ms; }, 0); }
@@ -175,9 +186,10 @@
   function finishLine(plan, st) {
     var sumOf = function (a) { return mins(a.reduce(function (t, s) { return t + (s.full || s.ms); }, 0)); };
     var real = plan.steps.filter(function (s) { return !s.rest && !s.spare; });
-    if (st.cut) return '오늘 연습을 마쳤어요';
+    if (st.cut) return plan.unit ? '오늘은 여기까지 했어요' : '오늘 연습을 마쳤어요';
     if (plan.pool) return sumOf(plan.steps) + '분을 끝까지 채웠어요';
     var sum = sumOf(real);
+    if (plan.unit && real.length > 1) return real.length + plan.unit + ' ' + sum + '분을 끝까지 채웠어요';
     if (real.length === 1) return (plan.whole ? '' : real[0].name + ' ') + sum + '분을 끝까지 채웠어요';
     if (real.length <= 3) return real.map(function (s) { return s.name; }).join('·') + ' ' + sum + '분을 끝까지 채웠어요';
     return real.length + '과목 ' + sum + '분을 끝까지 채웠어요';
@@ -217,7 +229,7 @@
   var api = {
     MIN: MIN, MAX_MIN: MAX_MIN, MAX_STEPS: MAX_STEPS, MAX_NAME: MAX_NAME,
     toMin: toMin, cleanName: cleanName,
-    planRun: planRun, planSplit: planSplit, planPick: planPick, shrink: shrink, totalMs: totalMs,
+    planRun: planRun, planSplit: planSplit, planPick: planPick, planSets: planSets, shrink: shrink, totalMs: totalMs,
     start: start, settle: settle, leftOf: leftOf, pause: pause, resume: resume, go: go, next: next, hasNext: hasNext, upcoming: upcoming, stepMs: stepMs,
     digits: digits, spoken: spoken, clock: clock, mins: mins, finishLine: finishLine,
     encodeShare: encodeShare, decodeShare: decodeShare
