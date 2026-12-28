@@ -113,6 +113,25 @@ test.each(LISTS)('%s — 어떤 높이·글꼴에서도 줄이 위젯 밖으로 
   expect(seen).toBeGreaterThan(1000);
 });
 
+test('오늘 공부 — 낮은 한 칸에서도 목표 막대가 제 두께로 보인다. 못 넣을 만큼 낮으면 눌러 넣지 않고 뺀다', () => {
+  const barOf = (root) => { let h = null; walk([root], n => { if (n.kind === 'flex' && n.children.length === 2 && n.children.every(c => c.style.flex > 0 && c.style.height)) h = n.style.height; }); return h; };
+  const at = (height, d = data) => draw(StudyTimeWidget, 153, height, d);
+  let gone = 0;
+  for (mockScale of [0.85, 1, 1.15, 1.3, 1.5, 2]) for (let height = 70; height <= 130; height++) for (const d of [data, { ...data, goalSec: 0 }]) {
+    const root = at(height, d), bar = barOf(root);
+    if (bar === null && d === data) { gone++; continue; } // 막대를 뺀 자리 — 아래에서 언제 빠지는지 못박는다
+    if (bar !== null) expect(bar).toBeGreaterThanOrEqual(4);
+    if (tall(root) > height + 0.01 && d === data) throw new Error(`글꼴 ${mockScale} · 높이 ${height}: 내용 ${tall(root).toFixed(1)}dp`);
+  }
+  mockScale = 1;
+  expect(gone).toBeGreaterThan(0);
+  expect([88, 84, 80, 72].map(h => barOf(at(h)))).toEqual([5, 5, 5, 4]);          // 보통 글꼴이면 낮은 칸에서도 늘 보인다
+  mockScale = 1.3; expect(barOf(at(88))).toBe(4); mockScale = 1;                     // 글꼴을 한 단계 키운 폰도
+  const time = (h) => { let s = 0; walk([at(h)], n => { if (n.kind === 'text') s = Math.max(s, n.style.fontSize); }); return s; };
+  expect([110, 101, 88, 80].map(time)).toEqual([26, 26, 26, 22]);                    // 시간 글자는 맨 나중에 줄인다
+  expect(at(110).style.paddingVertical).toBe(12);                                    // 넉넉하면 그대로
+});
+
 test('자리가 조금 모자라면 줄을 빼지 않고 여백을 줄인다 — 두 칸 위젯의 넷째 할 일', () => {
   const rows = (W, h) => draw(W, 153, h).children.length - 1;
   const pads = (W, h) => draw(W, 153, h).children.slice(1).map(r => r.style.paddingVertical ?? r.children[0].style.paddingVertical);

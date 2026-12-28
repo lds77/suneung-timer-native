@@ -112,7 +112,7 @@ module.exports = {
       // vc81 = 1.0.46 (2026-12-09): vc80 + 12/5·12/7·12/9 OTA의 JS. 네이티브는 vc80과 같다
       // vc82 = 1.0.47 (2026-12-27 준비): 새로 깐 사람이 처음 켤 때 보는 묶음을 바꾼다 — 스토어 판에 든 묶음은 업데이트로 못 고친다.
       //        첫 화면에 저절로 뜨던 알람 권한 창을 없앰 + 태블릿 가로 화면(withTabletRotation) + 12월 업데이트들의 JS
-      versionCode: 82, // 1.0.40(vc72): 시간 입력 개편 + 스터디룸 2건 + 첨부 백업 제외(withAttachmentsNotBackedUp)
+      versionCode: 83, // 1.0.40(vc72): 시간 입력 개편 + 스터디룸 2건 + 첨부 백업 제외(withAttachmentsNotBackedUp)
       //           + 사진 포함 백업(zip) + 오답노트 음성 메모(RECORD_AUDIO·withMicrophoneNotRequired).
       //           ★권한 추가 — Play 검토의 '지원 기기 변경사항' 반드시 확인(규칙 12)★
       // vc70=1.0.39(2026-08-01 제출, 심사 중): 화면 끄기/잠금은 이탈 아님 + 🔥모드 화면 꺼짐을 시스템에 맡김.

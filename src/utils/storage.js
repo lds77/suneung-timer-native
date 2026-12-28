@@ -28,14 +28,26 @@ const KEYS = {
 // 나중의 읽기(백업 내보내기 등)가 실패해도 막지 않는다.
 const readOk = new Set();
 const unreadable = new Set();
-const markReadFailure = (key) => {
+// 화면만 새로 만들어질 때 앞 화면이 못 읽은 채 남긴 키 — 새 화면이 다시 읽을 때까지는 계속 막는다.
+// 그사이에 앞 화면의 늦은 자동 저장이 제 빈 목록을 쓰면 원래 기록이 지워진다 (2026-12-28)
+const leftover = new Set();
+// 처음부터 다시 읽을 때마다 하나씩 오른다 — 앞 화면이 시작한 읽기가 늦게 끝나도 새 화면의 표를 바꾸지 못한다
+let readGen = 0;
+const blocked = (key) => unreadable.has(key) || leftover.has(key);
+const markRead = (key, ok, gen) => {
+  if (gen !== readGen) return;
+  leftover.delete(key);
+  if (ok) readOk.add(key);
   // 타이머 스냅샷은 지나가는 상태라 막지 않는다 — 막으면 강제종료 복원이 끊긴다
-  if (key !== KEYS.TIMER_SNAPSHOT && !readOk.has(key)) unreadable.add(key);
+  else if (key !== KEYS.TIMER_SNAPSHOT && !readOk.has(key)) unreadable.add(key);
 };
 export const getUnreadableKeys = () => [...unreadable];
-export const isUnreadable = (name) => unreadable.has(KEYS[name]);
-// 전부 다시 읽어 화면 상태를 통째로 바꾸기 직전에만 부른다
-export const resetReadState = () => {
+export const isUnreadable = (name) => blocked(KEYS[name]);
+// 전부 다시 읽어 화면 상태를 통째로 바꾸기 직전에만 부른다. remount: 저장된 것은 그대로이고 화면만 새로 만들어질 때
+export const resetReadState = ({ remount = false } = {}) => {
+  if (remount) unreadable.forEach((key) => leftover.add(key));
+  else leftover.clear();
+  readGen += 1;
   readOk.clear();
   unreadable.clear();
   knownParts = null;
@@ -45,7 +57,7 @@ export const resetReadState = () => {
  * 안전하게 JSON 저장
  */
 const saveJSON = async (key, data) => {
-  if (unreadable.has(key)) return false;
+  if (blocked(key)) return false;
   try {
     await AsyncStorage.setItem(key, JSON.stringify(data));
     return true;
@@ -58,13 +70,14 @@ const saveJSON = async (key, data) => {
  * 안전하게 JSON 로드
  */
 const loadJSON = async (key, fallback = null) => {
+  const gen = readGen;
   try {
     const raw = await AsyncStorage.getItem(key);
     const value = raw === null ? fallback : JSON.parse(raw);
-    readOk.add(key);
+    markRead(key, true, gen);
     return value;
   } catch {
-    markReadFailure(key);
+    markRead(key, false, gen);
     return fallback;
   }
 };
@@ -152,7 +165,7 @@ const readSessions = async () => {
 
 // force = 백업 복원. 못 읽던 저장소도 덮어쓰되, 읽기 보호는 다시 읽을 때까지 풀지 않는다
 const writeSessions = async (sessions, force = false) => {
-  if (unreadable.has(KEYS.SESSIONS) && !force) return false;
+  if (blocked(KEYS.SESSIONS) && !force) return false;
   try {
     const items = sessions.map(s => JSON.stringify(s) ?? 'null');
     // ★나눠 쓰는 것은 안드로이드만 — 아이폰은 항목 읽기 제한이 없고, multiSet이 한 번에 반영되지 않아
@@ -194,13 +207,14 @@ const clampLounge = (s) => Number.isFinite(s?.durationSec) && s.loungeTogetherSe
 const clampSessions = (sessions) => !Array.isArray(sessions) ? sessions
   : tidyPendingResults(sessions.map(clampLounge)).sessions;
 export const loadSessions = async (fallback = []) => {
+  const gen = readGen;
   await sessionWrite;
   let sessions;
   try {
     sessions = (await readSessions()) ?? fallback;
-    readOk.add(KEYS.SESSIONS);
+    markRead(KEYS.SESSIONS, true, gen);
   } catch {
-    markReadFailure(KEYS.SESSIONS);
+    markRead(KEYS.SESSIONS, false, gen);
     return fallback;
   }
   return clampSessions(sessions);
@@ -287,7 +301,7 @@ export const saveTimerSnapshot = async (snapshot) => {
   if (await sessionWrite === false) return false;
   if (op !== snapshotOp) return false;
   // 기록을 못 읽은 실행에서는 스냅샷도 건드리지 않는다 — 저장 못 한 채 다음 단계로 넘어가면 그 공부가 사라진다
-  if (unreadable.has(KEYS.SESSIONS)) return false;
+  if (blocked(KEYS.SESSIONS)) return false;
   const ok = await saveJSON(KEYS.TIMER_SNAPSHOT, snapshot);
   if (ok) snapshotHeld = false;
   return ok;
@@ -310,7 +324,7 @@ export const clearTimerSnapshot = async () => {
   const op = ++snapshotOp;
   if (await sessionWrite === false) return false; // 기록 저장 실패 시 복구에 필요한 스냅샷 보존
   if (op !== snapshotOp) return false; // 기다리는 사이 새 타이머의 스냅샷 저장이 왔다
-  if (snapshotHeld || unreadable.has(KEYS.SESSIONS)) return true; // 못 읽은 스냅샷은 일부러 남긴다
+  if (snapshotHeld || blocked(KEYS.SESSIONS)) return true; // 못 읽은 스냅샷은 일부러 남긴다
   try { await AsyncStorage.removeItem(KEYS.TIMER_SNAPSHOT); return true; } catch { return false; }
 };
 
