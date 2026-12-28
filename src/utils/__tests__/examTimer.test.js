@@ -140,6 +140,37 @@ describe('소리를 걸어 둘 시각', () => {
   });
 });
 
+describe('집중과 휴식 되풀이 (뽀모도로)', () => {
+  const names = (o) => C.planSets(o).steps.map((s) => `${s.name} ${s.ms / M}${s.rest ? '쉼' : ''}`);
+  test('네 세트 — 마지막 집중이 끝나면 끝난다. 쉬는 시간으로 끝나지 않는다', () => {
+    expect(names({ focus: 25, rest: 5, long: 15, count: 4 })).toEqual(['집중 1/4 25', '휴식 5쉼', '집중 2/4 25', '휴식 5쉼', '집중 3/4 25', '휴식 5쉼', '집중 4/4 25']);
+  });
+  test('네 번마다 길게 쉰다 — 짧은 휴식보다 짧아지지는 않는다', () => {
+    expect(names({ focus: 25, rest: 5, long: 15, count: 8 }).filter((x) => /긴/.test(x))).toEqual(['긴 휴식 15쉼']);
+    expect(names({ focus: 25, rest: 5, long: 15, count: 8 })[7]).toBe('긴 휴식 15쉼');
+    expect(names({ focus: 90, rest: 40, long: 30, count: 8 })[7]).toBe('긴 휴식 40쉼');
+  });
+  test('한 세트면 번호가 없고, 휴식이 0분이면 집중만 이어진다', () => {
+    expect(names({ focus: 50, rest: 10, long: 20, count: 1 })).toEqual(['집중 50']);
+    expect(names({ focus: 30, rest: 0, long: 0, count: 3 })).toEqual(['집중 1/3 30', '집중 2/3 30', '집중 3/3 30']);
+  });
+  test('저절로 이어지고, 끝난 자리의 글은 쉬는 시간을 빼고 센다', () => {
+    const plan = C.planSets({ focus: 25, rest: 5, long: 15, count: 4 }); let st = C.start(plan, T0);
+    expect(C.upcoming(plan, st, T0).map((u) => (u.at - T0) / M)).toEqual([25, 30, 55, 60, 85, 90, 115]);
+    st = C.settle(plan, st, T0 + 115 * M); expect(st.phase).toBe('done'); expect(C.finishLine(plan, st)).toBe('4세트 100분을 끝까지 채웠어요');
+    const one = C.planSets({ focus: 25, rest: 5, long: 15, count: 1 }); expect(C.finishLine(one, C.settle(one, C.start(one, T0), T0 + 25 * M))).toBe('25분을 끝까지 채웠어요');
+  });
+  test('일찍 넘기면 다 채웠다고 하지 않는다. 쉬는 시간을 줄인 것은 괜찮다', () => {
+    const plan = C.planSets({ focus: 25, rest: 5, long: 15, count: 2 });
+    let st = C.next(plan, C.settle(plan, C.start(plan, T0), T0 + 25 * M), T0 + 26 * M); expect(st.i).toBe(2);
+    expect(C.finishLine(plan, C.settle(plan, st, T0 + 60 * M))).toBe('2세트 50분을 끝까지 채웠어요');
+    st = C.next(plan, C.start(plan, T0), T0 + 3 * M); expect(C.finishLine(plan, C.settle(plan, st, T0 + 60 * M))).toBe('오늘은 여기까지 했어요');
+  });
+  test('시험 삼아 줄여도 끝난 자리의 글은 원래 시간이다', () => {
+    const plan = C.shrink(C.planSets({ focus: 25, rest: 5, long: 15, count: 4 }), 4); expect(C.finishLine(plan, C.settle(plan, C.start(plan, T0), T0 + M))).toBe('4세트 100분을 끝까지 채웠어요');
+  });
+});
+
 describe('글자', () => {
   test('숫자와 시각', () => {
     expect([C.digits(110 * M), C.digits(110 * M - 1), C.digits(59999), C.digits(1), C.digits(0)]).toEqual(['110:00', '110:00', '1:00', '0:01', '0:00']);

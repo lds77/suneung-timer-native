@@ -14,7 +14,7 @@ const TEXTS = require('./exam-texts.js');
 
 const ROOT = path.join(__dirname, '..');
 const BASE = 'https://lds77.github.io/suneung-timer-native/';
-const V = '20261225a';
+const V = '20261228b';
 const SITE_V = '20261224b'; // 다른 쪽과 같은 site.css·site.js
 const UPDATED = '2026-12-24';
 const PLAY = 'https://play.google.com/store/apps/details?id=com.yeolgong.timer&referrer=utm_source%3Dexam_timer%26utm_medium%3Dweb';
@@ -224,6 +224,8 @@ ${EXAMS.length >= 8 ? `  <div class="exam-find"><label class="sr-only" for="exam
     <h2>찾는 시험이 없나요?</h2>
     <ul class="exam-list">
       ${MAKE_CARD}
+      <li data-find="공부 타이머 자습 숙제 10분 25분 30분 40분 50분 60분"><a href="../timer.html"><strong>공부 타이머</strong><span>시험이 아니라 공부를 잴 때. 시간 하나를 눌러 바로</span></a></li>
+      <li data-find="뽀모도로 포모도로 집중 휴식 25분 5분 50분 10분"><a href="../learn/pomodoro.html"><strong>뽀모도로 타이머</strong><span>25분 집중, 5분 휴식을 저절로 이어서</span></a></li>
     </ul>
   </section>
   <article class="prose">

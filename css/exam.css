@@ -10,6 +10,9 @@
 }
 .xt-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 5px; border-radius: 15px; background: rgba(255, 255, 255, 0.07); margin-bottom: 14px; }
 .xt-seg[data-n="4"] { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+.xt-seg.one[data-n="4"] { grid-auto-flow: column; grid-template-columns: none; }
+.xt-seg[data-n="9"] { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); }
+.xt-lab { margin: 0 0 6px; font-size: 0.92rem; font-weight: 700; color: rgba(255, 255, 255, 0.72); }
 .xt-seg label { position: relative; display: block; cursor: pointer; }
 .xt-seg input, .xt-picks input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .xt-seg span { display: flex; align-items: center; justify-content: center; min-height: 46px; padding: 6px 8px; border-radius: 11px; font-weight: 700; color: rgba(255, 255, 255, 0.8); text-align: center; line-height: 1.3; }
@@ -130,6 +133,15 @@ html.xr-on, html.xr-on body { overflow: hidden; }
   font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; white-space: nowrap;
 }
 .xr[data-phase="pause"] .xr-time { opacity: .5; }
+.xr-ico.on { background: rgba(167, 139, 250, 0.3); color: #fff; }
+/* 원의 크기 — 폭, 높이, 그리고 나머지 글과 단추가 들어갈 자리(약 400px)를 뺀 것 가운데 작은 쪽 */
+.xr-pie { --d: max(110px, min(74vw, 44vh, calc(89vh - 400px))); display: none; flex: none; width: var(--d); height: var(--d); margin: 12px 0 4px; }
+.xr-pie .bg { fill: rgba(255, 255, 255, 0.1); }
+.xr-pie .left { fill: none; stroke: var(--accent); stroke-width: 50; }
+.xr-pie .left.rest { stroke: #6fd3b5; }
+.xr[data-view="pie"] .xr-pie { display: block; }
+.xr[data-view="pie"] .xr-time { font-size: min(calc(60vw / var(--w, 3.44)), 11vh); }
+.xr[data-view="pie"][data-phase="pause"] .xr-pie { opacity: .5; }
 .xr-bar { display: flex; gap: 4px; width: min(100%, 900px); height: 8px; margin: 10px 0 14px; }
 .xr-bar i { flex: 1 1 0; min-width: 3px; border-radius: 6px; background: rgba(255, 255, 255, 0.17); overflow: hidden; }
 .xr-bar i.rest { background: rgba(255, 255, 255, 0.09); }
@@ -161,13 +173,26 @@ html[data-os="ios"] .xr .for-android, html[data-os="android"] .xr .for-ios { dis
   .xt-num input { width: 2.7rem; }
   .xt-rows li { gap: 6px; }
 }
+@media (max-width: 410px) { .xt-seg span { padding: 6px 3px; font-size: 0.93rem; letter-spacing: -0.03em; } }
 @media (max-width: 359px) { .xt-rows.make li { flex-wrap: wrap; } .xt-rows.make .xt-name { flex-basis: 100%; } .xt-rows.make .xt-num { margin-right: auto; } }
+/* 태블릿과 컴퓨터 — 원은 왼쪽에 크게, 숫자는 오른쪽에 */
+@media (min-aspect-ratio: 5/4) and (min-height: 461px) {
+  .xr[data-view="pie"] .xr-mid { display: grid; grid-template-columns: auto minmax(0, min(44vw, 560px)); grid-template-rows: 1fr repeat(6, auto) 1fr; column-gap: 4vw; justify-content: center; }
+  .xr[data-view="pie"] .xr-pie { --d: min(58vh, 42vw); grid-area: 1 / 1 / -1 / 2; align-self: center; margin: 0; }
+  .xr[data-view="pie"] .xr-mid > :not(.xr-pie) { grid-column: 2; justify-self: center; }
+  .xr[data-view="pie"] .xr-name { grid-row: 2; }
+  .xr[data-view="pie"] .xr-bar { grid-row: 4; } .xr[data-view="pie"] .xr-until { grid-row: 5; } .xr[data-view="pie"] .xr-after { grid-row: 6; } .xr[data-view="pie"] .xr-noise { grid-row: 7; }
+  .xr[data-view="pie"] .xr-time { grid-row: 3; font-size: min(calc(40vw / var(--w, 3.44)), 24vh); }
+}
 /* 폰을 눕혔을 때 — 숫자를 먼저 */
 @media (max-height: 460px) {
   .xr { padding-bottom: 8px; }
   .xr-top { min-height: 40px; }
   .xr-time { font-size: min(calc(80vw / var(--w, 3.44)), 40vh); }
   .xr-bar { margin: 4px 0 6px; height: 6px; }
+  .xr[data-view="pie"] .xr-mid { display: grid; grid-template-columns: auto minmax(0, 380px); column-gap: 30px; align-content: center; justify-content: center; }
+  .xr[data-view="pie"] .xr-pie { --d: 52vh; grid-row: 1 / span 6; margin: 0; }
+  .xr[data-view="pie"] .xr-time { font-size: 22vh; }
   .xr-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; width: min(100%, 760px); }
   .xr-foot .xr-acts { flex: 1; }
   .xr-btn { min-height: 46px; font-size: 1rem; }

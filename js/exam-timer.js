@@ -2,6 +2,8 @@
 //
 // <div class="xt" data-exam="gong9"></div>  표에 있는 시험
 // <div class="xt" data-exam="make"></div>   직접 만들기
+// <div class="xt" data-exam="sets"></div>   집중과 휴식 되풀이 (learn/pomodoro.html)
+// <div class="xt" data-exam="study"></div>  시간 하나를 눌러 재기 (timer.html) — 이 둘은 exams.js를 읽지 않는다
 //
 // 저장·쿠키·분석 도구가 없다. 새로 고치면 처음으로 돌아간다.
 // 이름은 모두 textContent로 넣는다 — 주소로 받은 글자가 코드로 읽힐 일이 없게.
@@ -11,8 +13,9 @@
   var C = window.YG_CORE;
   var T = window.YG_EXAMS;
   var root = document.documentElement;
-  var PLAY = 'https://play.google.com/store/apps/details?id=com.yeolgong.timer&referrer=utm_source%3Dexam_timer%26utm_medium%3Dweb';
-  var APPLE = 'https://apps.apple.com/app/apple-store/id6759892516?pt=128607938&ct=exam_timer&mt=8';
+  var FROM = root.getAttribute('data-from') || 'exam_timer'; // 어느 쪽에서 스토어로 갔는지 — 스토어가 세어 준다
+  var PLAY = 'https://play.google.com/store/apps/details?id=com.yeolgong.timer&referrer=utm_source%3D' + FROM + '%26utm_medium%3Dweb';
+  var APPLE = 'https://apps.apple.com/app/apple-store/id6759892516?pt=128607938&ct=' + FROM + '&mt=8';
 
   // ?quick 또는 ?quick=60 — 모든 칸을 20초(또는 적은 초)로 줄여 끝까지 가 본다
   function quickSec() {
@@ -39,6 +42,7 @@
     sound: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>',
     mute: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
     full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+    pie: '<circle cx="12" cy="12" r="8.5"/><path d="M12 12V3.5a8.5 8.5 0 0 0-8.5 8.5z" fill="currentColor"/>',
     up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>'
@@ -49,6 +53,15 @@
     s.setAttribute('stroke-width', '2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true');
     s.innerHTML = ICON[name];
     return s;
+  }
+
+  // 남은 만큼만 색이 남는 원. 책상 위의 타이머처럼 열두 시 쪽으로 줄어든다
+  function pie() {
+    var NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg');
+    function ring(attrs) { var c = document.createElementNS(NS, 'circle'); Object.keys(attrs).forEach(function (k) { c.setAttribute(k, attrs[k]); }); s.appendChild(c); return c; }
+    s.setAttribute('viewBox', '0 0 100 100'); s.setAttribute('class', 'xr-pie'); s.setAttribute('aria-hidden', 'true');
+    ring({ cx: 50, cy: 50, r: 50, class: 'bg' });
+    return { box: s, left: ring({ cx: 50, cy: 50, r: 25, pathLength: 100, class: 'left', transform: 'translate(100 0) scale(-1 1) rotate(-90 50 50)' }) };
   }
 
   // ── 폰 ────────────────────────────────────────
@@ -106,6 +119,50 @@
     }
   };
 
+  // ── 배경 소리 ─────────────────────────────────
+  // 집중할 때만 흐르고 쉴 때는 저절로 멈춘다. 소리 파일 없이 그 자리에서 만든다. 종보다 훨씬 작게(약 -27dB) 튼다.
+  // 앞으로 바뀔 때까지 미리 걸어 두므로, 다른 탭을 보고 있어도 제때 켜지고 꺼진다.
+  var noise = {
+    kind: '', src: null, gain: null, now: '',
+    fill: function (kind, rate) { // 이음매가 튀지 않게 끝과 처음을 섞은 8초짜리
+      var n = Math.round(rate * 8), mix = Math.round(rate * 0.5), raw = new Float32Array(n + mix), last = 0, i;
+      for (i = 0; i < raw.length; i++) {
+        var w = Math.random() * 2 - 1;
+        raw[i] = kind === 'brown' ? (last = (last + 0.02 * w) / 1.02) : w;
+      }
+      var out = raw.subarray(0, n), sum = 0;
+      for (i = 0; i < mix; i++) { var k = i / mix; out[i] = raw[i] * Math.sqrt(k) + raw[n + i] * Math.sqrt(1 - k); }
+      for (i = 0; i < n; i++) sum += out[i] * out[i];
+      var to = 0.045 / Math.sqrt(sum / n); // 두 소리의 크기를 같게
+      for (i = 0; i < n; i++) out[i] *= to;
+      return out;
+    },
+    stop: function () {
+      if (!noise.src) return;
+      try { noise.src.stop(); noise.src.disconnect(); noise.gain.disconnect(); } catch (e) { /* 이미 끝남 */ }
+      noise.src = noise.gain = null; noise.now = '';
+    },
+    sync: function () {
+      var c = bell.ctx, st = run.st;
+      if (!c || !noise.kind || !st || st.phase === 'done') { noise.stop(); return; }
+      if (noise.now !== noise.kind) {
+        noise.stop();
+        var data = noise.fill(noise.kind, c.sampleRate), b = c.createBuffer(1, data.length, c.sampleRate);
+        b.getChannelData(0).set(data);
+        noise.gain = c.createGain(); noise.gain.gain.value = 0; noise.gain.connect(c.destination);
+        noise.src = c.createBufferSource(); noise.src.buffer = b; noise.src.loop = true; noise.src.connect(noise.gain); noise.src.start();
+        noise.now = noise.kind;
+      }
+      var g = noise.gain.gain, t = c.currentTime, at = Date.now(), steps = run.plan.steps;
+      g.cancelScheduledValues(t);
+      g.setTargetAtTime(st.phase === 'run' && !steps[st.i].rest ? 1 : 0, t, 0.35);
+      C.upcoming(run.plan, st, at).forEach(function (u, k) {
+        var s = steps[st.i + k + 1];
+        g.setTargetAtTime(s && !s.rest ? 1 : 0, t + (u.at - at) / 1000, 0.35);
+      });
+    }
+  };
+
   // ── 화면 꺼짐 막기 ─────────────────────────────
   var awake = {
     want: false, held: null, missing: false,
@@ -127,7 +184,7 @@
 
   // ── 재는 화면 ─────────────────────────────────
   var run = {
-    st: null, plan: null, opt: null, timer: 0, ui: null, back: null, asked: false, pushed: false, title: '', late: false,
+    st: null, plan: null, opt: null, timer: 0, ui: null, back: null, asked: false, pushed: false, title: '', late: false, view: 'num',
 
     open: function (plan, opt) {
       var sec = quickSec();
@@ -144,6 +201,7 @@
       try { history.pushState({ xr: 1 }, ''); run.pushed = true; } catch (e) { run.pushed = false; }
       window.addEventListener('beforeunload', run.leaving);
       run.begin();
+      run.ui.box.setAttribute('aria-label', opt.label || '시험 타이머');
       run.ui.name.focus({ preventScroll: true });
     },
     begin: function () {
@@ -152,7 +210,7 @@
     },
     close: function () {
       clearTimeout(run.timer);
-      bell.clear(); awake.drop();
+      bell.clear(); noise.stop(); awake.drop();
       window.removeEventListener('beforeunload', run.leaving);
       run.st = null;
       if (document.fullscreenElement) { try { document.exitFullscreen(); } catch (e) { /* 이미 나감 */ } }
@@ -173,6 +231,7 @@
         C.upcoming(run.plan, run.st, now).forEach(function (u) { bell.ring((u.at - now) / 1000, u.last); });
         bell.mark(now);
       }
+      noise.sync();
       if (run.st.phase === 'run') awake.get(); else awake.drop();
       run.tick();
     },
@@ -187,7 +246,7 @@
         run.asked = false;
         var late = run.late = now - before.end > 5000; // 꺼진 화면에서 뒤늦게 돌아왔다 — 이제 와서 울리지 않는다
         if (run.st.phase !== 'run') awake.drop();
-        if (run.st.phase === 'done') window.removeEventListener('beforeunload', run.leaving);
+        if (run.st.phase === 'done') { window.removeEventListener('beforeunload', run.leaving); noise.stop(); }
         if (bell.on && !late && navigator.vibrate) { try { navigator.vibrate(run.st.phase === 'done' ? [300, 150, 300, 150, 500] : [300]); } catch (e) { /* 없음 */ } }
         run.tell();
       } else if (bell.on && run.st.phase === 'run' && bell.slip(now) > 0.3) {
@@ -204,7 +263,7 @@
       if (!run.st || document.visibilityState !== 'visible') return;
       run.tick();
       if (run.st.phase !== 'run') return;
-      if (bell.on && bell.ctx && !bell.live()) { try { bell.ctx.resume().then(run.again, function () {}); } catch (e) { /* 다음에 누를 때 */ } }
+      if ((bell.on || noise.kind) && bell.ctx && !bell.live()) { try { bell.ctx.resume().then(run.again, function () {}); } catch (e) { /* 다음에 누를 때 */ } }
       run.again();
     },
     again: function () { if (run.st && run.st.phase === 'run') run.sync(); },
@@ -231,6 +290,9 @@
         } catch (e) { u.full.hidden = true; }
       } } }, icon('full'));
       u.full.hidden = !(document.fullscreenEnabled && root.requestFullscreen);
+      u.noise = el('button', { type: 'button', class: 'xr-quiet xr-noise', on: { click: function () { noise.kind = noise.kind ? '' : run.opt.noise; if (noise.kind) bell.unlock(); noise.sync(); run.paint(); } } });
+      u.view = el('button', { type: 'button', class: 'xr-ico', on: { click: function () { run.view = run.view === 'pie' ? 'num' : 'pie'; run.paint(); } } }, icon('pie'));
+      u.pie = pie();
       u.name = el('h2', { class: 'xr-name', tabindex: '-1' });
       u.dig = el('span', { 'aria-hidden': 'true' });
       u.say = el('span', { class: 'sr-only' });
@@ -258,8 +320,8 @@
       u.sub.addEventListener('click', function () { run.act('sub'); });
       u.stop.addEventListener('click', function () { if (run.st.phase === 'done') run.close(); else run.askStop(); });
       u.box = el('div', { class: 'xr', role: 'dialog', 'aria-modal': 'true', 'aria-label': '시험 타이머' }, [
-        el('div', { class: 'xr-top' }, [u.exam, u.sound, u.full]),
-        el('div', { class: 'xr-mid' }, [u.name, u.time, u.bar, u.until, u.after, u.app]),
+        el('div', { class: 'xr-top' }, [u.exam, u.view, u.sound, u.full]),
+        el('div', { class: 'xr-mid' }, [u.name, u.pie.box, u.time, u.bar, u.until, u.after, u.noise, u.app]),
         el('div', { class: 'xr-foot' }, [u.acts, u.ask, u.stop, u.hint]),
         u.live
       ]);
@@ -268,12 +330,12 @@
         if (run.st.phase === 'done') run.close(); else if (run.asked) { run.asked = false; run.paint(); } else run.askStop();
       });
       // 소리가 끊겨 있으면(전화를 받았거나 화면이 꺼졌다 켜졌을 때) 아무 데나 눌러도 다시 켜진다
-      u.box.addEventListener('click', function () { if (run.st && run.st.phase === 'run' && bell.on && !bell.live()) { bell.unlock(); setTimeout(run.again, 200); } });
+      u.box.addEventListener('click', function () { if (run.st && run.st.phase === 'run' && (bell.on || noise.kind) && !bell.live()) { bell.unlock(); setTimeout(run.again, 200); } });
     },
 
     act: function (which) {
       var now = Date.now(), st = run.st;
-      if (bell.on) bell.unlock();
+      if (bell.on || noise.kind) bell.unlock();
       if (st.phase === 'done') { if (which === 'main') { run.late = false; window.addEventListener('beforeunload', run.leaving); run.begin(); run.tell(); } return; }
       if (st.phase === 'wait') { run.set(C.go(run.plan, st, now)); run.tell(); return; }
       if (which === 'sub') { run.set(C.next(run.plan, st, now)); run.tell(); return; }
@@ -296,7 +358,13 @@
         put(u.dig, d); put(u.say, C.spoken(left) + ' 남았어요');
         u.time.style.setProperty('--w', String((d.length - 1) * 0.62 + 0.34));
         bars(u.bar, plan, st, left);
+        u.pie.left.setAttribute('stroke-dasharray', (left / C.stepMs(plan, st, st.i) * 100).toFixed(2) + ' 100');
+        u.pie.left.classList.toggle('rest', !!s.rest);
       }
+      u.box.setAttribute('data-view', u.time.hidden ? 'num' : run.view);
+      var see = run.view === 'pie' ? '숫자로 크게 보기' : '줄어드는 원으로 보기';
+      if (u.view.getAttribute('title') !== see) { u.view.setAttribute('title', see); u.view.setAttribute('aria-label', see); u.view.classList.toggle('on', run.view === 'pie'); }
+      u.view.hidden = st.phase === 'done';
 
       var until = '', after = '';
       if (st.phase === 'run') {
@@ -311,6 +379,9 @@
       var missed = PHONE && bell.on && run.late && (st.phase === 'done' || st.phase === 'wait');
       u.app.hidden = st.phase !== 'done' && !missed;
       put(u.appSay, missed ? '화면이 꺼져 있거나 다른 앱에 가 계셔서 알림을 울리지 못했어요. 열공메이트 앱에서 재면 화면을 꺼 둬도 끝날 때 알림이 와요.' : run.opt.app);
+
+      u.noise.hidden = !run.opt.noise || st.phase === 'done' || st.phase === 'wait';
+      put(u.noise, noise.kind ? '배경 소리 끄기' : '배경 소리 켜기');
 
       var hasNext = C.hasNext(plan, st);
       put(u.main, st.phase === 'done' ? '한 번 더' : st.phase === 'wait' ? s.name + ' ' + len(s.ms, quick) + ' 시작하기' : st.phase === 'pause' ? '이어서 재기' : '잠깐 멈추기');
@@ -404,8 +475,9 @@
     f.go.addEventListener('click', function () {
       var plan = f.plan();
       if (!plan) return;
-      if (bell.on) bell.unlock();
-      run.open(plan, { name: f.title(), app: f.app });
+      noise.kind = f.noise ? f.noise() : '';
+      if (bell.on || noise.kind) bell.unlock();
+      run.open(plan, { name: f.title(), app: f.app, label: f.label, noise: f.noise ? noise.kind || 'white' : '' });
     });
     return f;
   }
@@ -563,8 +635,87 @@
     load(); rows();
   }
 
+  // ── 집중과 휴식 되풀이 ─────────────────────────
+  var SETS = [
+    { id: '25', name: '25분 · 5분', focus: 25, rest: 5, long: 15 },
+    { id: '50', name: '50분 · 10분', focus: 50, rest: 10, long: 20 },
+    { id: 'own', name: '직접 정하기' }
+  ];
+  function hours(m) { return m < 60 ? m + '분' : Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + m % 60 + '분' : ''); }
+  function mountSets(box) {
+    var f = frame(box), kind = SETS[0], own = { focus: 40, rest: 10 }, count = 4, sound = '', plan = null;
+    // 주소로 고를 수 있다: ?set=50 · ?set=40-10 · &n=2 — 다른 쪽에서 맞춰 둔 채로 열 때 쓴다
+    var ask = /[?&]set=(\d{1,3})(?:-(\d{1,3}))?(?:&|$)/.exec(location.search), askN = /[?&]n=([1248])(?:&|$)/.exec(location.search);
+    if (ask && !ask[2] && (ask[1] === '25' || ask[1] === '50')) kind = SETS[ask[1] === '25' ? 0 : 1];
+    else if (ask && C.toMin(ask[1])) { kind = SETS[2]; own = { focus: Math.min(180, C.toMin(ask[1])), rest: Math.min(60, C.toMin(ask[2] || 0)) }; }
+    if (askN) count = +askN[1];
+
+    f.label = '공부 타이머';
+    f.app = '앱에서 재면 집중한 시간이 과목마다 쌓이고, 화면을 꺼 둬도 끝날 때 알림이 와요.';
+    f.plan = function () { return plan; };
+    f.title = function () { return (kind.id === '25' ? '뽀모도로' : now().focus + '분 집중') + ' ' + count + '세트'; };
+    f.noise = function () { return sound; };
+    function now() { return kind.focus ? kind : { focus: own.focus, rest: own.rest, long: Math.min(30, own.rest * 2) }; }
+
+    f.body.appendChild(radios(SETS, kind.id, '집중과 휴식 시간', function (id) { kind = SETS.filter(function (k) { return k.id === id; })[0]; mine.hidden = kind.id !== 'own'; update(); }));
+    var mine = el('ol', { class: 'xt-rows', hidden: kind.id !== 'own' }, [
+      el('li', {}, [el('span', { class: 'xt-name', text: '집중' }), stepper(own.focus, '집중', function (v) { own.focus = Math.min(180, v); update(); })]),
+      el('li', { class: 'rest' }, [el('span', { class: 'xt-name', text: '휴식' }), stepper(own.rest, '휴식', function (v) { own.rest = Math.min(60, v); update(); })])
+    ]);
+    f.body.appendChild(mine);
+    f.body.appendChild(el('p', { class: 'xt-lab', text: '몇 세트' }));
+    var many = radios([1, 2, 4, 8].map(function (n) { return { id: n, name: n + '세트' }; }), count, '몇 세트', function (n) { count = n; update(); });
+    many.classList.add('one');
+    f.body.appendChild(many);
+    f.body.appendChild(el('p', { class: 'xt-lab', text: '집중할 때 배경 소리' }));
+    f.body.appendChild(radios([{ id: '', name: '없음' }, { id: 'white', name: '백색소음' }, { id: 'brown', name: '낮은 소음' }], sound, '집중할 때 배경 소리', function (id) { sound = id; }));
+
+    function update() {
+      var o = now(), ok = o.focus > 0;
+      plan = ok ? C.planSets({ focus: o.focus, rest: o.rest, long: o.long, count: count }) : null;
+      var all = ok ? C.mins(C.totalMs(plan)) : 0, real = o.focus * count;
+      put(f.sum, !ok ? '집중할 시간을 1분 넘게 넣어 주세요.'
+        : all === real ? '집중 ' + hours(real)
+        : '집중 ' + hours(real) + ' · 쉬는 시간까지 ' + hours(all) + (count > 4 ? ' (네 세트를 마치면 ' + Math.max(o.long, o.rest) + '분 길게 쉬어요)' : ''));
+      f.go.disabled = !ok; put(f.go, ok ? o.focus + '분 집중 시작하기' : '시작하기');
+    }
+    update();
+  }
+
+  // ── 시간 하나를 눌러 재기 ───────────────────────
+  function mountStudy(box) {
+    var f = frame(box), LIST = [10, 25, 30, 40, 50, 60, 80, 100], min = 50, own = 45, sound = '', plan = null;
+    var ask = /[?&]min=(\d{1,3})(?:&|$)/.exec(location.search), want = ask ? Math.min(300, C.toMin(ask[1])) : 0; // timer.html?min=80
+    if (want) { if (LIST.indexOf(want) >= 0) min = want; else { min = 0; own = want; } }
+
+    f.label = '공부 타이머';
+    f.app = '앱에서 재면 공부한 시간이 과목마다 쌓이고, 화면을 꺼 둬도 끝날 때 알림이 와요.';
+    f.plan = function () { return plan; };
+    f.title = function () { return (min || own) + '분 공부'; };
+    f.noise = function () { return sound; };
+    f.body.appendChild(radios(LIST.map(function (n) { return { id: n, name: n + '분' }; }).concat([{ id: 0, name: '직접' }]), min, '몇 분 잴까요', function (n) { min = n; mine.hidden = n > 0; update(); }));
+    var mine = el('ol', { class: 'xt-rows', hidden: min > 0 }, el('li', {}, [el('span', { class: 'xt-name', text: '공부할 시간(분)' }), stepper(own, '공부할 시간', function (v) { own = Math.min(300, v); update(); })]));
+    f.body.appendChild(mine);
+    f.body.appendChild(el('p', { class: 'xt-lab', text: '남은 시간 보기' }));
+    f.body.appendChild(radios([{ id: 'num', name: '큰 숫자' }, { id: 'pie', name: '줄어드는 원' }], run.view, '남은 시간 보기', function (id) { run.view = id; }));
+    f.body.appendChild(el('p', { class: 'xt-lab', text: '배경 소리' }));
+    f.body.appendChild(radios([{ id: '', name: '없음' }, { id: 'white', name: '백색소음' }, { id: 'brown', name: '낮은 소음' }], sound, '배경 소리', function (id) { sound = id; }));
+
+    function update() {
+      var m = min || own;
+      plan = m > 0 ? C.planSets({ focus: m, rest: 0, count: 1 }) : null;
+      put(f.sum, plan ? '지금 시작하면 ' + C.clock(Date.now() + m * C.MIN, Date.now()) + '에 끝나요' : '공부할 시간을 1분 넘게 넣어 주세요.');
+      f.go.disabled = !plan; put(f.go, plan ? m + '분 시작하기' : '시작하기');
+    }
+    update();
+    f.sum.removeAttribute('aria-live'); // 1분마다 바뀌는 시각을 화면 읽기가 되풀이해 읽지 않게
+    setInterval(function () { if (!run.st) update(); }, 15000);
+  }
+
   function mount(box, id) {
     if (id === 'make') return mountMaker(box);
+    if (id === 'sets') return mountSets(box);
+    if (id === 'study') return mountStudy(box);
     var exam = T.EXAMS.filter(function (x) { return x.id === id; })[0];
     if (exam) mountExam(box, exam);
   }
