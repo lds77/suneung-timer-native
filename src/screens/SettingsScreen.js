@@ -29,6 +29,7 @@ import { TODO_DAY_START_HOURS, DEFAULT_TODO_DAY_START_HOUR, todoDayStartHourOf, 
 import { backupRowSub } from '../utils/backupNudge';
 import { isStudyRoomAvailable } from '../utils/studyRoom';
 import { buildDefaultSchedule, hasScheduleTemplate, hasScheduleContent, describeScheduleLoss } from '../utils/scheduleTemplate';
+import { schoolAllowed } from '../utils/schoolLevels';
 import { usageStats, cleanupOrphans, formatBytes } from '../utils/attachments';
 import { backupFileName, buildArchive, openArchive, restoreFiles, finishRestore, filesToRestore, isZipFile } from '../utils/backupArchive';
 import { openExactAlarmSettings, openAppNotifSettings, openChannelSettings } from '../utils/permissions';
@@ -1519,7 +1520,7 @@ export default function SettingsScreen() {
             <Text style={{ fontSize: 16, fontWeight: '900', color: T.text }}>학교급</Text>
             <TouchableOpacity onPress={() => setShowSchoolPicker(false)}><Text style={{ fontSize: 14, color: T.sub }}>닫기</Text></TouchableOpacity>
           </View>
-          {SCHOOL_LEVELS.map(s => {
+          {SCHOOL_LEVELS.filter(s => schoolAllowed(s.id, app.settings.schoolLevel)).map(s => {
             const sel = (app.settings.schoolLevel || 'high') === s.id;
             return (
               <TouchableOpacity key={s.id} onPress={() => { pickSchoolLevel(s); }}
