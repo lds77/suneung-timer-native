@@ -196,7 +196,7 @@
   },
   "nl": {
     "app_name": "Amiguma",
-    "widget_studytime_label": "Studietijd vandaag",
+    "widget_studytime_label": "Vandaag gestudeerd",
     "widget_studytime_description": "Toont je studietijd van vandaag en hoe ver je bent met je doel",
     "widget_dday_label": "Aftellen tot examen",
     "widget_dday_description": "Toont hoeveel dagen je nog hebt tot je examens, het eerste bovenaan",

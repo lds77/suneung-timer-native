@@ -30,7 +30,7 @@ plan_done	Programme terminé !
 done	Terminé
 min_of	{0}/{1} min
 min	{0} min
-goal	Objectif {0} %
+goal	Objectif à {0} %
 streak	Série : {0} j
 this_week	Cette semaine
 total	Total
@@ -42,5 +42,5 @@ finish	Terminé
 pick_allow	Choisir les apps autorisées
 pick_block	Choisir les apps à bloquer
 ch_focus	Progression du focus
-ch_focus_d	Affiche le temps qui passe dans le panneau des notifications et sur l’écran verrouillé quand un minuteur tourne
+ch_focus_d	Affiche le temps qui s’écoule dans le panneau des notifications et sur l’écran de verrouillage quand un minuteur tourne
 ch_timer	Minuteur
