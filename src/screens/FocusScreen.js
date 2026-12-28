@@ -1129,19 +1129,21 @@ export default function FocusScreen() {
         </View>
       )}
 
-      {(timerViewMode !== 'full' || isLandscape) && (isLandscape ? (
-        /* ── iPad 가로모드: 2컬럼 ── */
-        <View style={{ flex: 1, flexDirection: 'row' }}>
+      {/* ★가로와 세로가 같은 자리에 같은 스크롤을 둔다★ — 갈래마다 따로 두면 태블릿을 돌리는 순간 본문이 새로 만들어져, 열려 있던 할 일 입력창과 오답노트가 적던 글째 닫혔다 (2026-12-28) */}
+      {(timerViewMode !== 'full' || isLandscape) && (
+        <View style={{ flex: 1, flexDirection: isLandscape ? 'row' : 'column' }}>
           <ScrollView ref={mainScrollRef} style={{ flex: 1 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
             scrollEnabled={!todoDragging}
             onScroll={(e) => { scrollYRef.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={16}
-            contentContainerStyle={[S.scrollCol, (lapTimer || lapDone) && { paddingBottom: lapExpanded ? 340 : 200 }]}>
-
-        {renderMainSections()}
+            contentContainerStyle={[S.scroll, (lapTimer || lapDone) && { paddingBottom: lapExpanded ? 340 : 200 }]}>
+            <View style={isTablet && !isLandscape ? { maxWidth: contentMaxW, width: '100%', alignSelf: 'center' } : null}>
+              {renderMainSections()}
+              {!isLandscape && renderSideSections()}
+            </View>
           </ScrollView>
-          <View style={{ width: 1, backgroundColor: T.border }} />
-          {/* 오른쪽 컬럼: 가로 전체모드는 Modal로 표시, 나머지는 ScrollView */}
-          {(
+          {/* 태블릿 가로: 오른쪽 칸 */}
+          {isLandscape && <View style={{ width: 1, backgroundColor: T.border }} />}
+          {isLandscape && (
           <View style={{ flex: 1 }}>
         {/* 가로모드: 미니/기본 타이머 상단 고정 */}
         {nonLapActive.length > 0 && timerViewMode === 'mini' && (
@@ -1162,20 +1164,7 @@ export default function FocusScreen() {
           </View>
           )}
         </View>
-      ) : (
-        /* ── 세로/폰: 기존 단일 컬럼 ── */
-        <ScrollView ref={mainScrollRef} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-          scrollEnabled={!todoDragging}
-          onScroll={(e) => { scrollYRef.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={16}
-          contentContainerStyle={[S.scroll, (lapTimer || lapDone) && { paddingBottom: lapExpanded ? 340 : 200 }]}>
-          <View style={isTablet ? { maxWidth: contentMaxW, width: '100%', alignSelf: 'center' } : null}>
-
-
-        {renderMainSections()}
-        {renderSideSections()}
-          </View>{/* portrait wrapper 닫기 */}
-        </ScrollView>
-      ))}
+      )}
       {lapTimer && (
         <View style={[S.lapPanel, { backgroundColor: T.card, borderColor: T.accent },
           isLandscape ? { left: Math.ceil(winW / 2) + 1, right: 0 } :
