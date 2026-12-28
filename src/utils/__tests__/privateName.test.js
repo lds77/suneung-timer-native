@@ -120,10 +120,9 @@ describe('실제 화면 코드의 연결', () => {
       let made = [];
       const noop = () => {};
       const deps = {
-        isUnreadable: () => false, showToastCustom: noop, UNREAD_START_MSG: '', timersRef: { current: [] }, generateId: () => 'tmr_1',
+        isUnreadable: () => false, showToastCustom: noop, UNREAD_START_MSG: '', hasActiveTimer: () => false, generateId: () => 'tmr_1',
         scheduleTimerNotif: noop, scheduleAllPhaseNotifs: noop, scheduleCapNotif: noop, pendingWidgetStart: { current: null },
-        setTimers: fn => { made = fn([]); }, showToast: noop, askNotifThen: go => { go(); return true; },
-        focusModeRef: { current: 'screen_off' }, setPendingModeAction: noop,
+        pushTimer: t => { made = [t]; }, showToast: noop, beginStart: go => { go(); return true; },
       };
       new Function(...Object.keys(deps), `return (${code(addTimer)});`)(...Object.values(deps))(opts);
       return made[0];

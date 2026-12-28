@@ -281,3 +281,48 @@ describe('검토에서 나온 구멍', () => {
     expect(mockStore['@yeolgong/timerSnapshot']).toBeUndefined();
   });
 });
+
+// 안드로이드는 앱(JS)이 살아 있는 채 화면만 새로 만들 수 있다 — 글자 크기를 바꾸거나, 안드로이드 11 이하에서 뒤로 가기로 나갔다 올 때.
+// 그때 「아까 잘 읽었다」는 표가 남아 있으면, 이번 읽기가 실패해도 저장이 막히지 않아 빈 목록이 원래 기록을 덮었다 (2026-12-28)
+describe('화면만 새로 만들어질 때', () => {
+  // useAppState의 처음 읽기 줄을 그대로 꺼내 돌린다
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../hooks/useAppState.js'), 'utf8').replace(/\r\n/g, '\n');
+  const from = src.indexOf('      await lounge.hydrate();'), to = src.indexOf('loadReviewNotes()]);', from) + 'loadReviewNotes()]);'.length;
+  const names = ['loadSettings', 'loadSubjects', 'loadSessions', 'loadDDays', 'loadTodos', 'loadCountupFavs', 'loadFavs', 'loadTodoLog', 'loadReviewNotes', 'resetReadState'];
+  const mount = () => new Function('lounge', ...names, `return (async () => {${src.slice(from, to)}\n return { sess, td, rn }; })()`)({ hydrate: async () => {} }, ...names.map((n) => S[n]));
+  const failing = (key) => AsyncStorage.getItem.mockImplementation((k) => (k === key ? Promise.reject(new Error('busy')) : Promise.resolve(mockStore[k] ?? null)));
+  const real = AsyncStorage.getItem.getMockImplementation();
+  afterEach(() => AsyncStorage.getItem.mockImplementation(real));
+
+  test('읽는 줄을 제대로 꺼냈다', async () => { mockStore[KEY] = JSON.stringify(make(2)); expect((await mount()).sess).toHaveLength(2); });
+
+  test('공부 기록 읽기가 실패하면 빈 목록을 저장하지 않는다', async () => {
+    const saved = JSON.stringify(make(3)); mockStore[KEY] = saved;
+    expect((await mount()).sess).toHaveLength(3);
+    failing(KEY);
+    const again = await mount();
+    expect(again.sess).toEqual([]);
+    expect(await S.saveSessions(again.sess)).toBe(false); // 자동 저장
+    expect(mockStore[KEY]).toBe(saved);
+    AsyncStorage.getItem.mockImplementation(real);
+    expect((await mount()).sess).toHaveLength(3); // 다시 만들어지면 되찾는다
+    expect(await S.saveSessions(make(4))).toBe(true);
+  });
+
+  test('나눠 저장한 큰 기록의 한 조각만 못 읽어도 같다', async () => {
+    const list = make(400); await S.saveSessions(list); const before = { ...mockStore };
+    await mount();
+    failing('@yeolgong/sessions_part_0');
+    const again = await mount();
+    expect(await S.saveSessions(again.sess)).toBe(false);
+    expect(mockStore).toEqual(before);
+  });
+
+  test('할 일과 오답노트도 같다', async () => {
+    mockStore['@yeolgong/todos'] = '[{"id":"t"}]'; mockStore['@yeolgong/reviewNotes'] = '[{"id":"n"}]';
+    await mount();
+    failing('@yeolgong/todos'); await mount(); expect(await S.saveTodos([])).toBe(false);
+    failing('@yeolgong/reviewNotes'); await mount(); expect(await S.saveReviewNotes([])).toBe(false);
+    expect([mockStore['@yeolgong/todos'], mockStore['@yeolgong/reviewNotes']]).toEqual(['[{"id":"t"}]', '[{"id":"n"}]']);
+  });
+});

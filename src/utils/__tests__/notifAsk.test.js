@@ -446,7 +446,11 @@ describe('훅 연결', () => {
     expect(body).toContain('scheduleTimerNotif(t.id, t.label, getRealRemainingSec(t), undefined, undefined, stillWanted)');
   });
   it('시작 함수가 받아들였는지를 돌려주고, 즐겨찾기는 시작됐을 때만 화면을 넘긴다', () => {
-    expect(hook).toMatch(/return askNotifThen\(\(\) => \{\s+if \(!focusModeRef\.current\) setPendingModeAction\(\(\) => doStart\);/);
+    // 한 과목과 연속모드가 같은 길로 시작한다 — 알림을 묻는 것이 모드를 고르는 것보다 먼저다
+    expect(hook).toContain('return beginStart(doStart, opts.firstStudy);');
+    expect(hook).toContain('return beginStart(startAction, firstStudy);');
+    expect(hook).toMatch(/const beginStart = \(start, firstStudy\) => askNotifThen\(\(\) => \{[\s\S]{0,400}askMode\(/);
+    expect(hook.match(/askNotifThen\(/g)).toHaveLength(1);
     const fav = read('../../screens/focus/FavoritesCard.js');
     expect(fav).toContain('if (started) onStarted?.();');
     expect(fav).not.toMatch(/\}\s+onStarted\?\.\(\);/);
