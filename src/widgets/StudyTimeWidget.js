@@ -43,6 +43,23 @@ function SubjectLine({ subject, accent, t }) {
   );
 }
 
+// 한 칸의 높이는 폰마다 80~110dp다. 낮은 칸에서는 글자와 여백이 목표 막대를 밀어내 1px로 눌리거나(영어) 아예 사라졌다
+// (한글·한자·태국어처럼 줄이 높은 글 — 2026-12-28 가상 기기, 높이 88dp). 막대가 제 두께로 보이도록 여백부터, 그다음 시간 글자를 줄인다.
+const FITS = [
+  { pad: 12, gap: 4, size: 26, top: 7, bar: 7 },
+  { pad: 10, gap: 2, size: 26, top: 5, bar: 6 },
+  { pad: 8, gap: 0, size: 26, top: 4, bar: 5 },
+  { pad: 8, gap: 0, size: 22, top: 4, bar: 5 },
+  { pad: 6, gap: 0, size: 19, top: 3, bar: 4 },
+];
+function fitLow(height, hasGoal) {
+  if (!(height > 0)) return FITS[0];
+  const need = f => f.pad * 2 + textHeight(13) + f.gap + textHeight(f.size) + (hasGoal ? f.top + f.bar : 0);
+  // 그래도 모자라면(글꼴을 아주 키운 폰) 눌린 막대 대신 막대를 빼고 시간을 잘리지 않을 만큼 키운다
+  return FITS.find(f => need(f) <= height)
+    || { pad: 6, gap: 0, size: Math.max(14, Math.min(26, Math.floor((height - 12 - textHeight(13)) / textHeight(1)))), top: 0, bar: 0 };
+}
+
 export function StudyTimeWidget({ data, width = 0, height = 0 }) {
   const { totalSec = 0, goalSec = 0, goalPct = 0, accent = '#FF6B9D', darkMode = false, subjects = [], streak = 0, weekTotalSec = 0, weekAvgSec = 0, runningSec = 0 } = data || {};
   const t = theme(darkMode);
@@ -52,6 +69,7 @@ export function StudyTimeWidget({ data, width = 0, height = 0 }) {
   const above = 24 + textHeight(13) + 4 + textHeight(26) + (hasGoal ? 15 : 0) + 9;
   const lines = height === 0 ? (width >= 200 ? 3 : 0) : Math.max(0, Math.min(3, Math.floor((height - above + 3) / (textHeight(12) + 3))));
   const isMedium = lines > 0;
+  const fit = isMedium ? FITS[0] : fitLow(height, hasGoal);
   // 실행 중 타이머 경과 포함 (렌더 시점 기준) — 시작/정지 때마다 위젯이 갱신돼 최신 유지
   const isRunning = runningSec > 0;
   const liveTotalSec = totalSec + runningSec;
@@ -77,7 +95,7 @@ export function StudyTimeWidget({ data, width = 0, height = 0 }) {
   const labelRoom = width > 0 ? width - 24 - (hasGoal ? 9 + textWidth(goalText, 12) : 0) - (isRunning ? 12 : 0) : 0;
 
   return (
-    <FlexWidget clickAction="OPEN_APP" style={rootStyle(t, 'center')}>
+    <FlexWidget clickAction="OPEN_APP" style={rootStyle(t, 'center', undefined, fit.pad)}>
       {/* 헤더 (라벨 flex:1로 폭 제약 → 좁은 폭에서 줄바꿈/밀림 방지) */}
       <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center' }}>
         <FlexWidget style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
@@ -88,12 +106,12 @@ export function StudyTimeWidget({ data, width = 0, height = 0 }) {
       </FlexWidget>
 
       {/* 총 시간 */}
-      <TextWidget text={timeText} style={{ fontSize: isMedium ? 26 : 26, color: t.text, fontWeight: '800', marginTop: 4 }} maxLines={1} />
+      <TextWidget text={timeText} style={{ fontSize: fit.size, color: t.text, fontWeight: '800', marginTop: fit.gap }} maxLines={1} />
 
       {/* 목표 진행바 */}
-      {hasGoal && (
-        <FlexWidget style={{ width: 'match_parent', marginTop: 7 }}>
-          <ProgressBar pct={livePct} accent={accent} trackColor={t.track} height={isMedium ? 8 : 7} />
+      {hasGoal && fit.bar > 0 && (
+        <FlexWidget style={{ width: 'match_parent', marginTop: fit.top }}>
+          <ProgressBar pct={livePct} accent={accent} trackColor={t.track} height={isMedium ? 8 : fit.bar} />
         </FlexWidget>
       )}
 
@@ -122,7 +140,7 @@ export function StudyTimeWidget({ data, width = 0, height = 0 }) {
   );
 }
 
-function rootStyle(t, justify = 'center', align) {
+function rootStyle(t, justify = 'center', align, padV = 12) {
   return {
     height: 'match_parent',
     width: 'match_parent',
@@ -131,6 +149,7 @@ function rootStyle(t, justify = 'center', align) {
     ...(align ? { alignItems: align } : {}),
     backgroundColor: t.bg,
     borderRadius: 20,
-    padding: 12,
+    paddingHorizontal: 12,
+    paddingVertical: padV,
   };
 }
