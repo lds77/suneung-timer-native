@@ -99,6 +99,7 @@
 "일시정지 불가 · 잠깐만 다른 앱을 써도 타이머 정지{0}":"No pausing · Timer stops if you use another app{0}",
 " · 화면 고정":" · Screen pinned",
 "{0}로 바로 시작했어요 · 설정 > 공부 모드에서 바꿀 수 있어요":"Started in {0} · Change it in Settings > Study mode",
+"일반모드로 시작했어요 · 다음부터는 시작할 때 모드를 고를 수 있어요":"Started in Normal mode · You can choose a mode next time",
 "울트라모드로 시작할까요?":"Start in Ultra mode?",
 "가장 강한 모드예요.\n· 일시정지와 사전·검색 잠깐이 막혀요\n· 잠깐만 다른 앱을 써도 타이머가 멈춰요{0}":"This is the strictest mode.\n· No pausing and no quick lookup\n· The timer stops if you use another app, even briefly{0}",
 "\n· 화면이 고정돼 홈 버튼이 막혀요":"\n· The screen is pinned and the Home button is blocked (to unpin: hold Back + Recents together)",

@@ -128,7 +128,7 @@ function OnboardingScreen() {
   const selectedAccent = 'pink';
   const [selectedSchool, setSelectedSchool] = useState('high');
   const [selectedElemGrade, setSelectedElemGrade] = useState('upper');
-  const [selectedGoalMin, setSelectedGoalMin] = useState(I.ko ? 360 : 120);
+  const [selectedGoalMin, setSelectedGoalMin] = useState(I.ko ? 180 : 120);
   const T = getTheme(false, selectedAccent, 'medium'); // 온보딩은 기본 테마 색으로 보인다
 
 
@@ -136,11 +136,11 @@ function OnboardingScreen() {
   const SCHOOL_OPTIONS = [
     { school: 'elementary', grade: 'lower', label: '초등 1~3학년', icon: 'leaf-outline', goal: 60 },
     { school: 'elementary', grade: 'upper', label: '초등 4~6학년', icon: 'flower-outline', goal: 120 },
-    { school: 'middle',     grade: null,    label: '중학생',        icon: 'book-outline', goal: I.ko ? 240 : 60 },
-    { school: 'high',       grade: null,    label: '고등학생',      icon: 'flame-outline', goal: I.ko ? 360 : 120 },
-    { school: 'nsuneung',   grade: null,    label: 'N수생',         icon: 'library-outline', goal: I.ko ? 480 : 240 },
-    { school: 'university', grade: null,    label: '대학생',        icon: 'school-outline', goal: I.ko ? 300 : 180 },
-    { school: 'exam_prep',  grade: null,    label: '공시생/자격증', icon: 'document-text-outline', goal: I.ko ? 480 : 240 },
+    { school: 'middle',     grade: null,    label: '중학생',        icon: 'book-outline', goal: I.ko ? 120 : 60 },
+    { school: 'high',       grade: null,    label: '고등학생',      icon: 'flame-outline', goal: I.ko ? 180 : 120 },
+    { school: 'nsuneung',   grade: null,    label: 'N수생',         icon: 'library-outline', goal: I.ko ? 300 : 240 },
+    { school: 'university', grade: null,    label: '대학생',        icon: 'school-outline', goal: 180 },
+    { school: 'exam_prep',  grade: null,    label: '공시생/자격증', icon: 'document-text-outline', goal: I.ko ? 300 : 240 },
   ]; // 하루 목표의 처음 값 — 한국 수험생의 6~8시간을 다른 나라에 그대로 내밀면 첫 화면이 「오늘 안에는 어려워요」다 (2026-12-26)
   const handleSchoolSelect = (opt) => {
     setSelectedSchool(opt.school);
@@ -915,7 +915,7 @@ function MainApp() {
             <Text style={{ fontSize: 12, color: T.sub, marginBottom: 16, textAlign: 'center' }}>고른 모드에 따라 집중 점수 보너스가 달라져요</Text>
 
             {/* 첫 1회 안내 — guideMode는 원래 이 설명용으로 만들어 두고 쓰지 않던 플래그 */}
-            {!app.settings.guideMode && (
+            {!app.settings.guideMode && (I.ko || app.sessions.length === 0) && (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: T.surface2, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12, marginBottom: 12 }}>
                 <Ionicons name="sparkles-outline" size={13} color={T.accent} />
                 <Text style={{ flexShrink: 1, fontSize: 11.5, color: T.sub, fontWeight: '600' }}>이제 시작할 때마다 모드를 고를 수 있어요</Text>

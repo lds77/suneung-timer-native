@@ -112,12 +112,12 @@ export default function FocusScreen() {
     if (running) { app.showToastCustom(`⏱ 타이머가 실행 중입니다`, 'paengi'); return false; }
     return true;
   };
-  const runFav = (fav) => {
+  const runFav = (fav, opts) => {
     if (!checkCanStart()) return;
     if (fav.type === 'sequence' && fav.seqItems) {
-      app.startSequence({ ...seqStartFromFav(fav), seqName: fav.label, seqIcon: fav.icon, seqColor: fav.color });
+      app.startSequence({ ...seqStartFromFav(fav), seqName: fav.label, seqIcon: fav.icon, seqColor: fav.color, ...opts });
     } else {
-      app.addTimer({ type: fav.type, label: fav.label, color: fav.color, subjectId: fav.subjectId || null, totalSec: fav.totalSec || 0, pomoWorkMin: fav.pomoWorkMin || 25, pomoBreakMin: fav.pomoBreakMin || 5, ...favNameField(fav, app) });
+      app.addTimer({ type: fav.type, label: fav.label, color: fav.color, subjectId: fav.subjectId || null, totalSec: fav.totalSec || 0, pomoWorkMin: fav.pomoWorkMin || 25, pomoBreakMin: fav.pomoBreakMin || 5, ...favNameField(fav, app), ...opts });
     }
   };
   // 연속모드 빌더
@@ -844,7 +844,7 @@ export default function FocusScreen() {
         {app.sessions.length === 0 && nonLapActive.length === 0 && (() => {
           const rec = favs[0] || getSchoolDefaultFavs(school)[0];
           return (
-            <TouchableOpacity activeOpacity={0.85} onPress={() => rec ? runFav(rec) : setShowAdd(true)}
+            <TouchableOpacity activeOpacity={0.85} onPress={() => rec ? runFav(rec, { firstStudy: true }) : setShowAdd(true)}
               style={[{ backgroundColor: T.accent, borderRadius: 16, padding: 16, marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }, isTablet && !isLandscape && S.tabletBlock]}>
               <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="play" size={22} color="#fff" />

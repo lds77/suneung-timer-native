@@ -368,7 +368,7 @@ export function AppProvider({ children }) {
   }, [timers]);
 
   // 연속모드 시작 (단일 sequence 타이머 생성)
-  const startSequence = useCallback(({ items, breakSec = 600, seqName = '', seqIcon = 'clipboard-outline', seqColor = '#6C5CE7' }) => {
+  const startSequence = useCallback(({ items, breakSec = 600, seqName = '', seqIcon = 'clipboard-outline', seqColor = '#6C5CE7', firstStudy = false }) => {
     if (!items.length) return;
     // 기록을 못 읽은 실행에서는 시작하지 않는다 — 공부한 것을 저장할 수 없다
     if (isUnreadable('SESSIONS')) { showToastCustom(UNREAD_START_MSG, 'paengi'); return false; }
@@ -397,7 +397,8 @@ export function AppProvider({ children }) {
     // 묻는 중이라 버려졌으면 false — 부르는 쪽(수능 시뮬레이션)이 「시작됐다」고 보고 화면을 넘기지 않게
     return askNotifThen(() => {
       if (!focusModeRef.current) setPendingModeAction(() => startAction);
-      else startAction();
+      else { startAction(); return; }
+      if (firstStudy) startInNormal();
     });
   }, []);
 
@@ -699,6 +700,13 @@ export function AppProvider({ children }) {
       return null;
     });
   }, [activateScreenOnMode, activateScreenOffMode]);
+
+  // 집중 탭의 「첫 공부를 시작해볼까요? · 탭 한 번이면 시작돼요」(기록이 하나도 없을 때만 보인다)는 그 말대로 모드를 묻지 않고 일반모드로 시작한다.
+  // 모드가 있다는 것은 시작한 뒤 한 줄로 알리고, 그다음부터는 지금처럼 묻는다 — guideMode를 세우지 않아 그때 첫 안내가 뜬다 (2026-12-28)
+  const startInNormal = () => {
+    resolveModeSelect('normal');
+    setTimeout(() => showToastCustom('일반모드로 시작했어요 · 다음부터는 시작할 때 모드를 고를 수 있어요', 'toru'), 600);
+  };
 
   const cancelModeSelect = useCallback(() => {
     setPendingModeAction(null);
@@ -2021,7 +2029,8 @@ export function AppProvider({ children }) {
     // (2026-12-16 재검토 P3. 막혀서 시작 못 한 경우는 위처럼 null, 랩 타이머는 타이머 객체 그대로)
     return askNotifThen(() => {
       if (!focusModeRef.current) setPendingModeAction(() => doStart);
-      else doStart();
+      else { doStart(); return; }
+      if (opts.firstStudy) startInNormal();
     });
   }, []);
 

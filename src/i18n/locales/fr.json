@@ -99,6 +99,7 @@
 "일시정지 불가 · 잠깐만 다른 앱을 써도 타이머 정지{0}":"Pas de pause · Le minuteur s’arrête si tu ouvres une autre app{0}",
 " · 화면 고정":" · Écran épinglé",
 "{0}로 바로 시작했어요 · 설정 > 공부 모드에서 바꿀 수 있어요":"Lancé en {0} · Modifiable dans Réglages > Mode d’étude",
+"일반모드로 시작했어요 · 다음부터는 시작할 때 모드를 고를 수 있어요":"Lancé en Mode Normal · La prochaine fois, tu pourras choisir le mode",
 "울트라모드로 시작할까요?":"Démarrer en Mode Ultra ?",
 "가장 강한 모드예요.\n· 일시정지와 사전·검색 잠깐이 막혀요\n· 잠깐만 다른 앱을 써도 타이머가 멈춰요{0}":"C’est le mode le plus strict.\n· Ni pause ni recherche rapide\n· Le minuteur s’arrête si tu ouvres une autre app, même un instant{0}",
 "\n· 화면이 고정돼 홈 버튼이 막혀요":"\n· L’écran est épinglé et le bouton Accueil est bloqué (pour l’enlever : maintiens Retour + Récents en même temps)",

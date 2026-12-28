@@ -147,11 +147,11 @@ describe('다른 나라 사람이 처음 여는 화면 (2026-12-26, 첫 사용 �
     expect(names(of('ko').university)).toEqual(['전공', '교양', '영어', '자격증']);
   });
 
-  test('하루 목표의 처음 값 — 다른 나라는 1~4시간, 한국은 전과 같다', () => {
+  test('하루 목표의 처음 값 — 다른 나라는 1~4시간, 한국은 2~5시간(2026-12-28에 낮춤, 안드로이드 1.0.47과 같다)', () => {
     const src = appJs.slice(appJs.indexOf('const SCHOOL_OPTIONS = ['), appJs.indexOf('];', appJs.indexOf('const SCHOOL_OPTIONS = [')) + 2);
     const goals = (ko) => Object.fromEntries(new Function('I', src + ' return SCHOOL_OPTIONS;')({ ko }).filter((o) => LEVELS.includes(o.school)).map((o) => [o.school, o.goal]));
     expect(goals(false)).toEqual({ middle: 60, high: 120, nsuneung: 240, university: 180, exam_prep: 240 });
-    expect(goals(true)).toEqual({ middle: 240, high: 360, nsuneung: 480, university: 300, exam_prep: 480 });
+    expect(goals(true)).toEqual({ middle: 120, high: 180, nsuneung: 300, university: 180, exam_prep: 300 });
     const [, ko, other] = /useState\(I\.ko \? (\d+) : (\d+)\);/.exec(appJs);   // 처음 골라진 고등학생과 같아야 한다
     expect([+ko, +other]).toEqual([goals(true).high, goals(false).high]);
   });
