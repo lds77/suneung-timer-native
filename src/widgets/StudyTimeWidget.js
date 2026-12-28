@@ -79,12 +79,18 @@ export function StudyTimeWidget({ data, width = 0, height = 0 }) {
   const livePct = hasGoal ? Math.min(999, Math.round((liveTotalSec / goalSec) * 100)) : goalPct;
   const timeText = liveTotalSec > 0 ? formatShort(liveTotalSec) : '0m';
 
-  // 1x1 컴팩트: 총시간만 (+목표%)
+  // 1x1 컴팩트: 총시간만 (+목표%). 한 줄에 들어가게 줄인다 — 한 시간을 넘기면 「2h 30m」이 두 줄로 꺾여 아래의 목표가 잘렸다 (2026-12-28)
   if (isCompact) {
+    const room = width - 24, tall = height > 0 ? height - 24 : 0; // 바깥 여백을 뺀 자리
+    const goalLong = `목표 ${livePct}%`, goalText = textWidth(goalLong, 11) > room ? `${livePct}%` : goalLong, goalSize = fitSize(goalText, room, 11, 8);
+    const wide = fitSize(timeText, room, 22, 4), withGoal = Math.floor((tall - 2 - textHeight(goalSize)) / textHeight(1));
+    // 둘 다 못 서는 크기면 목표를 뺀다. 시간을 조금(4분의 1까지) 줄여 둘 다 설 수 있으면 줄인다
+    const both = hasGoal && textWidth(goalText, goalSize) <= room && (tall === 0 || withGoal >= wide * 0.75);
+    const size = tall === 0 ? wide : Math.min(wide, both ? withGoal : Math.max(6, Math.floor(tall / textHeight(1))));
     return (
       <FlexWidget clickAction="OPEN_APP" style={rootStyle(t, 'center', 'center')}>
-        <TextWidget text={timeText} style={{ fontSize: 22, color: t.text, fontWeight: '800' }} />
-        {hasGoal && <TextWidget text={`목표 ${livePct}%`} style={{ fontSize: 11, color: accent, fontWeight: '700', marginTop: 2 }} />}
+        <TextWidget text={timeText} style={{ fontSize: size, color: t.text, fontWeight: '800' }} maxLines={1} />
+        {both && <TextWidget text={goalText} style={{ fontSize: goalSize, color: accent, fontWeight: '700', marginTop: 2 }} maxLines={1} />}
       </FlexWidget>
     );
   }

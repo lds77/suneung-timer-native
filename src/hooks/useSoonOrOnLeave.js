@@ -42,8 +42,7 @@ export default function useSoonOrOnLeave(work, waitMs, ready, deps) {
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => { if (state !== 'active') flush(); });
-    // 화면이 사라질 때도 바로 한다 — 앱이 살아 있는 채 화면만 새로 만들어지면(안드로이드) 새 화면이 읽기 전에 남아야 한다 (2026-12-28)
-    return () => { sub.remove(); flush(); };
+    return () => sub.remove(); // 사라질 때 바로 하지 않는다 — 위젯의 체크를 다시 읽거나 백업을 되돌리는 중이면 옛 값을 쓴다
   }, []);
 
   return ref.current;

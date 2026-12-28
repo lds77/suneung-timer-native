@@ -104,7 +104,6 @@ async function mount({ os = 'android', state = {} } = {}) {
   return {
     vars, render, widgets,
     leave: async (to = 'background') => { change(to); await flush(); },
-    unmount: () => { slots.forEach(s => s?.cleanup?.()); },
     comeBack: async () => { change('active'); new Function('scope', `with (scope) { ${returning} }`)(vars); await flush(); await jest.advanceTimersByTimeAsync(5000); },
   };
 }
@@ -206,12 +205,28 @@ describe('화면만 새로 만들어질 때', () => {
     expect(disk('todos')).toEqual([{ id: 'old' }]);
   });
 
-  test('고치자마자 화면이 새로 만들어져도 그 수정이 남는다', async () => {
+  test('나가면서 고친 것은 새 화면이 읽는다', async () => {
     const app = await mount();
     app.render({ todos: [{ id: 'a', text: '방금 더한 것' }] });
     await jest.advanceTimersByTimeAsync(100);
-    app.unmount();
+    change('background'); // 글자 크기를 바꾸려고 설정 앱으로 나간 순간 — 아직 다 쓰지 않았다
     expect(await openNext()).toEqual([{ id: 'a', text: '방금 더한 것' }]);
+  });
+
+  test('위젯 표시를 확인하느라 3초 넘게 멎었던 앞 화면의 저장도, 그사이 새 화면이 읽었으면 쓰지 않는다', async () => {
+    mockDisk.data.set('@yeolgong/todos', '{broken');
+    await storage.loadTodos();
+    const app = await mount();
+    mockDisk.data.set('@yeolgong/todos', '[{"id":"old"}]');
+    let answer; app.vars.consumeWidgetTodoDirty = () => new Promise(resolve => { answer = resolve; });
+    app.render({ settings: { dailyGoalMin: 300 } });
+    await jest.advanceTimersByTimeAsync(600);
+    const next = openNext();
+    await jest.advanceTimersByTimeAsync(3100);
+    expect(await next).toEqual([{ id: 'old' }]);
+    answer(false);
+    await flush();
+    expect(disk('todos')).toEqual([{ id: 'old' }]);
   });
 });
 

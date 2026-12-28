@@ -2564,6 +2564,7 @@ export function AppProvider({ children }) {
         if (fresh.log) setTodoLog(fresh.log);
         return;
       }
+      if (restoringRef.current || !mine()) return; // 위의 조회가 오래 걸렸을 수 있다 — 새 화면은 3초까지만 기다리고 읽는다
       await Promise.all([saveTodos(todos), saveTodoLog(todoLog)]);
     }));
     writes.push(saveTodoMissed(todoMissed)); // 위젯은 못 한 일을 건드리지 않는다 — 재로드 대상 아님

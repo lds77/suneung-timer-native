@@ -384,14 +384,14 @@ describe('화면만 새로 만들어질 때', () => {
     const scope = new Proxy(own, { has: (_, k) => typeof k === 'string' && !(k in globalThis), get: (o, k) => (k === Symbol.unscopables ? undefined : k in o ? o[k] : () => { did.push(k); }) });
     close = new Function('scope', `with (scope) { return (${code}); }`)(scope)();
     for (let n = 0; n < 14; n += 1) await later();
+    if (mark === null) expect(S.isOpenScreen(own.screenRef.current)).toBe(true); // 이 줄이 빠지면 앱이 아무것도 저장하지 않는다
     return mark === null ? did : did.slice(mark).filter((k) => !['withTodoStore', 'setSettings'].includes(k)); // 화면이 새로 만들어진 뒤에 앞 화면이 한 일(차례를 기다리거나 제 화면의 값만 바꾸는 것은 뺀다)
   };
-  // 기다리는 자리 모두 — 하나라도 그냥 지나가면 앞 화면이 이어서 읽고 저장한다. 읽기만 해도 해롭다: 실패가 새 화면의 표에 적혀 그 뒤의 저장이 막혔다
-  const WAITS = ['hydrate', 'withTodoStore', 'loadSettings', 'loadTodoMissed', 'saveTodos', 'loadWeeklySchedule', 'cancelAll', 'loadTimerSnapshot', 'initLiveActivity'];
+  // 기다리는 자리 모두(하루 정리의 두 가지는 한꺼번에 맡기므로 첫째를 기다릴 때 둘째도 이미 맡겨져 있다) — 하나라도 그냥 지나가면 앞 화면이 이어서 읽고 저장한다. 읽기만 해도 해롭다: 실패가 새 화면의 표에 적혀 그 뒤의 저장이 막혔다
+  const WAITS = ['hydrate', 'withTodoStore', 'loadSettings', 'loadTodoMissed', 'saveTodoMissed', 'saveTodos', 'loadWeeklySchedule', 'cancelAll', 'loadTimerSnapshot', 'initLiveActivity'];
   test('화면이 그대로면 끝까지 한다', async () => {
     const did = await loadAll();
-    expect(did).toEqual(expect.arrayContaining([...WAITS, 'resetReadState', 'setSettings', 'setTodos', 'saveTodoMissed', 'saveWeeklySchedule', 'setLoading']));
-    expect(did.indexOf('saveTodoMissed')).toBe(did.indexOf('saveTodos') - 1); // 하루 정리의 두 가지는 한꺼번에 맡긴다
+    expect(did).toEqual(expect.arrayContaining([...WAITS, 'resetReadState', 'setSettings', 'setTodos', 'saveWeeklySchedule', 'setLoading']));
   });
   test.each(WAITS.flatMap((at) => [[at, '치워짐'], [at, '아직 안 치워짐']]))('%s를 기다리는 사이 화면이 새로 만들어졌으면(앞 화면은 %s) 앞 화면은 거기서 멈춘다', async (at, how) => {
     expect(await loadAll(at, how)).toEqual([]);
