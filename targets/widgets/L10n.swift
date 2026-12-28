@@ -525,7 +525,7 @@ enum L10n {
         "완료": "Terminé",
         "{0}/{1}분": "{0}/{1} min",
         "{0}분": "{0} min",
-        "목표 {0}%": "Objectif {0} %",
+        "목표 {0}%": "Objectif à {0} %",
         "{0}일 연속": "Série : {0} j",
         "이번 주": "Cette semaine",
         "누적": "Total",
@@ -642,7 +642,7 @@ enum L10n {
         "{0}일째": "{0} {0|dzień|dni|dni}",
     ]
     private static let nlWords: [String: String] = [
-        "오늘 공부시간": "Studietijd vandaag",
+        "오늘 공부시간": "Vandaag gestudeerd",
         "오늘 공부한 시간과 목표 달성률을 보여줘요.": "Toont je studietijd van vandaag en hoe ver je bent met je doel",
         "시험 D-Day": "Aftellen tot examen",
         "시험까지 남은 날을 임박한 순으로 보여줘요.": "Toont hoeveel dagen je nog hebt tot je examens, het eerste bovenaan",
@@ -669,7 +669,7 @@ enum L10n {
         "완료": "Klaar",
         "{0}/{1}분": "{0}/{1} min",
         "{0}분": "{0} min",
-        "목표 {0}%": "Doel {0}%",
+        "목표 {0}%": "{0}% gehaald",
         "{0}일 연속": "{0} {0|dag|dagen} op rij",
         "이번 주": "Deze week",
         "누적": "Totaal",

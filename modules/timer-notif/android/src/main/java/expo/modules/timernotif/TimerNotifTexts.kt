@@ -50,7 +50,7 @@ internal object TimerNotifTexts {
     "pt" to mapOf("집중 진행 상황" to "Progresso do foco", "타이머 실행 중 알림창과 잠금화면에 흐르는 시간을 보여줘요" to "Mostra o tempo a correr no painel de notificações e no ecrã de bloqueio"),
     "pt-BR" to mapOf("집중 진행 상황" to "Progresso do foco", "타이머 실행 중 알림창과 잠금화면에 흐르는 시간을 보여줘요" to "Mostra o tempo correndo no painel de notificações e na tela de bloqueio"),
     "de" to mapOf("집중 진행 상황" to "Fokus-Fortschritt", "타이머 실행 중 알림창과 잠금화면에 흐르는 시간을 보여줘요" to "Zeigt die laufende Zeit in der Benachrichtigungsleiste und auf dem Sperrbildschirm"),
-    "fr" to mapOf("집중 진행 상황" to "Progression du focus", "타이머 실행 중 알림창과 잠금화면에 흐르는 시간을 보여줘요" to "Affiche le temps qui passe dans le panneau des notifications et sur l’écran verrouillé quand un minuteur tourne"),
+    "fr" to mapOf("집중 진행 상황" to "Progression du focus", "타이머 실행 중 알림창과 잠금화면에 흐르는 시간을 보여줘요" to "Affiche le temps qui s’écoule dans le panneau des notifications et sur l’écran de verrouillage quand un minuteur tourne"),
     "it" to mapOf("집중 진행 상황" to "Sessione in corso", "타이머 실행 중 알림창과 잠금화면에 흐르는 시간을 보여줘요" to "Mostra il tempo che scorre nel pannello delle notifiche e sulla schermata di blocco mentre un timer è in corso"),
     "ru" to mapOf("집중 진행 상황" to "Ход сессии", "타이머 실행 중 알림창과 잠금화면에 흐르는 시간을 보여줘요" to "Показывает время таймера в шторке уведомлений и на экране блокировки"),
     "pl" to mapOf("집중 진행 상황" to "Postęp skupienia", "타이머 실행 중 알림창과 잠금화면에 흐르는 시간을 보여줘요" to "Pokazuje upływający czas w panelu powiadomień i na ekranie blokady"),
