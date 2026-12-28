@@ -31,13 +31,17 @@ export const pinWidget = (name) => {
 
 /**
  * 창을 띄우고, 안 떴으면 onMissing을 부른다. 「띄웠다」고 답하고 아무 창도 안 보이는 폰이 있다(샤오미에서 「홈 화면 바로가기」 권한이 꺼져 있을 때,
- * 화면을 고정해 둔 때). 창이 뜨면 앱이 뒤로 가므로, 1.5초가 지나도 그대로 앞에 있으면 안 뜬 것으로 본다
+ * 화면을 고정해 둔 때). 창이 뜨면 앱이 뒤로 가므로, 1.5초가 지나도 그대로 앞에 있으면 안 뜬 것으로 본다.
+ * 창이 뜨기 전에 또 누른 것은 받지 않는다 — 창이 연달아 뜨는 홈 앱이 있다. 다녀오면 바로 다시 받는다
  */
+let asking = false;
 export const askToPin = (name, onMissing, wait = 1500) => {
+  if (asking) return;
   if (!pinWidget(name)) { onMissing(); return; }
+  asking = true;
   let left = false;
-  const sub = AppState.addEventListener('change', (s) => { if (s !== 'active') left = true; });
-  setTimeout(() => { sub.remove(); if (!left) onMissing(); }, wait);
+  const sub = AppState.addEventListener('change', (s) => { if (s !== 'active') left = true; else if (left) asking = false; });
+  setTimeout(() => { sub.remove(); asking = false; if (!left) onMissing(); }, wait);
 };
 
 /** 홈 화면에 놓여 있는 우리 위젯 수. 못 셌으면 null (그때는 권하지 않는다) */

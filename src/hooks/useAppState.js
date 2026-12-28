@@ -2308,6 +2308,9 @@ export function AppProvider({ children }) {
 
   // 초기 로드
   useEffect(() => {
+    // 읽는 사이에 화면이 또 새로 만들어졌으면 나머지(하루 정리 · 타이머 되살리기)는 새 화면이 한다. 앞 화면이 늦게 이어서 저장하면
+    // 제가 못 읽은 것이 있어도 새 화면의 표만 보고 그대로 써 버린다 (2026-12-28)
+    let alive = true;
     (async () => {
       // (2026-11-24) 「알림 미허용 = 재설치」로 보고 정확 알람 안내를 다시 띄우던 분기를 걷어냈다.
       // 알림을 거부한 사람은 켤 때마다 미허용이라, 「나중에 하기」를 눌러도 안내가 계속 되살아났다.
@@ -2319,6 +2322,7 @@ export function AppProvider({ children }) {
       // 그때 「아까 잘 읽었다」는 표가 남아 있으면 이번 읽기가 실패해도 저장이 막히지 않아 빈 목록이 원래 기록을 덮는다 (2026-12-28)
       resetReadState({ remount: true });
       let [s, subj, sess, dd, td, cuf, fv, tl, rn] = await Promise.all([loadSettings(), loadSubjects(), loadSessions(), loadDDays(), loadTodos(), loadCountupFavs(), loadFavs(), loadTodoLog(), loadReviewNotes()]);
+      if (!alive) return;
       // 형태 방어: 손상된 저장값(비배열 등)이 있으면 그 키만 무시 — .filter/.map 크래시로 앱이 먹통되는 것 방지
       if (s && (typeof s !== 'object' || Array.isArray(s))) s = null;
       if (!Array.isArray(subj)) subj = null;
@@ -2357,6 +2361,7 @@ export function AppProvider({ children }) {
       const today = currentTodoDay(mergedSettings);
       // 못 한 일 기록 — 할 일이 손상돼 아래 리셋을 건너뛰어도 먼저 읽어 둔다(빈 상태로 자동 저장되면 기록이 지워진다)
       const tmRaw = await loadTodoMissed();
+      if (!alive) return;
       const prevMissed = Array.isArray(tmRaw) ? tmRaw : [];
       setTodoMissed(prevMissed);
       if (td) {
@@ -2434,6 +2439,7 @@ export function AppProvider({ children }) {
       const sessionsUnread = isUnreadable('SESSIONS');
       if (sessionsUnread) holdTimerSnapshot();
       const snapshot = sessionsUnread ? null : await loadTimerSnapshot();
+      if (!alive) return;
       if (snapshot && snapshot.timers && snapshot.timers.length > 0) {
         const gap = Math.floor((Date.now() - (snapshot.savedAt || Date.now())) / 1000);
         const activeTimers = snapshot.timers.filter(t => t.status === 'running' || t.status === 'paused' || t.pendingResult);
@@ -2499,6 +2505,7 @@ export function AppProvider({ children }) {
       setLoading(false);
       warnUnreadable();
     })();
+    return () => { alive = false; };
   }, []);
 
   // 기록과 평가 대기는 함께 즉시 저장한다. 다른 설정의 디바운스에 밀리지 않는다.

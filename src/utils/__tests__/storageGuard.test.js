@@ -362,6 +362,27 @@ describe('화면만 새로 만들어질 때', () => {
     expect(mockStore[TODOS]).toBe('[{"id":"t"}]');
   });
 
+  // 처음 읽기 전체를 그대로 돌린다 — 부르는 것마다 이름을 적어 두는 가짜를 끼운다
+  const loadAll = async (closeEarly) => {
+    const at = src.indexOf('  // 초기 로드\n  useEffect(() => {'), code = src.slice(src.indexOf('() => {', at), src.indexOf('\n  }, []);', at) + 4);
+    const did = []; let read; const gate = new Promise((r) => { read = r; });
+    const own = {
+      lounge: { hydrate: async () => {} }, resetReadState: () => {}, isUnreadable: () => false, getUnreadableKeys: () => [], DEFAULT_SETTINGS: {}, sessionsRef: { current: [] }, staleNotifCleanupDone: true,
+      loadSettings: () => gate.then(() => ({ lastTodoResetDate: '어제' })), loadTodos: async () => [{ id: 't', done: true }], followNames: (x) => x, migrateSoundSettings: (x) => x, currentLanguage: () => 'ko',
+      loadTodoMissed: async () => [], loadTimerSnapshot: async () => null, loadWeeklySchedule: async () => null, initLiveActivity: async () => {}, currentTodoDay: () => '오늘', todoDayStartHourOf: () => 4,
+      sweepOrphanExamTodos: (todos) => ({ todos, swept: false }), applyDailyTodoReset: () => ({ todos: [], changed: true, missed: [] }), mergeTodoMissed: (x) => x,
+    };
+    const scope = new Proxy(own, { has: (_, k) => typeof k === 'string' && !(k in globalThis), get: (o, k) => (k === Symbol.unscopables ? undefined : k in o ? o[k] : () => { did.push(k); }) });
+    const close = new Function('scope', `with (scope) { return (${code}); }`)(scope)();
+    if (closeEarly) close?.();
+    read(); for (let n = 0; n < 5; n += 1) await later();
+    return did.filter((k) => !k.startsWith('load')); // 읽는 것 말고 한 일
+  };
+  test('읽는 사이에 화면이 또 새로 만들어졌으면 앞 화면은 거기서 멈춘다 — 하루 정리를 저장하지 않는다', async () => {
+    expect(await loadAll(false)).toEqual(expect.arrayContaining(['setSettings', 'setTodos', 'saveTodos', 'setLoading']));
+    expect(await loadAll(true)).toEqual([]);
+  });
+
   test('할 일과 오답노트도 같다', async () => {
     mockStore['@yeolgong/todos'] = '[{"id":"t"}]'; mockStore['@yeolgong/reviewNotes'] = '[{"id":"n"}]';
     await mount();
