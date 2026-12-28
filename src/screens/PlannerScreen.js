@@ -42,6 +42,8 @@ const isTablet = SW >= 600;
 const TOTAL_HOURS = END_HOUR - START_HOUR;
 const HOUR_H = 60;         // 1시간 = 60px
 const GRID_H = TOTAL_HOURS * HOUR_H;
+/** 좁은 칸에 적는 「부터 ~ 까지」. 다른 말에서는 그 말의 기호를 빈칸 없이 쓴다 — 유럽에서 물결표는 「약」이라는 뜻이다 */
+const until = (end) => `${I.ko ? '~' : I.to.trim()}${end}`;
 const TIME_COL_W = 42;
 const DAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'];
 // 그 주의 순서로 늘어놓은 요일 열쇠와, 그 열쇠가 몇 번째 칸인지 (한국어는 일요일부터 — utils/week.js)
@@ -1272,7 +1274,7 @@ export default function PlannerScreen({ navigation, route }) {
                   paddingHorizontal: 3, paddingVertical: 2, overflow: 'hidden',
                   elevation: 2,
                 }}>
-                  <Text style={{ fontSize: 9, color: '#ffffffCC' }} numberOfLines={1}>↪~{b.end}</Text>
+                  <Text style={{ fontSize: 9, color: '#ffffffCC' }} numberOfLines={1}>↪{until(b.end)}</Text>
                   {geo.height > 20 && (
                     <Text style={{ fontSize: 10, fontWeight: '800', color: '#fff', ...nameFit(b.label, geo.height).style }} numberOfLines={nameFit(b.label, geo.height).lines}>{b.label}</Text>
                   )}
@@ -1306,7 +1308,7 @@ export default function PlannerScreen({ navigation, route }) {
                     elevation: 2,
                   }}
                 >
-                  <Text style={{ fontSize: 9, color: '#ffffffCC' }} numberOfLines={1}>{f.start}{height > 14 && (I.ko || DAY_W >= 66) ? `~${isMidnightCrossing(f.start, f.end) ? '익일' : f.end}` : ''}</Text>
+                  <Text style={{ fontSize: 9, color: '#ffffffCC' }} numberOfLines={1}>{f.start}{height > 14 && (I.ko || DAY_W >= 66) ? until(isMidnightCrossing(f.start, f.end) ? '익일' : f.end) : ''}</Text>
                   {height > 20 && (
                     <Text style={{ fontSize: 10, fontWeight: '800', color: '#fff', ...nameFit(f.label, height).style }} numberOfLines={nameFit(f.label, height).lines}>{f.label}</Text>
                   )}
@@ -1339,7 +1341,7 @@ export default function PlannerScreen({ navigation, route }) {
                   }}
                   onPress={() => setPlanSheet({ plan: p, dayKey: key, dateStr: dayDateStr })}
                 >
-                  <Text style={{ fontSize: 9, color: '#ffffffCC' }} numberOfLines={1}>{p.start}{height > 14 && (I.ko || DAY_W >= 66) ? `~${p.end}` : ''}</Text>
+                  <Text style={{ fontSize: 9, color: '#ffffffCC' }} numberOfLines={1}>{p.start}{height > 14 && (I.ko || DAY_W >= 66) ? until(p.end) : ''}</Text>
                   {height > 20 && (
                     <Text style={{ fontSize: 10, fontWeight: '800', color: '#fff', ...nameFit(p.label, height).style }} numberOfLines={nameFit(p.label, height).lines}>{p.label}</Text>
                   )}
