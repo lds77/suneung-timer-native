@@ -173,7 +173,7 @@ function build(K) {
   }));
   const reviewNotes = K.notes.map(([title, body, subj, chapter, ago, rc]) => ({ id: id('rn_'), subjectId: S[subj].id, subjectLabel: subj, subjectColor: S[subj].color, subjectIcon: null, chapter, title, body, color: null, sourceTodoId: null, reviewCount: rc, lastReviewedAt: rc ? nowMs - DAY : null, mastered: false, attachments: [], createdAt: nowMs - ago * DAY, updatedAt: nowMs - ago * DAY }));
   const settings = {
-    mainCharacter: 'toru', accentColor: 'navy', darkMode: false, stylePreset: 'minimal', fontScale: 'medium', fontFamily: 'default', schoolLevel: K.schoolLevel, dailyGoalMin: K.dailyGoalMin,
+    widgetOfferSeen: true, mainCharacter: 'toru', accentColor: 'navy', darkMode: false, stylePreset: 'minimal', fontScale: 'medium', fontFamily: 'default', schoolLevel: K.schoolLevel, dailyGoalMin: K.dailyGoalMin,
     motto: '오늘 할 일은 오늘 끝내기', nickname: '', streak: K.streak, lastStudyDate: TODAY, lastTodoResetDate: TODAY, onboardingDone: true, ultraFocusLevel: 'focus', soundVolume: 0,
     // 처음 한 번 뜨는 안내와 물음은 이미 본 것으로 둔다
     guideMode: true, guideLock: true, guideDensity: true, guideHeatmap: true, widgetGuideSeen: true, iosWidgetGuideSeen: true, exactAlarmGuideShown: true, subjectGoalGuideShown: true, plannerGuideSeen: true, loungeEntryHidden: true, modeAskIntro: true, todoOrderMigrated: true,
