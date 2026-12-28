@@ -119,9 +119,9 @@ test('오늘 공부 — 낮은 한 칸에서도 목표 막대가 제 두께로 �
   let gone = 0;
   for (mockScale of [0.85, 1, 1.15, 1.3, 1.5, 2]) for (let height = 70; height <= 130; height++) for (const d of [data, { ...data, goalSec: 0 }]) {
     const root = at(height, d), bar = barOf(root);
-    if (bar === null && d === data) { gone++; continue; } // 막대를 뺀 자리 — 아래에서 언제 빠지는지 못박는다
-    if (bar !== null) expect(bar).toBeGreaterThanOrEqual(4);
-    if (tall(root) > height + 0.01 && d === data) throw new Error(`글꼴 ${mockScale} · 높이 ${height}: 내용 ${tall(root).toFixed(1)}dp`);
+    if (tall(root) > height + 0.01) throw new Error(`글꼴 ${mockScale} · 높이 ${height}${d === data ? '' : ' · 목표 없음'}: 내용 ${tall(root).toFixed(1)}dp`);
+    if (bar === null) { if (d === data) gone++; continue; } // 막대를 뺀 자리 — 아래에서 언제 빠지는지 못박는다
+    expect(bar).toBeGreaterThanOrEqual(4);
   }
   mockScale = 1;
   expect(gone).toBeGreaterThan(0);
@@ -130,6 +130,22 @@ test('오늘 공부 — 낮은 한 칸에서도 목표 막대가 제 두께로 �
   const time = (h) => { let s = 0; walk([at(h)], n => { if (n.kind === 'text') s = Math.max(s, n.style.fontSize); }); return s; };
   expect([110, 101, 88, 80].map(time)).toEqual([26, 26, 26, 22]);                    // 시간 글자는 맨 나중에 줄인다
   expect(at(110).style.paddingVertical).toBe(12);                                    // 넉넉하면 그대로
+  // 글꼴을 두 배로 키운 폰의 낮은 칸 — 머리글과 시간이 함께 못 서면 시간만 크게 남긴다. 함께 설 수 있으면 머리글을 빼지 않는다
+  const words = (h, d) => textsOf(at(h, d)), none = { ...data, goalSec: 0 };
+  mockScale = 2;
+  expect([words(80, none), words(80), words(100, none)]).toEqual([['2h 30m'], ['2h 30m'], ['오늘 공부', '2h 30m']]);
+  expect(time(80)).toBeGreaterThanOrEqual(18); // 폭이 정한다
+  mockScale = 1;
+});
+
+test('오늘 공부 — 글꼴을 키운 폰에서 열 시간을 넘긴 날의 시간이 옆으로 잘리지 않는다', () => {
+  for (mockScale of [1, 1.15, 1.3, 1.5, 2]) for (const width of [124, 153, 240]) for (const height of [80, 101, 193]) for (const totalSec of [540, 9000, 38100, 86340]) {
+    const root = draw(StudyTimeWidget, width, height, { ...data, totalSec }); let big = null;
+    walk([root], (n) => { if (n.kind === 'text' && /^\d+(h \d+)?[hm]/.test(n.text) && (!big || n.style.fontSize > big.style.fontSize)) big = n; });
+    if (textWidth(big.text, big.style.fontSize) > width - 24) throw new Error(`글꼴 ${mockScale} · ${width}x${height}: 「${big.text}」 ${textWidth(big.text, big.style.fontSize).toFixed(0)}dp`);
+  }
+  mockScale = 1;
+  expect(draw(StudyTimeWidget, 153, 101, { ...data, totalSec: 38100 }).children[1].style.fontSize).toBe(26); // 보통 글꼴이면 그대로
 });
 
 test('자리가 조금 모자라면 줄을 빼지 않고 여백을 줄인다 — 두 칸 위젯의 넷째 할 일', () => {

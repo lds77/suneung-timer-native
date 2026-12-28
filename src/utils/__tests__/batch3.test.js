@@ -266,9 +266,17 @@ describe('울트라 복귀 대조 (65e3815)', () => {
   });
 });
 
+// 화면 하나의 저장 줄 — 「지금 화면만 저장한다」(mine · ifMine)까지 실제 선언에서 꺼낸다
+function screenQueue(storage) {
+  const screenRef = ref(null);
+  const ifMine = callback('ifMine', { mine: callback('mine', { isOpenScreen: storage.isOpenScreen, screenRef }) });
+  return { screenRef, saveQueue: hook.queue({ ...storage, ...require('../saveQueue'), useRef: ref, pendingWidgetStart: ref(null), ifMine }) };
+}
+
 // 실제 저장 큐, 렌더별 저장 effect, 초기 로드(설정 → 기록 → 타이머 복원)를 연결한다.
 function diskClock(timer, sessions, storage, strict = true) {
-  const saveQueue = hook.queue({ ...storage, ...require('../saveQueue'), useRef: ref, pendingWidgetStart: ref(null) });
+  const { saveQueue, screenRef } = screenQueue(storage);
+  storage.openScreen(screenRef.current = storage.newScreen());
   const sessionsRef = ref(sessions);
   const settingsRef = ref({ ultraFocusLevel: strict ? 'exam' : 'normal' });
   const lounge = { hydrate: jest.fn(), beginPhase: jest.fn(), endWork: jest.fn(),
@@ -296,7 +304,7 @@ function diskClock(timer, sessions, storage, strict = true) {
     h.deps.timersRef.current = [];
     const init = hook.effect('AppProvider', 'await loadTimerSnapshot()').arguments[0];
     await hook.evaluate(init.body.body.find(n => n.expression?.callee).expression.callee, {
-      ...h.deps, ...storage, alive: true, ...require('../../i18n/ownNames'), DEFAULT_SETTINGS: {}, migrateSoundSettings: s => s, currentTodoDay: format.getToday,
+      ...h.deps, ...storage, ...require('../todoStore'), alive: true, no: storage.newScreen(), gone: () => false, screenRef, ...require('../../i18n/ownNames'), DEFAULT_SETTINGS: {}, migrateSoundSettings: s => s, currentTodoDay: format.getToday,
       loadTodos: async () => null, setSubjects: jest.fn(), setDDays: jest.fn(), setTodoLog: jest.fn(),
       setReviewNotes: jest.fn(), setTodoMissed: jest.fn(), setFavs: jest.fn(), staleNotifCleanupDone: true,
       initLiveActivity: jest.fn(), setLoading: jest.fn(), warnUnreadable: jest.fn(),
@@ -305,6 +313,39 @@ function diskClock(timer, sessions, storage, strict = true) {
   };
   return { ...h, save, load };
 }
+
+// 안드로이드는 앱이 살아 있는 채 화면만 새로 만들 수 있다. 기록을 못 읽은 앞 화면은 「타이머 없음 → 스냅샷 정리」를 못 하고 2·5·15초 뒤에 다시 하는데,
+// 그사이 새 화면이 멈춘 타이머를 되살리면 그 재시도가 되살린 스냅샷을 지웠다 — 멈춘 타이머는 다시 저장될 일이 없어, 앱이 꺼지면 사라진다 (2026-12-28)
+test('화면이 새로 만들어진 뒤에는 앞 화면의 스냅샷 정리 재시도가 되살린 타이머를 지우지 않는다', async () => {
+  jest.resetModules();
+  mockDisk.clear();
+  const storage = require('../storage'), device = require('@react-native-async-storage/async-storage').default, get = device.getItem;
+  const snapshot = { savedAt: start, timers: [{ id: 't', type: 'free', status: 'paused', elapsedSec: 600 }], focusMode: null };
+  mockDisk.set('@yeolgong/sessions', '[]');
+  mockDisk.set('@yeolgong/timerSnapshot', JSON.stringify(snapshot));
+  const open = async () => {
+    const screen = screenQueue(storage);
+    storage.openScreen(screen.screenRef.current = storage.newScreen());
+    storage.resetReadState({ remount: true });
+    screen.sessions = await storage.loadSessions();
+    return screen.saveQueue;
+  };
+  device.getItem = async k => { if (k === '@yeolgong/sessions') throw new Error('busy'); return get(k); };
+  const old = await open();
+  expect(await old.persistSessions([])).toBe(false);
+  expect(await old.requestSnapshot({ clear: true })).toBe(false); // 2초 뒤에 다시 하기로 한다
+  device.getItem = get;
+  await jest.advanceTimersByTimeAsync(1000);
+  const next = await open();
+  const restored = await storage.loadTimerSnapshot();
+  expect(restored).toEqual(snapshot);
+  expect(await next.persistSessions([])).toBe(true);
+  expect(await next.requestSnapshot({ snapshot: restored })).toBe(true);
+  await jest.advanceTimersByTimeAsync(60000);
+  expect(JSON.parse(mockDisk.get('@yeolgong/timerSnapshot'))).toEqual(snapshot);
+  expect(await next.requestSnapshot({ clear: true })).toBe(true); // 새 화면이 끝낸 타이머는 전처럼 정리한다
+  expect(mockDisk.has('@yeolgong/timerSnapshot')).toBe(false);
+});
 
 function linkRoot(url, state, native = false) {
   const getInitialURL = jest.fn(async () => url);
@@ -352,7 +393,7 @@ async function widget(native = false, plan = false, restartAt, disk = { ok: true
   let saveQueue;
   const newQueue = () => { // 앱(JS)이 새로 뜰 때마다 저장 줄도 새로 생긴다
     saveQueue = hook.queue({ ...require('../saveQueue'), useRef: ref, pendingWidgetStart, consumeWidgetStart,
-      saveSessions: async () => true, saveTimerSnapshot: async () => disk.ok, clearTimerSnapshot: async () => disk.ok });
+      ifMine: save => save, saveSessions: async () => true, saveTimerSnapshot: async () => disk.ok, clearTimerSnapshot: async () => disk.ok });
     return saveQueue.persistSessions([]);
   };
   await newQueue();

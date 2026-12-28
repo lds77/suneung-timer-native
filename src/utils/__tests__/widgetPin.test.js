@@ -115,6 +115,16 @@ describe('옛 설치본과 못 하는 홈 앱', () => {
       jest.advanceTimersByTime(1500); expect(mockListeners.size).toBe(0);
     } finally { jest.useRealTimers(); }
   });
+  it('다녀온 창의 시계가 남아, 새로 띄운 창의 잠금을 일찍 풀지 않는다', () => {
+    jest.useFakeTimers();
+    try {
+      const missing = jest.fn(), asked = () => mockNative.pinWidget.mock.calls.length;
+      askToPin('StudyTime', missing); appState('background'); appState('active'); expect(mockListeners.size).toBe(0);
+      jest.advanceTimersByTime(1450); askToPin('DDay', missing); expect(asked()).toBe(2);
+      jest.advanceTimersByTime(100); askToPin('DDay', missing); expect(asked()).toBe(2); // 첫 창을 누른 지 1.55초 — 둘째 창은 아직 뜨는 중이다
+      jest.advanceTimersByTime(1400); expect([asked(), missing.mock.calls.length]).toEqual([2, 1]); // 둘째는 끝내 안 떴다
+    } finally { jest.useRealTimers(); }
+  });
   it('놓인 수를 못 세면 null — 0으로 착각해 이미 놓은 분에게 권하지 않는다', async () => {
     mockPlaced = { StudyTime: 1, TodayTodo: 2 }; expect(await countPlacedWidgets()).toBe(3);
     mockPlaced = 'broken'; expect(await countPlacedWidgets()).toBeNull();

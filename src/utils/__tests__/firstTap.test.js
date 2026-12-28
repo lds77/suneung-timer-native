@@ -107,7 +107,8 @@ describe.each([
     ['화면까지 그려진 뒤', (x) => { x.render(); jest.advanceTimersByTime(50); x.render(); }],
   ])('두 번째가 %s', (__, wait) => {
     const x = setup();
-    tap(x); wait(x); tap(x); x.render();
+    // 받아들이지 않은 둘째에는 아니라고 답한다 — 부른 화면이 시작된 줄 알고 고른 것을 지우거나 집중 탭으로 넘겼다
+    expect(tap(x)).toBe(true); wait(x); expect(tap(x)).toBeFalsy(); x.render();
     jest.advanceTimersByTime(1000);
     expect(x.s.timers).toHaveLength(1);
     expect(x.s.toast.filter((m) => m.startsWith('일반모드로 시작했어요'))).toHaveLength(1);

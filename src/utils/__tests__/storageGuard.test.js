@@ -288,8 +288,9 @@ describe('화면만 새로 만들어질 때', () => {
   // useAppState의 처음 읽기 줄을 그대로 꺼내 돌린다
   const src = require('fs').readFileSync(require('path').join(__dirname, '../../hooks/useAppState.js'), 'utf8').replace(/\r\n/g, '\n');
   const from = src.indexOf('      await lounge.hydrate();'), to = src.indexOf('loadReviewNotes()]);', from) + 'loadReviewNotes()]);'.length;
-  const names = ['loadSettings', 'loadSubjects', 'loadSessions', 'loadDDays', 'loadTodos', 'loadCountupFavs', 'loadFavs', 'loadTodoLog', 'loadReviewNotes', 'resetReadState'];
-  const mount = () => new Function('lounge', ...names, `return (async () => {${src.slice(from, to)}\n return { sess, td, rn }; })()`)({ hydrate: async () => {} }, ...names.map((n) => S[n]));
+  const names = ['loadSettings', 'loadSubjects', 'loadSessions', 'loadDDays', 'loadTodos', 'loadCountupFavs', 'loadFavs', 'loadTodoLog', 'loadReviewNotes', 'resetReadState', 'openScreen'];
+  const mount = () => new Function('lounge', 'withTodoStore', 'alive', 'no', 'screenRef', ...names, `return (async () => {${src.slice(from, to)}\n return { sess, td, rn }; })()`)(
+    { hydrate: async () => {} }, require('../todoStore').withTodoStore, true, S.newScreen(), { current: null }, ...names.map((n) => S[n]));
   const failing = (key) => AsyncStorage.getItem.mockImplementation((k) => (k === key ? Promise.reject(new Error('busy')) : Promise.resolve(mockStore[k] ?? null)));
   const real = AsyncStorage.getItem.getMockImplementation();
   afterEach(() => AsyncStorage.getItem.mockImplementation(real));
@@ -362,25 +363,43 @@ describe('화면만 새로 만들어질 때', () => {
     expect(mockStore[TODOS]).toBe('[{"id":"t"}]');
   });
 
-  // 처음 읽기 전체를 그대로 돌린다 — 부르는 것마다 이름을 적어 두는 가짜를 끼운다
-  const loadAll = async (closeEarly) => {
-    const at = src.indexOf('  // 초기 로드\n  useEffect(() => {'), code = src.slice(src.indexOf('() => {', at), src.indexOf('\n  }, []);', at) + 4);
-    const did = []; let read; const gate = new Promise((r) => { read = r; });
+  // 처음 읽기 전체를 그대로 돌린다 — 부르는 것마다 이름을 적어 두는 가짜를 끼운다. at이 답하기를 기다리는 사이에 화면이 새로 만들어진다.
+  // how: 앞 화면이 이미 치워졌다(보통) · 아직 안 치워졌는데 새 화면이 먼저 읽기 시작했다
+  const loadAll = async (at, how, resetDay = '어제') => {
+    const start = src.indexOf('  // 초기 로드\n  useEffect(() => {'), code = src.slice(src.indexOf('() => {', start), src.indexOf('\n  }, []);', start) + 4);
+    const did = []; let close, mark = null;
+    const step = (name, value) => async () => {
+      did.push(name); await later();
+      if (name === at) { if (how === '치워짐') close(); else S.openScreen(S.newScreen()); mark = did.length; }
+      return value;
+    };
     const own = {
-      lounge: { hydrate: async () => {} }, resetReadState: () => {}, isUnreadable: () => false, getUnreadableKeys: () => [], DEFAULT_SETTINGS: {}, sessionsRef: { current: [] }, staleNotifCleanupDone: true,
-      loadSettings: () => gate.then(() => ({ lastTodoResetDate: '어제' })), loadTodos: async () => [{ id: 't', done: true }], followNames: (x) => x, migrateSoundSettings: (x) => x, currentLanguage: () => 'ko',
-      loadTodoMissed: async () => [], loadTimerSnapshot: async () => null, loadWeeklySchedule: async () => null, initLiveActivity: async () => {}, currentTodoDay: () => '오늘', todoDayStartHourOf: () => 4,
-      sweepOrphanExamTodos: (todos) => ({ todos, swept: false }), applyDailyTodoReset: () => ({ todos: [], changed: true, missed: [] }), mergeTodoMissed: (x) => x,
+      newScreen: S.newScreen, openScreen: S.openScreen, isOpenScreen: S.isOpenScreen, screenRef: { current: null }, withTodoStore: step('withTodoStore'),
+      saveTodos: step('saveTodos', true), saveTodoMissed: step('saveTodoMissed', true), Notifications: { cancelAllScheduledNotificationsAsync: step('cancelAll') },
+      lounge: { hydrate: step('hydrate') }, isUnreadable: () => false, getUnreadableKeys: () => [], DEFAULT_SETTINGS: {}, sessionsRef: { current: [] }, staleNotifCleanupDone: false,
+      loadSettings: step('loadSettings', { lastTodoResetDate: resetDay }), loadTodos: async () => [{ id: 't', done: true }], followNames: (x) => x, migrateSoundSettings: (x) => x, currentLanguage: () => 'ko',
+      loadTodoMissed: step('loadTodoMissed', []), loadTimerSnapshot: step('loadTimerSnapshot', null), loadWeeklySchedule: step('loadWeeklySchedule', { mon: {} }), initLiveActivity: step('initLiveActivity'), currentTodoDay: () => '오늘', todoDayStartHourOf: () => 4,
+      sweepOrphanExamTodos: (todos) => ({ todos, swept: false }), applyDailyTodoReset: () => ({ todos: [], changed: true, missed: [] }), mergeTodoMissed: (x) => [...x, '어제 못 한 일'],
     };
     const scope = new Proxy(own, { has: (_, k) => typeof k === 'string' && !(k in globalThis), get: (o, k) => (k === Symbol.unscopables ? undefined : k in o ? o[k] : () => { did.push(k); }) });
-    const close = new Function('scope', `with (scope) { return (${code}); }`)(scope)();
-    if (closeEarly) close?.();
-    read(); for (let n = 0; n < 5; n += 1) await later();
-    return did.filter((k) => !k.startsWith('load')); // 읽는 것 말고 한 일
+    close = new Function('scope', `with (scope) { return (${code}); }`)(scope)();
+    for (let n = 0; n < 14; n += 1) await later();
+    return mark === null ? did : did.slice(mark).filter((k) => !['withTodoStore', 'setSettings'].includes(k)); // 화면이 새로 만들어진 뒤에 앞 화면이 한 일(차례를 기다리거나 제 화면의 값만 바꾸는 것은 뺀다)
   };
-  test('읽는 사이에 화면이 또 새로 만들어졌으면 앞 화면은 거기서 멈춘다 — 하루 정리를 저장하지 않는다', async () => {
-    expect(await loadAll(false)).toEqual(expect.arrayContaining(['setSettings', 'setTodos', 'saveTodos', 'setLoading']));
-    expect(await loadAll(true)).toEqual([]);
+  // 기다리는 자리 모두 — 하나라도 그냥 지나가면 앞 화면이 이어서 읽고 저장한다. 읽기만 해도 해롭다: 실패가 새 화면의 표에 적혀 그 뒤의 저장이 막혔다
+  const WAITS = ['hydrate', 'withTodoStore', 'loadSettings', 'loadTodoMissed', 'saveTodos', 'loadWeeklySchedule', 'cancelAll', 'loadTimerSnapshot', 'initLiveActivity'];
+  test('화면이 그대로면 끝까지 한다', async () => {
+    const did = await loadAll();
+    expect(did).toEqual(expect.arrayContaining([...WAITS, 'resetReadState', 'setSettings', 'setTodos', 'saveTodoMissed', 'saveWeeklySchedule', 'setLoading']));
+    expect(did.indexOf('saveTodoMissed')).toBe(did.indexOf('saveTodos') - 1); // 하루 정리의 두 가지는 한꺼번에 맡긴다
+  });
+  test.each(WAITS.flatMap((at) => [[at, '치워짐'], [at, '아직 안 치워짐']]))('%s를 기다리는 사이 화면이 새로 만들어졌으면(앞 화면은 %s) 앞 화면은 거기서 멈춘다', async (at, how) => {
+    expect(await loadAll(at, how)).toEqual([]);
+    if (at === 'saveTodos') expect(await loadAll(at, how, '오늘')).toEqual([]); // 같은 날 다시 켠 때의 정리도
+  });
+  test('앞 화면이 늦게 읽기 시작해도 새 화면의 자리를 빼앗지 못한다', () => {
+    const [old, next] = [S.newScreen(), S.newScreen()];
+    expect([S.openScreen(next), S.openScreen(old), S.isOpenScreen(old), S.isOpenScreen(next), S.isOpenScreen(null)]).toEqual([true, false, false, true, false]);
   });
 
   test('할 일과 오답노트도 같다', async () => {
