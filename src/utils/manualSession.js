@@ -30,6 +30,9 @@ const hmToMin = (hm) => {
 // date('YYYY-MM-DD') + 'HH:MM' → 그 날 로컬 시각의 ms
 // 0시에 서머타임이 시작하는 나라는 그날 0시가 없다 — 0시를 만든 뒤 분을 더하면 한 시간 늦어진다
 const atLocal = (date, min) => { const [y, m, d] = date.split('-').map(Number); return new Date(y, m - 1, d, 0, min).getTime(); };
+// 서머타임이 시작하는 밤에는 없는 시각이 있다(뉴욕 02:15) — Date가 있는 시각(03:15)으로 옮겨 놓으므로, 만든 것이 적은 그대로인지 본다.
+// 24:00은 그날의 끝이라 보지 않는다 — 다음 날에 0시가 없는 나라에서도 그 순간은 맞다
+const isRealTime = (ms, date, min) => { const d = new Date(ms); return min === 24 * 60 || (toDateStr(d) === date && d.getHours() * 60 + d.getMinutes() === min); };
 
 /**
  * 입력 검사 — 저장 전에 반드시 통과해야 한다.
@@ -46,7 +49,7 @@ export const validateManualEntry = ({ date, start, end, sessions = [], liveSpans
   const startedAt = atLocal(date, sMin);
   const endedAt = atLocal(date, eMin);
   const durationSec = Math.round((endedAt - startedAt) / 1000);
-  if (!Number.isFinite(durationSec)) return { ok: false, reason: '시각을 확인해 주세요' };
+  if (!Number.isFinite(durationSec) || !isRealTime(startedAt, date, sMin) || !isRealTime(endedAt, date, eMin)) return { ok: false, reason: '시각을 확인해 주세요' };
   if (endedAt > now) return { ok: false, reason: '아직 오지 않은 시각은 넣을 수 없어요' };
   if (durationSec < MANUAL_MIN_SEC) return { ok: false, reason: '1분 이상부터 넣을 수 있어요' };
   if (durationSec > MANUAL_MAX_SEC) return { ok: false, reason: '한 번에 5시간까지 넣을 수 있어요' };

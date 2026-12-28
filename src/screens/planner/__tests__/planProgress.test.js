@@ -57,6 +57,7 @@ jest.mock('../../../hooks/useAppState', () => ({ useApp: () => mockApp.current }
 const React = require('react');
 const format = require('../../../utils/format');
 const planner = require('../helpers');
+const { I } = require('../../../i18n/runtime');
 const { calcWeekPlanRate } = require('../../stats/helpers');
 const PlannerScreen = require('../../PlannerScreen').default;
 
@@ -153,6 +154,8 @@ function open({ weeklySchedule, sessions = [], timers = [], tab = 'today' }) {
     pick: (type, prop, ...args) => act(() => one(all().filter(n => n.type === type), type).props[prop](...args)),
     study: (planId, min, date = format.getToday()) => act(() => { state.sessions = [...state.sessions, { date, planId, durationSec: min * 60 }]; }),
     timers: next => act(() => { state.timers = next; }),
+    // 앱을 켜 둔 채 그날이 됐다 — 화면의 1분 시계가 한 번 돈다
+    sleepUntil: date => act(() => { jest.setSystemTime(new Date(`${date}T15:00:00`)); jest.advanceTimersByTime(60000); }),
   };
 }
 const did = (date, planId, min) => ({ date, planId, durationSec: min * 60 });
@@ -318,5 +321,97 @@ describe('계획 상세는 누른 날의 공부 시간을 보여 준다', () => 
     s.tap('수학');
     expect(sheet(s)).toContain('완료 0분 / 60분0%');
     expect(sheet(s)).toContain('오늘 일정만 실행 가능');
+  });
+});
+
+describe('다른 주를 보다 오늘 화면으로 돌아와 고쳐도 오늘 것이 바뀐다', () => {
+  // 주간 화면에서 넘겨 둔 주는 오늘 화면으로 돌아와도 남는다 — 창이 가리키는 날짜의 주에 적어야 한다.
+  // 전에는 다음 주의 월요일이 바뀌고 오늘은 그대로였다 (주가 월요일부터인 나라에서도 같다)
+  const cases = [0, 1].flatMap(first => [['다음 주', 'chevron-forward'], ['지난주', 'chevron-back']].map(([name, arrow]) => [name, first, arrow]));
+  const backToToday = (first, arrow, day) => {
+    at(MON);
+    I.week0 = first;
+    const s = open({ weeklySchedule: { mon: { fixed: [], plans: [], ...day } } });
+    s.tap('주간');
+    s.tapIcon(arrow);
+    s.tap('오늘');
+    return s;
+  };
+  const addDays = (date, n) => { const d = new Date(`${date}T12:00:00`); d.setDate(d.getDate() + n); return format.toDateStr(d); };
+  afterEach(() => { I.week0 = 0; });
+
+  test.each(cases)('%s를 보다 와서 「이번 주만」 고치기·지우기 (첫날 %i)', (_, first, arrow) => {
+    const s = backToToday(first, arrow, { plans: [plan('p1'), plan('p2', { label: '영어', subjectId: 's2', start: '18:00', end: '18:30', targetMin: 30 })] });
+    const thisWeek = planner.weekStartOf(MON);
+    s.tap('수학');
+    s.tap('수정');
+    s.set('종료 시간', '17:10');
+    s.tap('수정');
+    s.answer('이번 주만');
+    s.tap('영어');
+    s.tap('수정');
+    s.tap('삭제');
+    s.answer('이번 주만 삭제');
+    expect(s.schedule().mon.plans.map(p => [p.label, p.skipWeeks, p.onlyWeek])).toEqual([['수학', [thisWeek], undefined], ['영어', [thisWeek], undefined], ['수학', undefined, thisWeek]]);
+    expect(s.text()).toContain('0분 / 70분 · 남은 70분');
+    expect(s.text()).not.toContain('영어');
+  });
+  test.each(cases)('%s를 보다 와서 「직접 시간 설정하기」 (첫날 %i) — 지금부터로 열리고, 정한 시간이 오늘에 선다', (_, first, arrow) => {
+    const s = backToToday(first, arrow, { plans: [plan('p1', { start: null, end: null })] });
+    s.tap('배치');
+    s.tap('직접 시간 설정하기');
+    expect(s.all().filter(n => n.type === 'TimeField').map(n => n.props.value)).toEqual(['15:00', '16:00']);
+    s.set('종료 시간', '16:20');
+    s.tap('수정');
+    expect(s.text()).not.toContain('시간 미배치');
+    expect(s.text()).toContain('15:0016:20수학');
+    // 그 자리를 다시 옮겨도 오늘 것이다
+    s.tap('15:0016:');
+    s.tap('시간 변경');
+    s.tap('직접 시간 설정하기');
+    s.set('종료 시간', '16:40');
+    s.tap('수정');
+    expect(s.text()).toContain('15:0016:40수학');
+  });
+  test.each(cases)('%s를 보다 와서 고르는 빈 시간은 오늘의 빈 시간이다 (첫날 %i)', (_, first, arrow) => {
+    const thisWeek = (() => { I.week0 = first; return planner.weekStartOf(MON); })();
+    const once = (id, week, start, end) => ({ id, type: 'etc', label: '약속', start, end, onlyWeek: week });
+    const s = backToToday(first, arrow, {
+      plans: [plan('p1', { start: null, end: null })],
+      fixed: [once('f0', addDays(thisWeek, -7), '20:00', '21:00'), once('f1', thisWeek, '16:00', '17:00'), once('f2', addDays(thisWeek, 7), '18:00', '19:00')],
+    });
+    s.tap('배치');
+    expect(s.text(s.find('QuickAssignSheet')).match(/빈 시간 [\d시간분 ]+/g)).toEqual(['빈 시간 1시간  ', '빈 시간 7시간  ']);
+  });
+  test('다음 주 칸에서 연 창은 전처럼 다음 주에 적는다', () => {
+    at(MON);
+    const s = open({ tab: 'weekly', weeklySchedule: { mon: { fixed: [], plans: [plan('p1')] } } });
+    s.tapIcon('chevron-forward');
+    s.tap('수학');
+    s.tap('수정');
+    s.set('종료 시간', '17:10');
+    s.tap('수정');
+    s.answer('이번 주만');
+    expect(s.schedule().mon.plans.map(p => [p.skipWeeks, p.onlyWeek])).toEqual([[['2026-12-27'], undefined], [undefined, '2026-12-27']]);
+  });
+});
+
+describe('앱을 켜 둔 채 날이 바뀌면 플래너도 새 날짜로 그린다', () => {
+  test('딱 한 주 뒤 같은 요일에 깨어나도 「이번 주만」 일정은 그 주의 것이다', () => {
+    at(MON);
+    const once = (id, label, onlyWeek) => ({ id, type: 'etc', label, start: '17:00', end: '18:00', onlyWeek });
+    const s = open({ weeklySchedule: { mon: { plans: [], fixed: [once('f1', '치과', week[0]), once('f2', '보충 수업', '2026-12-27')] } } });
+    expect(s.text()).toContain('치과');
+    s.sleepUntil('2026-12-28');
+    expect(s.text()).not.toContain('치과');
+    expect(s.text()).toContain('보충 수업');
+  });
+  test('달이 바뀌면 월간 화면의 제목도 격자와 같은 달이다', () => {
+    at('2026-12-31');
+    const s = open({ tab: 'monthly', weeklySchedule: {} });
+    expect(s.text()).toContain('2026년 12월');
+    s.sleepUntil('2027-01-01');
+    expect(s.text()).toContain('2027년 1월');
+    expect(s.text()).not.toContain('2026년 12월');
   });
 });

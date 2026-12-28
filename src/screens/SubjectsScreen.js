@@ -249,16 +249,16 @@ export default function SubjectsScreen({ navigation, route }) {
     onPanResponderTerminate: () => { clearHoldTimer(); endDrag(); },
   })).current;
 
+  const weekStartStr = getWeekStartStr(0); // 이번 주의 첫날 — 플래너/위젯/통계와 통일 (로컬, UTC 밀림 없음). 메모 밖에서 구해야 새 주가 되면 다시 센다
   const weekSubjSec = useMemo(() => {
-    const sunStr = getWeekStartStr(0); // 일요일 기준 — 플래너/위젯/통계와 통일 (로컬, UTC 밀림 없음)
     const map = {};
     (app.sessions || []).forEach(s => {
-      if (s.date >= sunStr && s.subjectId) {
+      if (s.date >= weekStartStr && s.subjectId) {
         map[s.subjectId] = (map[s.subjectId] || 0) + (s.durationSec || 0);
       }
     });
     return map;
-  }, [app.sessions]);
+  }, [app.sessions, weekStartStr]);
 
   const tabs = [
     { id: 'subjects', icon: 'list-outline', label: '내 과목' }, { id: 'method', icon: 'bulb-outline', label: '학습법' },

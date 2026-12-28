@@ -1520,7 +1520,7 @@ export default function SettingsScreen() {
                 { id: 'nanumSquare', label: '나눔스퀘어',   sample: '단정한 느낌' },
                 { id: 'cookieRun',   label: '쿠키런',       sample: '귀여운 느낌' },
                 { id: 'maplestory',  label: '메이플스토리', sample: '재밌는 느낌' },
-              ].map(f => {
+              ].filter(f => I.ko || f.id === 'default' || f.id === app.settings.fontFamily).map(f => { // 다른 언어에서는 되돌리기만 (위 「글꼴」 줄)
                 const sel = (app.settings.fontFamily || 'default') === f.id;
                 const fam = f.id === 'default' ? undefined : FONT_FAMILY_MAP[f.id];
                 return (

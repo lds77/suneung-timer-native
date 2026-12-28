@@ -54,6 +54,38 @@ describe('validateManualEntry', () => {
   });
 });
 
+// 시간대는 프로세스마다 하나다 — 그 나라의 폰처럼 시간대를 바꿔 따로 띄운 node에서 돌린다 (i18n/__tests__/overseasLogic.test.js와 같은 방식)
+describe('서머타임이 시작하는 밤 — 없는 시각은 넣을 수 없다 (뉴욕 02:15가 03:15로 저장되던 것)', () => {
+  const inZone = (TZ, entries) => {
+    const { execFileSync } = require('child_process');
+    const path = require('path');
+    const script = `
+      const { load } = require(${JSON.stringify(path.join(__dirname, '../../i18n/__tests__/loadInLanguage.js'))})('ko');
+      const { validateManualEntry } = load('src/utils/manualSession.js');
+      const hm = ms => new Date(ms).toTimeString().slice(0, 5), now = new Date(2027, 5, 1).getTime();
+      console.log(JSON.stringify(${JSON.stringify(entries)}.map(([date, start, end]) => {
+        const r = validateManualEntry({ date, start, end, now });
+        return r.ok ? [hm(r.startedAt), hm(r.endedAt), r.durationSec / 60] : r.reason;
+      })));`;
+    return JSON.parse(execFileSync(process.execPath, ['-e', script], { env: { ...process.env, TZ, NODE_ENV: 'test' }, encoding: 'utf8' }));
+  };
+  const NO = '시각을 확인해 주세요';
+  it('뉴욕 — 02시대가 없는 날', () => {
+    const day = '2026-03-08';
+    expect(inZone('America/New_York', [[day, '02:15', '02:45'], [day, '01:30', '02:30'], [day, '02:30', '03:30']])).toEqual([NO, NO, NO]);
+    expect(inZone('America/New_York', [[day, '01:30', '03:30'], [day, '03:00', '04:00'], ['2026-03-09', '02:15', '02:45'], ['2026-11-01', '00:30', '01:30']]))
+      .toEqual([['01:30', '03:30', 60], ['03:00', '04:00', 60], ['02:15', '02:45', 30], ['00:30', '01:30', 60]]);
+  }, 60000);
+  it('칠레 — 0시가 없는 날. 전날의 끝(24:00)까지는 전처럼 넣을 수 있다', () => {
+    expect(inZone('America/Santiago', [['2026-09-06', '00:15', '02:00'], ['2026-09-06', '01:00', '02:00'], ['2026-09-05', '22:00', '24:00']]))
+      .toEqual([NO, ['01:00', '02:00', 60], ['22:00', '01:00', 120]]);
+  }, 60000);
+  it('한국 — 그대로다', () => {
+    expect(inZone('Asia/Seoul', [['2026-03-08', '02:15', '02:45'], ['2026-03-08', '22:00', '24:00'], ['2026-03-08', '00:00', '00:30']]))
+      .toEqual([['02:15', '02:45', 30], ['22:00', '00:00', 120], ['00:00', '00:30', 30]]);
+  }, 60000);
+});
+
 describe('liveStudySpans', () => {
   const T0 = at('2026-12-15', '10:00');
   const NOW_LIVE = at('2026-12-15', '10:30');
