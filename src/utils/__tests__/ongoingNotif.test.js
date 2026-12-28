@@ -66,4 +66,9 @@ describe('설정 탭 — 알림이 꺼져 있다고 짚는 자리', () => {
     expect(await run(channels)).toEqual({ granted: true, channelOff, channelId });
   });
   test('바로가기는 꺼진 그 채널로 간다', () => { expect(src).toContain('openChannelSettings(diag.channelId)'); });
+  // 이 탭을 보고 나가 타이머를 켜면 옛 자리가 지워지고 새 자리가 생긴다 — 탭으로 돌아올 때 다시 읽지 않으면 바로가기가 지워진 자리를 연다
+  test('설정 탭을 열 때마다 다시 읽는다', () => {
+    expect(src).toContain('const refreshOnFocus = useCallback(() => { refreshNotifDiag(); }, [refreshNotifDiag]);');
+    expect(src).toContain('useFocusEffect(refreshOnFocus);');
+  });
 });
