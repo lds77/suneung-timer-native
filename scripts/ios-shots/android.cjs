@@ -4,7 +4,7 @@
  *
  *   node scripts/ios-shots/android.cjs <언어,…|all> [장면,…|all]      그림: <RAW>/<언어>/play/<이름>.png (RAW는 환경 변수, 없으면 shots)
  *
- *   DEVICE=tab node scripts/ios-shots/android.cjs …    10인치 태블릿(1200×2000, 240dpi)을 눕혀서 다섯 장면(집중 탭은 타이머가 도는 ring) → <RAW>/<언어>/tab/. 끝나면 폰 크기로 되돌린다
+ *   DEVICE=tab node scripts/ios-shots/android.cjs …    10인치 태블릿(1200×2000, 225dpi — 240이면 글자가 큰 말에서 할 일 줄이 아래 메뉴에 가린다)을 눕혀서 다섯 장면(집중 탭은 타이머가 도는 ring) → <RAW>/<언어>/tab/. 끝나면 폰 크기로 되돌린다
  *
  * 장면 widgets는 이름을 적었을 때만 찍는다 — 가상 폰의 홈 화면 둘째 쪽에 우리 위젯 다섯을 놓아 두어야 한다(위젯은 손으로 한 번만 놓으면 언어를 따라 바뀐다).
  * 먼저: 가상 폰에 시작 파일을 entry.js로 바꾼 시험판(com.yeolgong.timer.preview)이 깔려 있어야 한다. 그 앱의 기록은 시험 기록으로 덮인다.
@@ -50,7 +50,7 @@ function tour(tag, steps) {
 }
 
 const table = (l) => require('./table.cjs')(l, DATA.tag[l]), en = table('en'), bad = [];
-sh('settings put system accelerometer_rotation 0; settings put system user_rotation 0; ' + (TAB ? 'wm size 1200x2000; wm density 240; wm user-rotation lock 1' : 'wm size 1080x2316; wm density 480; wm user-rotation lock 0') + '; settings put system font_scale 1.0; settings put global sysui_demo_allowed 1; settings put global hide_error_dialogs 1');
+sh('settings put system accelerometer_rotation 0; settings put system user_rotation 0; ' + (TAB ? `wm size 1200x2000; wm density ${process.env.TAB_DPI || 225}; wm user-rotation lock 1` : 'wm size 1080x2316; wm density 480; wm user-rotation lock 0') + '; settings put system font_scale 1.0; settings put global sysui_demo_allowed 1; settings put global hide_error_dialogs 1');
 for (const lang of langs === 'all' ? Object.keys(DATA.words) : langs.split(',')) {
   const t0 = Date.now(), own = DATA.words[lang], mine = table(lang), out = path.join(RAW, lang, TAB ? 'tab' : 'play'); fs.mkdirSync(out, { recursive: true });
   let short = null; // 위젯과 주간표에만: 좁은 칸에서 끊기지 않는 짧은 이름
