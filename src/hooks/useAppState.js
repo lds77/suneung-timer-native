@@ -2322,7 +2322,7 @@ export function AppProvider({ children }) {
       await lounge.hydrate();
       // 읽기 보호를 새로 시작한다. 안드로이드는 앱이 살아 있는 채 화면만 새로 만들 수 있고(글자 크기 바꾸기, 11 이하에서 뒤로 가기로 나갔다 오기),
       // 그때 「아까 잘 읽었다」는 표가 남아 있으면 이번 읽기가 실패해도 저장이 막히지 않아 빈 목록이 원래 기록을 덮는다 (2026-12-28)
-      resetReadState();
+      resetReadState({ remount: true });
       let [s, subj, sess, dd, td, cuf, fv, tl, rn] = await Promise.all([loadSettings(), loadSubjects(), loadSessions(), loadDDays(), loadTodos(), loadCountupFavs(), loadFavs(), loadTodoLog(), loadReviewNotes()]);
       // 형태 방어: 손상된 저장값(비배열 등)이 있으면 그 키만 무시 — .filter/.map 크래시로 앱이 먹통되는 것 방지
       if (s && (typeof s !== 'object' || Array.isArray(s))) s = null;

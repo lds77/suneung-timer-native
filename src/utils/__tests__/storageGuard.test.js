@@ -318,6 +318,50 @@ describe('화면만 새로 만들어질 때', () => {
     expect(mockStore).toEqual(before);
   });
 
+  // 앞 화면과 새 화면이 겹치는 순간 — 앞 화면이 시작한 읽기와 저장이 늦게 끝난다
+  const TODOS = '@yeolgong/todos', later = () => new Promise((r) => setTimeout(r, 5));
+  const heldOnce = () => { let held, first = true; const next = {}; AsyncStorage.getItem.mockImplementation((k) => {
+    if (k !== TODOS) return Promise.resolve(mockStore[k] ?? null);
+    if (first) { first = false; return new Promise((res, rej) => { held = { res, rej }; }); }
+    return next.reject ? Promise.reject(new Error('busy')) : Promise.resolve(mockStore[k] ?? null);
+  }); return { next, get held() { return held; } }; };
+
+  test('앞 화면이 못 읽은 채 쥔 빈 목록은, 새 화면이 다시 읽기 전에 저장되지 않는다', async () => {
+    mockStore[TODOS] = '[{"id":"t"}]';
+    failing(TODOS); expect((await mount()).td).toEqual([]);
+    AsyncStorage.getItem.mockImplementation(real);
+    let late; const reset = S.resetReadState;
+    S.resetReadState = (o) => { reset(o); late = S.saveTodos([]); }; // 새 화면이 막 읽기 시작할 때 앞 화면의 자동 저장이 돈다
+    try { expect((await mount()).td).toHaveLength(1); } finally { S.resetReadState = reset; }
+    expect(await late).toBe(false);
+    expect(mockStore[TODOS]).toBe('[{"id":"t"}]');
+    expect(await S.saveTodos([{ id: 't' }, { id: 'u' }])).toBe(true); // 새 화면이 읽은 뒤에는 저장된다
+  });
+
+  test('앞 화면의 늦은 읽기 실패가 새 화면의 저장을 막지 않는다', async () => {
+    mockStore[TODOS] = '[{"id":"t"}]';
+    const h = heldOnce(), old = mount(); await later();
+    const reset = S.resetReadState;
+    S.resetReadState = (o) => { reset(o); h.held.rej(new Error('busy')); }; // 새 화면이 읽기를 시작한 바로 뒤에 도착한다
+    try { expect((await mount()).td).toHaveLength(1); } finally { S.resetReadState = reset; }
+    await old;
+    expect(S.getUnreadableKeys()).toEqual([]);
+    expect(await S.saveTodos([{ id: 't' }, { id: 'u' }])).toBe(true);
+  });
+
+  test('앞 화면의 늦은 읽기 성공이 새 화면의 보호를 풀지 않는다', async () => {
+    mockStore[TODOS] = '[{"id":"t"}]';
+    const h = heldOnce(), old = mount(); await later();
+    h.next.reject = true;
+    let done; const reset = S.resetReadState;
+    S.resetReadState = (o) => { reset(o); h.held.res('[{"id":"t"}]'); }; // 새 화면이 읽기를 시작한 바로 뒤에 앞 화면의 읽기가 성공으로 끝난다
+    try { done = await mount(); } finally { S.resetReadState = reset; }
+    await old;
+    expect(done.td).toEqual([]);
+    expect(await S.saveTodos([])).toBe(false);
+    expect(mockStore[TODOS]).toBe('[{"id":"t"}]');
+  });
+
   test('할 일과 오답노트도 같다', async () => {
     mockStore['@yeolgong/todos'] = '[{"id":"t"}]'; mockStore['@yeolgong/reviewNotes'] = '[{"id":"n"}]';
     await mount();

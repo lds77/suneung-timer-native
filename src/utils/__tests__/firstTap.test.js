@@ -28,7 +28,7 @@ const setup = ({ mode = null, saved = {} } = {}) => {
   const render = () => { timersRef.current = s.timers; focusModeRef.current = s.off ? 'screen_off' : mode; };
   // 타이머 목록이 바뀔 때마다 도는 「타이머가 없으면 모드 해제」
   const listChanged = () => hook.effect('deactivateFocusMode()', { timers: s.timers, focusMode: s.off ? 'screen_off' : null, modeStarting, deactivateFocusMode: () => { s.off = 0; } })();
-  return { s, listChanged, render, addTimer: deps.addTimer, startSequence: deps.startSequence };
+  return { s, listChanged, render, addTimer: deps.addTimer, startSequence: deps.startSequence, pushTimer: deps.pushTimer, pick: deps.resolveModeSelect };
 };
 const POMO = { type: 'pomodoro', label: '뽀모 25+5', color: '#E17055', totalSec: 0, pomoWorkMin: 25, pomoBreakMin: 5 };
 
@@ -113,6 +113,17 @@ describe.each([
     expect(x.s.toast.filter((m) => m.startsWith('일반모드로 시작했어요'))).toHaveLength(1);
     expect(x.s.pending).toBeNull(); // 시작한 뒤에 모드를 고르는 창이 뒤늦게 뜨지 않는다
   });
+});
+
+test('모드를 고르는 창이 떠 있는 사이 다른 길로 타이머가 시작됐으면, 창에서 골라도 둘째가 생기지 않는다', () => {
+  const { s, addTimer, pushTimer, pick } = setup();
+  addTimer(POMO);
+  expect(typeof s.pending).toBe('function');
+  pushTimer({ id: 1, type: 'countdown', status: 'running' }); // 홈 화면의 위젯에서 시작한 것
+  pick('normal');
+  jest.advanceTimersByTime(1000);
+  expect(s.timers.map((t) => t.id)).toEqual([1]);
+  expect(s.pending).toBeNull();
 });
 
 test('5분을 못 채우고 그만두면 카드가 다시 나온다 — 그때도 탭 한 번에 시작한다', () => {
