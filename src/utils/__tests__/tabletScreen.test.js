@@ -197,4 +197,15 @@ describe('가로로 든 태블릿의 배치', () => {
     const s = read('../../screens/FocusScreen.js'); const from = s.indexOf('<Modal visible={landscapeTimerOpen}');
     expect(s.slice(from, s.indexOf('</Modal>', from))).toContain('paddingTop: insets.top, paddingBottom: insets.bottom');
   });
+  it('기기를 돌려도 집중 탭의 본문은 새로 만들어지지 않는다 — 적던 할 일과 오답이 창째 사라졌다', () => {
+    const src = read('../../screens/FocusScreen.js');
+    // 본문은 한 곳에만 그린다. 가로와 세로 갈래에 하나씩 두면 돌릴 때마다 그 안의 창이 닫힌다
+    expect(src.match(/\{renderMainSections\(\)\}/g)).toHaveLength(1);
+    expect(src.match(/ref=\{mainScrollRef\}/g)).toHaveLength(1);
+    // 그 한 곳은 방향을 가르는 식(? :) 안이 아니다
+    expect(src).toMatch(/\{\(timerViewMode !== 'full' \|\| isLandscape\) && \(\n\s*<View style=\{\{ flex: 1, flexDirection: isLandscape \? 'row' : 'column' \}\}>\n\s*<ScrollView ref=\{mainScrollRef\}/);
+    // 할 일과 오답노트가 그 본문 안에 있다(다른 곳으로 옮기면 이 시험도 함께 본다)
+    const main = src.slice(src.indexOf('const renderMainSections = '), src.indexOf('const renderSideSections = '));
+    expect(main).toContain('<TodoSection ');
+  });
 });

@@ -7,6 +7,7 @@ import {
   TextInput, Switch, Modal, Alert, StyleSheet, Platform, Linking, Share, useWindowDimensions,
   Keyboard, Dimensions, AppState,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import KeyboardRoom from '../components/KeyboardRoom';
 import { useApp } from '../hooks/useAppState';
 import { shieldSupported, requestShieldAuth, presentShieldPicker, getShieldBlockedCount, presentAllowPicker, getShieldAllowedCount, allowAllSupported } from '../utils/focusShield';
@@ -480,8 +481,11 @@ export default function SettingsScreen() {
       setNotifDiag({ granted: notifPermView(perm, { platform: Platform.OS, apiLevel: Platform.Version }) === 'granted', channelOff, channelId });
     } catch { setNotifDiag(null); }
   }, []);
+  const refreshOnFocus = useCallback(() => { refreshNotifDiag(); }, [refreshNotifDiag]);
+  // 탭을 열 때마다 읽는다. 켜 있는 동안 한 번만 읽으면, 이 탭을 보고 나가 타이머를 켠 사이 알림 자리가 새 이름으로 바뀌어
+  // (1.0.46에서 올라온 사람) 바로가기가 지워진 자리를 열었다 (2026-12-28)
+  useFocusEffect(refreshOnFocus);
   useEffect(() => {
-    refreshNotifDiag();
     // OS 설정 화면에 다녀오면 배경→활성 전환이 일어난다 → 그때 다시 조회해 배너를 갱신
     const sub = AppState.addEventListener('change', (st) => { if (st === 'active') refreshNotifDiag(); });
     return () => sub.remove();
