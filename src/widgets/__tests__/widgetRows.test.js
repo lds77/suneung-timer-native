@@ -148,6 +148,19 @@ test('오늘 공부 — 글꼴을 키운 폰에서 열 시간을 넘긴 날의 �
   expect(draw(StudyTimeWidget, 153, 101, { ...data, totalSec: 38100 }).children[1].style.fontSize).toBe(26); // 보통 글꼴이면 그대로
 });
 
+test('오늘 공부 — 한 칸(1x1)으로 줄여도 시간이 한 줄에 다 보이고, 밖으로 나가지 않는다', () => {
+  for (mockScale of [0.85, 1, 1.15, 1.3, 1.5, 2]) for (let width = 57; width < 110; width += 4) for (let height = 57; height <= 110; height += 4) for (const totalSec of [0, 540, 9000, 38100, 86340]) for (const goalSec of [18000, 0]) {
+    const root = draw(StudyTimeWidget, width, height, { ...data, totalSec, goalSec }), at = `글꼴 ${mockScale} · ${width}x${height} · ${textsOf(root).join(' / ')}`;
+    for (const c of root.children) if (textWidth(c.text, c.style.fontSize) > width - 24 + 0.5) throw new Error(`${at}: 「${c.text}」 ${textWidth(c.text, c.style.fontSize).toFixed(0)}dp`);
+    if (tall(root) > height + 0.01) throw new Error(`${at}: 내용 ${tall(root).toFixed(1)}dp`);
+  }
+  mockScale = 1;
+  const at = (totalSec, h = 80) => draw(StudyTimeWidget, 80, h, { ...data, totalSec }).children.map((c) => [c.text, c.style.fontSize]);
+  expect(at(2700)).toEqual([['45m', 22], ['목표 15%', 11]]); // 넉넉하면 그대로
+  expect(at(9000)).toEqual([['2h 30m', 16], ['목표 50%', 11]]);
+  expect(at(2700, 57)).toEqual([['45m', 22]]);              // 둘 다 못 서면 시간만
+});
+
 test('자리가 조금 모자라면 줄을 빼지 않고 여백을 줄인다 — 두 칸 위젯의 넷째 할 일', () => {
   const rows = (W, h) => draw(W, 153, h).children.length - 1;
   const pads = (W, h) => draw(W, 153, h).children.slice(1).map(r => r.style.paddingVertical ?? r.children[0].style.paddingVertical);

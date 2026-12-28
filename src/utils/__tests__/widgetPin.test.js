@@ -53,6 +53,9 @@ const all = (node, hit = []) => { if (Array.isArray(node)) node.forEach((n) => a
 const words = (node) => (typeof node === 'string' ? node : Array.isArray(node) ? node.map(words).join('') : node?.props ? words(node.props.children) : '');
 const button = (tree, name) => all(tree).find((n) => n.type === 'Pressable' && (words(n) === name || n.props.accessibilityLabel === name));
 
+// 화면이 사라진다 — 남은 시계까지 걷는다. 그냥 버리면 1.5초 뒤의 다시 세기가 시험이 끝난 다음에 돈다
+const leave = () => { mockHooks.list.forEach((h) => h?.clean?.()); mockHooks.list = []; };
+afterEach(leave);
 beforeEach(() => {
   appState('background'); appState('active'); // 앞 시험이 띄운 창을 다녀온 것으로
   mockHooks.list = []; mockOS = 'android'; mockPlaced = {}; mockListeners.clear();
@@ -135,7 +138,7 @@ describe('옛 설치본과 못 하는 홈 앱', () => {
 describe('권유 카드의 한살이', () => {
   it('기록이 없으면 세지도 띄우지도 않고, 첫 기록이 남은 뒤에 뜬다', async () => {
     const fresh = makeApp({}, 0); draw(fresh); await tick(); expect(draw(fresh)).toBeNull(); expect(mockListeners.size).toBe(0);
-    mockHooks.list = [];
+    leave();
     const app = makeApp(); expect(draw(app)).toBeNull(); await tick(); expect(words(draw(app))).toContain('홈 화면에 위젯을 놓아 볼까요?');
   });
   it('단추는 그 위젯의 창을 띄우고, 놓고 돌아오면 사라져 다시 안 뜬다', async () => {
@@ -144,7 +147,7 @@ describe('권유 카드의 한살이', () => {
     expect(mockNative.pinWidget.mock.calls).toEqual([['StudyTime'], ['SubjectLauncher']]); expect(app.settings.widgetOfferSeen).toBeUndefined();
     appState('background'); appState('active'); await tick(); expect(draw(app)).not.toBeNull(); // 창을 취소하고 돌아왔다
     mockPlaced = { StudyTime: 1 }; appState('active'); await tick(); expect(draw(app)).toBeNull(); expect(app.settings.widgetOfferSeen).toBe(true);
-    mockPlaced = {}; mockHooks.list = []; draw(app); await tick(); expect(draw(app)).toBeNull(); // 나중에 위젯을 떼도 또 권하지 않는다
+    mockPlaced = {}; leave(); draw(app); await tick(); expect(draw(app)).toBeNull(); // 나중에 위젯을 떼도 또 권하지 않는다
   });
   it('홈 앱이 위젯을 늦게 붙이는 폰 — 돌아온 뒤 조금 있다 한 번 더 세어 카드를 걷는다', async () => {
     const app = makeApp(); draw(app); await tick(); draw(app);
@@ -169,8 +172,8 @@ describe('권유 카드의 한살이', () => {
   });
   it('타이머가 켜져 있는 동안, 이미 놓은 분, 못 하는 폰에는 안 뜬다', async () => {
     const app = makeApp(); draw(app); await tick(); expect(draw(app, { busy: true })).toBeNull(); expect(draw(app)).not.toBeNull();
-    mockHooks.list = []; mockNative.canPinWidget = () => false; const old = makeApp(); draw(old); await tick(); expect(draw(old)).toBeNull();
-    mockHooks.list = []; mockNative.canPinWidget = () => true; mockPlaced = { DDay: 1 }; const has = makeApp(); draw(has); await tick(); expect(draw(has)).toBeNull();
+    leave(); mockNative.canPinWidget = () => false; const old = makeApp(); draw(old); await tick(); expect(draw(old)).toBeNull();
+    leave(); mockNative.canPinWidget = () => true; mockPlaced = { DDay: 1 }; const has = makeApp(); draw(has); await tick(); expect(draw(has)).toBeNull();
   });
 });
 
