@@ -67,6 +67,8 @@ const STUDENT = {
     };
   })(),
   memo: ['삼각함수 그래프 이동 정리', '비문학 지문 네 개, 과학 지문이 약함', '관계대명사 다시 보기', '등가속도 그래프 넓이 = 변위', '시간 안에 다 풀었다', '계산 실수 줄이기', '연표 순서 외우기'],
+  // 메모는 그 과목에 맞는 것만 — 「관계대명사 다시 보기 · 사회」가 스토어 그림에 나올 뻔했다 (2026-12-28)
+  memoOf: { 국어: ['비문학 지문 네 개, 과학 지문이 약함', '시간 안에 다 풀었다'], 수학: ['삼각함수 그래프 이동 정리', '계산 실수 줄이기', '시간 안에 다 풀었다'], 영어: ['관계대명사 다시 보기', '시간 안에 다 풀었다'], 과학: ['등가속도 그래프 넓이 = 변위', '계산 실수 줄이기'], 사회: ['시간 안에 다 풀었다'], 한국사: ['연표 순서 외우기'] },
   star: ['수학', 92, '삼각함수 그래프 이동 정리'],
   extraToday: [['06:50', 30, '영어', 81], ['12:40', 20, '국어', 79]],
   evening: ['수학', '영어', '국어'], weekend: ['수학', '과학', '국어'],
@@ -100,6 +102,7 @@ const GONGSI = {
     };
   })(),
   memo: ['판례 사건 이름과 결론 묶기', '비문학 지문 시간 줄이기', '파생어 묶어서 외우기', '이론 비교표 만들기', '시간 안에 다 풀었다', '헷갈린 보기 다시 읽기', '띄어쓰기 규정 다시 보기'],
+  memoOf: { 국어: ['비문학 지문 시간 줄이기', '띄어쓰기 규정 다시 보기'], 영어: ['파생어 묶어서 외우기', '시간 안에 다 풀었다'], 행정법: ['판례 사건 이름과 결론 묶기', '헷갈린 보기 다시 읽기'], 행정학: ['이론 비교표 만들기', '헷갈린 보기 다시 읽기'] },
   star: ['행정학', 92, '이론 비교표 만들기'],
   extraToday: [['07:40', 30, '영어', 83], ['16:10', 30, '행정법', 80]],
   evening: ['행정법', '영어', '행정학'], weekend: ['행정법', '국어', '행정학'],
@@ -144,7 +147,7 @@ function build(K) {
     sessions.push({
       id: id('sess_'), date: ds(day), subjectId: s.id, label: name, startedAt: t.getTime(), endedAt: t.getTime() + durationSec * 1000, durationSec,
       mode: 'countdown', focusDensity: den, tier: tierOf(den), pausedCount: pauses, exitCount: 0, focusMode: on ? 'screen_on' : 'screen_off', verified: on,
-      selfRating: null, memo: o.memo ?? (rnd() < 0.1 ? pick(K.memo) : ''), planId: o.planId || null, todoId: null, schoolLevel: K.schoolLevel,
+      selfRating: null, memo: o.memo ?? (rnd() < 0.1 ? pick(K.memoOf?.[name] ?? K.memo) : ''), planId: o.planId || null, todoId: null, schoolLevel: K.schoolLevel,
       ultraFocusLevel: on ? (rnd() < 0.35 ? 'exam' : 'focus') : null, timerType: 'countdown', completionRatio: 1, pomoSets: 0, dedupeKey: null,
     });
   };
