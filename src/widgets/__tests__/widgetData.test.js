@@ -349,3 +349,71 @@ describe('getWidgetData 끝난 실행은 한 번만', () => {
     expect((await getWidgetData()).runningSec).toBe(600);
   });
 });
+
+// 앱을 안 연 동안 아이폰 위젯은 마지막 자료로 계속 그리고, 날이나 주가 바뀌면 스스로 비운다(SharedData.swift의 load 끝).
+// 여기서는 스위프트를 돌릴 수 없어 그 토막을 자바스크립트로 옮겨 돌린다. 견주는 것은 그 시각에 앱이 새로 센 값이다 (2026-12-29)
+describe('앱을 안 연 동안의 아이폰 위젯', () => {
+  const { getToday } = require('../../utils/format');
+  const { diffDays } = require('../../utils/todoUtils');
+  const swift = require('fs').readFileSync(require('path').join(__dirname, '../../../targets/widgets/SharedData.swift'), 'utf8').replace(/\r/g, '');
+  const from = swift.indexOf('let snapshotDate = ');
+  const js = swift.slice(from, swift.indexOf('\n        return data\n', from))
+    .replace(/\/\/.*$/gm, '')
+    .replace(/if let (\w+) = (.+?)(?:, (.+))? \{$/gm, (_, n, value, more) => `for (const ${n} of [${value}]) if (${n} != null && (${more || true})) {`)
+    .replace(/^( *)if (?!\()(.+) \{$/gm, (_, pad, cond) => `${pad}if (${cond}) {`)
+    .replace(/\.(filter|map) \{ (.+) \}$/gm, (_, fn, body) => `.${fn}(($0) => (${body.replace(/LauncherItem\((.+)\)/, '({ $1 })')}))`)
+    .replace(/(\w+)\.isEmpty/g, "($1 === '')").replace(/\bnil\b/g, 'null').replace(/\.count\b/g, '.length')
+    .replace('Calendar.current.component(.hour, from: Date())', 'new Date().getHours()');
+  const reset = new Function('data', 'obj', 'strVal', 'intVal', 'daysUntil', 'localDateStr', js);
+
+  const shown = (d, launcher) => ({ week: d.weekTotalSec, bySubject: launcher.map(s => s.weekSec), done: d.todoDone, total: d.todoTotal, todos: d.todos.map(t => t.id) });
+  const widgetAt = (obj, t) => {
+    jest.setSystemTime(t);
+    const data = { ...obj, launcher: obj.launcherSubjects, runningAnchor: null };
+    reset(data, obj, v => v ?? '', v => v ?? 0, s => (s ? diffDays(getToday(), s) : null), getToday);
+    return shown(data, data.launcher);
+  };
+  const appAt = async (t) => { jest.setSystemTime(t); const d = await getWidgetData(); return { raw: JSON.parse(JSON.stringify(d)), ...shown(d, d.launcherSubjects) }; };
+  const at = (day, h, m = 0) => new Date(2026, 11, day, h, m); // 12월 (32일 = 1월 1일)
+  const night = (settings = {}) => seed({
+    subjects: SUBJECTS, settings,
+    sessions: [{ id: 's', date: '2026-12-27', subjectId: 's-kor', durationSec: 3600 }],
+    todos: [
+      { id: 'a', text: '밤 10시 완료', scope: 'today', done: true, completedAt: at(27, 22).getTime() },
+      { id: 'b', text: '미완료', scope: 'today', done: false },
+    ],
+  });
+  const same = async (obj, times) => { for (const t of times) { const { raw, ...app } = await appAt(t); expect([t.toString(), widgetAt(obj, t)]).toEqual([t.toString(), app]); } };
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => { jest.useRealTimers(); });
+
+  test('새 주가 되면 주간 숫자를, 할 일의 하루(새벽 4시)가 지나면 완료를 비운다', async () => {
+    night();
+    const { raw } = await appAt(at(27, 22, 30)); // 12/27은 일요일
+    await same(raw, [at(27, 23, 50), at(28, 0, 10), at(28, 3, 59), at(28, 4), at(29, 12), at(33, 23, 59), at(34, 0), at(35, 12)]);
+    expect(widgetAt(raw, at(28, 0, 10))).toMatchObject({ week: 3600, bySubject: [3600, 0], done: 1, total: 2 });
+    expect(widgetAt(raw, at(28, 4))).toMatchObject({ done: 0, total: 1, todos: ['b'] });
+    expect(widgetAt(raw, at(34, 0))).toMatchObject({ week: 0, bySubject: [0, 0] }); // 1/3 일요일
+  });
+
+  test('자정을 넘겨 새벽에 남긴 자료도 새벽 4시에 비운다 — 날짜는 그대로다', async () => {
+    night();
+    const { raw, done } = await appAt(at(28, 0, 10));
+    expect(done).toBe(1);
+    await same(raw, [at(28, 3, 59), at(28, 4), at(28, 12)]);
+  });
+
+  test.each([0, 6])('하루가 바뀌는 시각을 %i시로 정했으면 그때', async (todoDayStartHour) => {
+    night({ todoDayStartHour });
+    const { raw } = await appAt(at(27, 22, 30));
+    await same(raw, [at(27, 23, 59), at(28, 0), at(28, 5, 59), at(28, 6), at(29, 0)]);
+  });
+
+  test('새 칸이 없는 옛 자료는 전처럼 — 완료는 자정에, 주간 숫자는 그대로', async () => {
+    night();
+    const { nextWeek, todoDay, todoHour, ...old } = (await appAt(at(27, 22, 30))).raw;
+    expect(widgetAt(old, at(27, 23, 50))).toMatchObject({ week: 3600, done: 1, total: 2 });
+    expect(widgetAt(old, at(28, 0, 10))).toMatchObject({ week: 3600, done: 0, total: 1, todos: ['b'] });
+    expect(widgetAt(old, at(35, 12)).week).toBe(3600);
+  });
+});

@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { seatAppearance, roomSeatViewKey, warmOutline, alphaHex, WARM_FILL_ALPHA, WARM_BORDER_ALPHA } from '../utils/roomSeatAppearance';
+import { typedNumber } from '../utils/timeInput';
 import { useApp } from '../hooks/useAppState';
 import { getTheme } from '../constants/colors';
 import StudySeatDesk, { DeskTop } from '../components/StudySeatDesk';
@@ -696,7 +697,7 @@ export default function StudyRoomScreen({ visible, onClose }) {
               <View style={[S.focusCustomWrap, { borderColor: T.border, backgroundColor: T.surface2 }]}>
                 <TextInput
                   style={[S.focusCustomInput, { color: T.text }]}
-                  value={customMin} onChangeText={t => setCustomMin(t.replace(/[^0-9]/g, '').slice(0, 3))}
+                  value={customMin} onChangeText={t => setCustomMin(typedNumber(t, 3))}
                   keyboardType="number-pad" placeholder="직접" placeholderTextColor={T.sub} maxLength={3} />
                 <Text style={{ fontSize: 12, fontWeight: '700', color: T.sub }}>분</Text>
               </View>

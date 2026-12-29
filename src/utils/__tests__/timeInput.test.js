@@ -130,3 +130,53 @@ describe('commitNumberText', () => {
     expect(commitNumberText('15', { min: 5, max: 90 })).toBe(15);  // 다 친 뒤
   });
 });
+
+// 분만 받는 칸에 1.5라고 적으면 15분이 됐다 — 기호만 지우고 앞뒤 숫자를 붙였다 (2026-12-29)
+describe('정수 칸에 적은 소수 — 기호 앞까지만 쓴다', () => {
+  const POINTS = ['.', ','];
+  test('붙여 넣은 글', () => {
+    POINTS.forEach((p) => {
+      expect([p, clampInt(`1${p}5`, { min: 1, max: 180 }), commitNumberText(`25${p}5`, { min: 1, max: 180 })]).toEqual([p, 1, 25]);
+      expect([p, commitTimeText(`8${p}5`, `1${p}5`, { prev: '08:00' })]).toEqual([p, '08:01']);
+    });
+    expect(clampInt('.5', { min: 1, max: 180, fallback: 25 })).toBe(25); // 앞에 숫자가 없으면 직전 값
+  });
+
+  // 실제 칸을 그려 한 글자씩 친다 — 다음 글자는 칸에 보이는 글 뒤에 붙으므로, 기호를 지워 보이면 15가 된다
+  const draw = (file, first, box = 0) => {
+    const slots = [];
+    let i = 0, value = first, Field;
+    const slot = (init) => { const n = i++; if (!(n in slots)) slots[n] = typeof init === 'function' ? init() : init; return n; };
+    const hooks = {
+      useState: (init) => { const n = slot(init); return [slots[n], (v) => { slots[n] = typeof v === 'function' ? v(slots[n]) : v; }]; },
+      useRef: (init) => slots[slot(() => ({ current: init }))],
+      useCallback: f => f, useEffect: f => f(),
+    };
+    jest.isolateModules(() => {
+      const react = { ...jest.requireActual('react'), ...hooks };
+      jest.doMock('react', () => ({ __esModule: true, ...react, default: react }));
+      jest.doMock('react-native', () => ({ View: 'View', Text: 'Text', TextInput: 'TextInput', StyleSheet: { create: s => s } }));
+      Field = require(`../../components/${file}`).default;
+    });
+    const inputs = n => (Array.isArray(n) ? n.flatMap(inputs) : !n?.props ? [] : n.type === 'TextInput' ? [n] : inputs(n.props.children));
+    const input = () => { i = 0; return inputs(Field({ value, onChange: (v) => { value = v; }, min: 1, max: 180, T: {}, colors: {} }))[box].props; };
+    return (text) => {
+      input().onFocus(); // 누르면 전체가 골라져 첫 글자가 갈아 끼운다
+      [...text].forEach((ch, n) => { const p = input(); p.onChangeText(((n ? p.value : '') + ch).slice(0, p.maxLength)); });
+      const typed = value;
+      input().onBlur();
+      return [typed, value, input().value];
+    };
+  };
+  test('분 칸', () => {
+    POINTS.forEach(p => expect([p, draw('NumberField', 25)(`1${p}5`)]).toEqual([p, [1, 1, '1']]));
+    expect(draw('NumberField', 25)('45')).toEqual([45, 45, '45']);
+    expect(draw('NumberField', 25)('.')).toEqual([25, 25, '25']); // 숫자가 없으면 직전 값
+    expect(draw('NumberField', 25)('0')).toEqual([1, 1, '1']);
+  });
+  test('시각 칸', () => {
+    POINTS.forEach(p => expect([p, draw('TimeField', '20:30', 1)(`1${p}5`)]).toEqual([p, ['20:01', '20:01', '01']]));
+    expect(draw('TimeField', '20:30', 0)('8.3')).toEqual(['08:30', '08:30', '08']);
+    expect(draw('TimeField', '20:30', 1)('45')).toEqual(['20:45', '20:45', '45']);
+  });
+});
