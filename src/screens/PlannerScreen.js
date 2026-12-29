@@ -2702,9 +2702,11 @@ export default function PlannerScreen({ navigation, route }) {
 
       {/* ── D-Day 추가/수정 모달 ── */}
       <Modal visible={showDDayModal} transparent onRequestClose={() => { setShowDDayModal(false); setEditingDDay(null); }} animationType="fade">
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 }}>
+        {/* 글자판이 뜨면 창이 줄고 달력까지는 넘겨 본다. 단추는 그 아래 늘 보인다 — 예전에는 글자판이 달력 아랫줄과 「추가」를 덮었다(2026-12-29) */}
+        <KeyboardRoom style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }}>
+        <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 20, paddingVertical: SHEET_GAP }}>
           <View style={[{ backgroundColor: T.card, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: T.border, ...sheetMax(0.85) }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center' }]}>
-            <ScrollView style={{ marginHorizontal: -4 }} contentContainerStyle={{ paddingHorizontal: 4 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="always">
+            <ScrollView style={{ flexGrow: 0, marginHorizontal: -4 }} contentContainerStyle={{ paddingHorizontal: 4 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="always">
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                 <Ionicons name="calendar-outline" size={18} color={T.accent} />
                 <Text style={{ fontSize: 16, fontWeight: '800', color: T.text }}>{editingDDay ? '일정 수정' : '일정 추가'}</Text>
@@ -2726,7 +2728,7 @@ export default function PlannerScreen({ navigation, route }) {
                 style={{ borderWidth: 1, borderColor: T.border, backgroundColor: T.surface, color: T.text, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, marginBottom: 8 }} />
 
               {/* 캘린더 피커 (다중 선택) */}
-              <View style={{ backgroundColor: T.surface, borderRadius: 10, padding: 8, borderWidth: 1, borderColor: T.border, marginBottom: 8 }}>
+              <View style={{ backgroundColor: T.surface, borderRadius: 10, padding: 8, borderWidth: 1, borderColor: T.border }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                   <TouchableOpacity onPress={() => setDdPickerMonth(p => { const d = new Date(p); d.setMonth(d.getMonth() - 1); return d; })}>
                     <Text style={{ color: T.accent, fontSize: 16, paddingHorizontal: 8 }}>◀</Text>
@@ -2763,28 +2765,29 @@ export default function PlannerScreen({ navigation, route }) {
 
               {/* 선택된 날짜 요약 */}
               {ddSelectedDates.size > 0 && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: T.accent + '15' }}>
                     <Ionicons name="calendar" size={12} color={T.accent} />
                     <Text style={{ fontSize: 12, fontWeight: '700', color: T.accent }}>{ddDateLabel}</Text>
                   </View>
                 </View>
               )}
-
-              {/* 버튼 */}
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <TouchableOpacity style={{ flex: 1, paddingVertical: 12, borderRadius: 10, borderWidth: 1, borderColor: T.border, alignItems: 'center' }}
-                  onPress={() => { setShowDDayModal(false); setEditingDDay(null); }}>
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: T.sub }}>취소</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={{ flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: T.accent, alignItems: 'center' }}
-                  onPress={handleSaveDDay}>
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: '#fff' }}>{editingDDay ? '수정' : '추가'}</Text>
-                </TouchableOpacity>
-              </View>
             </ScrollView>
+
+            {/* 버튼 */}
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+              <TouchableOpacity style={{ flex: 1, paddingVertical: 12, borderRadius: 10, borderWidth: 1, borderColor: T.border, alignItems: 'center' }}
+                onPress={() => { setShowDDayModal(false); setEditingDDay(null); }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: T.sub }}>취소</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={{ flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: T.accent, alignItems: 'center' }}
+                onPress={handleSaveDDay}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#fff' }}>{editingDDay ? '수정' : '추가'}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
+        </KeyboardRoom>
       </Modal>
     </View>
   );
