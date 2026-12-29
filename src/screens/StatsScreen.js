@@ -544,7 +544,7 @@ export default function StatsScreen() {
 
   const renderTimelineCard = () => todaySessions.length > 0 && (
     <TouchableOpacity style={[S.card, { backgroundColor: T.card, borderColor: T.border }]} onPress={() => setShowTimelineModal(true)} activeOpacity={0.85}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, ...(I.ko ? null : { flexWrap: 'wrap', columnGap: 8 }) }}>
         <Text style={[S.secLabel, { color: T.sub, marginBottom: 0 }]}>오늘 공부 타임라인</Text>
         <Text {...I.fit} style={{ fontSize: 12, color: T.sub, lineHeight: I.ko ? 14 : 18, ...(I.ko ? null : { flexShrink: 1 }) }}>탭: 시간대 상세 ▸</Text>
       </View>

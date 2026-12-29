@@ -50,7 +50,7 @@ test('아이폰: 손대지 않는다 — 닫히는 움직임까지 KeyboardAvoid
 });
 
 // 창(Modal)마다: 글자 칸이 있으면 키보드 자리도 비우는가
-test('글자 칸이 있는 창은 모두 키보드 자리를 비운다 — 일정 창만 예외(칸이 맨 위라 가려지지 않는다)', () => {
+test('글자 칸이 있는 창은 모두 키보드 자리를 비운다', () => {
   const root = path.join(__dirname, '../..'); const bare = [];
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).forEach((e) => {
     const p = path.join(dir, e.name);
@@ -68,7 +68,16 @@ test('글자 칸이 있는 창은 모두 키보드 자리를 비운다 — 일�
     }
   });
   walk(root);
-  expect(bare).toEqual(['PlannerScreen.js showDDayModal']);
+  expect(bare).toEqual([]);
+});
+
+// 이름 칸은 맨 위라 보이지만, 글자판이 달력 아랫줄과 「추가」를 덮었다 (2026-12-29)
+test('디데이 추가 창: 취소·추가 단추는 넘어가는 자리 밖에 있어 글자판이 떠도 보인다', () => {
+  const s = fs.readFileSync(path.join(__dirname, '../../screens/PlannerScreen.js'), 'utf8');
+  const own = s.slice(s.indexOf('<Modal visible={showDDayModal}'));
+  const saveAt = own.indexOf('onPress={handleSaveDDay}');
+  expect(saveAt).toBeGreaterThan(0);
+  expect(own.lastIndexOf('</ScrollView>', saveAt)).toBeGreaterThan(own.indexOf('<TextInput'));
 });
 
 test('창 안에서는 모두 이 부품을 쓴다 — KeyboardAvoidingView를 바로 쓰는 곳은 집중 탭의 화면 자체뿐이다(안드로이드에서는 아무 일도 안 한다)', () => {

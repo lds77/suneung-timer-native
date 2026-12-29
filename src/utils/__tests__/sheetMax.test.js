@@ -23,7 +23,7 @@ test('글자판이 올라오는 창은 위쪽에 틈을 남긴다 — 남기지 
   expect(of('src/screens/stats/styles.js')).toMatch(/moBottom: \{[^}]*paddingTop: SHEET_GAP/);
   // 바깥 막이 창의 형제인 곳 — 막은 화면 전체에 깔고(태블릿에서는 창 양옆까지), 창 위의 누르는 자리가 틈을 남긴다
   for (const f of ['src/screens/PlannerScreen.js', 'src/screens/focus/TodoFormSheet.js']) {
-    const veils = [...of(f).matchAll(/<KeyboardRoom style=\{\{([^}]*)\}\}>([\s\S]*?)<View /g)];
+    const veils = [...of(f).split('<Modal visible={showDDayModal}')[0].matchAll(/<KeyboardRoom style=\{\{([^}]*)\}\}>([\s\S]*?)<View /g)];
     expect(veils.length).toBeGreaterThan(0);
     for (const [, room, inner] of veils) {
       expect(room).toContain('backgroundColor:');
@@ -31,4 +31,6 @@ test('글자판이 올라오는 창은 위쪽에 틈을 남긴다 — 남기지 
       expect(inner).toContain('minHeight: SHEET_GAP');
     }
   }
+  // 가운데에 뜨는 디데이 추가 창은 위아래 여백이 그 틈이다
+  expect(of('src/screens/PlannerScreen.js').split('<Modal visible={showDDayModal}')[1]).toMatch(/<KeyboardRoom style=\{\{[^}]*\}\}>\s*<View style=\{\{[^}]*paddingVertical: SHEET_GAP/);
 });

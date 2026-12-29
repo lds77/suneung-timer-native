@@ -44,6 +44,7 @@ export default function ResultModal() {
   const [editingDuration, setEditingDuration] = useState(false); // 공부시간 수정 시트 열림
   const [editHour, setEditHour] = useState(0);
   const [editMin, setEditMin] = useState(0);
+  const editText = editHour > 0 ? `${editHour}시간 ${editMin}분` : `${editMin}분`;
   const reviewId = resultSessionId(app.completedResultData);
   const summary = app.completedResultData;
   const ids = new Set(summary?.isSeq ? summary.seqSessionIds : [reviewId]);
@@ -292,7 +293,7 @@ export default function ResultModal() {
           <View style={[{ backgroundColor: T.bg, borderRadius: 20, padding: 20 }, isTablet && { maxWidth: 420, width: '100%', alignSelf: 'center' }]}>
             <Text style={{ fontSize: 17, fontWeight: '900', color: T.text, textAlign: 'center', marginBottom: 4 }}>공부 시간 수정</Text>
             <Text style={{ fontSize: 14, fontWeight: '900', color: T.accent, textAlign: 'center', marginBottom: 16 }}>
-              {editHour > 0 ? `${editHour}시간 ` : ''}{editMin}분
+              {editText}
             </Text>
             <View style={{ marginBottom: 12 }}>
               <Text style={{ fontSize: 12, fontWeight: '700', color: T.sub, marginBottom: 6, textAlign: 'center' }}>시간</Text>
@@ -320,9 +321,9 @@ export default function ResultModal() {
                 if (newSec > 5 * 3600) { app.showToastCustom('최대 5시간까지 입력할 수 있어요', 'paengi'); return; }
                 const blocked = app.sessionDurationBlock?.(data.sessionId, newSec);
                 if (blocked) { app.showToastCustom(blocked, 'paengi'); return; }
-                Alert.alert('시간 수정', `${editHour > 0 ? editHour + '시간 ' : ''}${editMin}분으로 수정할까요?\n\n입력한 시간이 통계에 그대로 반영되며, 수정 후에는 되돌릴 수 없어요.`, [
+                Alert.alert('시간 수정', `${editText}으로 수정할까요?\n\n입력한 시간이 통계에 그대로 반영되며, 수정 후에는 되돌릴 수 없어요.`, [
                   { text: '취소', style: 'cancel' },
-                  { text: '수정', onPress: () => {
+                  { text: I.ko ? '수정' : '수정하기', onPress: () => {
                     if (!app.updateSessionDuration(data.sessionId, newSec)) {
                       setEditingDuration(false);
                       app.showToastCustom('이미 수정했거나 수정할 수 없는 기록이에요', 'paengi');

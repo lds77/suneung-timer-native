@@ -133,7 +133,7 @@
     "app_name": "Amiguma",
     "widget_studytime_label": "Lernzeit heute",
     "widget_studytime_description": "Zeigt deine Lernzeit heute und den Fortschritt zum Tagesziel",
-    "widget_dday_label": "Prüfungscountdown",
+    "widget_dday_label": "Prüfungs-Countdown",
     "widget_dday_description": "Zeigt, wie viele Tage es noch bis zu deinen Prüfungen sind, die nächste zuerst",
     "widget_subjectlauncher_label": "Schnellstart",
     "widget_subjectlauncher_description": "Tippe auf ein Lieblingsfach und starte den Timer",

@@ -5,7 +5,8 @@
 export const APP_NAME = 'Amiguma';
 
 // name은 그 나라 사람이 읽는 이름. clock: 시각을 읽는 방식(12 = AM/PM, 24)
-// hm: 「2h 5m」의 h·m 자리(없으면 h·m). min: 분만 적을 때는 「50 min」 — 「50m」는 50미터로 읽힌다(스페인어 화면 검토, 12/27)
+// hm: 「2h 5m」의 h·m 자리(없으면 h·m). min: 분만 적을 때는 번역표의 「50 min」 — 「50m」는 50미터로 읽힌다(스페인어 화면 검토, 12/27)
+// ★번역표에 시간을 적을 때도 이 모양이다★ — 「3h 20min」. 표에 「3 h 20 min」이라 적으면 한 화면에 두 모양이 섞인다(locales.test.js가 본다)
 // ready: false는 번역은 있어도 아직 고를 수 없는 언어다(폰에서 화면 방향을 확인한 뒤 연다)
 export const LANGUAGES = [
   { id: 'ko', name: '한국어', clock: 12 },
@@ -15,7 +16,7 @@ export const LANGUAGES = [
   { id: 'th', name: 'ไทย', clock: 24, min: true },
   { id: 'vi', name: 'Tiếng Việt', clock: 24, hm: ['h', 'p'] },
   { id: 'id', name: 'Bahasa Indonesia', clock: 24, hm: ['j', 'm'], min: true },
-  { id: 'tr', name: 'Türkçe', clock: 24, hm: ['sa', 'dk'] },
+  { id: 'tr', name: 'Türkçe', clock: 24, hm: ['sa', 'dk'], min: true },
   { id: 'es', name: 'Español', clock: 24, hm: ['h', 'min'], min: true },
   { id: 'pt', name: 'Português (Portugal)', clock: 24, hm: ['h', 'min'], min: true },
   { id: 'pt-BR', name: 'Português (Brasil)', clock: 24, hm: ['h', 'min'], min: true },
@@ -29,7 +30,7 @@ export const LANGUAGES = [
   { id: 'ms', name: 'Bahasa Melayu', clock: 12, hm: ['j', 'm'], min: true },
   { id: 'hi', name: 'हिन्दी', clock: 12, hm: [' घं', ' मि'] },
   // 아랍어는 글이 오른쪽에서 왼쪽으로 가고 화면도 뒤집힌다. 폰에서 못 봤으므로 잠가 둔다
-  { id: 'ar', name: 'العربية', clock: 12, hm: ['س', 'د'], rtl: true, ready: false },
+  { id: 'ar', name: 'العربية', clock: 12, hm: ['س', 'د'], min: true, rtl: true, ready: false },
 ];
 
 export const languageOf = id => LANGUAGES.find(l => l.id === id) || null;

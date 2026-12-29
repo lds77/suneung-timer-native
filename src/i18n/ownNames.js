@@ -1,6 +1,6 @@
 // 앱이 지어 준 이름이 언어를 따라가게 한다 (2026-12-27)
 //
-// 기본 과목(국어·수학), 예시 계획(저녁 식사·취침), 할 일 칸(오늘·이번주), 처음 타이머(45분)는 앱이 그때의 언어로 지어 저장해 둔 이름이다.
+// 기본 과목(국어·수학), 예시 계획(저녁 식사·취침), 할 일 칸(오늘·이번주), 처음 타이머(45분), 단추로 고른 디데이(기말고사)는 앱이 그때의 언어로 지어 저장해 둔 이름이다.
 // 언어를 바꾸면 이 이름들만 옛 언어로 남아, 바꾼 사람에게는 번역이 덜 된 것처럼 보였다(사용자 폰: 영어로 바꿨는데 과목과 계획이 한글).
 //
 // 규칙
@@ -36,6 +36,7 @@ export const KINDS = {
   subject: SUBJECT,
   block: [...SUBJECT, '독서', '야간자율학습', '점심 식사', '저녁 식사', '취침', '학교', '학원', '과외', '운동', '식사', '출근/아르바이트', '이동'],
   timer: [...SUBJECT, '탐구', '자유', '뽀모 10+5', '뽀모 15+5', '뽀모 25+5', '뽀모 50+10', '15분', '20분', '25분', '30분', '45분', '90분', '1시간', '2시간'],
+  dday: ['중간고사', '기말고사', '모의고사', '원서접수', '전국연합', '졸업', '필기시험', '실기시험', '면접', '경시대회'], // 처음 안내와 플래너의 단추. 수능은 아래 SUNEUNG
 };
 // 별표를 누르거나 연속모드를 저장해 타이머에 담길 수 있는 앱의 이름(한국어) — 루틴·공부법과 그 항목(SubjectsScreen), 즐겨찾기 편집의 칩, 연속모드 낱말, 계획에서 시작한 타이머.
 // 번역표에 있는 말을 모두 앱의 이름으로 보면, 단추 글자와 같은 「시작」이라는 타이머까지 바뀐다. 새로 만들면 여기에도 적는다(테스트가 알려 준다)
@@ -61,8 +62,7 @@ const dictsOf = (l) => (l === 'en' ? [english().base, english().other] : [dictOf
 
 // 그 언어로 적힌 이름 → 앱의 이름(한국어 열쇠). 앱이 지은 이름이 아니면 null
 const keyOf = (name, kind, l) => {
-  if (kind === 'dday') return l === 'ko' && SUNEUNG.test(name) ? name : null;
-  if (l === 'ko') return KINDS[kind].includes(name) || (kind === 'timer' && STARRED.has(name)) ? name : null;
+  if (l === 'ko') return KINDS[kind].includes(name) || (kind === 'timer' && STARRED.has(name)) || (kind === 'dday' && SUNEUNG.test(name)) ? name : null;
   const dicts = dictsOf(l);
   return KINDS[kind].find(k => (SPOKEN[k]?.[l] ? SPOKEN[k][l] === name : (!SPOKEN[k] || k === '영어') && dicts.some(d => d[k] === name)))
     || KINDS[kind].find(k => PAST[l]?.[k]?.includes(name)) || null; // 지금 말을 먼저 본다 — 옛 말이 다른 이름의 지금 말이 되었을 수 있다

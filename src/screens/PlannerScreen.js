@@ -430,7 +430,8 @@ function BlockModal({ visible, onClose, onSave, onDelete, initial, subjects, T, 
           <TouchableOpacity onPress={handleSave} style={{
             flex: 2, paddingVertical: 12, borderRadius: 10, alignItems: 'center', backgroundColor: T.accent,
           }}>
-            <Text style={{ fontSize: 14, fontWeight: '800', color: '#fff' }}>{isEdit ? '수정' : '추가'}</Text>
+            {/* 「수정」은 다른 언어에서 고치러 들어가는 단추(Edit)다 — 고친 것을 담는 단추는 「저장」이라 적는다 */}
+            <Text style={{ fontSize: 14, fontWeight: '800', color: '#fff' }}>{isEdit ? (I.ko ? '수정' : '저장') : '추가'}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -767,7 +768,7 @@ function QuickAssignSheet({ visible, plan, freeSlots, nowMin, notifOn, onClose, 
 
 // ─── 메인 화면 ───
 export default function PlannerScreen({ navigation, route }) {
-  const { width: winW, height: winH } = useWindowDimensions();
+  const { width: winW, height: winH, fontScale } = useWindowDimensions();
   const isTablet = winW >= 600; // 동적 판별 — 회전 시 재계산 (모듈레벨 정적값 덮어쓰기)
   const insets = useSafeAreaInsets();
   const app = useApp();
@@ -911,6 +912,9 @@ export default function PlannerScreen({ navigation, route }) {
 
   const weekDates = useMemo(() => getWeekDates(weekOffset), [weekOffset, today]);
   const DAY_W = Math.floor((tabletMaxW - TIME_COL_W) / 7);
+  // 요일 칸의 이름(h가 0이면 한 줄). 폭은 칸의 테두리와 안쪽 여백을 뺀 것 — 아이폰 글꼴은 셈보다 4~12% 넓고(찍은 화면에서 잼, 그대로 두면 「Engli…」), 폰의 글자를 키우면 그만큼 덜 들어간다
+  // 줄여 보여도 낭독기에는 온전한 이름을 준다 — 그리는 곳마다 accessibilityLabel
+  const nameFit = (label, h) => weekBlockName(label, (DAY_W - 12) / (Platform.OS === 'ios' ? 1.15 : 1) / fontScale, h / fontScale, (app.subjects || []).map(s => s.name));
   const isThisWeek = weekOffset === 0;
 
   // weeklySchedule에서 특정 요일 데이터 가져오기
@@ -1201,8 +1205,10 @@ export default function PlannerScreen({ navigation, route }) {
         const dayData = getDayData(key);
         const isToday = isThisWeek && key === todayKey;
         const dayDateStr = weekDateStrs[di]; // 이 컬럼의 실제 날짜 (계획 달성률 계산용)
-        // 칸의 테두리와 안쪽 여백을 뺀 폭. 아이폰 글꼴은 셈보다 4~12% 넓다(찍은 화면에서 잼) — 그대로 두면 「Engli…」로 잘린다
-        const nameFit = (label, h) => weekBlockName(label, (DAY_W - 12) / (Platform.OS === 'ios' ? 1.15 : 1), h);
+        const blockName = (label, h) => {
+          const { text, style, lines } = nameFit(label, h);
+          return <Text accessibilityLabel={label} style={{ fontSize: 10, fontWeight: '800', color: '#fff', ...style }} numberOfLines={lines}>{text}</Text>;
+        };
         const TOTAL_ROWS = TOTAL_HOURS; // 06:00~24:00 (18행, 마지막 행 하단이 24:00)
 
         // 전날 자정 넘는 일정 → 이 날 상단에 이어서 표시
@@ -1275,9 +1281,7 @@ export default function PlannerScreen({ navigation, route }) {
                   elevation: 2,
                 }}>
                   <Text style={{ fontSize: 9, color: '#ffffffCC' }} numberOfLines={1}>↪{until(b.end)}</Text>
-                  {geo.height > 20 && (
-                    <Text style={{ fontSize: 10, fontWeight: '800', color: '#fff', ...nameFit(b.label, geo.height).style }} numberOfLines={nameFit(b.label, geo.height).lines}>{b.label}</Text>
-                  )}
+                  {geo.height > 20 && blockName(b.label, geo.height)}
                 </View>
               );
             })}
@@ -1309,9 +1313,7 @@ export default function PlannerScreen({ navigation, route }) {
                   }}
                 >
                   <Text style={{ fontSize: 9, color: '#ffffffCC' }} numberOfLines={1}>{f.start}{height > 14 && (I.ko || DAY_W >= 66) ? until(isMidnightCrossing(f.start, f.end) ? '익일' : f.end) : ''}</Text>
-                  {height > 20 && (
-                    <Text style={{ fontSize: 10, fontWeight: '800', color: '#fff', ...nameFit(f.label, height).style }} numberOfLines={nameFit(f.label, height).lines}>{f.label}</Text>
-                  )}
+                  {height > 20 && blockName(f.label, height)}
                 </TouchableOpacity>
               );
             })}
@@ -1342,9 +1344,7 @@ export default function PlannerScreen({ navigation, route }) {
                   onPress={() => setPlanSheet({ plan: p, dayKey: key, dateStr: dayDateStr })}
                 >
                   <Text style={{ fontSize: 9, color: '#ffffffCC' }} numberOfLines={1}>{p.start}{height > 14 && (I.ko || DAY_W >= 66) ? until(p.end) : ''}</Text>
-                  {height > 20 && (
-                    <Text style={{ fontSize: 10, fontWeight: '800', color: '#fff', ...nameFit(p.label, height).style }} numberOfLines={nameFit(p.label, height).lines}>{p.label}</Text>
-                  )}
+                  {height > 20 && blockName(p.label, height)}
                   {/* 달성률 미니바 — 그 날짜에 이 계획으로 공부한 기록이 있을 때만 */}
                   {(() => {
                     const doneSec = planDoneSec(p, weekPlanSessions, dayDateStr);
@@ -2370,8 +2370,8 @@ export default function PlannerScreen({ navigation, route }) {
                             borderLeftWidth: 2, borderLeftColor: T.border,
                             opacity: 0.4,
                           }}>
-                            <Text style={{ fontSize: 9, fontWeight: '600', color: T.sub, textDecorationLine: 'line-through' }} numberOfLines={1}>
-                              {p.label}
+                            <Text accessibilityLabel={p.label} style={{ fontSize: 9, fontWeight: '600', color: T.sub, textDecorationLine: 'line-through' }} numberOfLines={1}>
+                              {nameFit(p.label, 0).text}
                             </Text>
                             <Text style={{ fontSize: 8, color: T.sub }}>{p.targetMin}분</Text>
                           </View>
@@ -2384,8 +2384,8 @@ export default function PlannerScreen({ navigation, route }) {
                               backgroundColor: (p.color || T.accent) + '22',
                               borderLeftWidth: 2, borderLeftColor: p.color || T.accent,
                             }}>
-                            <Text style={{ fontSize: 9, fontWeight: '700', color: p.color || T.accent }} numberOfLines={1}>
-                              {p.label}
+                            <Text accessibilityLabel={p.label} style={{ fontSize: 9, fontWeight: '700', color: p.color || T.accent }} numberOfLines={1}>
+                              {nameFit(p.label, 0).text}
                             </Text>
                             <Text style={{ fontSize: 8, color: T.sub }}>{p.targetMin}분</Text>
                           </TouchableOpacity>
@@ -2714,9 +2714,11 @@ export default function PlannerScreen({ navigation, route }) {
 
       {/* ── D-Day 추가/수정 모달 ── */}
       <Modal visible={showDDayModal} transparent onRequestClose={() => { setShowDDayModal(false); setEditingDDay(null); }} animationType="fade">
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 }}>
+        {/* 글자판이 뜨면 창이 줄고 달력까지는 넘겨 본다. 단추는 그 아래 늘 보인다 — 예전에는 글자판이 달력 아랫줄과 「추가」를 덮었다(2026-12-29) */}
+        <KeyboardRoom style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }}>
+        <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 20, paddingVertical: SHEET_GAP }}>
           <View style={[{ backgroundColor: T.card, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: T.border, ...sheetMax(0.85) }, isTablet && { maxWidth: tabletModalW, width: '100%', alignSelf: 'center' }]}>
-            <ScrollView style={{ marginHorizontal: -4 }} contentContainerStyle={{ paddingHorizontal: 4 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="always">
+            <ScrollView style={{ flexGrow: 0, marginHorizontal: -4 }} contentContainerStyle={{ paddingHorizontal: 4 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="always">
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                 <Ionicons name="calendar-outline" size={18} color={T.accent} />
                 <Text style={{ fontSize: 16, fontWeight: '800', color: T.text }}>{editingDDay ? '일정 수정' : '일정 추가'}</Text>
@@ -2738,7 +2740,7 @@ export default function PlannerScreen({ navigation, route }) {
                 style={{ borderWidth: 1, borderColor: T.border, backgroundColor: T.surface, color: T.text, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, marginBottom: 8 }} />
 
               {/* 캘린더 피커 (다중 선택) */}
-              <View style={{ backgroundColor: T.surface, borderRadius: 10, padding: 8, borderWidth: 1, borderColor: T.border, marginBottom: 8 }}>
+              <View style={{ backgroundColor: T.surface, borderRadius: 10, padding: 8, borderWidth: 1, borderColor: T.border }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                   <TouchableOpacity onPress={() => setDdPickerMonth(p => { const d = new Date(p); d.setMonth(d.getMonth() - 1); return d; })}>
                     <Text style={{ color: T.accent, fontSize: 16, paddingHorizontal: 8 }}>◀</Text>
@@ -2775,28 +2777,29 @@ export default function PlannerScreen({ navigation, route }) {
 
               {/* 선택된 날짜 요약 */}
               {ddSelectedDates.size > 0 && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: T.accent + '15' }}>
                     <Ionicons name="calendar" size={12} color={T.accent} />
                     <Text style={{ fontSize: 12, fontWeight: '700', color: T.accent }}>{ddDateLabel}</Text>
                   </View>
                 </View>
               )}
-
-              {/* 버튼 */}
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <TouchableOpacity style={{ flex: 1, paddingVertical: 12, borderRadius: 10, borderWidth: 1, borderColor: T.border, alignItems: 'center' }}
-                  onPress={() => { setShowDDayModal(false); setEditingDDay(null); }}>
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: T.sub }}>취소</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={{ flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: T.accent, alignItems: 'center' }}
-                  onPress={handleSaveDDay}>
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: '#fff' }}>{editingDDay ? '수정' : '추가'}</Text>
-                </TouchableOpacity>
-              </View>
             </ScrollView>
+
+            {/* 버튼 */}
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+              <TouchableOpacity style={{ flex: 1, paddingVertical: 12, borderRadius: 10, borderWidth: 1, borderColor: T.border, alignItems: 'center' }}
+                onPress={() => { setShowDDayModal(false); setEditingDDay(null); }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: T.sub }}>취소</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={{ flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: T.accent, alignItems: 'center' }}
+                onPress={handleSaveDDay}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#fff' }}>{editingDDay ? (I.ko ? '수정' : '저장') : '추가'}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
+        </KeyboardRoom>
       </Modal>
     </View>
   );

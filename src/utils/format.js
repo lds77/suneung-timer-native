@@ -143,11 +143,19 @@ export const generateId = (prefix = '') => {
 
 // 주간 계획 칸의 이름 — 폰에서는 한 칸이 34dp 남짓이라 다른 언어의 긴 낱말이 「Scien…」으로 잘렸다 (2026-12-26)
 // 가장 긴 낱말이 드는 크기로 줄이고(7까지), 두 낱말이 넘고 칸이 높으면 두 줄로. 한국어는 그대로다
+// 한 줄에 다 안 들어가는데 앞말이 같은 과목이 또 있으면 뒷말만 보인다 — 「Tiếng Anh」과 「Tiếng Hàn」이 둘 다 「Tiếng…」이었다 (2026-12-29)
 // 태국어·힌디어의 위아래 부호는 옆으로 자리를 차지하지 않는다 — 글자로 세면 이름이 읽기 힘들 만큼 작아진다
-const emOf = (word) => [...word].reduce((n, c) => n + (/\p{Mn}/u.test(c) ? 0 : /\p{Mc}/u.test(c) ? 0.35 : /[\u0900-\u097f]/.test(c) ? 0.78 : /[\u0e00-\u0e7f]/.test(c) ? 0.68 : /[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7a3\uf900-\ufaff\uff00-\uffef]/.test(c) ? 1 : /[MWmwШЩЖЮФшщжюфЫы]/.test(c) ? 0.86 : /[iljtfIr.,:;'’!|()[\]]/.test(c) ? 0.38 : 0.6), 0);
-export const weekBlockName = (label, width, height) => {
-  if (I.ko) return { style: null, lines: 1 };
-  const words = String(label || '').trim().split(/\s+/);
-  const size = Math.max(7, Math.min(10, Math.floor((width / Math.max(1, ...words.map(emOf))) * 2) / 2));
-  return { style: { fontSize: size, lineHeight: Math.round(size * 1.25) }, lines: words.length > 1 && height >= 20 + size * 2.5 ? 2 : 1 };
+const emOf = (word) => [...word].reduce((n, c) => n + (/\p{Mn}/u.test(c) ? 0 : /\p{Mc}/u.test(c) ? 0.35 : /[\u0900-\u097f]/.test(c) ? 0.78 : /[\u0e00-\u0e7f]/.test(c) ? 0.68 : /[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7a3\uf900-\ufaff\uff00-\uffef]/.test(c) ? 1 : /[MWmwШЩЖЮФшщжюфЫы]/.test(c) ? 0.86 : /[ iljtfIr.,:;'’!|()[\]]/.test(c) ? 0.38 : 0.6), 0);
+export const weekBlockName = (label, width, height, subjects = []) => {
+  if (I.ko) return { text: label, style: null, lines: 1 };
+  const sizeOf = (list) => Math.max(7, Math.min(10, Math.floor((width / Math.max(1, ...list.map(emOf))) * 2) / 2));
+  let words = String(label || '').trim().split(/\s+/);
+  let size = sizeOf(words);
+  const lines = words.length > 1 && height >= 20 + size * 2.5 ? 2 : 1;
+  const rest = words.slice(1);
+  if (lines === 1 && emOf(words.join(' ')) * size > width && /\p{L}/u.test(rest.join('')) && subjects.some((n) => n !== label && n.split(/\s+/)[0] === words[0])) {
+    words = rest;
+    size = sizeOf(rest);
+  }
+  return { text: words.join(' '), style: { fontSize: size, lineHeight: Math.round(size * 1.25) }, lines };
 };

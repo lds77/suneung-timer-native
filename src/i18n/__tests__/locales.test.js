@@ -26,6 +26,27 @@ describe('번역표', () => {
       expect([id, new Set(days).size]).toEqual([id, 7]);
     });
   });
+  // 시간 글을 만드는 함수는 「20h 30min」인데 표에는 「4 h 30 min」이라 적혀, 독일어 화면에 두 모양이 섞여 나왔다 (2026-12-29)
+  test('표에 적은 시간도 시간 글을 만드는 함수(I.hm · I.short)와 같은 모양이다', () => {
+    const { I, setLanguage } = require('../runtime'), { tablesFor } = require('../tables');
+    const N = '(\\d+|\\{\\d+\\})', END = '(?![\\p{L}\\p{M}])', plain = s => s.replace(/[\u00a0\u202f]/g, ' ');
+    const wrong = [];
+    LANGUAGES.filter(l => l.id !== 'ko').forEach(({ id }) => {
+      const tables = tablesFor(id); setLanguage(id, tables);
+      const [, h, m] = /^1(.*) 2(.*)$/.exec(I.hm(1, 2)), only = plain(I.short(0, 2)).slice(1); // 시간 · 시간 뒤의 분 · 분만 있을 때
+      const minute = [only.trim(), m.trim()].filter(Boolean).join('|');
+      const long = new RegExp(`${N} *${h.trim()}${END}(?: ${N}(?: *(?:${minute})${END})?)?`, 'gu'), short = new RegExp(`${N} *${only.trim()}${END}`, 'gu');
+      const look = (key, text) => {
+        const same = (got, want) => { if (got !== want) wrong.push(`${id} 「${got}」 → 「${want}」  ${key.slice(0, 30)}`); return ''; };
+        const rest = plain(text).replace(long, (got, a, b) => same(got, a + h + (b ? ` ${b}${m}` : '')));
+        for (const [got, a] of rest.matchAll(short)) same(got, a + only);
+      };
+      for (const [key, text] of Object.entries(tables.dict)) if (key !== ' {0}분') look(key, text);
+      look('{0}시간{1} + {0}분', I.t('{0}시간{1}', 1, I.t(' {0}분', 2))); // 시간 뒤에 이어 붙이는 조각
+    });
+    setLanguage('ko');
+    expect(wrong).toEqual([]);
+  });
   test('화면 글 목록을 읽는다', () => { expect(collect().length).toBeGreaterThan(1500); });
 });
 

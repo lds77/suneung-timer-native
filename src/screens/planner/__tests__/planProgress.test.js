@@ -35,10 +35,11 @@ jest.mock('react', () => {
   return { __esModule: true, ...react, default: react };
 });
 const mockAlerts = [];
+const mockWindow = { width: 400, height: 800, fontScale: 1 };
 jest.mock('react-native', () => new Proxy({
   Platform: { OS: 'android' },
   Dimensions: { get: () => ({ width: 400, height: 800 }) },
-  useWindowDimensions: () => ({ width: 400, height: 800 }),
+  useWindowDimensions: () => mockWindow,
   StyleSheet: { create: s => s, hairlineWidth: 1 },
   Alert: { alert: (title, message, buttons) => { mockAlerts.push(buttons); } },
   Modal: ({ visible, children }) => (visible ? children : null),
@@ -57,7 +58,8 @@ jest.mock('../../../hooks/useAppState', () => ({ useApp: () => mockApp.current }
 const React = require('react');
 const format = require('../../../utils/format');
 const planner = require('../helpers');
-const { I } = require('../../../i18n/runtime');
+const { I, setLanguage } = require('../../../i18n/runtime');
+const { tablesFor } = require('../../../i18n/tables');
 const { calcWeekPlanRate } = require('../../stats/helpers');
 const PlannerScreen = require('../../PlannerScreen').default;
 
@@ -86,7 +88,8 @@ const fromFocus = from('screens/FocusScreen.js');
 const fromEditor = from('screens/ScheduleEditorScreen.js');
 
 // 앱 하나를 켠다. 저장된 시간표·기록에서 시작하고, 플래너 화면이 부르는 앱 함수는 실제 것이다
-function open({ weeklySchedule, sessions = [], timers = [], tab = 'today' }) {
+const SUBJECTS = [{ id: 's1', name: '수학', color: '#111111' }, { id: 's2', name: '영어', color: '#222222' }];
+function open({ weeklySchedule, sessions = [], timers = [], tab = 'today', subjects = SUBJECTS }) {
   mockR.slots.clear();
   mockAlerts.length = 0;
   const state = { weeklySchedule: { enabled: true, ...weeklySchedule }, sessions, timers };
@@ -97,7 +100,7 @@ function open({ weeklySchedule, sessions = [], timers = [], tab = 'today' }) {
       ...format, ...planner, ...state,
       sessionsRef: { current: state.sessions }, weeklyScheduleRef: { current: state.weeklySchedule },
       addTimer: t => started.push(t), showToastCustom: m => toasts.push(m),
-      settings: {}, subjects: [{ id: 's1', name: '수학', color: '#111111' }, { id: 's2', name: '영어', color: '#222222' }],
+      settings: {}, subjects,
       ddays: [], getExamTodos: () => [],
       // 저장했다가 다시 읽은 모양으로 둔다
       setWeeklySchedule: (next) => { state.weeklySchedule = JSON.parse(JSON.stringify(typeof next === 'function' ? next(state.weeklySchedule) : next)); mockR.dirty = true; },
@@ -409,6 +412,35 @@ describe('다른 주를 보다 오늘 화면으로 돌아와 고쳐도 오늘 �
     s.tap('수정');
     s.answer('이번 주만');
     expect(s.schedule().mon.plans.map(p => [p.skipWeeks, p.onlyWeek])).toEqual([[['2026-12-27'], undefined], [undefined, '2026-12-27']]);
+  });
+});
+
+// 「Tiếng Anh」과 「Tiếng Hàn」이 둘 다 「Tiếng…」으로 보였다 (2026-12-29)
+describe('주간의 좁은 칸에서는 앞말이 같은 두 과목의 뒷말이 보이고, 낭독기에는 온전한 이름을 준다', () => {
+  afterEach(() => { setLanguage('ko'); Object.assign(mockWindow, { width: 400, fontScale: 1 }); });
+  const blocks = (width, fontScale, time = { end: '16:40' }) => {
+    at(WED);
+    Object.assign(mockWindow, { width, fontScale });
+    setLanguage('vi', tablesFor('vi'));
+    const day = (id, label) => ({ fixed: [], plans: [plan(id, { label, ...time })] });
+    const s = open({ tab: 'weekly', weeklySchedule: { mon: day('p1', 'Tiếng Hàn'), thu: day('p2', 'Tiếng Anh') }, subjects: [{ id: 's1', name: 'Tiếng Hàn' }, { id: 's2', name: 'Tiếng Anh' }] });
+    return s.all().filter(n => /^Tiếng/.test(n.props.accessibilityLabel)).map(n => [n.props.accessibilityLabel, s.text(n)]);
+  };
+  const FULL = [['Tiếng Hàn', 'Tiếng Hàn'], ['Tiếng Anh', 'Tiếng Anh']], TAIL = [['Tiếng Hàn', 'Hàn'], ['Tiếng Anh', 'Anh']];
+
+  test('폰 — 40분 칸은 한 줄이라 뒷말만, 한 시간 칸은 두 줄이라 온전히', () => {
+    expect(blocks(360, 1)).toEqual(TAIL);
+    expect(blocks(360, 1, { end: '17:00' })).toEqual(FULL);
+  });
+  test('시간을 안 정한 계획의 줄도 — 지난 요일과 남은 요일 모두', () => {
+    const later = { start: undefined, end: undefined };
+    expect(blocks(360, 1, later)).toEqual(TAIL);
+    expect(blocks(600, 1, later)).toEqual(FULL);
+    expect(blocks(600, 1.3, later)).toEqual(TAIL);
+  });
+  test('태블릿 — 다 들어가면 온전히, 폰의 글자를 키워 안 들어가면 뒷말만', () => {
+    expect(blocks(600, 1)).toEqual(FULL);
+    expect(blocks(600, 1.3)).toEqual(TAIL);
   });
 });
 

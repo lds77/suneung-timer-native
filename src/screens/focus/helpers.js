@@ -1,6 +1,7 @@
 // focus/helpers.js — FocusScreen 전용 헬퍼/상수 (FocusScreen.js에서 분리, 코드 변경 없음)
 import React from 'react';
 import { View, Text } from 'react-native';
+import { I } from '../../i18n/runtime';
 
 // 헥스 색상 밝기 계산 (0~255), 160 초과 = 밝은 배경
 export function hexLuminance(hex) {
@@ -74,7 +75,8 @@ export function CalendarIcon({ accentColor, size = 28 }) {
   return (
     <View style={{ width: size, height: size, borderRadius: 6, overflow: 'hidden', borderWidth: 1, borderColor: accentColor }}>
       <View style={{ backgroundColor: accentColor, height: size * 0.36, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ fontSize: size * 0.2, color: 'white', fontWeight: '800', lineHeight: size * 0.32 }}>{month}월</Text>
+        {/* 다른 언어는 칸의 폭을 다 쓴다 — 글에 꼭 맞춘 폭이면 안드로이드 15부터 끝 글자가 아랫줄로 밀려 「Dez」가 「De」가 됐다. 가장 긴 「Thg 12」도 1.3배까지 들어간다 */}
+        <Text maxFontSizeMultiplier={I.ko ? undefined : 1.3} style={{ fontSize: size * 0.2, color: 'white', fontWeight: '800', lineHeight: size * 0.32, ...(I.ko ? null : { alignSelf: 'stretch', textAlign: 'center' }) }}>{month}월</Text>
       </View>
       <View style={{ flex: 1, backgroundColor: 'white', alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ fontSize: size * 0.4, color: '#222', fontWeight: '900', lineHeight: size * 0.52 }}>{day}</Text>

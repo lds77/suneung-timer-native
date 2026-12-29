@@ -378,6 +378,26 @@ test('이을 과목이 없는데 새 이름이 다른 과목의 이름이면 타
   expect(followNames({ ...both, subjects: both.subjects.slice(0, 1) }).countupFavs[0]).toMatchObject({ label: 'Math', subjectId: 'a' });
 });
 
+// ── 2026-12-29 가상 태블릿 — 한국어 첫 안내의 「기말고사」 단추로 넣은 디데이가 독일어 화면에 그대로 남았다 ──
+test('단추로 고른 디데이 이름도 언어를 따라간다 — 여러 언어를 거쳐 돌아오면 처음 그대로고, 손으로 지은 이름은 어디서나 그대로다', () => {
+  const buttons = [...new Set(['App.js', 'src/screens/PlannerScreen.js'].flatMap(f => [...require('fs').readFileSync(f, 'utf8').matchAll(/\{ label: '([^']+)', date: null \}/g)].map(m => m[1])))];
+  expect(buttons).toEqual(expect.arrayContaining(['중간고사', '기말고사', '원서접수', '면접']));
+  const ddays = (...names) => ({ settings: {}, ddays: names.map((label, i) => ({ id: 'd' + i, label, date: '2027-07-01' })) });
+  const go = (d, ...path) => path.reduce((x, l) => own(l).followNames(x), d), names = d => d.ddays.map(x => x.label);
+  const picked = ddays(...buttons), mine = ddays('기말고사 대비', '학교 축제', 'Finals', 'Klausur');
+  for (const l of OTHERS) {
+    expect([l, names(go(picked, l)).filter(n => HANGUL.test(n))]).toEqual([l, []]);
+    for (const path of [[l], ['en', l], [l, 'ja', 'de']]) {
+      expect([path, go(picked, ...path, 'ko').ddays]).toEqual([path, picked.ddays]);
+      expect([path, names(go(mine, ...path)), go(mine, ...path, 'ko').ddays]).toEqual([path, names(mine), mine.ddays]);
+    }
+  }
+  // 다른 말의 단추로 넣은 이름도 같다(번역표의 말이 그 말의 단추 글자와 같아야 알아본다). 그 나라 시험의 이름은 옮기지 않는다
+  const from = (l, ...labels) => ({ ...ddays(...labels), settings: { nameLang: l } }), en = from('en', 'Finals', 'SAT');
+  expect([['de'], ['de', 'ko'], ['de', 'ko', 'en']].map(path => names(go(en, ...path)))).toEqual([['Klausur', 'SAT'], ['기말고사', 'SAT'], ['Finals', 'SAT']]);
+  for (const [l, mid, final] of [['vi', 'Giữa kỳ', 'Cuối kỳ'], ['th', 'กลางภาค', 'ปลายภาค'], ['es', 'Parcial', 'Final'], ['pt', 'Teste', 'Prova final']]) expect([l, names(go(from(l, mid, final), 'en'))]).toEqual([l, ['Midterms', 'Finals']]);
+});
+
 // ── 내보낸 뒤에 번역을 고칠 때 ──
 const FROZEN = require('./ownNamesFrozen.json'); // scripts/own-names.js가 적는다
 

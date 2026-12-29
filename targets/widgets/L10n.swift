@@ -464,7 +464,7 @@ enum L10n {
     private static let deWords: [String: String] = [
         "오늘 공부시간": "Lernzeit heute",
         "오늘 공부한 시간과 목표 달성률을 보여줘요.": "Zeigt deine Lernzeit heute und den Fortschritt zum Tagesziel",
-        "시험 D-Day": "Prüfungscountdown",
+        "시험 D-Day": "Prüfungs-Countdown",
         "시험까지 남은 날을 임박한 순으로 보여줘요.": "Zeigt, wie viele Tage es noch bis zu deinen Prüfungen sind, die nächste zuerst",
         "D-{0}": "{0} {0|Tag|Tage}",
         "D-DAY": "Heute",

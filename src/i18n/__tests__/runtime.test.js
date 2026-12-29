@@ -280,7 +280,7 @@ describe('다른 언어의 화면에서 걸리던 것 (2026-12-26)', () => {
 
   test('주간 칸의 이름 — 한국어는 그대로, 다른 언어는 긴 낱말이 드는 크기로 줄이고 두 낱말은 두 줄로', () => {
     const { weekBlockName } = require('../../utils/format');
-    expect(weekBlockName('외국어 영역', 34, 45)).toEqual({ style: null, lines: 1 });
+    expect(weekBlockName('외국어 영역', 34, 45)).toEqual({ text: '외국어 영역', style: null, lines: 1 });
     use('en');
     expect(weekBlockName('Math', 34, 45)).toMatchObject({ style: { fontSize: 10 }, lines: 1 });
     expect(weekBlockName('Science', 34, 45).style.fontSize).toBeLessThan(10);
@@ -298,9 +298,27 @@ describe('다른 언어의 화면에서 걸리던 것 (2026-12-26)', () => {
     }
     expect(weekBlockName('फ़िज़िक्स', 39, 60).style.fontSize).toBe(10);
     const planner = require('fs').readFileSync(require('path').resolve(__dirname, '../../screens/PlannerScreen.js'), 'utf8');
-    expect(planner).toMatch(/weekBlockName\(label, \(DAY_W - 12\) \/ \(Platform\.OS === 'ios' \? 1\.15 : 1\), h\)/);
+    expect(planner).toMatch(/weekBlockName\(label, \(DAY_W - 12\) \/ \(Platform\.OS === 'ios' \? 1\.15 : 1\) \/ fontScale, h \/ fontScale, /);
     expect(weekBlockName('Social Studies', 34, 30)).toMatchObject({ lines: 1 }); // 낮은 칸에는 두 줄이 안 들어간다
     expect(weekBlockName('Naturwissenschaften', 34, 45).style.fontSize).toBe(7);
+  });
+
+  test('주간의 좁은 칸 — 이름이 다 안 들어가면 앞말이 같은 과목은 갈리는 뒷말을 보인다', () => {
+    const { weekBlockName } = require('../../utils/format'), { madeIn } = require('../ownNames');
+    const shown = (names, width = 33, height = 40) => names.map((n) => weekBlockName(n, width, height, names).text);
+    use('vi');
+    const vi = ['Tiếng Hàn', 'Toán', 'Tiếng Anh', 'Khoa học'];
+    expect(shown(vi)).toEqual(['Hàn', 'Toán', 'Anh', 'Khoa học']);
+    expect(shown(vi, 33, 60)).toEqual(vi); // 두 줄이 드는 높은 칸
+    expect(shown(vi, 70)).toEqual(vi); // 한 줄에 다 들어가는 넓은 칸
+    expect(shown(['Tiếng Anh', 'Toán'])).toEqual(['Tiếng Anh', 'Toán']); // 헷갈릴 과목이 없다
+    expect(shown(['Unit 1', 'Unit 2'], 20)).toEqual(['Unit 1', 'Unit 2']); // 숫자만 남으면 무슨 과목인지 모른다
+    // 앱이 지어 주는 과목 이름 — 어느 말이든 한 줄뿐인 좁은 칸의 첫 낱말이 서로 다르다 (vi · id · it · fr에 앞말이 같은 과목이 있다)
+    LANGUAGES.filter((l) => l.id !== 'ko').forEach(({ id }) => {
+      use(id);
+      const first = shown([...new Set(madeIn(id).filter(([kind]) => kind === 'subject').map(([, , n]) => n))], 33, 36).map((t) => t.split(' ')[0]);
+      expect([id, first.filter((w, i) => first.indexOf(w) !== i)]).toEqual([id, []]);
+    });
   });
 
   test('유럽 말의 문장은 물결표로 끝나지 않는다', () => {

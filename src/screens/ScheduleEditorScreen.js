@@ -691,7 +691,7 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
                 </TouchableOpacity>
                 <TouchableOpacity onPress={handleAddFixed}
                   style={[s.okBtn, { backgroundColor: T.accent }]}>
-                  <Text style={{ color: 'white', fontWeight: '800' }}>{editingFixedId ? '수정' : '추가'}</Text>
+                  <Text style={{ color: 'white', fontWeight: '800' }}>{editingFixedId ? (I.ko ? '수정' : '저장') : '추가'}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -860,7 +860,7 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
                 </TouchableOpacity>
                 <TouchableOpacity onPress={handleAddPlan}
                   style={[s.okBtn, { backgroundColor: T.accent }]}>
-                  <Text style={{ color: 'white', fontWeight: '800' }}>{editingPlanId ? '수정' : '추가'}</Text>
+                  <Text style={{ color: 'white', fontWeight: '800' }}>{editingPlanId ? (I.ko ? '수정' : '저장') : '추가'}</Text>
                 </TouchableOpacity>
               </View>
             </View>
