@@ -1811,26 +1811,27 @@ export default function PlannerScreen({ navigation, route }) {
       ...(dayData.plans || []).filter(p => isPlanInWeek(p, todayWeek) && p.start && p.end && tempAssignments[makeTKey(todayWeek, p.id)]?.dayKey !== todayKey).map(p => ({ ...p, itemType: 'plan' })),
       ...tempPlans,
     ].sort((a, b) => parseTimeToMin(a.start) - parseTimeToMin(b.start));
-  }, [getDayData, todayKey, app.weeklySchedule, tempAssignments]);
+  }, [getDayData, todayKey, today, app.weeklySchedule, tempAssignments]); // today: 한 주 뒤 같은 요일에 깨어나면 요일은 같고 주가 다르다
 
   // 특정 요일의 빈 시간 슬롯 계산 (30분 이상)
   // excludeId: 시간 변경 중인 계획 자신은 점유에서 제외 → 현재 자리도 빈 시간으로 다시 보임
-  const getDayFreeSlots = useCallback((dayKey, excludeId) => {
+  // weekStart: 그 날이 든 주 — 보고 있는 주로 보면 다른 주에 간 일정으로 오늘의 빈 시간을 셌다
+  const getDayFreeSlots = useCallback((dayKey, excludeId, weekStart) => {
     const dd = getDayData(dayKey);
     // tempAssignments 중 같은 요일/주차에 배치된 항목도 점유 시간으로 포함
     const tempItems = Object.entries(tempAssignments)
-      .filter(([k, a]) => tkeyPlan(k) !== excludeId && tkeyWeek(k) === weekDateStrs[0] && a.dayKey === dayKey && a.start && a.end)
+      .filter(([k, a]) => tkeyPlan(k) !== excludeId && tkeyWeek(k) === weekStart && a.dayKey === dayKey && a.start && a.end)
       .map(([, a]) => ({ start: a.start, end: a.end }));
     // 전날에서 자정 넘어온 일정(예: 수면 23:00~07:00)은 이 날 오전을 점유 → 00:00~끝 블록으로 포함
     const prevKey = DAY_KEYS[(DAY_KEYS.indexOf(dayKey) - 1 + 7) % 7];
     const prevDd = getDayData(prevKey);
     const carryItems = [...(prevDd.fixed || []), ...(prevDd.plans || [])]
-      .filter(it => it.start && it.end && isMidnightCrossing(it.start, it.end) && isPlanInWeek(it, weekDateStrs[0]))
+      .filter(it => it.start && it.end && isMidnightCrossing(it.start, it.end) && isPlanInWeek(it, weekStart))
       .map(it => ({ start: '00:00', end: it.end }));
     const items = [
       ...carryItems,
-      ...(dd.fixed || []).filter(f => isPlanInWeek(f, weekDateStrs[0])).map(f => ({ ...f })),
-      ...(dd.plans || []).filter(p => p.id !== excludeId && p.start && p.end && isPlanInWeek(p, weekDateStrs[0])).map(p => ({ ...p })),
+      ...(dd.fixed || []).filter(f => isPlanInWeek(f, weekStart)).map(f => ({ ...f })),
+      ...(dd.plans || []).filter(p => p.id !== excludeId && p.start && p.end && isPlanInWeek(p, weekStart)).map(p => ({ ...p })),
       ...tempItems,
     ].sort((a, b) => parseTimeToMin(a.start) - parseTimeToMin(b.start));
     const MIN_GAP = 30;
@@ -1849,7 +1850,7 @@ export default function PlannerScreen({ navigation, route }) {
       slots.push({ start: minToStr(prevEnd), end: '24:00', durationMin: 24 * 60 - prevEnd });
     }
     return slots;
-  }, [getDayData, tempAssignments, weekOffset, weekDateStrs]);
+  }, [getDayData, tempAssignments]);
 
 
   // 주간 제목 문자열
@@ -1867,7 +1868,7 @@ export default function PlannerScreen({ navigation, route }) {
     const now = new Date();
     const d = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
     return `${d.getFullYear()}년 ${d.getMonth() + 1}월`;
-  }, [monthOffset]);
+  }, [monthOffset, today]);
 
   // ─── 오늘 뷰 렌더링 ───
   const renderToday = () => {
@@ -2466,8 +2467,10 @@ export default function PlannerScreen({ navigation, route }) {
           const p = planSheet.plan;
           const dk = planSheet.dayKey;
           const isTmp = !!p._tempAssigned;
+          // 보고 있는 주(weekOffset)가 아니라 창이 가리키는 날짜의 주 — 다음 주를 보다 오늘 화면으로 돌아와 고치면 다음 주가 바뀌었다
+          const weekStart = weekStartOfDateStr(planSheet.dateStr || weekDateStrs[DAY_KEYS.indexOf(dk)]);
           setPlanSheet(null);
-          setModal({ dayKey: dk, tempOnly: isTmp, weekStart: getWeekStartStr(weekOffset), initial: { ...p, blockType: 'plan' } });
+          setModal({ dayKey: dk, tempOnly: isTmp, weekStart, initial: { ...p, blockType: 'plan' } });
         }}
         onStart={() => {
           // 시트를 열어 둔 채 날짜가 넘어갔으면 시작하지 않는다
@@ -2521,7 +2524,7 @@ export default function PlannerScreen({ navigation, route }) {
       <QuickAssignSheet
         visible={!!quickAssignPlan}
         plan={quickAssignPlan?.plan}
-        freeSlots={quickAssignPlan ? getDayFreeSlots(quickAssignPlan.dayKey, quickAssignPlan.plan?.id) : []}
+        freeSlots={quickAssignPlan ? getDayFreeSlots(quickAssignPlan.dayKey, quickAssignPlan.plan?.id, weekStartOfDateStr(quickAssignPlan.dateStr || weekDateStrs[DAY_KEYS.indexOf(quickAssignPlan.dayKey)])) : []}
         // 오늘(실제 날짜)이면 현재 시각 이후만, 미래 날짜면 전체 표시
         // 주의: 요일(dayKey)만 비교하면 같은 요일의 미래 주차도 '오늘'로 오판 → 실제 날짜(dateStr)로 비교
         nowMin={quickAssignPlan?.dateStr === getToday() ? new Date().getHours() * 60 + new Date().getMinutes() : 0}
@@ -2535,11 +2538,12 @@ export default function PlannerScreen({ navigation, route }) {
           setQuickAssignPlan(null);
         }}
         onManual={() => {
-          const isToday = quickAssignPlan.dayKey === todayKey && weekOffset === 0;
+          const isToday = quickAssignPlan.dateStr === getToday();
           const defaultStart = isToday ? getNowTimeStr() : '08:00';
           setModal({
             dayKey: quickAssignPlan.dayKey,
             tempOnly: true,
+            weekStart: weekStartOfDateStr(quickAssignPlan.dateStr || weekDateStrs[DAY_KEYS.indexOf(quickAssignPlan.dayKey)]),
             initial: { ...quickAssignPlan.plan, blockType: 'plan', start: defaultStart,
               end: minToStr(Math.min(parseTimeToMin(defaultStart) + (quickAssignPlan.plan.targetMin || 60), 24 * 60)) },
           });

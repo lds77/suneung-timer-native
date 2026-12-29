@@ -3,10 +3,13 @@
 // 휠/스테퍼는 항상 유효한 값만 만들지만, 타이핑은 사용자가 아무 문자열이나 넣을 수 있으므로
 // 커밋 시점에 한 번 정규화한다. UI 컴포넌트(NumberField/TimeField)는 이 함수들만 쓴다.
 
+// 정수 칸에 보여 줄 글 — 숫자와 소수점·쉼표만 남긴다. 기호를 지워 보이면 다음에 친 숫자가 앞 숫자에 붙어 「1.5」가 15가 된다
+export const typedNumber = (text, maxLength) => String(text ?? '').replace(/[^0-9.,]/g, '').slice(0, maxLength);
+
 // 문자열에서 숫자만 뽑아 [min, max]로 클램프. 빈 값/해석 불가면 fallback(직전 값) 유지.
-// 예) '' → fallback, '8분' → 8, '999'(max 300) → 300
+// 예) '' → fallback, '8분' → 8, '999'(max 300) → 300, '1.5' → 1(소수는 기호 앞까지만)
 export function clampInt(text, { min = 0, max = 999, fallback = min } = {}) {
-  const digits = String(text ?? '').replace(/[^0-9]/g, '');
+  const digits = String(text ?? '').split(/[.,]/)[0].replace(/[^0-9]/g, '');
   if (!digits) return fallback;
   const n = parseInt(digits, 10);
   if (!Number.isFinite(n)) return fallback;

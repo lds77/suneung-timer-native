@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import KeyboardRoom from '../components/KeyboardRoom';
 import { useApp } from '../hooks/useAppState';
 import { LIGHT, DARK, getTheme, HEADER_BG_PRESETS } from '../constants/colors';
-import { formatTime, formatDuration, formatDDay, calcDDay } from '../utils/format';
+import { formatTime, formatDuration, formatDDay, calcDDay, getToday } from '../utils/format';
 import TodoSection from './focus/TodoSection';
 import { pomoPhaseTargetSec } from '../utils/pomo';
 import ChallengeModal from './focus/ChallengeModal';
@@ -146,7 +146,7 @@ export default function FocusScreen() {
       return days !== null && days >= 0 && days <= 14;
     }).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
     return [...pinned, ...urgent].slice(0, 6);
-  }, [app.ddays]);
+  }, [app.ddays, getToday()]); // 남은 날은 날마다 바뀐다 — 기록이 그대로여도 새 날이면 다시 고른다
   const active = app.timers.filter(t => t.status === 'running' || t.status === 'paused');
   const maxRunning = Math.max(0, ...active.filter(isStudying).map(t => t.elapsedSec));
   const realToday = app.todayTotalSec + maxRunning;
