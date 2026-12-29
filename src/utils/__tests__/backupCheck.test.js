@@ -1,5 +1,24 @@
 // 백업 속 공부 기록 고르기 (점검 1-8 · 아스트라 재검토 P1-4 · P2-4)
-const { cleanBackupSessions, validPendingResult, isRealDateStr } = require('../backupCheck');
+const { cleanBackupSessions, cleanBackupSchedule, validPendingResult, isRealDateStr } = require('../backupCheck');
+
+// 목록인 줄 알고 도는 곳(플래너·통계·위젯)이 모두 멈췄다 (2026-12-29)
+describe('주간 시간표는 모양이 틀린 칸만 걷고 일정은 남긴다', () => {
+  const block = { id: 'b', label: '영어', start: '09:00', end: '10:00' };
+  const day = (extra) => ({ enabled: true, tue: { fixed: [{ ...block, ...extra }], plans: [{ ...block, ...extra }] } });
+  const clean = (extra) => cleanBackupSchedule(day(extra));
+
+  test('휴무 표(skipWeeks)는 글자의 목록이다', () => {
+    ['2026-01-04', '', 5, true, {}].forEach(skipWeeks => expect(clean({ skipWeeks })).toEqual(day()));
+    expect(clean({ skipWeeks: ['2026-12-27', 5, null, {}, '2026-12-20'] })).toEqual(day({ skipWeeks: ['2026-12-27', '2026-12-20'] }));
+  });
+  test('「이번 주만」(onlyWeek)은 글자다', () => {
+    [5, true, {}, ['2026-12-27']].forEach(onlyWeek => expect(clean({ onlyWeek, skipWeeks: ['2026-12-20'] })).toEqual(day({ skipWeeks: ['2026-12-20'] })));
+  });
+  test('성한 것은 글자까지 그대로고, 요일 칸이 비었거나 깨져 있어도 멈추지 않는다', () => {
+    const good = { enabled: true, sun: null, mon: 'x', tue: { order: 1, plans: [{ ...block, onlyWeek: '2026-12-27' }, { id: 'c', skipWeeks: [] }, { id: 'd', onlyWeek: null, skipWeeks: null }], fixed: [null, 'x'] }, wed: { fixed: 'x' }, thu: {} };
+    expect(JSON.stringify(cleanBackupSchedule(good))).toBe(JSON.stringify(good));
+  });
+});
 const { resultSessionId, nextPendingResult } = require('../pendingResults');
 const { runAlreadyEnded } = require('../timerCore');
 

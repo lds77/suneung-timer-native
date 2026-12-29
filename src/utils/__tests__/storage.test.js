@@ -15,7 +15,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   },
 }));
 
-const { exportBackupData, importBackupData, loadSessions, saveSessions, clearTimerSnapshot, saveTimerSnapshot, loadTimerSnapshot, saveTodos, loadTodos } = require('../storage');
+const { exportBackupData, importBackupData, loadSessions, saveSessions, clearTimerSnapshot, saveTimerSnapshot, loadTimerSnapshot, saveTodos, loadTodos, loadWeeklySchedule } = require('../storage');
 
 beforeEach(() => { mockStore = {}; });
 
@@ -145,6 +145,14 @@ describe('importBackupData', () => {
     await importBackupData({ ...meta, SESSIONS: [{ id: 's1', durationSec: 60 }], SETTINGS: { streak: 3 } });
     expect(JSON.parse(mockStore['@yeolgong/sessions'])).toEqual([{ id: 's1', durationSec: 60 }]);
     expect(JSON.parse(mockStore['@yeolgong/settings'])).toEqual({ streak: 3 });
+  });
+
+  test('주간 시간표의 휴무 표가 깨진 백업도 받아들인다 — 그 칸만 버리고 나머지는 모두 복원한다', async () => {
+    const good = { id: 'b', label: '수학', targetMin: 30, onlyWeek: '2026-12-27', skipWeeks: ['2026-12-20'] };
+    const tue = { fixed: [{ id: 'f', label: '학원', skipWeeks: 5 }], plans: [{ id: 'a', label: '영어', targetMin: 60, skipWeeks: '2026-01-04' }, good] };
+    await importBackupData({ ...meta, SUBJECTS: [{ id: 'sub1' }], WEEKLY_SCHEDULE: { enabled: true, tue } });
+    expect(await loadWeeklySchedule()).toEqual({ enabled: true, tue: { fixed: [{ id: 'f', label: '학원' }], plans: [{ id: 'a', label: '영어', targetMin: 60 }, good] } });
+    expect(JSON.parse(mockStore['@yeolgong/subjects'])).toEqual([{ id: 'sub1' }]);
   });
 
   test('형태가 잘못된 키는 복원에서 제외된다 (앱 먹통 방지)', async () => {

@@ -3,7 +3,7 @@
 import {
   parseTimeToMin, minToStr, makeTKey, tkeyWeek, tkeyPlan,
   weekStartOf, isPlanInWeek, isMidnightCrossing, spanMinutes, planOwns, planDoneSec, planTotals,
-  occupiedIntervalsForDay, intervalsOverlap, findFreeStartMin, tidyWeeklySchedule,
+  occupiedIntervalsForDay, intervalsOverlap, findFreeStartMin, tidyWeeklySchedule, tidySavedSchedule, shownSchedule,
 } from '../helpers';
 
 describe('시간 변환', () => {
@@ -200,6 +200,40 @@ describe('tidyWeeklySchedule — 저장된 시간표에서 지난 것을 덜어�
   test('덜어낼 것이 없으면 받은 것을 그대로 돌려준다 (다시 저장하지 않게)', () => {
     const ws = { enabled: true, sun: null, sat: { fixed: [], plans: [{ id: 'a', skipWeeks: [LAST] }, { id: 'b', onlyWeek: THIS }] } };
     expect(tidyWeeklySchedule(ws, THIS, LAST)).toBe(ws);
+  });
+});
+
+// 2026-12-29: 일요일에 앱을 열면 지난주의 '이번 주만' 계획이 지워져, 지난주에 절반을 한 사람의 달성률이 0%로 보였다
+describe('앱을 켤 때의 정리 — 지난주의 「이번 주만」은 한 주 더 남긴다', () => {
+  const [THIS, LAST, OLD] = ['2027-01-03', '2026-12-27', '2026-12-20'];
+  const lastWeek = ['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02'];
+  const night = { id: 'n', label: '밤 공부', targetMin: 120, start: '23:00', end: '01:00', onlyWeek: LAST };
+  const ws = {
+    enabled: true,
+    tue: { fixed: [], plans: [{ id: 'once', targetMin: 60, onlyWeek: LAST }, { id: 'weekly', targetMin: 60 }, { id: 'old', targetMin: 60, onlyWeek: OLD }, { id: 'now', targetMin: 60, onlyWeek: THIS }] },
+    sat: { fixed: [], plans: [night] },
+  };
+  const did = [{ id: 's', planId: 'once', date: '2026-12-29', durationSec: 3600 }];
+  beforeEach(() => jest.useFakeTimers({ now: new Date(2027, 0, 3, 0, 20) })); // 일요일 0시 20분
+  afterEach(() => jest.useRealTimers());
+
+  test('일요일에 열어도 지난주 달성률이 그대로다', () => {
+    const before = planTotals(lastWeek, ws, did);
+    expect(before).toEqual({ targetSec: 4 * 3600, doneSec: 3600, pct: 25 });
+    expect(planTotals(lastWeek, tidySavedSchedule(ws), did)).toEqual(before);
+  });
+  test('토요일 밤에 시작해 자정을 넘긴 「이번 주만」 계획이 일요일 새벽에도 있다', () => {
+    expect(occupiedIntervalsForDay(tidySavedSchedule(ws), 'sun', THIS)).toEqual([{ start: 0, end: 60 }]);
+  });
+  test('지지난 주의 것은 걷는다 — 저장이 끝없이 늘지 않는다', () => {
+    const tidied = tidySavedSchedule(ws);
+    expect(tidied.tue.plans.map(p => p.id)).toEqual(['once', 'weekly', 'now']);
+    expect(tidySavedSchedule(tidied)).toBe(tidied); // 더 걷을 것이 없으면 다시 저장하지 않는다
+  });
+  test('주를 가리지 않는 화면에는 지난주의 것을 보이지 않는다', () => {
+    const shown = shownSchedule(tidySavedSchedule(ws));
+    expect([shown.tue.plans.map(p => p.id), shown.sat.plans]).toEqual([['weekly', 'now'], []]);
+    expect(shownSchedule(null)).toBeNull();
   });
 });
 

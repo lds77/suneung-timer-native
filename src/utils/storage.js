@@ -3,7 +3,7 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
-import { cleanBackupSessions, tidyPendingResults } from './backupCheck';
+import { cleanBackupSessions, cleanBackupSchedule, tidyPendingResults } from './backupCheck';
 
 const KEYS = {
   SETTINGS: '@yeolgong/settings',
@@ -409,7 +409,7 @@ export const importBackupData = async (data, { allowUnrecoverable = false } = {}
   try {
     for (const k of keys) {
       if (k === 'SESSIONS') continue;
-      await AsyncStorage.setItem(KEYS[k], JSON.stringify(data[k]));
+      await AsyncStorage.setItem(KEYS[k], JSON.stringify(k === 'WEEKLY_SCHEDULE' ? cleanBackupSchedule(data[k]) : data[k]));
       written.push(k);
     }
   } catch {

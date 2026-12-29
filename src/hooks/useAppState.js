@@ -40,7 +40,7 @@ import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapse
 import { syncPresence as syncStudyRoomPresence, forcePresenceResync, heartbeatPresence, subscribeRoomStatus as subscribeStudyRoomStatus, subscribeFocusSession as subscribeStudyFocusSession, subscribeMyCheers as subscribeStudyMyCheers, reconcileMembership as reconcileStudyRoomMembership, getMyUid as getMyStudyRoomUid, getCachedRoomId as getCachedStudyRoomId, saveMyEnded as saveStudyEnded, loadMyEnded as loadStudyEnded } from '../utils/studyRoom';
 import { buildPresence as buildStudyPresence, todayStudySec as studyRoomTodaySec, trackPresence as trackStudyPresence, EMPTY_PRESENCE_TRACK as EMPTY_STUDY_PRESENCE_TRACK, focusSessionView as studyFocusSessionView, cheerView as studyCheerView, isLoungeCode as isStudyLoungeCode } from '../utils/studyRoomCore';
 import { getRandomMessage } from '../constants/characters';
-import { spanMinutes, tidyWeeklySchedule, planDoneSec } from '../screens/planner/helpers';
+import { spanMinutes, tidySavedSchedule, planDoneSec } from '../screens/planner/helpers';
 import { enqueueResult, nextPendingResult, resultSessionId, updatePendingResult, sequenceResultData } from '../utils/pendingResults';
 
 // 이탈 인정 최소 시간 — 플랫폼의 첫 알림 시각에서 파생된다(focusAway.awayMinMs 주석 참조).
@@ -2399,7 +2399,7 @@ export function AppProvider({ children }) {
       if (Array.isArray(fv)) setFavs(fv);
       const ws = await loadWeeklySchedule();
       if (ws && typeof ws === 'object' && !Array.isArray(ws)) {
-        const tidy = tidyWeeklySchedule(ws, getWeekStartStr(0), getWeekStartStr(-1));
+        const tidy = tidySavedSchedule(ws);
         setWeeklySchedule(tidy);
         if (tidy !== ws) saveWeeklySchedule(tidy);
       }
@@ -3477,7 +3477,7 @@ export function AppProvider({ children }) {
     if (Array.isArray(cuf)) setCountupFavs(cuf);
     if (Array.isArray(fv)) setFavs(fv);
     const ws = await loadWeeklySchedule();
-    if (ws) setWeeklySchedule(tidyWeeklySchedule(ws, getWeekStartStr(0), getWeekStartStr(-1)));
+    if (ws) setWeeklySchedule(tidySavedSchedule(ws));
     const rn = await loadReviewNotes();
     if (Array.isArray(rn)) setReviewNotes(rn);
     warnUnreadable();
