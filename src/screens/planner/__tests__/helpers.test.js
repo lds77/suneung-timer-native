@@ -53,6 +53,8 @@ describe('isPlanInWeek — onlyWeek/skipWeeks 규칙', () => {
     expect(isPlanInWeek({ onlyWeek: '2026-07-05' }, W)).toBe(false);
     expect(isPlanInWeek({ skipWeeks: [W] }, W)).toBe(false);
     expect(isPlanInWeek({ skipWeeks: ['2026-07-05'] }, W)).toBe(true);
+    // 전에 복원한 깨진 자료 — 목록이 아니면 쉰 주가 없는 것으로 본다
+    [W, 5, true, {}, null].forEach(skipWeeks => expect(isPlanInWeek({ skipWeeks }, W)).toBe(true));
   });
 });
 

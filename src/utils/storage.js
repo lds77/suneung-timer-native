@@ -3,7 +3,7 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
-import { cleanBackupSessions, tidyPendingResults } from './backupCheck';
+import { cleanBackupSessions, cleanBackupSchedule, tidyPendingResults } from './backupCheck';
 
 const KEYS = {
   SETTINGS: '@yeolgong/settings',
@@ -43,6 +43,8 @@ const markRead = (key, ok, gen) => {
 };
 export const getUnreadableKeys = () => [...unreadable];
 export const isUnreadable = (name) => blocked(KEYS[name]);
+// 앱이 지은 이름이 든 것 — 하나라도 못 읽은 날은 언어에 맞춰 이름을 바꾸지 않는다(i18n/ownNames의 followNames)
+export const namesUnread = () => ['SETTINGS', 'SUBJECTS', 'DDAYS', 'TODOS', 'REVIEW_NOTES', 'COUNTUP_FAVS', 'FAVS', 'WEEKLY_SCHEDULE'].some(isUnreadable);
 // 전부 다시 읽어 화면 상태를 통째로 바꾸기 직전에만 부른다. remount: 저장된 것은 그대로이고 화면만 새로 만들어질 때
 export const resetReadState = ({ remount = false } = {}) => {
   if (remount) unreadable.forEach((key) => leftover.add(key));
@@ -434,7 +436,7 @@ export const importBackupData = async (data, { allowUnrecoverable = false } = {}
   try {
     for (const k of keys) {
       if (k === 'SESSIONS') continue;
-      await AsyncStorage.setItem(KEYS[k], JSON.stringify(data[k]));
+      await AsyncStorage.setItem(KEYS[k], JSON.stringify(k === 'WEEKLY_SCHEDULE' ? cleanBackupSchedule(data[k]) : data[k]));
       written.push(k);
     }
   } catch {

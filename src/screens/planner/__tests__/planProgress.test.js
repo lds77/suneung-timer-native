@@ -266,12 +266,28 @@ describe('반복 계획을 「이번 주만」 고쳐도 이미 공부한 시간
     const s = monday();
     editThisWeek(s);
     fromEditor('handleCopy', {
-      ...format, app: s.app(), selectedDay: 'mon', copyDays: { tue: true },
+      ...format, ...planner, app: s.app(), selectedDay: 'mon', copyDays: { tue: true }, shownDay: day => day,
       emptyDay: fromEditor('emptyDay', {}), setCopyDays: () => {}, setShowCopy: () => {},
     })();
     at('2026-12-22');
     const tue = open({ weeklySchedule: s.schedule(), timers: [{ id: 't1', planId: 'p1', status: 'running', elapsedSec: 600 }] });
     expect(tue.text()).toContain('0분 / 70분 · 남은 70분');
+  });
+  test('휴무 표가 깨져 있어도(손상된 백업) 「이번 주만」 고치기·지우기와 다른 날로 미루기가 된다', () => {
+    [5, {}, '2026-12-13'].forEach((skipWeeks) => {
+      const start = () => monday({ weeklySchedule: { mon: { fixed: [], plans: [plan('p1', { skipWeeks })] } } });
+      const skips = s => s.schedule().mon.plans.filter(p => p.id === 'p1').map(p => p.skipWeeks);
+      const edited = start();
+      editThisWeek(edited);
+      expect(skips(edited)).toEqual([[week[0]]]);
+      const removed = start();
+      ['수학', '수정', '삭제'].forEach(removed.tap);
+      removed.answer('이번 주만 삭제');
+      expect(skips(removed)).toEqual([[week[0]]]);
+      const later = start();
+      ['수학', '다른 날로', '다음 주'].forEach(later.tap);
+      expect(skips(later)).toEqual([[week[0]]]);
+    });
   });
   test('전에 고쳐 둔 계획(원래 계획을 적지 않은 것)은 전처럼 보인다', () => {
     const once = plan('x', { end: '17:10', targetMin: 70, onlyWeek: week[0] });

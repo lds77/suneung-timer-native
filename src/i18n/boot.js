@@ -6,8 +6,10 @@
 //   2) 다른 언어의 폰이면, 지난번에 정한 것(작은 파일)을 읽어 바로 켠다
 //   3) 정한 적이 없으면 저장소를 한 번 확인한다 — 이미 이 앱을 쓰던 사람이면 한국어를 그대로 두고,
 //      처음 쓰는 사람이면 폰의 언어로 연다. 이 확인은 설치하고 처음 한 번뿐이다
-// 읽기에 실패하면 한 번 더 읽고, 그래도 안 되면 폰의 언어로 열되 적어 두지는 않는다(다음에 다시 확인한다).
-// 작은 파일에 모르는 글이 들어 있으면 믿지 않고 저장소를 다시 본다.
+//   4) 한국어 폰은 켤 때 저장소를 안 보므로, 새로 깐 사람인지 쓰던 사람인지는 화면이 열린 뒤에 본다(settleChoice)
+// 읽기에 실패하면 한 번 더 읽고, 그래도 안 되면 한국어로 열되 적어 두지는 않는다(다음에 다시 확인한다) — 쓰던 사람의 화면이 읽지 못하는 말로 바뀌면 안 된다.
+// 작은 파일에 모르는 글이 들어 있으면 믿지 않고 저장소를 다시 본다. 저장소의 값도 같은 잣대로 본다.
+// 둘이 다르면 작은 파일이 나중에 고른 것이다 — 고를 때 파일부터 쓰고, 못 쓰면 옛 파일을 남기지 않는다(saveChoice)
 import { matchLanguage, isKoreanTag, isReady, regionOf, weekStartFor } from './languages';
 import { setLanguage } from './runtime';
 import { tablesFor } from './tables';
@@ -48,6 +50,8 @@ const phoneFirstDay = () => {
 const mirrorFile = () => { const { File, Paths } = require('expo-file-system'); return new File(Paths.document, MIRROR); };
 const readMirror = () => { try { const f = mirrorFile(); return f.exists ? f.textSync().trim() : null; } catch { return null; } };
 const writeMirror = (v) => { try { const f = mirrorFile(); if (!f.exists) f.create(); f.write(v); return true; } catch { return false; } };
+const dropMirror = () => { try { const f = mirrorFile(); if (f.exists) f.delete(); return true; } catch { return false; } };
+const known = (v) => v === 'auto' || isReady(v);
 
 // 고른 것과 폰의 언어 → 쓸 언어. 모르는 값이면 폰의 언어
 export const resolveChoice = (choice, tag) => (choice === 'ko' || isReady(choice) ? choice : matchLanguage(tag));
@@ -56,24 +60,25 @@ export const resolveChoice = (choice, tag) => (choice === 'ko' || isReady(choice
 export const firstChoice = async (storage) => {
   try {
     const saved = await storage.getItem(CHOICE_KEY);
-    if (saved) return saved;
+    if (known(saved)) return saved;
     const raw = await storage.getItem(SETTINGS_KEY);
     return raw && JSON.parse(raw)?.onboardingDone ? 'ko' : 'auto';
   } catch { return null; }
 };
 
 export const saveChoice = async (picked) => {
-  const before = readMirror();
-  const ok = writeMirror(picked);
+  const before = readMirror(), korean = isKoreanTag(phoneTag());
+  // 작은 파일을 못 쓰면 옛것을 지운다 — 남겨 두면 다시 열어도 전의 말이다. 지우면 켤 때 저장소를 본다.
+  // 한국어 폰은 켤 때 이 파일만 보므로, 다른 말을 고른 것은 지워도 안 된다. 그때와 지우지도 못한 때는 못 바꿨다고 알린다
+  if (!writeMirror(picked) && ((korean && resolveChoice(picked, 'ko') !== 'ko') || !dropMirror())) throw new Error('ui-language');
   try { await require('@react-native-async-storage/async-storage').default.setItem(CHOICE_KEY, picked); } catch (e) {
     // 화면은 「저장하지 못했어요」라고 한다 — 다음에 켰을 때 바뀌어 있으면 안 된다.
     // 사본이 처음이면 지우지 않고 둔다: 처음 켠 다른 나라 사람의 것을 지우면, 다음에 켤 때 「쓰던 사람」으로 보고 한국어로 연다
     if (before) writeMirror(before);
-    else if (isKoreanTag(phoneTag())) { try { mirrorFile().delete(); } catch { /* 다음에 켤 때 다시 본다 */ } } // 한국어 폰은 사본이 없는 것이 처음 상태다
+    else if (korean) dropMirror(); // 한국어 폰은 사본이 없는 것이 처음 상태다
     throw e;
   }
   choice = picked; // 다시 열지 못한 채 남으면 목록의 표가 저장된 것과 달라, 전의 말을 다시 눌러도 되돌아가지 않았다 (2026-12-28)
-  return ok;
 };
 
 let choice = 'auto';
@@ -98,14 +103,25 @@ export const chooseLanguage = () => {
     if (saved === 'ko') choice = saved; else if (saved !== 'auto' && isReady(saved)) apply(saved, tag);
     return null;
   }
-  if (saved === 'auto' || isReady(saved)) { apply(saved, tag); return null; }
+  if (known(saved)) { apply(saved, tag); return null; }
   const storage = require('@react-native-async-storage/async-storage').default;
   return firstChoice(storage).then(first => first || firstChoice(storage)).then(async (picked) => {
-    apply(picked, tag);
+    apply(picked || 'ko', tag);
     if (!picked) return null;
     // 고른 적이 없는데 'ko'면 한국어만 있던 때부터 쓰던 사람이다. 홈 화면의 이름은 운영체제가 폰의 말로 고르므로 이 판부터 해외 이름이 된다.
     // 여기서는 적어 두기만 한다 — 위젯이 앱보다 먼저 이 길을 지나갈 수 있다. 알리는 것은 화면이 열린 뒤(links.js showRenamedNotice)
     try { if (picked === 'ko' && !(await storage.getItem(CHOICE_KEY))) await storage.setItem(NOTICE_KEY, 'due'); } catch { /* 안내만 빠진다 */ }
     return saveChoice(picked).catch(() => {});
   });
+};
+
+// 화면이 열린 뒤 한 번(App.js). 작은 파일이 없는 폰의 주인이 누구인지 본다 — 대개 한국어 폰이다 (2026-12-29 외부 검토)
+//   새로 깐 사람: 「자동」을 적는다. 안 적으면 첫 안내를 마친 뒤 폰의 언어를 바꿨을 때 쓰던 사람으로 보여, 「폰 언어 따라가기」인데 한국어에 묶였다
+//   쓰던 사람: 목록의 표만 한국어로 둔다(폰의 언어를 바꿔도 한국어로 열리므로). 적지는 않는다 — 고른 적이 없어야 그날 홈 화면의 이름이 바뀐 것을 알린다
+//   저장소에만 남은 말: 작은 파일을 다시 만든다. 다음에 켤 때부터 그 말이다
+export const settleChoice = async () => {
+  if (known(readMirror())) return;
+  const picked = await firstChoice(require('@react-native-async-storage/async-storage').default);
+  if (picked === 'ko') choice = picked;
+  else if (picked) await saveChoice(picked).catch(() => {});
 };

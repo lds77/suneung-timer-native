@@ -1,7 +1,8 @@
 // planner/helpers.js — PlannerScreen 순수 배치/시간 로직 (코드 무변경 이동, 테스트 대상)
 // 미루기/자동배치 버그가 나왔던 영역이라 회귀 안전망 목적.
-import { toDateStr } from '../../utils/format';
+import { toDateStr, getWeekStartStr } from '../../utils/format';
 import { dayOfWeekIndex, weekOrder } from '../../utils/week';
+import { I } from '../../i18n/runtime';
 
 export const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 export const START_HOUR = 6;      // 06:00 부터
@@ -47,9 +48,12 @@ export const weekKeyNow = (key, dayKey) => {
   return weekStartOf(toDateStr(d));
 };
 
+// 쉬기로 한 주들. 전에 복원한 손상된 백업에는 목록이 아닌 것이 들어 있을 수 있다 (utils/backupCheck의 cleanBackupSchedule)
+export const skipWeeksOf = (p) => (Array.isArray(p.skipWeeks) ? p.skipWeeks : []);
+
 // '이번 주만'(onlyWeek) 계획이 해당 주에 표시돼야 하는지 + 반복 계획의 '이번 주만 삭제'(skipWeeks) 반영. dayKey는 그 계획이 놓인 요일
 export const isPlanInWeek = (p, weekStartStr, dayKey) =>
-  (!p.onlyWeek || weekKeyNow(p.onlyWeek, dayKey) === weekStartStr) && !(p.skipWeeks && p.skipWeeks.some(w => weekKeyNow(w, dayKey) === weekStartStr));
+  (!p.onlyWeek || weekKeyNow(p.onlyWeek, dayKey) === weekStartStr) && !skipWeeksOf(p).some(w => weekKeyNow(w, dayKey) === weekStartStr);
 
 // 전날이 든 주의 시작 — 주의 첫날의 전날은 '이전 주'다. 자정을 넘긴 전날 일정이 이어지는지는 그 주로 가린다
 export const weekOfPrevDay = (dayKey, weekStartStr) => {
@@ -121,6 +125,21 @@ export const tidyWeeklySchedule = (ws, thisWeek, lastWeek) => {
   }
   return Object.keys(tidied).length ? { ...ws, ...tidied } : ws;
 };
+
+// 한 주의 첫날이 바뀔 수 있는 사람인가 — 한국어 화면은 늘 일요일부터라, 한국어로만 써 온 사람(nameLang이 없다)에게는 그럴 일이 없다
+const weekMayMove = (nameLang) => !I.ko || !!nameLang;
+
+/**
+ * 앱을 켤 때·백업을 되돌린 뒤의 정리. nameLang은 저장된 설정의 그 칸.
+ * 첫날이 바뀌면 「이번 주」가 하루 어긋난다. 이번 주보다 앞선 것을 바로 지웠더니, 월요일부터인 말로 바꾼 사람의 일요일 계획이 지워져 말을 되돌려도 달성률이 돌아오지 않았다.
+ * 그래서 어느 첫날로 세어도 이번 주이거나 지난주인 것은 남긴다 — 일요일에 보면 월요일부터 센 지난주가 열사흘 전까지라 두 주를 더 둔다 (2026-12-29)
+ */
+export const tidySavedSchedule = (ws, nameLang) => (weekMayMove(nameLang)
+  ? tidyWeeklySchedule(ws, getWeekStartStr(-2), getWeekStartStr(-2))
+  : tidyWeeklySchedule(ws, getWeekStartStr(0), getWeekStartStr(-1)));
+
+/** 주를 가리지 않고 통째로 보여 주거나 세는 곳(요일별 편집·초기화 안내)에 쓸 시간표 — 위에서 더 남겨 둔 지난 '이번 주만'은 뺀다 */
+export const shownSchedule = (ws, nameLang) => (ws && weekMayMove(nameLang) ? tidyWeeklySchedule(ws, getWeekStartStr(0), '') : ws);
 
 // 자정 넘는 일정 여부 (end <= start)
 export const isMidnightCrossing = (start, end) => parseTimeToMin(end) <= parseTimeToMin(start);

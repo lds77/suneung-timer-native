@@ -45,6 +45,7 @@ import SettingsScreen from './src/screens/SettingsScreen';
 import PlannerScreen from './src/screens/PlannerScreen';
 import { I } from './src/i18n/runtime';
 import { showRenamedNotice, withPhoneName } from './src/i18n/links';
+import { settleChoice } from './src/i18n/boot';
 import { isStudyRoomAvailable } from './src/utils/studyRoom';
 import LanguageSetting from './src/components/LanguageSetting';
 import { examPresets } from './src/i18n/regional';
@@ -994,6 +995,8 @@ function Root() {
   const linksReady = !app.loading && app.settings.onboardingDone;
   // 폰의 말이 한국어가 아닌데 한국어로 쓰던 사람 — 홈 화면의 이름이 해외 이름으로 바뀐 것을 한 번 알린다
   useEffect(() => { if (linksReady) showRenamedNotice((...a) => Alert.alert(...a)); }, [linksReady]);
+  // 새로 깐 폰인지는 첫 안내를 마치기 전에 본다 — 마친 뒤에는 전부터 쓰던 사람과 구별되지 않는다
+  useEffect(() => { settleChoice(); }, []);
   useEffect(() => {
     if (!linksReady) return;
     const handleUrl = (url, initial = false) => {

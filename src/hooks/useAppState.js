@@ -12,7 +12,7 @@ import { workKey } from '../utils/loungeOverlap';
 import { isStudyRoomAvailable, readRoomStatus, subscribeRoomConnection, subscribeRoomLayout } from '../utils/studyRoom';
 import { DEFAULT_MIX, migrateSoundSettings } from '../constants/focusMixes';
 import { createFocusMixPlayer } from '../utils/focusMixPlayer';
-import { saveSettings, loadSettings, saveSubjects, loadSubjects, saveSessions, loadSessions, saveDDays, loadDDays, saveTodos, loadTodos, saveTodoLog, loadTodoLog, saveTodoMissed, loadTodoMissed, saveCountupFavs, loadCountupFavs, saveFavs, loadFavs, saveWeeklySchedule, loadWeeklySchedule, saveTimerSnapshot, loadTimerSnapshot, clearTimerSnapshot, consumeWidgetTodoDirty, saveReviewNotes, loadReviewNotes, getUnreadableKeys, isUnreadable, newScreen, openScreen, isOpenScreen, resetReadState, reloadWidgetTodos, holdTimerSnapshot } from '../utils/storage';
+import { saveSettings, loadSettings, saveSubjects, loadSubjects, saveSessions, loadSessions, saveDDays, loadDDays, saveTodos, loadTodos, saveTodoLog, loadTodoLog, saveTodoMissed, loadTodoMissed, saveCountupFavs, loadCountupFavs, saveFavs, loadFavs, saveWeeklySchedule, loadWeeklySchedule, saveTimerSnapshot, loadTimerSnapshot, clearTimerSnapshot, consumeWidgetTodoDirty, saveReviewNotes, loadReviewNotes, getUnreadableKeys, isUnreadable, namesUnread, newScreen, openScreen, isOpenScreen, resetReadState, reloadWidgetTodos, holdTimerSnapshot } from '../utils/storage';
 import { withTodoStore } from '../utils/todoStore';
 import { getToday, toDateStr, getWeekStartStr, generateId, formatDuration, formatRecordedDuration, liveStreak } from '../utils/format';
 import { isTodayVisible, applyReorder, applyDailyTodoReset, sweepOrphanExamTodos, editTodoInPlace, normalizeSubtasks, toggleTodoSubtask, currentTodoDay, todoDayStartHourOf, DEFAULT_TODO_DAY_START_HOUR, recordTodoLog, mergeTodoMissed } from '../utils/todoUtils';
@@ -40,7 +40,7 @@ import { inStudyBreak, isStudying, recordStartedAt, realRemainingSec, wallElapse
 import { syncPresence as syncStudyRoomPresence, forcePresenceResync, heartbeatPresence, subscribeRoomStatus as subscribeStudyRoomStatus, subscribeFocusSession as subscribeStudyFocusSession, subscribeMyCheers as subscribeStudyMyCheers, reconcileMembership as reconcileStudyRoomMembership, getMyUid as getMyStudyRoomUid, getCachedRoomId as getCachedStudyRoomId, saveMyEnded as saveStudyEnded, loadMyEnded as loadStudyEnded } from '../utils/studyRoom';
 import { buildPresence as buildStudyPresence, todayStudySec as studyRoomTodaySec, trackPresence as trackStudyPresence, EMPTY_PRESENCE_TRACK as EMPTY_STUDY_PRESENCE_TRACK, focusSessionView as studyFocusSessionView, cheerView as studyCheerView, isLoungeCode as isStudyLoungeCode } from '../utils/studyRoomCore';
 import { getRandomMessage } from '../constants/characters';
-import { spanMinutes, tidyWeeklySchedule, planDoneSec, isPlanInWeek } from '../screens/planner/helpers';
+import { spanMinutes, tidySavedSchedule, planDoneSec, isPlanInWeek } from '../screens/planner/helpers';
 import { dayOfWeekIndex } from '../utils/week';
 import { I, currentLanguage } from '../i18n/runtime';
 import { followNames, followWeek, subjectNamed, TODAY_LIST, WEEK_LIST } from '../i18n/ownNames';
@@ -2340,6 +2340,8 @@ export function AppProvider({ children }) {
       resetReadState({ remount: true });
       let [s, subj, sess, dd, td, cuf, fv, tl, rn] = await Promise.all([loadSettings(), loadSubjects(), loadSessions(), loadDDays(), loadTodos(), loadCountupFavs(), loadFavs(), loadTodoLog(), loadReviewNotes()]);
       if (gone()) return;
+      const ws = await loadWeeklySchedule(); // 이름을 바꾸기 전에 읽는다 — 못 읽은 것이 있는 날인지는 다 읽어 봐야 안다
+      if (gone()) return;
       // 형태 방어: 손상된 저장값(비배열 등)이 있으면 그 키만 무시 — .filter/.map 크래시로 앱이 먹통되는 것 방지
       if (s && (typeof s !== 'object' || Array.isArray(s))) s = null;
       if (!Array.isArray(subj)) subj = null;
@@ -2349,12 +2351,11 @@ export function AppProvider({ children }) {
       if (cuf && !Array.isArray(cuf)) cuf = null;
       if (!Array.isArray(fv)) fv = null;
       // 언어를 바꾼 사람이면 앱이 지은 이름(기본 과목·예시 계획·처음 타이머)을 새 언어로. 한국어로만 쓰면 그대로 돌아온다
-      const namedIn = s?.nameLang;
+      // 이름이 든 것을 하나라도 못 읽은 날은 아무 이름도 바꾸지 않고(null) 다음에 켤 때 모두 바꾼다 — 읽힌 것만 바꾸면 주간 계획만 못 읽은 날 뒤로 계획이 내내 앞 언어였다 (2026-12-29)
+      const namedIn = (s || DEFAULT_SETTINGS).nameLang, toLang = namesUnread() ? null : currentLanguage();
       // 첫 안내를 마치기 전에 언어를 골랐으면 처음 타이머를 그 언어의 것으로 다시 깐다 — 아직 사용자가 만든 것이 없다
-      if (s && !s.onboardingDone && (namedIn || 'ko') !== currentLanguage()) cuf = null;
-      ({ settings: s, subjects: subj, ddays: dd, todos: td, reviewNotes: rn, favs: fv, countupFavs: cuf } = followNames({ settings: s, subjects: subj, ddays: dd, todos: td, reviewNotes: rn, favs: fv, countupFavs: cuf }));
-      // 못 읽은 것이 있는 날은 이름의 언어를 올려 적지 않는다 — 올려 적으면 못 읽은 과목이 다음에 읽혀도 앞 언어로 남는다
-      if (s && getUnreadableKeys().length) s = { ...s, nameLang: namedIn || 'ko' };
+      if (s && !s.onboardingDone && toLang && (namedIn || 'ko') !== toLang) cuf = null;
+      ({ settings: s, subjects: subj, ddays: dd, todos: td, reviewNotes: rn, favs: fv, countupFavs: cuf } = followNames({ settings: s, subjects: subj, ddays: dd, todos: td, reviewNotes: rn, favs: fv, countupFavs: cuf }, toLang));
       if (Array.isArray(tl)) setTodoLog(tl);
       if (Array.isArray(rn)) setReviewNotes(rn);
       if (s) {
@@ -2444,13 +2445,11 @@ export function AppProvider({ children }) {
           await saveTodos(finalTodos);
         }
       }
-      if (gone()) return; // 여기서 안 멈추면 아래 읽기가 새 화면의 표에 적힌다 — 실패하면 새 화면이 고친 주간 계획이 저장되지 않았다
+      if (gone()) return; // 여기서 안 멈추면 아래 저장이 새 화면이 고친 주간 계획을 덮는다
       if (Array.isArray(cuf)) setCountupFavs(cuf);
       if (Array.isArray(fv)) setFavs(fv);
-      const ws = await loadWeeklySchedule();
-      if (gone()) return;
       if (ws && typeof ws === 'object' && !Array.isArray(ws)) {
-        const tidy = tidyWeeklySchedule(followWeek(ws, namedIn), getWeekStartStr(0), getWeekStartStr(-1));
+        const tidy = tidySavedSchedule(followWeek(ws, namedIn, toLang), namedIn);
         setWeeklySchedule(tidy);
         if (tidy !== ws) saveWeeklySchedule(tidy);
       }
@@ -3505,11 +3504,12 @@ export function AppProvider({ children }) {
   // 백업 복원 후 전체 상태 다시 로드
   const reloadAllData = useCallback(async () => {
     resetReadState(); // 화면 상태를 통째로 바꾼다 — 읽기 보호도 처음부터
-    const [s0, subj0, sess, dd0, td0, cuf0, fv0, rn0] = await Promise.all([
-      loadSettings(), loadSubjects(), loadSessions(), loadDDays(), loadTodos(), loadCountupFavs(), loadFavs(), loadReviewNotes(),
+    const [s0, subj0, sess, dd0, td0, cuf0, fv0, rn0, ws] = await Promise.all([
+      loadSettings(), loadSubjects(), loadSessions(), loadDDays(), loadTodos(), loadCountupFavs(), loadFavs(), loadReviewNotes(), loadWeeklySchedule(),
     ]);
     // 다른 언어로 쓰던 때의 백업이면 앱이 지은 이름을 지금 언어로 (처음 읽을 때와 같다)
-    const { settings: s, subjects: subj, ddays: dd, todos: td, reviewNotes: rn, favs: fv, countupFavs: cuf } = followNames({ settings: s0, subjects: subj0, ddays: dd0, todos: td0, reviewNotes: rn0, favs: fv0, countupFavs: cuf0 });
+    const namedIn = (s0 || DEFAULT_SETTINGS).nameLang, toLang = namesUnread() ? null : currentLanguage();
+    const { settings: s, subjects: subj, ddays: dd, todos: td, reviewNotes: rn, favs: fv, countupFavs: cuf } = followNames({ settings: s0, subjects: subj0, ddays: dd0, todos: td0, reviewNotes: rn0, favs: fv0, countupFavs: cuf0 }, toLang);
     lounge.reset();
     if (s) {
       soundPlayer.pause();
@@ -3530,8 +3530,7 @@ export function AppProvider({ children }) {
     if (Array.isArray(tm)) setTodoMissed(tm);
     if (Array.isArray(cuf)) setCountupFavs(cuf);
     if (Array.isArray(fv)) setFavs(fv);
-    const ws = await loadWeeklySchedule();
-    if (ws) setWeeklySchedule(tidyWeeklySchedule(followWeek(ws, s0?.nameLang), getWeekStartStr(0), getWeekStartStr(-1)));
+    if (ws) setWeeklySchedule(tidySavedSchedule(followWeek(ws, namedIn, toLang), namedIn));
     if (Array.isArray(rn)) setReviewNotes(rn);
     warnUnreadable();
   }, [soundPlayer]);

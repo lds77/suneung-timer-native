@@ -205,3 +205,100 @@ test('영국식으로 바꿔도 글의 빈칸 자리는 그대로고, 번역표 
   expect(JSON.stringify(us)).toBe(before);
   expect([englishFor(us, 'US'), englishFor(us, ''), englishFor(null, 'GB')]).toEqual([us, us, null]);
 });
+
+// 껐다 켜도 남는 폰 한 대 — 작은 파일과 저장소가 고장 나는 자리를 골라 본다 (2026-12-29 외부 검토)
+const CHOICE = '@yeolgong/uiLanguage', SETTINGS = '@yeolgong/settings', DONE = '{"onboardingDone":true}';
+const phone = (tag, { file = null, stored = {} } = {}) => {
+  const p = { tag, file, stored: { ...stored }, broken: [], reads: 0 };
+  const use = (what) => { if (p.broken.includes(what)) throw new Error(what); };
+  // 켠다 → 화면의 언어. 화면이 열린 뒤 App.js가 부르는 것까지
+  p.open = async () => {
+    p.boot = load({ tag: p.tag }).boot;
+    jest.doMock('expo-file-system', () => ({ Paths: {}, File: class {
+      get exists() { return p.file !== null; } textSync() { return p.file; } create() { use('파일 쓰기'); p.file = ''; }
+      write(v) { use('파일 쓰기'); p.file = v; } delete() { use('파일 지우기'); if (p.file === null) throw new Error('없는 파일'); p.file = null; }
+    } }));
+    jest.doMock('@react-native-async-storage/async-storage', () => ({ __esModule: true, default: {
+      getItem: async (k) => { p.reads += 1; use('저장소 읽기'); return p.stored[k] ?? null; }, setItem: async (k, v) => { use('저장소 쓰기'); p.stored[k] = v; },
+    } }));
+    await p.boot.chooseLanguage();
+    await p.boot.settleChoice?.();
+    return require('../runtime').currentLanguage();
+  };
+  return p;
+};
+describe('저장소를 못 읽거나 모르는 글이 적혀 있을 때', () => {
+  test.each([['쓰던 사람', { [SETTINGS]: DONE }, 'ko'], ['새로 깐 사람', {}, 'de']])('끝내 못 읽으면 한국어로 열고 아무것도 적지 않는다. 다음에 다시 본다 — %s', async (_, stored, next) => {
+    const p = phone('de_DE', { stored });
+    p.broken = ['저장소 읽기'];
+    expect([await p.open(), p.boot.currentChoice(), p.file, p.stored]).toEqual(['ko', 'ko', null, stored]);
+    p.broken = [];
+    expect(await p.open()).toBe(next);
+  });
+  test.each(['xx', 'k\u0000', 'ar'])('저장소의 언어 값도 작은 파일과 같은 잣대로 본다 — %j', async (saved) => {
+    expect(await phone('en_US', { stored: { [CHOICE]: saved, [SETTINGS]: DONE } }).open()).toBe('ko'); // 쓰던 사람이 폰의 언어로 바뀌었다
+    expect(await phone('en_US', { stored: { [CHOICE]: saved } }).open()).toBe('en');
+  });
+});
+describe('작은 파일을 못 쓰는 폰에서 언어를 고르면', () => {
+  test('옛 파일을 지워 둔다 — 다시 열면 고른 말이다', async () => {
+    const p = phone('en_US', { file: 'en', stored: { [CHOICE]: 'en' } });
+    await p.open(); p.broken = ['파일 쓰기'];
+    await p.boot.saveChoice('ja');
+    expect([p.file, await p.open(), await p.open()]).toEqual([null, 'ja', 'ja']);
+  });
+  test('지우지도 못하면 못 바꿨다고 알리고, 다시 열어도 전의 말이다', async () => {
+    const p = phone('en_US', { file: 'en', stored: { [CHOICE]: 'en' } });
+    await p.open(); p.broken = ['파일 쓰기', '파일 지우기'];
+    await expect(p.boot.saveChoice('ja')).rejects.toThrow();
+    expect([p.boot.currentChoice(), p.stored[CHOICE], await p.open()]).toEqual(['en', 'en', 'en']);
+  });
+  // 한국어 폰은 켤 때 작은 파일만 본다 — 지우고 「바꿨다」고 하면 고른 말이 아니라 한국어로 열린다
+  test('한국어 폰 — 다른 말은 못 바꿨다고 알리고 전의 것을 남긴다. 한국어로 돌아오는 것은 된다', async () => {
+    const p = phone('ko_KR', { file: 'en', stored: { [CHOICE]: 'en' } });
+    await p.open(); p.broken = ['파일 쓰기'];
+    await expect(p.boot.saveChoice('ja')).rejects.toThrow();
+    expect([p.file, p.stored[CHOICE], await p.open()]).toEqual(['en', 'en', 'en']);
+    await p.boot.saveChoice('ko');
+    expect([p.file, p.stored[CHOICE], await p.open()]).toEqual([null, 'ko', 'ko']);
+    const first = phone('ko_KR'); await first.open(); first.file = null; first.broken = ['파일 쓰기'];
+    await expect(first.boot.saveChoice('en')).rejects.toThrow();
+  });
+  test('적다가 꺼져 둘이 다르면 작은 파일이 나중에 고른 것이다', async () => {
+    expect(await phone('en_US', { file: 'de', stored: { [CHOICE]: 'en' } }).open()).toBe('de');
+  });
+});
+// 목록의 처음 값은 「폰 언어 따라가기」인데, 한국어 폰은 켤 때 저장소를 안 봐서 누가 쓰던 폰인지 남지 않았다
+describe('한국어 폰 — 새로 깐 사람과 쓰던 사람을 가른다', () => {
+  test('새로 깐 사람은 「자동」 표가 남아, 폰의 언어를 바꾸면 따라간다', async () => {
+    const p = phone('ko_KR');
+    expect([await p.open(), p.boot.currentChoice(), p.file, p.stored[CHOICE]]).toEqual(['ko', 'auto', 'auto', 'auto']);
+    p.stored[SETTINGS] = DONE; p.reads = 0; // 첫 안내를 마치고 쓰다가
+    expect([await p.open(), p.reads]).toEqual(['ko', 0]); // 표가 있으면 저장소를 안 본다
+    p.tag = 'de_DE';
+    expect([await p.open(), p.boot.currentChoice()]).toEqual(['de', 'auto']);
+  });
+  test('쓰던 사람은 목록에도 한국어다 — 폰의 언어를 바꿔도 한국어로 열리고, 이름이 바뀐 것을 듣는다', async () => {
+    const p = phone('ko_KR', { stored: { [SETTINGS]: DONE } });
+    expect([await p.open(), p.boot.currentChoice(), p.file, p.stored]).toEqual(['ko', 'ko', null, { [SETTINGS]: DONE }]);
+    p.tag = 'de_DE';
+    expect([await p.open(), p.boot.currentChoice(), p.stored['@yeolgong/nameNotice']]).toEqual(['ko', 'ko', 'due']);
+  });
+  test('쓰던 사람이 「폰 언어 따라가기」를 고르면 그때부터 따라간다', async () => {
+    const p = phone('ko_KR', { stored: { [SETTINGS]: DONE } });
+    await p.open(); await p.boot.saveChoice('auto'); p.tag = 'de_DE';
+    expect(await p.open()).toBe('de');
+  });
+  test('저장소를 못 읽은 날은 아무것도 적지 않는다', async () => {
+    const p = phone('ko_KR'); p.broken = ['저장소 읽기'];
+    expect([await p.open(), p.file, p.stored]).toEqual(['ko', null, {}]);
+  });
+  test('작은 파일만 없어졌으면 저장소에 적힌 말로 다시 만든다 — 다음에 켤 때부터 그 말이다', async () => {
+    const p = phone('ko_KR', { stored: { [CHOICE]: 'en', [SETTINGS]: DONE } });
+    expect([await p.open(), p.file, await p.open()]).toEqual(['ko', 'en', 'en']);
+  });
+  test('앱은 첫 안내보다 먼저 부른다 — 마친 뒤에 보면 새로 깐 사람도 쓰던 사람으로 보인다', () => {
+    const root = require('fs').readFileSync(require('path').resolve(__dirname, '../../../App.js'), 'utf8').match(/function Root\(\) \{[\s\S]*?<OnboardingScreen \/>/)[0];
+    expect(root).toMatch(/useEffect\(\(\) => \{ settleChoice\(\); \}, \[\]\);/);
+  });
+});

@@ -226,8 +226,8 @@ test('실제 reloadAllData: 복원 전 dedupe id를 폐기하고 복원 세션�
     sessionDedupeRef, sessionsRef, DEFAULT_SETTINGS: {},
     lounge: { reset: jest.fn() }, soundPlayer: { pause: jest.fn() },
     migrateSoundSettings: jest.fn(() => ({ focusMixId: 'night-train', soundVolume: 40 })),
-    resetReadState: jest.fn(), warnUnreadable: jest.fn(),
-    tidyWeeklySchedule: require('../../screens/planner/helpers').tidyWeeklySchedule, getWeekStartStr: require('../format').getWeekStartStr, ...require('../../i18n/ownNames'),
+    resetReadState: jest.fn(), warnUnreadable: jest.fn(), namesUnread: () => false, currentLanguage: () => 'ko',
+    tidySavedSchedule: require('../../screens/planner/helpers').tidySavedSchedule, ...require('../../i18n/ownNames'),
   };
   for (const name of ['Settings', 'Subjects', 'Sessions', 'DDays', 'Todos', 'CountupFavs', 'Favs',
     'TodoLog', 'TodoMissed', 'WeeklySchedule', 'ReviewNotes']) {

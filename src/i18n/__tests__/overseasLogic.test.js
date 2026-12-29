@@ -35,7 +35,7 @@ describe('취침은 끝나도 알리지 않는다 — 어느 언어에서나', (
     const from = src.indexOf('const handleSaveThisWeek = useCallback(') + 'const handleSaveThisWeek = useCallback('.length;
     const body = src.slice(from, src.indexOf('}, [updateDayData]);', from) + 1);
     let day = { fixed: [{ id: 'f1', type: 'sleep', label: 'Sleep', start: '23:00', end: '07:00' }, { id: 'f2', type: 'meal', label: 'Lunch', start: '12:00', end: '13:00' }], plans: [{ id: 'p1', label: 'Math', targetMin: 60 }] };
-    const save = new Function('updateDayData', 'parseTimeToMin', 'generateId', 'setModal', `return ${body}`)((_, f) => { day = f(day); }, (s) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; }, () => 'new', () => {});
+    const save = new Function('updateDayData', 'parseTimeToMin', 'generateId', 'setModal', 'skipWeeksOf', `return ${body}`)((_, f) => { day = f(day); }, (s) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; }, () => 'new', () => {}, require('../../screens/planner/helpers').skipWeeksOf);
     save('mon', 'f1', { id: 'f1', blockType: 'fixed', label: 'Sleep', start: '23:30', end: '09:00' }, week);
     expect(day.fixed[2]).toMatchObject({ id: 'new', type: 'sleep', onlyWeek: week, start: '23:30' });
     expect(day.fixed[0].skipWeeks).toEqual([week]);

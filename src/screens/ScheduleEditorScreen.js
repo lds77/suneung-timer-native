@@ -21,6 +21,7 @@ import TimeField from '../components/TimeField';
 import { I } from '../i18n/runtime';
 import { SHEET_GAP, sheetMax } from '../utils/sheetMax';
 import { switchTrack } from '../utils/switchTrack';
+import { shownSchedule, weekKeyNow } from './planner/helpers';
 
 const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const DAY_LABELS = ['월', '화', '수', '목', '금', '토', '일'];
@@ -177,10 +178,12 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
   }, [ws, app.settings.schoolLevel, applyDefaultTemplate]);
 
   // ── 현재 선택 요일 데이터 ──
+  // 이 화면은 주를 가리지 않고 보여 준다 — 저장에 더 남겨 둔 지난 주의 '이번 주만'은 뺀다
+  const shownDay = useCallback((day) => shownSchedule({ [selectedDay]: day }, app.settings.nameLang)[selectedDay], [selectedDay, app.settings.nameLang]);
   const dayData = useMemo(() => {
     if (!ws) return emptyDay();
-    return ws[selectedDay] || emptyDay();
-  }, [ws, selectedDay]);
+    return shownDay(ws[selectedDay] || emptyDay());
+  }, [ws, selectedDay, shownDay]);
 
   const availableMin = useMemo(() => {
     const fixed = dayData.fixed || [];
@@ -392,14 +395,15 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
 
   const handleMovePlan = useCallback((id, dir) => {
     updateDay(day => {
-      const plans = [...(day.plans || [])].sort((a, b) => a.order - b.order);
+      const seen = shownDay(day).plans || []; // 안 보이는 것과 자리를 바꾸면 눌러도 그대로인 것처럼 보인다
+      const plans = [...seen].sort((a, b) => a.order - b.order);
       const idx = plans.findIndex(p => p.id === id);
       const newIdx = idx + dir;
       if (newIdx < 0 || newIdx >= plans.length) return day;
       [plans[idx], plans[newIdx]] = [plans[newIdx], plans[idx]];
-      return { ...day, plans: plans.map((p, i) => ({ ...p, order: i })) };
+      return { ...day, plans: [...plans.map((p, i) => ({ ...p, order: i })), ...(day.plans || []).filter(p => !seen.includes(p))] };
     });
-  }, [updateDay]);
+  }, [updateDay, shownDay]);
 
   // ── 요일 복사 ──
   const handleCopy = useCallback(() => {
@@ -407,13 +411,20 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
     if (!targets.length) { setShowCopy(false); return; }
     app.setWeeklySchedule(prev => {
       const current = prev || { enabled: true };
-      const src = current[selectedDay] || emptyDay();
+      const src = shownDay(current[selectedDay] || emptyDay());
       const next = { ...current };
+      // 주의 열쇠는 놓인 요일과 함께라야 날짜가 된다 — 요일을 옮기기 전에 지금 첫날의 열쇠로 바꾼다.
+      // 그냥 베꼈더니 첫날이 바뀐 사람의 이번 주 계획이 지난 일요일에 섰다 (2026-12-29)
+      const weekly = b => ({
+        ...b,
+        ...(b.onlyWeek && { onlyWeek: weekKeyNow(b.onlyWeek, selectedDay) }),
+        ...(Array.isArray(b.skipWeeks) && { skipWeeks: b.skipWeeks.map(w => weekKeyNow(w, selectedDay)) }),
+      });
       targets.forEach(k => {
         next[k] = {
-          fixed: (src.fixed || []).map(f => ({ ...f, id: generateId('f_') })),
+          fixed: (src.fixed || []).map(f => ({ ...weekly(f), id: generateId('f_') })),
           // 베낀 것은 새 계획이다 — 원래 계획으로 한 공부를 이어받지 않게 fromPlan은 두고 간다 (planner/helpers의 planOwns)
-          plans: (src.plans || []).map(({ fromPlan, ...p }) => ({ ...p, id: generateId('p_') })),
+          plans: (src.plans || []).map(({ fromPlan, ...p }) => ({ ...weekly(p), id: generateId('p_') })),
         };
       });
       return next;
@@ -421,7 +432,7 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
     setCopyDays({});
     setShowCopy(false);
     app.showToastCustom('요일 복사 완료!', 'toru');
-  }, [copyDays, selectedDay]);
+  }, [copyDays, selectedDay, shownDay]);
 
   const sortedFixed = useMemo(() =>
     [...(dayData.fixed || [])].sort((a, b) => a.start.localeCompare(b.start)),
@@ -486,7 +497,7 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
                   const levelLabel = LEVEL_LABELS[app.settings.schoolLevel] || '고등학생';
                   // 사라지는 것을 개수로 적는다 — "설정한 내용은 사라져요"는 흘려보내기 쉽다.
                   // (안드에서는 destructive 빨간 글씨가 안 나오므로 문구가 유일한 신호다)
-                  const loss = describeScheduleLoss(ws);
+                  const loss = describeScheduleLoss(shownSchedule(ws, app.settings.nameLang));
                   Alert.alert(
                     '기본 시간표로 초기화',
                     `「${levelLabel}」 기본 시간표로 전체 초기화할까요?\n\n학교·식사·취침 시간이 자동으로 채워져요.`

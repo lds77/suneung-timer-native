@@ -10,7 +10,9 @@ const { dayOfWeekIndex, weekOrder, dowAt } = require('../week');
 const { getWeekStartStr, toDateStr } = require('../format');
 const { buildMonthCells } = require('../todoUtils');
 const { buildHeatmapWeeks, buildMonthCalendarCells, buildWeekDays } = require('../../screens/stats/helpers');
-const { DAY_KEYS, weekStartOf, weekKeyNow, weekOfPrevDay, isPlanInWeek, tidyWeeklySchedule, occupiedIntervalsForDay } = require('../../screens/planner/helpers');
+const planner = require('../../screens/planner/helpers');
+const { DAY_KEYS, weekStartOf, weekKeyNow, weekOfPrevDay, isPlanInWeek, tidyWeeklySchedule, occupiedIntervalsForDay, planTotals } = planner;
+const names = require('../../i18n/ownNames');
 const { getWidgetData } = require('../../widgets/widgetData');
 
 const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h);
@@ -168,6 +170,80 @@ describe('첫날이 바뀌어도(말이나 폰의 지역을 바꾼 뒤, 다른 �
     walk(src);
     expect(calls.length).toBeGreaterThan(12);
     expect(calls.filter(c => c[2] !== 2)).toEqual([]);
+  });
+});
+
+describe('켤 때의 정리 — 한 주의 첫날이 바뀌었다 돌아와도 이번 주와 지난주 것은 남는다', () => {
+  // 앱을 켤 때와 백업을 되돌린 뒤에 시간표를 정리하는 두 줄을 그대로 꺼내 돌린다. saved: 저장된 것 { ws, nameLang }
+  const app = fs.readFileSync(path.resolve(__dirname, '../../hooks/useAppState.js'), 'utf8');
+  const TIDY = { 켜기: /const tidy = (tidy\w+\(followWeek\(ws, .*\));/.exec(app)[1], 복원: /if \(ws\) setWeeklySchedule\((tidy\w+\(followWeek\(ws, .*\))\);/.exec(app)[1] };
+  const open = (lang, first, saved, how = '켜기') => {
+    setLanguage(lang, {}, first);
+    const scope = { ...planner, ...names, getWeekStartStr, ws: saved.ws, namedIn: saved.nameLang, toLang: lang };
+    const ws = new Function('scope', `with (scope) { return ${TIDY[how]}; }`)(scope);
+    return { ws, nameLang: names.followNames({ settings: { nameLang: saved.nameLang } }).settings.nameLang };
+  };
+  const addDays = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return toDateStr(d); };
+  const keyOf = date => DAY_KEYS[new Date(date + 'T00:00:00').getDay()];
+  const noon = date => freeze(new Date(date + 'T12:00:00'));
+  // 그 날들에만 있는 일정 하나씩과, 그 날들만 쉬는 매주 일정 — 지금 첫날로 센 열쇠로 적는다
+  const written = (dates) => {
+    const ws = { enabled: true };
+    DAY_KEYS.forEach((k) => { ws[k] = { fixed: [], plans: [{ id: 'weekly', skipWeeks: dates.filter(d => keyOf(d) === k).map(weekStartOf) }] }; });
+    dates.forEach((d) => { ws[keyOf(d)].fixed.push({ id: d, onlyWeek: weekStartOf(d) }); ws[keyOf(d)].plans.push({ id: d, onlyWeek: weekStartOf(d) }); });
+    return ws;
+  };
+  const seenOn = (ws, d) => ['fixed', 'plans'].map(list => ws[keyOf(d)][list].filter(b => isPlanInWeek(b, weekStartOf(d), keyOf(d))).map(b => b.id));
+
+  test.each(['켜기', '복원'])('한국어(일요일부터) → 독일어(월요일부터) → 한국어 — 일요일에 해 둔 계획과 달성률이 그대로 있다 (%s)', (how) => {
+    freeze(at(2026, 12, 29)); // 화요일
+    const once = (id, label) => ({ id, label, targetMin: 60, onlyWeek: '2026-12-27' });
+    const days = Array.from({ length: 7 }, (_, i) => addDays('2026-12-27', i)), did = [{ date: '2026-12-27', planId: 'a', durationSec: 3600 }];
+    const start = { ws: { enabled: true, sun: { fixed: [], plans: [once('a', '오답 정리')] }, tue: { fixed: [], plans: [once('b', '실전 문제')] } } };
+    const ko = open('ko', 0, start, how);
+    expect(planTotals(days, ko.ws, did).pct).toBe(50);
+    const back = open('ko', 0, open('de', 1, ko, how), how);
+    expect(planTotals(days, back.ws, did).pct).toBe(50);
+    expect(back.ws).toBe(start.ws);
+  });
+
+  test.each([[0, 1], [1, 0]])('무슨 요일에 바꾸든(첫날 %i ↔ %i) 어느 첫날로 세어도 이번 주이거나 지난주인 것은 남고, 네 주 지난 것은 지운다', (from, to) => {
+    for (let n = 0; n < 14; n++) {
+      const today = addDays('2026-12-20', n);
+      noon(today);
+      const near = [...new Set([0, 1].flatMap((w) => { setLanguage('en', {}, w); const week = weekStartOf(today); return Array.from({ length: 14 }, (_, i) => addDays(week, i - 7)); }))];
+      const old = Array.from({ length: 7 }, (_, i) => addDays(today, -28 - i));
+      setLanguage('en', {}, from);
+      let saved = { ws: written([...old, ...near]), nameLang: 'en' };
+      for (const [w, how] of [[from, '켜기'], [to, '복원'], [from, '복원'], [to, '켜기']]) {
+        saved = open(w ? 'en' : 'ko', w, saved, how);
+        near.forEach(d => expect([today, w, d, seenOn(saved.ws, d)]).toEqual([today, w, d, [[d], [d]]]));
+        old.forEach(d => expect([today, w, d, seenOn(saved.ws, d)]).toEqual([today, w, d, [[], ['weekly']]]));
+      }
+      jest.useRealTimers();
+    }
+  });
+
+  test('일요일 밤에 시작한 「이번 주만」 일정은 월요일에 켜도 그 아침까지 있다', () => {
+    freeze(at(2026, 12, 28)); // 월요일
+    const night = { id: 'n', start: '21:00', end: '07:00', onlyWeek: '2026-12-21' };
+    const { ws } = open('de', 1, { ws: { enabled: true, sun: { fixed: [night], plans: [] } }, nameLang: 'de' });
+    expect(occupiedIntervalsForDay(ws, 'mon', '2026-12-28')).toEqual([{ start: 0, end: 420 }]);
+  });
+
+  test('한국어로만 쓰면 첫날이 바뀔 일이 없어 하던 그대로다 — 일회성은 이번 주부터, 휴무 표는 지난주부터', () => {
+    for (let n = 0; n < 14; n++) {
+      const today = addDays('2026-12-20', n);
+      noon(today);
+      setLanguage('ko');
+      const week = weekStartOf(today), days = Array.from({ length: 28 }, (_, i) => addDays(week, i - 21));
+      for (const how of ['켜기', '복원']) {
+        const { ws, nameLang } = open('ko', 0, { ws: written(days) }, how);
+        expect(nameLang).toBeUndefined();
+        days.forEach(d => expect([today, d, seenOn(ws, d)]).toEqual([today, d, [d >= week ? [d] : [], [...(d < addDays(week, -7) ? ['weekly'] : []), ...(d >= week ? [d] : [])]]]));
+      }
+      jest.useRealTimers();
+    }
   });
 });
 

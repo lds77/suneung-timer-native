@@ -79,6 +79,26 @@ export const tidyPendingResults = (list) => {
   return { sessions, repaired };
 };
 
+// 주간 시간표 — 「이번 주만」(onlyWeek)은 글자, 「이번 주만 휴무」(skipWeeks)는 글자의 목록이다. 모양이 틀리면 그 칸만 걷고 일정은 남긴다.
+// 목록인 줄 알고 돌다가 플래너·통계·위젯이 함께 멈췄다 (2026-12-29)
+export const cleanBackupSchedule = (ws) => {
+  const isText = v => typeof v === 'string';
+  const clean = (block) => {
+    if (!isPlainObject(block)) return block; // 빈 칸은 앱을 켤 때 걷는다 (planner/helpers의 tidyWeeklySchedule)
+    const b = { ...block };
+    if (!optString(b.onlyWeek)) delete b.onlyWeek;
+    if (Array.isArray(b.skipWeeks)) b.skipWeeks = b.skipWeeks.filter(isText);
+    else if (b.skipWeeks != null) delete b.skipWeeks;
+    return b;
+  };
+  return Object.fromEntries(Object.entries(ws).map(([k, day]) => {
+    if (!isPlainObject(day)) return [k, day];
+    const next = { ...day };
+    for (const list of ['fixed', 'plans']) if (Array.isArray(day[list])) next[list] = day[list].map(clean);
+    return [k, next];
+  }));
+};
+
 export const isRealDateStr = (v) => {
   if (typeof v !== 'string') return false;
   const m = DATE_RE.exec(v);

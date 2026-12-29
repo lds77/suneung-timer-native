@@ -29,7 +29,7 @@ import { stripLeadingEmoji } from './stats/helpers';
 import {
   DAY_KEYS, START_HOUR, END_HOUR, parseTimeToMin, minToStr,
   TKEY_SEP, makeTKey, tkeyWeek, tkeyPlan, weekStartOf, weekStartOfDateStr,
-  isPlanInWeek, weekKeyNow, weekOfPrevDay, isMidnightCrossing, spanMinutes, occupiedIntervalsForDay, intervalsOverlap, findFreeStartMin,
+  isPlanInWeek, skipWeeksOf, weekKeyNow, weekOfPrevDay, isMidnightCrossing, spanMinutes, occupiedIntervalsForDay, intervalsOverlap, findFreeStartMin,
   planOwns, planDoneSec, planTotals,
 } from './planner/helpers';
 
@@ -989,7 +989,7 @@ export default function PlannerScreen({ navigation, route }) {
       ...day,
       [arrKey]: (day[arrKey] || []).map(b =>
         b.id === blockId
-          ? { ...b, skipWeeks: [...new Set([...(b.skipWeeks || []), weekStart])] }
+          ? { ...b, skipWeeks: [...new Set([...skipWeeksOf(b), weekStart])] }
           : b
       ),
     }));
@@ -1002,7 +1002,7 @@ export default function PlannerScreen({ navigation, route }) {
     updateDayData(dayKey, (day) => {
       const arr = (day[arrKey] || []).map(b =>
         b.id === originalId
-          ? { ...b, skipWeeks: [...new Set([...(b.skipWeeks || []), weekStart])] }
+          ? { ...b, skipWeeks: [...new Set([...skipWeeksOf(b), weekStart])] }
           : b
       );
       const targetMin = block.start
@@ -1032,7 +1032,7 @@ export default function PlannerScreen({ navigation, route }) {
     const originPlans = plan.onlyWeek
       ? (originDay.plans || []).filter(p => p.id !== plan.id)
       : (originDay.plans || []).map(p =>
-          p.id === plan.id ? { ...p, skipWeeks: [...new Set([...(p.skipWeeks || []), originWeekStart])] } : p);
+          p.id === plan.id ? { ...p, skipWeeks: [...new Set([...skipWeeksOf(p), originWeekStart])] } : p);
     let next = { ...ws, enabled: true, [originDayKey]: { ...originDay, plans: originPlans } };
 
     // 2) 옮길 날에 일회성 복사본 추가 (원래 날 갱신본 위에서 읽어 같은 요일이어도 안전)
