@@ -1,6 +1,6 @@
 // planner/helpers.js — PlannerScreen 순수 배치/시간 로직 (코드 무변경 이동, 테스트 대상)
 // 미루기/자동배치 버그가 나왔던 영역이라 회귀 안전망 목적.
-import { toDateStr } from '../../utils/format';
+import { getWeekStartStr, toDateStr } from '../../utils/format';
 
 export const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 export const START_HOUR = 6;      // 06:00 부터
@@ -101,6 +101,16 @@ export const tidyWeeklySchedule = (ws, thisWeek, lastWeek) => {
   }
   return Object.keys(tidied).length ? { ...ws, ...tidied } : ws;
 };
+
+/**
+ * 앱을 켤 때·백업을 되돌린 뒤의 정리. 지난주의 '이번 주만'도 한 주 더 남긴다 (2026-12-29).
+ * 일요일에 앱을 열면 지난주의 '이번 주만' 계획이 지워져, 통계와 플래너의 지난주 달성률이 떨어지고(50%가 0%로)
+ * 토요일 밤에 시작해 자정을 넘긴 '이번 주만' 계획은 일요일 새벽에 사라졌다.
+ */
+export const tidySavedSchedule = (ws) => tidyWeeklySchedule(ws, getWeekStartStr(-1), getWeekStartStr(-1));
+
+/** 주를 가리지 않고 통째로 보여 주거나 세는 곳(요일별 편집·초기화 안내)에 쓸 시간표 — 위에서 더 남겨 둔 지난주의 '이번 주만'은 뺀다 */
+export const shownSchedule = (ws) => (ws ? tidyWeeklySchedule(ws, getWeekStartStr(0), '') : ws);
 
 // 자정 넘는 일정 여부 (end <= start)
 export const isMidnightCrossing = (start, end) => parseTimeToMin(end) <= parseTimeToMin(start);

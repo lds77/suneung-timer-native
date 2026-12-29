@@ -525,11 +525,11 @@ describe('앱을 켤 때', () => {
     expect(done).toHaveBeenCalled();
   });
   test('저장된 시간표에 빈 칸이 있어도 멈추지 않고, 고친 것을 저장한다 — 고칠 것이 없으면 저장하지 않는다', () => {
-    const run = new Function('ws', 'setWeeklySchedule', 'saveWeeklySchedule', 'tidyWeeklySchedule', 'getWeekStartStr',
+    const run = new Function('ws', 'setWeeklySchedule', 'saveWeeklySchedule', 'tidySavedSchedule',
       statement('IfStatement', n => code(n.test).startsWith("ws && typeof ws === 'object'")));
     const load = (ws) => {
       const [set, save] = [jest.fn(), jest.fn()];
-      run(ws, set, save, require('../../screens/planner/helpers').tidyWeeklySchedule, require('../format').getWeekStartStr);
+      run(ws, set, save, require('../../screens/planner/helpers').tidySavedSchedule);
       return [set.mock.calls, save.mock.calls];
     };
     const fixed = { ...WS, wed: { fixed: [], plans: WS.wed.plans } };

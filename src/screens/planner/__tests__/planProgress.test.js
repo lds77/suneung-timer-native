@@ -268,7 +268,7 @@ describe('반복 계획을 「이번 주만」 고쳐도 이미 공부한 시간
     const s = monday();
     editThisWeek(s);
     fromEditor('handleCopy', {
-      ...format, app: s.app(), selectedDay: 'mon', copyDays: { tue: true },
+      ...format, app: s.app(), selectedDay: 'mon', copyDays: { tue: true }, shownDay: day => day,
       emptyDay: fromEditor('emptyDay', {}), setCopyDays: () => {}, setShowCopy: () => {},
     })();
     at('2026-12-22');

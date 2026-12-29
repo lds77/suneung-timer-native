@@ -31,6 +31,7 @@ import { TODO_DAY_START_HOURS, DEFAULT_TODO_DAY_START_HOUR, todoDayStartHourOf, 
 import { backupRowSub } from '../utils/backupNudge';
 import { isStudyRoomAvailable } from '../utils/studyRoom';
 import { buildDefaultSchedule, hasScheduleTemplate, hasScheduleContent, describeScheduleLoss } from '../utils/scheduleTemplate';
+import { shownSchedule } from './planner/helpers';
 import { schoolAllowed } from '../utils/schoolLevels';
 import { usageStats, cleanupOrphans, formatBytes } from '../utils/attachments';
 import { backupFileName, buildArchive, openArchive, restoreFiles, finishRestore, filesToRestore, isZipFile } from '../utils/backupArchive';
@@ -504,8 +505,9 @@ export default function SettingsScreen() {
     if (level.id === prev) return;                          // 같은 걸 다시 고름
     if (app.weeklySchedule?.enabled !== true) return;        // 플래너를 안 쓰면 물어볼 게 없다
     if (!hasScheduleTemplate(level.id)) return;              // 기본 시간표가 없는 학교급
-    const hadContent = hasScheduleContent(app.weeklySchedule);
-    const loss = describeScheduleLoss(app.weeklySchedule);
+    const made = shownSchedule(app.weeklySchedule); // 화면에 안 보이는 지난 것은 세지 않는다
+    const hadContent = hasScheduleContent(made);
+    const loss = describeScheduleLoss(made);
     // ★경고는 문구와 버튼 이름으로만 전달된다★ — RN의 style:'destructive'(빨간 글씨)는
     // **iOS 전용**이라 안드에서는 아무 표시도 안 난다(Alert.js의 destructiveButtonKey는 iOS 분기뿐).
     // 그래서 ①사라지는 것을 개수로 적고 ②확인 버튼 이름에 '지우고'를 넣는다.
