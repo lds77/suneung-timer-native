@@ -266,6 +266,10 @@ export const getWidgetData = async () => {
 
   return {
     date: today,          // 스냅샷 계산 기준일 — iOS 위젯이 자정 경과 감지에 사용
+    // 앱을 안 열면 iOS 위젯은 이 자료로 계속 그린다 — 새 주와 할 일의 새 하루는 이 셋으로 안다 (SharedData.swift)
+    nextWeek: getWeekStartStr(1), // 다음 주의 첫날. 이날부터 주간 숫자는 0
+    todoDay: todoToday,   // 이 목록의 할 일의 하루
+    todoHour,             // 그 하루가 바뀌는 시각(0~6시)
     totalSec, goalSec, goalPct, accent, darkMode, streak,
     subjects: topSubjects,
     weekTotalSec,         // 이번 주(일~오늘) 누적

@@ -265,20 +265,36 @@ struct WidgetData {
         // 단, 타이머 실행 중(앵커 존재)에 자정을 넘긴 경우는 카운팅 유지 —
         // 그 세션은 종료 시 오늘 날짜로 기록되므로 계속 세는 쪽이 맞다.
         let snapshotDate = strVal(obj["date"])
-        if !snapshotDate.isEmpty && snapshotDate != localDateStr() {
+        let dayOver = !snapshotDate.isEmpty && snapshotDate != localDateStr()
+        if dayOver {
             // 오늘 계획은 요일이 바뀌면 목록 자체가 달라지므로 비움 (앱 열면 갱신)
             data.plans = []
             data.planPct = -1
-            // 오늘 할 일: 미완료는 이월되므로 유지, 어제 '완료'는 오늘 목록에서 사라지거나
-            // 미완료로 리셋되는 항목이라 제거 (앱의 일일 리셋 규칙과 정합 — 안드 widgetData와 동일)
-            data.todos = data.todos.filter { !$0.done }
-            data.todoDone = 0
-            data.todoTotal = data.todos.count
             if data.runningAnchor == nil {
                 data.totalSec = 0
                 data.goalPct = 0
                 data.subjects = []
             }
+        }
+        // 할 일은 자정이 아니라 「할 일의 하루」(기본 새벽 4시)가 지나야 넘어간다 — 앱의 currentTodoDay와 같은 때.
+        // 그 칸이 없는 옛 자료는 전처럼 자정
+        var todoOver = dayOver
+        if let n = daysUntil(strVal(obj["todoDay"])) {
+            let early = Calendar.current.component(.hour, from: Date()) < intVal(obj["todoHour"])
+            todoOver = n < (early ? -1 : 0)
+        }
+        if todoOver {
+            // 오늘 할 일: 미완료는 이월되므로 유지, 어제 '완료'는 오늘 목록에서 사라지거나
+            // 미완료로 리셋되는 항목이라 제거 (앱의 일일 리셋 규칙과 정합 — 안드 widgetData와 동일)
+            data.todos = data.todos.filter { !$0.done }
+            data.todoDone = 0
+            data.todoTotal = data.todos.count
+        }
+        // 새 주가 되면 주간 숫자도 0부터. 그 칸이 없는 옛 자료는 전처럼 그대로
+        if let n = daysUntil(strVal(obj["nextWeek"])), n <= 0 {
+            data.weekTotalSec = 0
+            data.weekAvgSec = 0
+            data.launcher = data.launcher.map { LauncherItem(id: $0.id, name: $0.name, color: $0.color, weekSec: 0) }
         }
         return data
     }

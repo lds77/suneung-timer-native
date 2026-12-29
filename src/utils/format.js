@@ -43,8 +43,7 @@ export const formatRecordedDuration = (totalSec) => {
  * 초를 간단하게 "Xh Ym" (영문 약어)
  */
 // 사람이 적은 시간 수 — 소수점으로 쉼표를 쓰는 나라의 아이폰 숫자판에는 점이 없다(「1,5」 = 1.5)
-// 아랍어 자판의 소수점은 ٫이다
-export const parseHours = (text) => parseFloat(asciiDigits(text).replace(/[,\u066b]/, '.'));
+export const parseHours = (text) => parseFloat(asciiDigits(text).replace(',', '.'));
 
 export const formatShort = (totalSec) => {
   const sec = Math.max(0, Math.floor(totalSec));

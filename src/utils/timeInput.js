@@ -5,17 +5,22 @@
 
 // 다른 글자의 숫자를 0~9로 바꾼다. 아이폰의 숫자판은 켜 둔 자판의 글자를 따른다 — 아랍어 자판이면 ٤٥, 페르시아어면 ۴۵가 온다.
 // 0~9만 남기고 거르면 누른 것이 모두 사라져 칸에 아무것도 안 찍혔다 (2026-12-26). 숫자를 거르기 전에 늘 이것부터 거칠 것
+// 아랍어 자판의 소수점(٫)과 전각의 소수점·쉼표도 보통 기호로 — 그대로 두면 「１．５」시간이 1시간이 된다
 const ZEROS = [0x660, 0x6f0, 0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66, 0xe50, 0xed0, 0x1040, 0x17e0, 0xff10];
+const POINTS = { '\u066b': '.', '\uff0e': '.', '\uff0c': ',' };
 export const asciiDigits = (text) => String(text ?? '').replace(/[^\x00-\x7f]/g, (ch) => {
   const c = ch.charCodeAt(0);
   const zero = ZEROS.find((z) => c >= z && c <= z + 9);
-  return zero === undefined ? ch : String(c - zero);
+  return zero === undefined ? POINTS[ch] || ch : String(c - zero);
 });
 
+// 정수 칸에 보여 줄 글 — 숫자와 소수점·쉼표만 남긴다. 기호를 지워 보이면 다음에 친 숫자가 앞 숫자에 붙어 「1,5」가 15가 된다
+export const typedNumber = (text, maxLength) => asciiDigits(text).replace(/[^0-9.,]/g, '').slice(0, maxLength);
+
 // 문자열에서 숫자만 뽑아 [min, max]로 클램프. 빈 값/해석 불가면 fallback(직전 값) 유지.
-// 예) '' → fallback, '8분' → 8, '999'(max 300) → 300
+// 예) '' → fallback, '8분' → 8, '999'(max 300) → 300, '1,5' → 1(소수는 기호 앞까지만)
 export function clampInt(text, { min = 0, max = 999, fallback = min } = {}) {
-  const digits = asciiDigits(text).replace(/[^0-9]/g, '');
+  const digits = asciiDigits(text).split(/[.,]/)[0].replace(/[^0-9]/g, '');
   if (!digits) return fallback;
   const n = parseInt(digits, 10);
   if (!Number.isFinite(n)) return fallback;
