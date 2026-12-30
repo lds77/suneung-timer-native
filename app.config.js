@@ -160,6 +160,7 @@ module.exports = {
         },
       }],
       './plugins/withR8Optimize',
+      './plugins/withShortObjectPaths', // SDK 58부터 윈도에서 네이티브 경로가 260자를 넘어 멈춘다(맥과 EAS에서는 차이가 없다)
       [
         'expo-notifications',
         {

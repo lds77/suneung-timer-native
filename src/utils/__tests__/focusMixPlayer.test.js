@@ -12,7 +12,7 @@ function setup(options = {}) {
       // ★실제 expo-audio처럼: remove()는 목록에서 빼기만 하고 소리를 멈추지 않는다. 들리는지는 audible로 따로 본다
       //   (playing은 status 갱신이라 늦게 따라올 수 있다). 예전 가짜는 remove()가 멈춰 줘서 실제 버그가 통과했다
       const player = {
-        source, playing: false, audible: false, removed: false, released: false,
+        source, playing: false, audible: false, removed: false, released: false, isLoaded: true,
         play() { this.playing = true; this.audible = true; },
         pause() { this.playing = false; this.audible = false; },
         remove() { this.removed = true; },
@@ -327,4 +327,75 @@ describe('소리를 켜거나 바꾸자마자 앱을 나갔을 때', () => {
     expect(players[0].volume).toBe(0);
     await settle(); expect(players[0].volume).toBe(0.7);
   });
+});
+
+// ★expo-audio 58(안드로이드)은 셋이 다르다★ (AudioModule.kt) — 자바스크립트가 pause()를 부르면 「통화가 끝나면 다시 튼다」는 표를 지우고 소리
+//   자리도 내놓는다 · 폰이 소리 자리를 안 주면 play()가 오류도 소식도 없이 아무것도 안 한다 · 이어폰을 빼면 스스로 멈춘다
+describe('안드로이드: 소리 라이브러리를 58로 올려도', () => {
+  const android58 = () => {
+    const phone = { calling: false }, t = setup({ dropOnStop: true });
+    const say = (p, playing) => p.status({ playing, timeControlStatus: playing ? 'playing' : 'paused', isLoaded: true });
+    const rig = (p) => {
+      if (p.rigged) return p;
+      Object.assign(p, { rigged: true, held: false,
+        play() { if (phone.calling) { this.held = true; return; } this.playing = true; this.audible = true; },
+        pause() { this.held = false; this.playing = false; this.audible = false; } });
+      return p;
+    };
+    // open()이 돌려준 뒤 바로 play()가 불리므로, 만들어지는 순간에 바꿔 끼운다
+    const push = t.players.push.bind(t.players); t.players.push = p => push(rig(p));
+    return { ...t, phone,
+      ring() { phone.calling = true; for (const p of t.players) if (!p.removed && p.playing) { p.held = true; p.playing = false; p.audible = false; say(p, false); } },
+      hangUp() { phone.calling = false; for (const p of t.players) if (!p.removed && p.held) { p.held = false; p.play(); say(p, true); } },
+      unplug() { for (const p of t.players) if (!p.removed && p.playing) { p.playing = false; p.audible = false; say(p, false); } },
+      started() { t.players.filter(p => p.playing).forEach(p => say(p, true)); },
+      heard: () => t.players.filter(p => p.audible) };
+  };
+  test('통화가 끝나면 이어서 난다', async () => {
+    const t = android58();
+    t.engine.play(rain); await settle(); t.started();
+    t.ring(); await settle();
+    expect(t.heard()).toEqual([]); expect(t.onPlaying).toHaveBeenLastCalledWith(false); expect(t.onSession).toHaveBeenLastCalledWith(rain, true);
+    t.hangUp(); await settle();
+    expect(t.heard()).toHaveLength(1); expect(t.onPlaying).toHaveBeenLastCalledWith(true); expect(t.onSession).toHaveBeenLastCalledWith(rain);
+  });
+  test('통화 중에 틀면 「잠깐 멈춤」으로 있다가, 통화가 끝나면 난다', async () => {
+    const t = android58();
+    t.phone.calling = true;
+    t.engine.play(rain); await settle();
+    expect(t.onPlaying).toHaveBeenLastCalledWith(false); expect(t.onSession).toHaveBeenLastCalledWith(rain, true);
+    t.engine.play(rain); await settle(); // 다시 눌러도 단추만 켜져 있지 않는다
+    expect(t.onPlaying).toHaveBeenLastCalledWith(false);
+    t.hangUp(); await settle();
+    expect(t.heard()).toHaveLength(1); expect(t.onPlaying).toHaveBeenLastCalledWith(true);
+  });
+  test('이어폰을 빼면 멈추고, 다시 누르면 난다', async () => {
+    const t = android58();
+    t.engine.play(rain); await settle(); t.started();
+    t.unplug(); await settle();
+    expect(t.onPlaying).toHaveBeenLastCalledWith(false);
+    t.engine.play(rain); await settle(); t.started();
+    expect(t.heard()).toHaveLength(1); expect(t.onPlaying).toHaveBeenLastCalledWith(true); expect(t.onSession).toHaveBeenLastCalledWith(rain);
+  });
+  test('끼어든 동안 「멈추기」를 누르면 통화가 끝나도 안 난다', async () => {
+    const t = android58();
+    t.engine.play(rain); await settle(); t.started();
+    t.ring(); t.engine.pause(); t.hangUp(); await settle();
+    expect(t.heard()).toEqual([]); expect(t.onPlaying).toHaveBeenLastCalledWith(false); expect(t.onSession).toHaveBeenLastCalledWith(null);
+  });
+  // 앞에서 난 소식이 늦게 와도 — 지금 나고 있으면 멈춘 것으로 여기지 않는다
+  test('트는 순간에 늦게 온 「멈춰 있음」 소식에는 그대로 있는다', async () => {
+    const t = android58();
+    t.engine.play(rain); await jest.advanceTimersByTimeAsync(30);
+    t.players[0].status({ playing: false, timeControlStatus: 'paused', isLoaded: true });
+    await settle();
+    expect(t.heard()).toHaveLength(1); expect(t.onPlaying).toHaveBeenLastCalledWith(true); expect(t.onSession).toHaveBeenLastCalledWith(rain);
+  });
+});
+test('iOS: 폰이 멈춘 것에도 pause()를 부른다 — 소리 자리를 다른 앱에 돌려준다(전과 같다)', async () => {
+  const { engine, players } = setup({ pauseOnRelease: false });
+  engine.play(rain); await settle(); players[0].status({ playing: true });
+  const pause = jest.spyOn(players[0], 'pause');
+  players[0].playing = false; players[0].status({ playing: false, timeControlStatus: 'paused' });
+  expect(pause).toHaveBeenCalledTimes(1);
 });

@@ -37,7 +37,7 @@
     "production": {
       "channel": "production",
       "ios": {
-        "image": "sdk-56"
+        "image": "sdk-58"
       },
       "android": {
         "buildType": "app-bundle",

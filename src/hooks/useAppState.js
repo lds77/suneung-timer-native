@@ -1194,21 +1194,34 @@ export function AppProvider({ children }) {
     return () => sub.remove();
   }, []);
 
-  // 리포트 알림 탭 처리: 알림 탭 → pendingReportTab 설정 + 토스트 안내
+  // 리포트 알림을 눌렀다 → 통계 탭에서 열 리포트를 정한다. 통계 탭으로 옮기는 것은 App.js의 Root가 한다.
+  // 공부하는 중이면 타이머 화면에 그대로 두고 어디서 볼지만 알린다
+  const openReport = useCallback((response) => {
+    // 폰이 들고 있는 「마지막에 누른 알림」을 지운다 — 두면 화면이 새로 만들어질 때(안드로이드) 지난 리포트가 또 열린다
+    try { Notifications.clearLastNotificationResponse(); } catch {}
+    const type = response.notification.request.content.data?.type;
+    const char = settingsRef.current.mainCharacter || 'toru';
+    const studying = timersRef.current.some(t => t.status === 'running');
+    if (type === 'weeklyReport') {
+      setPendingReportTab('weekly');
+      if (studying) showToastCustom('이번 주 공부 리포트예요! 통계 탭에서 확인해봐요', char);
+    } else if (type === 'monthlyReport') {
+      setPendingReportTab('monthly');
+      if (studying) showToastCustom('이번 달 공부 리포트예요! 통계 탭에서 확인해봐요', char);
+    }
+  }, []);
   useEffect(() => {
-    const sub = Notifications.addNotificationResponseReceivedListener(response => {
-      const type = response.notification.request.content.data?.type;
-      const char = settingsRef.current.mainCharacter || 'toru';
-      if (type === 'weeklyReport') {
-        setPendingReportTab('weekly');
-        showToastCustom('이번 주 공부 리포트예요! 통계 탭에서 확인해봐요', char);
-      } else if (type === 'monthlyReport') {
-        setPendingReportTab('monthly');
-        showToastCustom('이번 달 공부 리포트예요! 통계 탭에서 확인해봐요', char);
-      }
-    });
+    const sub = Notifications.addNotificationResponseReceivedListener(openReport);
     return () => sub.remove();
   }, []);
+  // ★앱이 꺼져 있을 때 누른 것은 위에서 듣기 시작하기 전에 지나간다★ — 기록을 다 읽은 뒤, 폰이 들고 있는 마지막 것을 본다 (2026-12-31)
+  useEffect(() => {
+    if (loading) return;
+    try {
+      const last = Notifications.getLastNotificationResponse();
+      if (last) openReport(last);
+    } catch {}
+  }, [loading]);
 
   // 모든 타이머 완료/삭제 시 모드 자동 해제
   useEffect(() => {
@@ -1514,6 +1527,7 @@ export function AppProvider({ children }) {
 
   // identifier: 예약 알림과 같은 id를 주면 OS가 트레이에서 교체 — 예약분 취소가 발화와
   // 레이스로 지더라도(완료 시각 ≈ 알람 시각) 중복 알림이 쌓이지 않는다
+  // 안드로이드는 trigger에 적힌 채널만 본다 — null이면 「기타」 채널로 나가, 사용자가 폰에서 고른 「타이머 알림」 설정이 안 먹는다 (2026-12-31)
   const fireNotif = async (title, body, identifier) => {
     if (!settingsRef.current.notifEnabled) return;
     try {
@@ -1522,7 +1536,7 @@ export function AppProvider({ children }) {
         content: { title, body, sound: 'default', vibrate: [0, 300, 100, 300],
           ...(Platform.OS === 'android' && { channelId: 'timer-complete' }),
         },
-        trigger: null,
+        trigger: Platform.OS === 'android' ? { channelId: 'timer-complete' } : null,
       });
     } catch {}
   };
@@ -1619,7 +1633,7 @@ export function AppProvider({ children }) {
         },
         trigger: delaySec > 0
           ? { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(Date.now() + delaySec * 1000), channelId: 'focus-status' }
-          : null,
+          : { channelId: 'focus-status' }, // null이면 소리 나는 「기타」 채널로 나간다(fireNotif의 설명)
       });
       if (awayStickyCancelGen.current !== gen) {
         // 게시 도중 복귀함 → sticky가 영구히 남지 않도록 즉시 제거

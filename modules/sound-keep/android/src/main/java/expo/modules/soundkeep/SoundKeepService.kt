@@ -4,8 +4,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.media.AudioManager
 import android.os.Build
@@ -15,6 +17,7 @@ import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 
 /** 집중 사운드를 트는 동안의 포그라운드 서비스 — 알림 하나를 띄우고 있을 뿐, 소리는 내지 않는다 */
 class SoundKeepService : Service() {
@@ -43,6 +46,16 @@ class SoundKeepService : Service() {
     }
   }
 
+  // ★이어폰을 빼거나 블루투스가 끊기면 멈춘다★ — 안 그러면 듣던 소리가 그대로 스피커로 나온다(도서관에서). 아이폰은 expo-audio가 멈춘다
+  private val unplugged = object : BroadcastReceiver() {
+    override fun onReceive(context: Context?, intent: Intent?) {
+      if (intent?.action != AudioManager.ACTION_AUDIO_BECOMING_NOISY) return
+      SoundKeepModule.askStop()
+      quit()
+    }
+  }
+  private var listening = false
+
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -52,6 +65,7 @@ class SoundKeepService : Service() {
     if ((action == PLAY || action == HOLD) && SoundKeepModule.alive()) {
       try {
         front(intent)
+        listen()
         if (action == HOLD) { heldAt = SystemClock.elapsedRealtime(); handler.postDelayed(look, WAIT_MS) }
       } catch (_: Throwable) {
         quit()
@@ -75,7 +89,15 @@ class SoundKeepService : Service() {
 
   override fun onDestroy() {
     handler.removeCallbacks(look)
+    if (listening) try { unregisterReceiver(unplugged) } catch (_: Throwable) {}
+    listening = false
     super.onDestroy()
+  }
+
+  private fun listen() {
+    if (listening) return
+    ContextCompat.registerReceiver(this, unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
+    listening = true
   }
 
   private fun quit() {
