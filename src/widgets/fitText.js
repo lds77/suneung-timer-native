@@ -6,7 +6,7 @@
 //   틀려도 한 글자쯤 덜 보일 뿐 뒤의 시간·숫자는 밀리지 않는다(FlexText).
 // 줄여도 안 들어가는 긴 글은 그대로 두고 끝을 자른다 — 작아지기만 하고 여전히 잘리면 읽기만 나빠진다.
 
-import { fontScale } from './fitRows';
+import { fontScale, textHeight } from './fitRows';
 
 const HANGUL = /[\u1100-\u11ff\uac00-\ud7af]/, WIDE = /[\u2e80-\ua4cf\uf900-\ufaff\uff00-\uffef]/, HINDI = /[\u0900-\u097f]/, THAI = /[\u0e00-\u0e7f]/;
 const EM = new Map([
@@ -34,6 +34,41 @@ export function fitSize(text, room, size, min = size - 2) {
   if (!(room > 0) || need <= room) return size;
   const fit = Math.floor((size * room * 2) / need) / 2;
   return fit >= min ? fit : size;
+}
+
+/**
+ * 앱이 적어 둔 이름(머리글 · 「이번 주」)의 글자 크기. 「Heute g…」보다 조금 작은 「Heute gelernt」가 낫다.
+ * min은 눈에 보이는 크기(dp)다 — 글꼴을 키운 폰에서도 보통 폰만큼은 줄여 본다. 사람이 적은 글(과목·할 일)에는 쓰지 않는다
+ * (한 칸짜리만 예외 — 「Kore…」만 남으면 무슨 과목인지 모른다).
+ * 그래도 안 들어가면 폭을 못박아 끝을 자른다. 폭을 안 주면 이름이 남은 자리를 다 차지해 뒤의 점(도는 중)이 밀려나 안 보인다.
+ */
+export function labelStyle(text, room, size, min = 9.5) {
+  const floor = Math.floor((Math.min(size, min) / Math.max(1, fontScale())) * 100) / 100;
+  const cut = s => room > 0 && textWidth(text, s) > room;
+  const fitted = fitSize(text, room * 0.97, size, floor); // 글꼴에 따라 조금 넓을 수 있어 3%를 비운다
+  const fontSize = cut(fitted) && !cut(floor) ? floor : fitted; // fitSize는 반 칸씩 줄여 min 바로 위에서 멈춘다
+  return cut(fontSize) ? { fontSize, width: Math.floor(room) } : { fontSize };
+}
+
+// 낱말 사이에서 나누면 몇 줄인지. 한자·가나·태국 글자는 아무 데서나 나뉜다. 한 낱말이 폭보다 길면 들어갈 수 없다
+function linesOf(text, room, size) {
+  const words = WIDE.test(text) || THAI.test(text) ? [...text] : text.split(' ').map((w, i) => (i ? ` ${w}` : w));
+  let lines = 1, used = 0;
+  for (const word of words) {
+    const w = textWidth(word, size), alone = textWidth(word.trimStart(), size);
+    if (alone > room) return Infinity;
+    if (used + w <= room) used += w; else { lines += 1; used = alone; }
+  }
+  return lines;
+}
+
+/** 한 칸짜리의 이름 — room × tall에 max줄까지로 들어가는 가장 큰 글자와 그때의 줄 수. 6으로도 안 들어가면 한 줄로 끝을 자른다 */
+export function wrapStyle(text, room, tall, size, max = 2) {
+  for (let s = size; s >= 6; s -= 0.5) {
+    const lines = linesOf(text, room, s);
+    if (lines <= max && lines * textHeight(s) <= tall) return { fontSize: s, lines };
+  }
+  return { fontSize: Math.max(1, Math.min(size, Math.floor(tall / textHeight(1)))), lines: 1 };
 }
 
 /**

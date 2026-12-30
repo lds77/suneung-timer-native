@@ -35,6 +35,11 @@ const fmtDateShort = (dateStr) => {
   if (!I.ko) return I.md(d.getMonth() + 1, d.getDate()); // 남은 날이 세 자리면 요일까지는 안 들어간다
   return `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`;
 };
+// "11/14"
+const fmtDateBare = (dateStr) => {
+  const d = new Date(dateStr + 'T00:00:00');
+  return isNaN(d.getTime()) ? '' : I.ko ? `${d.getMonth() + 1}/${d.getDate()}` : I.md(d.getMonth() + 1, d.getDate());
+};
 const SHORT_DATE_MAX_WIDTH = 200;
 
 function rootStyle(t, justify = 'center', align) {
@@ -54,12 +59,15 @@ const labelSize = (label, room, size, min) => (I.ko || room === null ? size
 // ★D-n은 어떤 폭에서도 잘리면 안 된다 — 「D-330」이 「D-3」으로 보이면 다른 날짜가 된다. 줄어드는 쪽은 날짜다
 function DDayItem({ item, accent, t, gap, showDate, shortDate, room }) {
   const label = ddayLabel(item.n);
-  const date = showDate ? (shortDate ? fmtDateShort(item.date) : fmtDateFull(item.date)) : '';
+  // 글꼴을 키운 폰에서 날짜가 D-n 옆에 다 안 들어가면 짧은 날짜로, 요일을 빼고, 그래도 안 되면 날짜를 뺀다 — 「11/1…」은 다른 날로 읽힌다
+  const dates = !showDate ? [] : [...(shortDate ? [] : [fmtDateFull(item.date)]), fmtDateShort(item.date), fmtDateBare(item.date)];
+  const least = I.ko ? 19 : Math.ceil((10.5 * 2) / fontScale()) / 2; // D-n이 줄어들 수 있는 가장 작은 글자
+  const date = (room === null ? dates[0] : dates.find(s => textWidth(s, 12) + 8 + textWidth(label, least) <= room)) || '';
   return (
     <FlexWidget style={{ width: 'match_parent', flexDirection: 'column', marginTop: gap }}>
       <TextWidget text={item.label || '시험'} style={{ fontSize: 14, color: t.text, fontWeight: '700' }} maxLines={1} truncate="END" />
       <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
-        {showDate
+        {date !== ''
           ? <FlexText text={date} style={{ fontSize: 12, color: t.sub }} />
           : <FlexWidget style={{ flex: 1 }} />}
         <TextWidget text={label} style={{ fontSize: labelSize(label, room === null ? null : room - 8 - textWidth(date, 12), 19, 10.5), color: accent, fontWeight: '800', marginLeft: 8 }} maxLines={1} />

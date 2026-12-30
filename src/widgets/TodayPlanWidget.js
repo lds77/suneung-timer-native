@@ -9,7 +9,7 @@ import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import { FlexText } from './FlexText';
 import { fitRows, textHeight } from './fitRows';
-import { columns, fitSize, textWidth } from './fitText';
+import { columns, fitSize, labelStyle, textWidth, wrapStyle } from './fitText';
 import { I } from '../i18n/runtime';
 
 const OPEN_FOCUS_PLANS = { uri: 'yeolgong://open?tab=focus&section=plans' };
@@ -99,9 +99,12 @@ export function TodayPlanWidget({ data, width = 0, height = 0 }) {
     const next = plans.find(p => !p.done) || null;
     const base = { ...rootStyle, alignItems: 'center', padding: 8 };
     if (!next) {
+      // 이름(다른 나라 말은 두 줄까지)과 숫자가 높이를 나눠 쓴다. 19 = 위아래 여백 16 + 사이 3. 숫자는 줄이지 않는다
+      const name = plans.length > 0 ? '계획 완료!' : '오늘 계획', number = planPct >= 0 ? textHeight(15) : 0;
+      const head = height > 0 ? wrapStyle(name, width - 16, height - 19 - number, I.ko ? 12 : 10, I.ko ? 1 : 2) : null;
       return (
         <FlexWidget clickAction="OPEN_URI" clickActionData={plans.length > 0 ? OPEN_FOCUS_PLANS : OPEN_PLANNER} style={base}>
-          <TextWidget text={plans.length > 0 ? '계획 완료!' : '오늘 계획'} style={{ fontSize: I.ko ? 12 : 10, fontWeight: '700', color: t.text, ...(I.ko ? null : { textAlign: 'center' }) }} maxLines={I.ko ? 1 : 3} />
+          <TextWidget text={name} style={{ fontSize: head ? head.fontSize : I.ko ? 12 : 10, fontWeight: '700', color: t.text, ...(I.ko ? null : { textAlign: 'center' }) }} maxLines={head ? head.lines : I.ko ? 1 : 3} />
           {planPct >= 0 && <TextWidget text={I.pct(planPct)} style={{ fontSize: 15, fontWeight: '800', color: planPct >= 100 ? GOLD : accent, marginTop: 3 }} />}
         </FlexWidget>
       );
@@ -109,7 +112,7 @@ export function TodayPlanWidget({ data, width = 0, height = 0 }) {
     return (
       <FlexWidget clickAction="OPEN_URI" clickActionData={planUri(next.id)} style={base}>
         <FlexWidget style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: next.color || accent }} />
-        <TextWidget text={next.label} style={{ fontSize: 13, color: t.text, fontWeight: '700', marginTop: 5 }} maxLines={1} truncate="END" />
+        <TextWidget text={next.label} style={{ fontSize: labelStyle(next.label, width - 16, 13).fontSize, color: t.text, fontWeight: '700', marginTop: 5 }} maxLines={1} truncate="END" />
         <TextWidget text={planTimeText(next)} style={{ fontSize: 11, color: accent, fontWeight: '700', marginTop: 2 }} maxLines={1} />
       </FlexWidget>
     );
@@ -121,7 +124,7 @@ export function TodayPlanWidget({ data, width = 0, height = 0 }) {
     <FlexWidget style={rootStyle}>
       {/* 헤더: 제목 + 전체 달성률 (탭 → 집중탭 계획 카드) */}
       <FlexWidget clickAction="OPEN_URI" clickActionData={OPEN_FOCUS_PLANS} style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center' }}>
-        <FlexText text={title} marginLeft={3} style={{ fontSize: fitSize(title, titleRoom, 12, 9.5), color: t.sub, fontWeight: '600' }} />
+        <FlexText text={title} marginLeft={3} style={{ fontSize: labelStyle(title, titleRoom, 12).fontSize, color: t.sub, fontWeight: '600' }} />
         {planPct >= 0 && (
           <TextWidget text={I.pct(planPct)} style={{ fontSize: 12, color: planPct >= 100 ? GOLD : accent, fontWeight: '800', marginLeft: 6, paddingRight: 3 }} maxLines={1} />
         )}

@@ -3,8 +3,19 @@
 // → 위젯의 (지금 - 앵커) = 완료 세션 + 현재 타이머 경과 = 오늘 누적 실시간
 
 jest.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
+jest.mock('@react-native-async-storage/async-storage', () => ({ __esModule: true, default: { getItem: async () => null } }));
+const mockWritten = {};
+jest.mock('@bacons/apple-targets', () => ({
+  ExtensionStorage: class { set(key, value) { mockWritten[key] = value; } static reloadWidget() { mockWritten.reloaded = true; } },
+}));
 
-const { runningAnchorMs, runningEndMs } = require('../updateStudyWidget');
+const { runningAnchorMs, runningEndMs, updateAllWidgets } = require('../updateStudyWidget');
+
+test('아이폰에는 앞으로 이레치를 함께 적는다 — 위젯이 스스로 다시 셈하지 못한다 (widgetMorning.test)', async () => {
+  await updateAllWidgets();
+  expect(JSON.parse(mockWritten.widgetData).next).toHaveLength(7);
+  expect(mockWritten.reloaded).toBe(true);
+});
 
 describe('runningAnchorMs', () => {
   const NOW = 1_800_000_000_000;

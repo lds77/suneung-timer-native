@@ -93,8 +93,9 @@ export const ddayLabel = (n) => {
 /**
  * 위젯 렌더에 필요한 모든 '오늘' 데이터 묶음을 AsyncStorage에서 직접 계산.
  * 세 위젯(StudyTime/DDay/SubjectLauncher)이 공유한다.
+ * ahead: 앞으로 며칠의 값을 미리 셈해 next에 담는다(아이폰만 — 아래 next의 설명)
  */
-export const getWidgetData = async () => {
+export const getWidgetData = async ({ ahead = 0 } = {}) => {
   const [sessions, settings, subjects, ddays, weekly, timerSnap, todosRaw] = await Promise.all([
     loadJSON(K.SESSIONS, []),
     loadJSON(K.SETTINGS, null),
@@ -205,25 +206,17 @@ export const getWidgetData = async () => {
 
   // 오늘 계획 (플래너) — useAppState.getTodaySchedule과 동일 규칙
   // (onlyWeek '이번 주만' 노출 + skipWeeks '이번 주만 삭제/휴무' 제외, order 정렬)
-  let plans = [];
-  let planPct = -1; // -1 = 계획 없음/플래너 미사용
-  if (weekly && weekly.enabled) {
-    const dayKey = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date().getDay()];
-    const inWeek = (b) => isPlanInWeek(b, wkStartStr, dayKey);
+  // d의 계획. doneByPlan은 그날 계획마다 한 공부(초) — 앞날은 비어 있다. planPct -1 = 계획 없음/플래너 미사용
+  const plansOn = (d, weekStart, doneByPlan) => {
+    if (!weekly || !weekly.enabled) return { plans: [], planPct: -1 };
+    const dayKey = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][d.getDay()];
+    const inWeek = (b) => isPlanInWeek(b, weekStart, dayKey);
     const rawPlans = ((weekly[dayKey] && weekly[dayKey].plans) || [])
       .filter(p => p && p.id && inWeek(p))
       .sort((a, b) => (a.order || 0) - (b.order || 0));
-    const doneByPlan = {};
-    todaySessions.forEach(s => {
-      if (s.planId) doneByPlan[s.planId] = (doneByPlan[s.planId] || 0) + (s.durationSec || 0);
-    });
-    // 앱이 꺼진 채 완료된 카운트다운의 잠정 가산분 반영 (위 totalSec와 동일 근거)
-    Object.entries(pendingByPlan).forEach(([pid, sec]) => {
-      doneByPlan[pid] = (doneByPlan[pid] || 0) + sec;
-    });
     // '이번 주만' 고친 계획은 고치기 전에 한 공부도 센다 — 앱과 같은 셈이라야 앱은 「완료」인데 위젯만 덜 했다고 하지 않는다
     const doneOf = (p) => Object.entries(doneByPlan).reduce((sum, [pid, sec]) => (planOwns(p, pid) ? sum + sec : sum), 0);
-    plans = rawPlans.slice(0, 6).map(p => {
+    const plans = rawPlans.slice(0, 6).map(p => {
       const targetSec = (p.targetMin || 0) * 60;
       const doneSec = doneOf(p);
       return {
@@ -233,11 +226,17 @@ export const getWidgetData = async () => {
       };
     });
     const totalTargetSec = rawPlans.reduce((s, p) => s + (p.targetMin || 0) * 60, 0);
-    if (totalTargetSec > 0) {
-      const totalDoneSec = rawPlans.reduce((s, p) => s + doneOf(p), 0);
-      planPct = Math.min(100, Math.round((totalDoneSec / totalTargetSec) * 100));
-    }
-  }
+    const totalDoneSec = rawPlans.reduce((s, p) => s + doneOf(p), 0);
+    return { plans, planPct: totalTargetSec > 0 ? Math.min(100, Math.round((totalDoneSec / totalTargetSec) * 100)) : -1 };
+  };
+  const doneToday = {};
+  todaySessions.forEach(s => {
+    if (s.planId) doneToday[s.planId] = (doneToday[s.planId] || 0) + (s.durationSec || 0);
+  });
+  // 앱이 꺼진 채 완료된 카운트다운의 잠정 가산분 반영 (위 totalSec와 동일 근거)
+  Object.entries(pendingByPlan).forEach(([pid, sec]) => {
+    doneToday[pid] = (doneToday[pid] || 0) + sec;
+  });
 
   // 오늘 할 일 — 앱 오늘 탭과 동일 판정(isTodayVisible, My Day 규칙).
   // 표시 순서도 앱과 동일: 미완료 먼저(배열 순서 = 수동 정렬), 완료는 뒤로. 최대 8개.
@@ -248,14 +247,36 @@ export const getWidgetData = async () => {
   const sObj = settings && typeof settings === 'object' && !Array.isArray(settings) ? settings : null;
   const todoToday = currentTodoDay(sObj);
   const todoHour = todoDayStartHourOf(sObj);
-  const todoArr = todosForWidget((Array.isArray(todosRaw) ? todosRaw : []).filter(t => t && t.id), sObj);
-  const doneVisibleToday = (t) => !t.done || (t.completedAt && todoDayOf(t.completedAt, todoHour) === todoToday);
-  const todayTodos = todoArr.filter(t => isTodayVisible(t, todoToday, todoHour) && doneVisibleToday(t));
-  const todos = [...todayTodos.filter(t => !t.done), ...todayTodos.filter(t => t.done)]
-    .slice(0, 8)
-    .map(t => ({ id: t.id, text: t.text || '', done: !!t.done, color: t.subjectColor || '' }));
-  const todoDone = todayTodos.filter(t => t.done).length;
-  const todoTotal = todayTodos.length;
+  const savedTodos = (Array.isArray(todosRaw) ? todosRaw : []).filter(t => t && t.id);
+  const todosOn = (day, now) => {
+    const doneThatDay = (t) => !t.done || (t.completedAt && todoDayOf(t.completedAt, todoHour) === day);
+    const list = todosForWidget(savedTodos, sObj, now).filter(t => isTodayVisible(t, day, todoHour) && doneThatDay(t));
+    return {
+      todos: [...list.filter(t => !t.done), ...list.filter(t => t.done)]
+        .slice(0, 8)
+        .map(t => ({ id: t.id, text: t.text || '', done: !!t.done, color: t.subjectColor || '' })),
+      todoDone: list.filter(t => t.done).length,
+      todoTotal: list.length,
+    };
+  };
+
+  // ★아이폰 위젯은 스스로 다시 셈하지 못한다★ — 앱이 적어 둔 자료로만 그린다. 앱을 안 연 아침이면 어제 자료뿐이라 「오늘 계획」이 비고,
+  // 어제 끝낸 매일 할 일이 안 보이고, 며칠을 쉬어도 「13일 연속」이 남았다. 그래서 날이 바뀌면 달라지는 것을 며칠치 미리 적어 둔다
+  // (안드로이드 위젯은 그때그때 저장소를 읽는다). 할 일의 하루 다음 날부터 센다 — 새벽 1시라면 그 「다음 날」은 달력의 오늘이다.
+  // 낮 12시로 셈한다: 할 일의 하루가 몇 시에 바뀌든 그날이다
+  const nextWeek = getWeekStartStr(1);
+  const next = Array.from({ length: ahead }, (_, i) => {
+    const d = new Date(todoToday + 'T12:00:00'); d.setDate(d.getDate() + i + 1);
+    const day = dateStr(d);
+    const newWeek = day >= nextWeek;
+    return {
+      day,
+      streak: liveStreak(settings?.streak, settings?.lastStudyDate, day),
+      weekAvgSec: newWeek ? 0 : Math.round(weekTotalSec / (dayOfWeekIndex(d) + 1)),
+      ...plansOn(d, newWeek ? nextWeek : wkStartStr, day === today ? doneToday : {}),
+      ...todosOn(day, d.getTime()),
+    };
+  });
 
   // 실행 중 타이머 (강제종료 대비 스냅샷 기반 — 앱이 꺼진 헤드리스 갱신에서도 '집중 중' 표시).
   // 앱에서 직접 호출할 땐 updateAllWidgets가 메모리 타이머로 이 값을 덮어쓴다(스냅샷은 5초 스로틀).
@@ -267,7 +288,7 @@ export const getWidgetData = async () => {
   return {
     date: today,          // 스냅샷 계산 기준일 — iOS 위젯이 자정 경과 감지에 사용
     // 앱을 안 열면 iOS 위젯은 이 자료로 계속 그린다 — 새 주와 할 일의 새 하루는 이 셋으로 안다 (SharedData.swift)
-    nextWeek: getWeekStartStr(1), // 다음 주의 첫날. 이날부터 주간 숫자는 0
+    nextWeek,             // 다음 주의 첫날. 이날부터 주간 숫자는 0
     todoDay: todoToday,   // 이 목록의 할 일의 하루
     todoHour,             // 그 하루가 바뀌는 시각(0~6시)
     totalSec, goalSec, goalPct, accent, darkMode, streak,
@@ -277,11 +298,11 @@ export const getWidgetData = async () => {
     dday,                 // { label, date, n } | null (목록 첫 항목 = 대표/최근접)
     ddays: ddSorted,      // [{ label, date, n, isPrimary }] 정렬·최대 6
     launcherSubjects,     // [{ id, name, color, weekSec }]
-    plans,                // 오늘 계획 [{ id, label, color, targetMin, doneSec, done }] 최대 6
-    planPct,              // 오늘 계획 전체 달성률 0~100, -1이면 계획 없음
-    todos,                // 오늘 할 일 [{ id, text, done, color }] 미완료 먼저, 최대 8
-    todoDone,             // 오늘 할 일 완료 수 (전체 기준, todos 8개 제한과 무관)
-    todoTotal,            // 오늘 할 일 전체 수
+    // plans: 오늘 계획 [{ id, label, color, targetMin, doneSec, done }] 최대 6 · planPct: 전체 달성률 0~100, -1이면 계획 없음
+    ...plansOn(new Date(), wkStartStr, doneToday),
+    // todos: 오늘 할 일 [{ id, text, done, color }] 미완료 먼저, 최대 8 · todoDone·todoTotal: 완료 수와 전체 수(8개 제한과 무관)
+    ...todosOn(todoToday, Date.now()),
+    ...(ahead > 0 ? { next } : null), // 할 일의 하루 다음 날부터 ahead일 — 날이 바뀌면 달라지는 것만
     runningSec,           // 실행 중 타이머 현재 경과(초), 0이면 없음 — 안드 위젯 '집중 중' 표시용
     runningLabel,         // 실행 중 타이머 라벨
   };

@@ -20,6 +20,7 @@ jest.mock('../../utils/studyRoom', () => ({ headlessHeartbeat: jest.fn() }));
 const { toggleTodoInStorage } = require('../widgetTaskHandler');
 const { getWidgetData } = require('../widgetData');
 const { applyDailyTodoReset, currentTodoDay, todoDayStartHourOf } = require('../../utils/todoUtils');
+const { todoDayOf } = require('../../utils/format');
 
 const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime(); // 2026-12-d (12/2 수 · 12/3 목 · 12/5 토 · 12/6 일)
 const EVERY = [0, 1, 2, 3, 4, 5, 6];
@@ -144,6 +145,59 @@ test('어제 그려 둔 위젯을 눌러도 오늘 것이 체크된다. 오늘�
   openApp();
   await toggleTodoInStorage('new:ta');
   expect(read('todos').filter(t => t.templateId === 'ta')).toMatchObject([{ createdDate: '2026-12-03', done: true }]);
+});
+
+// 아이폰 위젯은 스스로 다시 셈하지 못한다 — 앱이 앞으로 이레치를 미리 적어 둔다(next). 맞는지는 「앱을 안 연 그날 아침에 새로 셈한 값」과 견준다
+describe('아이폰 위젯에 미리 적어 두는 앞으로 이레', () => {
+  const plan = (id, more) => ({ id, label: id, targetMin: 60, order: 1, ...more });
+  const save = (ms, more = {}) => {
+    now(ms);
+    const day = currentTodoDay({ todoDayStartHour: 4 }, ms);
+    seed(lastNight(), day, { streak: 13, lastStudyDate: '2026-12-02', ...more });
+    const days = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+    mockStore['@yeolgong/weeklySchedule'] = JSON.stringify({
+      enabled: true,
+      ...Object.fromEntries(days.map((k) => [k, { plans: [plan(`매주 ${k}`), plan(`${k}마다`, { order: 0, targetMin: 30 })] }])),
+      thu: { plans: [plan('이번 주만', { onlyWeek: '2026-11-29' }), plan('다음 주만', { onlyWeek: '2026-12-06' }), plan('다음 주는 쉼', { skipWeeks: ['2026-12-06'] })] },
+      mon: { plans: [] },
+    });
+    mockStore['@yeolgong/sessions'] = JSON.stringify([
+      { id: 's1', date: '2026-12-02', durationSec: 3000, planId: '매주 wed' }, { id: 's2', date: '2026-12-03', durationSec: 1500, planId: '이번 주만' }, { id: 's3', date: '2026-12-01', durationSec: 7200 },
+    ].filter((s) => s.date <= todoDayOf(ms))); // 그때까지 한 공부만 — 새벽 1시 반이면 자정 뒤에 한 것도 있다
+  };
+  test.each([
+    ['수요일 밤', at(2, 21)], ['목요일 새벽 1시 반 — 할 일은 아직 어제', at(3, 1, 30)], ['목요일 낮', at(3, 13)], ['토요일 밤 — 내일부터 새 주', at(5, 23)], ['일요일 아침 — 새 주의 첫날', at(6, 9)],
+  ])('%s에 적은 것이 그날그날 아침의 값과 같다', async (_, ms) => {
+    save(ms);
+    const { next, todoDay } = await getWidgetData({ ahead: 7 });
+    const first = new Date(`${todoDay}T12:00:00`).getTime();
+    for (const [i, { day, ...values }] of next.entries()) {
+      now(first + (i + 1) * 86400000 - 4 * 3600000); // 그날 아침 8시, 앱은 열지 않았다
+      const fresh = await getWidgetData();
+      expect(fresh.date).toBe(day);
+      expect(values).toEqual(Object.fromEntries(Object.keys(values).map((k) => [k, fresh[k]])));
+    }
+    expect(next).toHaveLength(7);
+    expect(Object.keys(next[0]).sort()).toEqual(['day', 'planPct', 'plans', 'streak', 'todoDone', 'todoTotal', 'todos', 'weekAvgSec']);
+  });
+
+  test('목요일 아침에 보일 것 — 어제 끝낸 매일 할 일이 다시 있고, 이번 주 목요일의 계획이 있고, 금요일에는 연속이 끊긴다', async () => {
+    save(at(2, 21));
+    const { next } = await getWidgetData({ ahead: 7 });
+    expect(next[0].day).toBe('2026-12-03');
+    expect(next[0].plans.map((p) => [p.label, p.doneSec])).toEqual([['이번 주만', 0], ['다음 주는 쉼', 0]]);
+    expect(next[0].todos.map((t) => [t.text, t.done])).toContainEqual(['매일 수학', false]);
+    expect(next[0]).toMatchObject({ planPct: 0, streak: 13, todoDone: 0 });
+    expect(next[1].streak).toBe(0);
+    expect(next[5]).toMatchObject({ day: '2026-12-08', weekAvgSec: 0 });
+    expect(next[6].day).toBe('2026-12-09');
+    expect(next[4]).toMatchObject({ day: '2026-12-07', plans: [], planPct: -1 }); // 계획이 없는 월요일
+  });
+
+  test('아이폰만 적는다 — 안드로이드 위젯은 그때그때 셈한다', async () => {
+    save(at(2, 21));
+    expect(await getWidgetData()).not.toHaveProperty('next');
+  });
 });
 
 test('마지막으로 넘긴 날을 모르면 저장된 그대로 그리고 그대로 체크한다', async () => {

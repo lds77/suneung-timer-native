@@ -76,6 +76,23 @@ test('남는 폭을 쓰는 칸이 있는 줄은 양끝으로 벌리지 않는다
 });
 
 test('D-Day — D-330이 날짜에 밀려 잘리지 않는다', () => checkRow(DDayWidget, t => /^D[-+]/.test(t)));
+test('D-Day — 날짜는 다 나오거나 아예 없다. 「11/1…」은 다른 날로 읽힌다', () => {
+  const { textWidth } = require('../fitText');
+  const dates = (width) => { const out = []; walk([draw(DDayWidget, width, 193)], (n) => { if (n.kind === 'flex' && n.style.flexDirection === 'row' && n.style.marginTop === 2) out.push(n); }); return out; };
+  const seen = {};
+  for (const scale of [1, 1.15, 1.3, 1.5, 2]) for (const width of [124, 152, 231, 310]) {
+    mockScale = scale;
+    const rows = dates(width); expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      const texts = textsOf(row), days = texts[texts.length - 1], date = texts.length > 1 ? texts[0] : '';
+      expect(days).toMatch(/^D-30\d$/);
+      expect(`${scale} ${width} ${date} ${textWidth(date, 12) + 8 + textWidth(days, 19) <= width - 28 || date === ''}`).toBe(`${scale} ${width} ${date} true`);
+      seen[`${scale}/${width}`] = date;
+    }
+  }
+  mockScale = 1;
+  expect([seen['1/152'], seen['1.3/152'], seen['1/231'], seen['2/231'], seen['2/124']]).toEqual(['11/18(목)', '11/18', '11월 18일 (목)', '11/18', '']);
+});
 test('오늘 계획 — 긴 과목 이름이 분을 밀어내지 않는다', () => checkRow(TodayPlanWidget, t => /분$/.test(t) && t !== LONG));
 test('과목 바로 시작 — 긴 과목 이름이 시간을 밀어내지 않는다', () => checkRow(SubjectLauncherWidget, t => /^\d+(h|m)/.test(t)));
 

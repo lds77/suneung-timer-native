@@ -84,10 +84,10 @@ func localDateStr(_ date: Date = Date()) -> String {
 // "YYYY-MM-DD" → 오늘 자정 기준 남은 일수. 파싱 실패 시 nil.
 // 오늘(폰의 시간대)과 시험 날짜를 둘 다 UTC 자정으로 읽어 뺀다 — 0시에 서머타임이 시작되는 나라(칠레·이집트 등)는
 // 그날의 0시가 없어서, 폰의 시간대로 읽으면 실패하거나 하루 적게 나온다. 한국에서는 결과가 전과 같다 (2026-12-24)
-func daysUntil(_ dateStr: String) -> Int? {
+func daysUntil(_ dateStr: String, _ now: Date = Date()) -> Int? {
     guard !dateStr.isEmpty else { return nil }
     let f = dayFormatter()
-    let todayStr = f.string(from: Date())
+    let todayStr = f.string(from: now)
     f.timeZone = TimeZone(secondsFromGMT: 0)
     guard let target = f.date(from: dateStr), let today = f.date(from: todayStr) else { return nil }
     return Int((target.timeIntervalSince(today) / 86400).rounded())
@@ -152,6 +152,35 @@ struct TodoItem: Identifiable {
     let color: Color? // 과목 색 (없으면 표시 안 함)
 }
 
+// 오늘 것과 미리 적어 둔 앞날 것(next)이 같은 모양이라 같은 함수로 읽는다
+private func planItems(_ v: Any?) -> [PlanItem] {
+    let rows = v as? [[String: Any]] ?? []
+    return rows.compactMap { (row: [String: Any]) -> PlanItem? in
+        let pid = strVal(row["id"])
+        if pid.isEmpty { return nil }
+        let hex = strVal(row["color"])
+        return PlanItem(id: pid,
+                        label: strVal(row["label"]),
+                        color: hex.isEmpty ? nil : Color(hexString: hex),
+                        targetMin: intVal(row["targetMin"]),
+                        doneSec: intVal(row["doneSec"]),
+                        done: boolVal(row["done"]))
+    }
+}
+
+private func todoItems(_ v: Any?) -> [TodoItem] {
+    let rows = v as? [[String: Any]] ?? []
+    return rows.compactMap { (row: [String: Any]) -> TodoItem? in
+        let tid = strVal(row["id"])
+        if tid.isEmpty { return nil }
+        let hex = strVal(row["color"])
+        return TodoItem(id: tid,
+                        text: strVal(row["text"]),
+                        done: boolVal(row["done"]),
+                        color: hex.isEmpty ? nil : Color(hexString: hex))
+    }
+}
+
 struct WidgetData {
     var totalSec: Int = 0
     var goalSec: Int = 0
@@ -177,13 +206,21 @@ struct WidgetData {
 
     // App Group UserDefaults에서 JSON 문자열을 읽어 파싱. 실패 시 빈 데이터.
     static func load() -> WidgetData {
+        return parse(UserDefaults(suiteName: APP_GROUP)?.string(forKey: WIDGET_DATA_KEY))
+    }
+
+    // now를 받는 것은 「앱을 안 연 다음 날」을 확인하기 위해서다 (scripts/widget-shots의 checkMorning)
+    static func parse(_ raw: String?, now: Date = Date()) -> WidgetData {
         var data = WidgetData()
         guard
-            let defaults = UserDefaults(suiteName: APP_GROUP),
-            let raw = defaults.string(forKey: WIDGET_DATA_KEY),
-            let jsonData = raw.data(using: .utf8),
+            let jsonData = raw?.data(using: .utf8),
             let obj = (try? JSONSerialization.jsonObject(with: jsonData)) as? [String: Any]
         else { return data }
+        // 앱이 미리 적어 둔 그날의 계획·할 일·연속 일수 (widgetData.js의 next). 이레 넘게 앱을 안 열었거나 옛 자료면 빈 것이다
+        let next = obj["next"] as? [[String: Any]] ?? []
+        func ahead(_ day: String) -> [String: Any] {
+            return next.first(where: { strVal($0["day"]) == day }) ?? [:]
+        }
 
         data.totalSec = intVal(obj["totalSec"])
         data.goalSec = intVal(obj["goalSec"])
@@ -206,9 +243,16 @@ struct WidgetData {
             data.ddays = arr.map {
                 // 목표일로 남은 일수를 매 렌더마다 재계산 → 앱을 안 열어도 자정에 D-Day 감소
                 DDayItem(label: strVal($0["label"]),
-                         n: daysUntil(strVal($0["date"])) ?? intVal($0["n"]),
+                         n: daysUntil(strVal($0["date"]), now) ?? intVal($0["n"]),
                          isPrimary: boolVal($0["isPrimary"]))
             }
+            // 시험이 지나면 다음 시험이 앞으로 온다 — 남은 날이 바뀌니 순서도 다시 정한다 (widgetData.js의 ddSorted와 같은 규칙)
+            func rank(_ i: Int, _ d: DDayItem) -> (Int, Int, UInt, Int) {
+                return (d.isPrimary ? 0 : 1, d.n >= 0 ? 0 : 1, d.n.magnitude, i)
+            }
+            data.ddays = data.ddays.enumerated()
+                .sorted { rank($0.offset, $0.element) < rank($1.offset, $1.element) }
+                .map { $0.element }
         }
         if let arr = obj["launcherSubjects"] as? [[String: Any]] {
             data.launcher = arr.compactMap {
@@ -220,31 +264,9 @@ struct WidgetData {
                                     weekSec: intVal($0["weekSec"]))
             }
         }
-        if let arr = obj["plans"] as? [[String: Any]] {
-            data.plans = arr.compactMap {
-                let pid = strVal($0["id"])
-                if pid.isEmpty { return nil }
-                let hex = strVal($0["color"])
-                return PlanItem(id: pid,
-                                label: strVal($0["label"]),
-                                color: hex.isEmpty ? nil : Color(hexString: hex),
-                                targetMin: intVal($0["targetMin"]),
-                                doneSec: intVal($0["doneSec"]),
-                                done: boolVal($0["done"]))
-            }
-        }
+        data.plans = planItems(obj["plans"])
         if obj["planPct"] != nil { data.planPct = intVal(obj["planPct"]) }
-        if let arr = obj["todos"] as? [[String: Any]] {
-            data.todos = arr.compactMap {
-                let tid = strVal($0["id"])
-                if tid.isEmpty { return nil }
-                let hex = strVal($0["color"])
-                return TodoItem(id: tid,
-                                text: strVal($0["text"]),
-                                done: boolVal($0["done"]),
-                                color: hex.isEmpty ? nil : Color(hexString: hex))
-            }
-        }
+        data.todos = todoItems(obj["todos"])
         data.todoDone = intVal(obj["todoDone"])
         data.todoTotal = intVal(obj["todoTotal"])
 
@@ -252,7 +274,7 @@ struct WidgetData {
         if anchorMs > 0 {
             let anchor = Date(timeIntervalSince1970: anchorMs / 1000)
             // 미래 앵커(시계 이상)는 무시
-            if anchor <= Date() { data.runningAnchor = anchor }
+            if anchor <= now { data.runningAnchor = anchor }
         }
         let endMs = dblVal(obj["runningEndMs"])
         if endMs > 0, let anchor = data.runningAnchor {
@@ -265,11 +287,17 @@ struct WidgetData {
         // 단, 타이머 실행 중(앵커 존재)에 자정을 넘긴 경우는 카운팅 유지 —
         // 그 세션은 종료 시 오늘 날짜로 기록되므로 계속 세는 쪽이 맞다.
         let snapshotDate = strVal(obj["date"])
-        let dayOver = !snapshotDate.isEmpty && snapshotDate != localDateStr()
+        let dayOver = !snapshotDate.isEmpty && snapshotDate != localDateStr(now)
         if dayOver {
-            // 오늘 계획은 요일이 바뀌면 목록 자체가 달라지므로 비움 (앱 열면 갱신)
-            data.plans = []
-            data.planPct = -1
+            // 오늘 계획은 요일이 바뀌면 목록 자체가 다르다 → 미리 적어 둔 그날 것으로. 없으면 비움 (앱 열면 갱신)
+            let day = ahead(localDateStr(now))
+            data.plans = planItems(day["plans"])
+            data.planPct = day.isEmpty ? -1 : intVal(day["planPct"])
+            // 하루를 쉬면 연속이 끊긴다. 옛 앱이 적은 자료면 전처럼 둔다
+            if !next.isEmpty {
+                data.streak = intVal(day["streak"])
+                data.weekAvgSec = intVal(day["weekAvgSec"])
+            }
             if data.runningAnchor == nil {
                 data.totalSec = 0
                 data.goalPct = 0
@@ -279,19 +307,22 @@ struct WidgetData {
         // 할 일은 자정이 아니라 「할 일의 하루」(기본 새벽 4시)가 지나야 넘어간다 — 앱의 currentTodoDay와 같은 때.
         // 그 칸이 없는 옛 자료는 전처럼 자정
         var todoOver = dayOver
-        if let n = daysUntil(strVal(obj["todoDay"])) {
-            let early = Calendar.current.component(.hour, from: Date()) < intVal(obj["todoHour"])
+        var todoToday = now
+        if let n = daysUntil(strVal(obj["todoDay"]), now) {
+            let early = Calendar.current.component(.hour, from: now) < intVal(obj["todoHour"])
             todoOver = n < (early ? -1 : 0)
+            todoToday = early ? (Calendar.current.date(byAdding: .day, value: -1, to: now) ?? now) : now
         }
         if todoOver {
-            // 오늘 할 일: 미완료는 이월되므로 유지, 어제 '완료'는 오늘 목록에서 사라지거나
-            // 미완료로 리셋되는 항목이라 제거 (앱의 일일 리셋 규칙과 정합 — 안드 widgetData와 동일)
-            data.todos = data.todos.filter { !$0.done }
-            data.todoDone = 0
-            data.todoTotal = data.todos.count
+            // 미리 적어 둔 그날 것 — 매일 할 일은 다시 비어 있고, 그 요일의 반복 할 일이 들어 있다.
+            // 없으면 못 한 것만 남긴다: 어제 '완료'는 오늘 목록에서 사라지거나 미완료로 돌아간다 (앱의 일일 리셋 규칙과 정합)
+            let day = ahead(localDateStr(todoToday))
+            data.todos = day.isEmpty ? data.todos.filter { !$0.done } : todoItems(day["todos"])
+            data.todoDone = intVal(day["todoDone"])
+            data.todoTotal = day.isEmpty ? data.todos.count : intVal(day["todoTotal"])
         }
         // 새 주가 되면 주간 숫자도 0부터. 그 칸이 없는 옛 자료는 전처럼 그대로
-        if let n = daysUntil(strVal(obj["nextWeek"])), n <= 0 {
+        if let n = daysUntil(strVal(obj["nextWeek"]), now), n <= 0 {
             data.weekTotalSec = 0
             data.weekAvgSec = 0
             data.launcher = data.launcher.map { LauncherItem(id: $0.id, name: $0.name, color: $0.color, weekSec: 0) }

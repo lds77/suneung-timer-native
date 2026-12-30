@@ -1717,7 +1717,7 @@
 "시험 없음":"Sınav yok",
 "시험 일정을 추가해보세요":"Sınav tarihini ekle",
 "목표 {0}%":"%{0} tamam",
-"하루 평균":"Günlük ortalama",
+"하루 평균":"Günlük ort.",
 "연속":"Seri",
 "{0}일째":"{0} gün",
 "이번 주 공부량":"Bu haftaki çalışma",
@@ -1752,5 +1752,8 @@
 "나중에 플래너 > 월간에서 추가·수정할 수 있어":"Sınavları sonra Planlayıcı > Ay bölümünden ekleyip düzenleyebilirsin",
 "학교급에 맞춰 넣어 둔 견본이에요 · 편집을 눌러 내 일정으로 바꿔 보세요":"Seviyene göre örnek plan · Kendine uyarlamak için Düzenle’ye dokun",
 "끝까지 한 정도":"Tamamlama",
-"이론":"Konu çalışması"
+"이론":"Konu çalışması",
+"오늘 공부@@widget":"Bugün",
+"이번 주@@widget":"Bu hafta",
+"오늘 계획@@widget":"Bugünün planı"
 }

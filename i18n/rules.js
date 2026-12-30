@@ -37,6 +37,10 @@ const CONTEXT = [
   { text: '직접 입력', files: ['src/utils/manualSession.js'], ctx: 'mark' }, // 타이머 없이 넣은 기록에 붙는 표시. 다른 자리는 과목 이름을 쓰는 칸
   { text: '분', files: ['src/components/TimeField.js'], ctx: 'time' },       // 시각 [08] 시 [30] 분. 다른 자리는 길이(몇 분)
   { text: '시', files: ['src/components/TimeField.js'], ctx: 'time' },
+  // 홈 화면의 두 칸 위젯은 폭이 152dp라 이름이 짧아야 한다 — 네덜란드어 「Vandaag gestudeerd」·이탈리아어 「Questa settimana」가 숫자에 밀려 잘렸다
+  { text: '오늘 공부', files: ['src/widgets/StudyTimeWidget.js'], ctx: 'widget' },
+  { text: '이번 주', files: ['src/widgets/StudyTimeWidget.js'], ctx: 'widget' },
+  { text: '오늘 계획', files: ['src/widgets/TodayPlanWidget.js'], ctx: 'widget' },
   ...['월', '화', '수', '목', '금', '토', '일'].map(text => ({ text, files: [`${F}focus/TodoFormSheet.js`], ctx: 'wd' })),
   // 과목 하나를 고르는 칸의 이름(Subject). 탭 이름은 여럿(Subjects) — 통계 화면에는 둘 다 있어 탭 쪽을 먼저 뺀다
   { text: '과목', files: [`${F}StatsScreen.js`], beside: 'subject', ctx: null },

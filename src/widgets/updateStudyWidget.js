@@ -46,7 +46,7 @@ async function updateIosWidgets(activeTimer) {
     const { ExtensionStorage } = require('@bacons/apple-targets');
     const { getWidgetData } = require('./widgetData');
     const { currentLanguage } = require('../i18n/runtime');
-    const data = await getWidgetData();
+    const data = await getWidgetData({ ahead: 7 }); // 앱을 안 여는 날에도 그날의 계획과 할 일이 보이게 이레치를 함께 적는다
     const anchor = runningAnchorMs(activeTimer, data.totalSec);
     if (anchor) {
       data.runningAnchorMs = anchor;

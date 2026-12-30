@@ -166,6 +166,39 @@ private func shoot(_ lang: String) async -> Data? {
     return png
 }
 
+/// 앱을 안 연 다음 날들 — 앱이 미리 적어 둔 그날의 값이 나오는지 (src/widgets/widgetData.js의 next)
+private func checkMorning() {
+    func at(_ day: Int, _ hour: Int) -> Date { Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour))! }
+    func rows(_ name: String, _ done: Bool = false) -> [[String: Any]] { [["id": name, "label": name, "text": name, "targetMin": 60, "done": done]] }
+    let next: [[String: Any]] = (3...9).map { (n: Int) -> [String: Any] in
+        let streak: Int = n == 3 ? 13 : 0, average: Int = 10 - n
+        let todos: [[String: Any]] = rows("t\(n)") + rows("u\(n)")
+        return ["day": "2026-12-0\(n)", "streak": streak, "weekAvgSec": average, "plans": rows("p\(n)"), "planPct": 0, "todos": todos, "todoDone": 0, "todoTotal": 2]
+    }
+    let todos: [[String: Any]] = rows("t2") + rows("u2", true)
+    let exams: [[String: Any]] = [["label": "A", "date": "2026-12-03", "n": 1], ["label": "B", "date": "2026-12-04", "n": 2], ["label": "C", "date": "2026-12-01", "n": -1]]
+    var saved: [String: Any] = ["date": "2026-12-02", "todoDay": "2026-12-02", "todoHour": 4, "nextWeek": "2026-12-06", "weekTotalSec": 60, "weekAvgSec": 8, "totalSec": 60, "streak": 13,
+                                "plans": rows("p2", true), "planPct": 100, "todos": todos, "todoDone": 1, "todoTotal": 2, "ddays": exams, "next": next]
+    func seen(_ day: Int, _ hour: Int) -> String {
+        let raw = String(data: try! JSONSerialization.data(withJSONObject: saved), encoding: .utf8)
+        let d = WidgetData.parse(raw, now: at(day, hour))
+        let plan = d.plans.map { $0.id }.joined(), todo = d.todos.map { $0.id }.joined(), exam = d.ddays.map { "\($0.label)\($0.n)" }.joined()
+        return "\(plan) \(d.planPct) \(todo) \(d.todoDone)/\(d.todoTotal) 합\(d.totalSec) 주\(d.weekTotalSec)·\(d.weekAvgSec) 연속\(d.streak) \(exam)"
+    }
+    func expect(_ got: String, _ want: String) { precondition(got == want, "아침 위젯: \(got) ≠ \(want)") }
+    expect(seen(2, 21), "p2 100 t2u2 1/2 합60 주60·8 연속13 A1B2C-1")  // 그날 밤 그대로
+    expect(seen(3, 1), "p3 0 t2u2 1/2 합0 주60·7 연속13 A0B1C-2")      // 새벽 1시 — 계획은 오늘, 할 일은 아직 어제
+    expect(seen(3, 8), "p3 0 t3u3 0/2 합0 주60·7 연속13 A0B1C-2")
+    expect(seen(4, 8), "p4 0 t4u4 0/2 합0 주60·6 연속0 B0A-1C-3")      // 지난 시험은 뒤로
+    expect(seen(5, 2), "p5 0 t4u4 0/2 합0 주60·5 연속0 B-1A-2C-4")     // 이틀 뒤 새벽 — 할 일은 그 전날
+    expect(seen(6, 8), "p6 0 t6u6 0/2 합0 주0·0 연속0 B-2A-3C-5")      // 새 주
+    expect(seen(9, 23), "p9 0 t9u9 0/2 합0 주0·0 연속0 B-5A-6C-8")
+    expect(seen(10, 8), " -1 t2 0/1 합0 주0·0 연속0 B-6A-7C-9")        // 이레가 지나면 있는 것만
+    saved["next"] = nil
+    expect(seen(3, 8), " -1 t2 0/1 합0 주60·8 연속13 A0B1C-2")         // 옛 앱이 적은 자료
+    print("아침 위젯 확인")
+}
+
 @main
 struct ShotsApp: App {
     var body: some Scene { WindowGroup { Text("widgets").task { await shootAll() } } }
@@ -173,6 +206,7 @@ struct ShotsApp: App {
 
 @MainActor
 private func shootAll() async {
+    checkMorning()
     let names = Bundle.main.object(forInfoDictionaryKey: "ShotLanguages") as? String ?? ""
     let wanted = names.isEmpty ? languages : names.components(separatedBy: " ")
     let out = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]

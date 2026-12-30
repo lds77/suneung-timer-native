@@ -350,35 +350,40 @@ describe('getWidgetData 끝난 실행은 한 번만', () => {
   });
 });
 
-// 앱을 안 연 동안 아이폰 위젯은 마지막 자료로 계속 그리고, 날이나 주가 바뀌면 스스로 비운다(SharedData.swift의 load 끝).
+// 앱을 안 연 동안 아이폰 위젯은 마지막 자료로 계속 그리고, 날이나 주가 바뀌면 미리 적어 둔 그날 것으로 바꾸거나 비운다(SharedData.swift의 parse 끝).
 // 여기서는 스위프트를 돌릴 수 없어 그 토막을 자바스크립트로 옮겨 돌린다. 견주는 것은 그 시각에 앱이 새로 센 값이다 (2026-12-29)
 describe('앱을 안 연 동안의 아이폰 위젯', () => {
   const { I } = require('../../i18n/runtime');
-  const { getToday } = require('../../utils/format');
+  const { toDateStr } = require('../../utils/format');
   const { diffDays } = require('../../utils/todoUtils');
   const swift = require('fs').readFileSync(require('path').join(__dirname, '../../../targets/widgets/SharedData.swift'), 'utf8').replace(/\r/g, '');
   const from = swift.indexOf('let snapshotDate = ');
   const js = swift.slice(from, swift.indexOf('\n        return data\n', from))
     .replace(/\/\/.*$/gm, '')
-    .replace(/if let (\w+) = (.+?)(?:, (.+))? \{$/gm, (_, n, value, more) => `for (const ${n} of [${value}]) if (${n} != null && (${more || true})) {`)
+    .replace(/if let (\w+) = (daysUntil\(.+?, now\))(?:, (.+))? \{$/gm, (_, n, value, more) => `for (const ${n} of [${value}]) if (${n} != null && (${more || true})) {`)
     .replace(/^( *)if (?!\()(.+) \{$/gm, (_, pad, cond) => `${pad}if (${cond}) {`)
-    .replace(/\.(filter|map) \{ (.+) \}$/gm, (_, fn, body) => `.${fn}(($0) => (${body.replace(/LauncherItem\((.+)\)/, '({ $1 })')}))`)
-    .replace(/(\w+)\.isEmpty/g, "($1 === '')").replace(/\bnil\b/g, 'null').replace(/\.count\b/g, '.length')
-    .replace('Calendar.current.component(.hour, from: Date())', 'new Date().getHours()');
-  const reset = new Function('data', 'obj', 'strVal', 'intVal', 'daysUntil', 'localDateStr', js);
+    .replace(/\.(filter|map) \{ (.+?) \}/g, (_, fn, body) => `.${fn}(($0) => (${body.replace(/LauncherItem\((.+)\)/, '({ $1 })')}))`)
+    .replace(/(\w+)\.isEmpty/g, '(Object.keys($1).length === 0)').replace(/\bnil\b/g, 'null').replace(/\.count\b/g, '.length')
+    .replace('Calendar.current.component(.hour, from: now)', 'now.getHours()')
+    .replace('Calendar.current.date(byAdding: .day, value: -1, to: now)', 'new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, now.getHours())');
+  const reset = new Function('data', 'obj', 'now', 'next', 'ahead', 'planItems', 'todoItems', 'strVal', 'intVal', 'daysUntil', 'localDateStr', js);
 
-  const shown = (d, launcher) => ({ week: d.weekTotalSec, bySubject: launcher.map(s => s.weekSec), done: d.todoDone, total: d.todoTotal, todos: d.todos.map(t => t.id) });
+  const shown = (d, launcher) => ({
+    week: d.weekTotalSec, average: d.weekAvgSec, streak: d.streak, bySubject: launcher.map(s => s.weekSec),
+    plans: d.plans.map(p => [p.id, p.doneSec]), planPct: d.planPct, done: d.todoDone, total: d.todoTotal, todos: d.todos.map(t => t.id),
+  });
   const widgetAt = (obj, t) => {
     jest.setSystemTime(t);
-    const data = { ...obj, launcher: obj.launcherSubjects, runningAnchor: null };
-    reset(data, obj, v => v ?? '', v => v ?? 0, s => (s ? diffDays(getToday(), s) : null), getToday);
+    const data = { ...obj, launcher: obj.launcherSubjects, runningAnchor: null }, next = obj.next ?? [], items = v => v ?? [];
+    reset(data, obj, t, next, day => next.find(n => n.day === day) ?? {}, items, items, v => v ?? '', v => v ?? 0, (s, now) => (s ? diffDays(toDateStr(now), s) : null), toDateStr);
     return shown(data, data.launcher);
   };
-  const appAt = async (t) => { jest.setSystemTime(t); const d = await getWidgetData(); return { raw: JSON.parse(JSON.stringify(d)), ...shown(d, d.launcherSubjects) }; };
+  const appAt = async (t) => { jest.setSystemTime(t); const d = await getWidgetData({ ahead: 7 }); return { raw: JSON.parse(JSON.stringify(d)), ...shown(d, d.launcherSubjects) }; };
   const at = (day, h, m = 0) => new Date(2026, 11, day, h, m); // 12월 (32일 = 1월 1일)
   const night = (settings = {}) => seed({
-    subjects: SUBJECTS, settings,
-    sessions: [{ id: 's', date: '2026-12-27', subjectId: 's-kor', durationSec: 3600 }],
+    subjects: SUBJECTS, settings: { streak: 5, lastStudyDate: '2026-12-27', lastTodoResetDate: '2026-12-27', ...settings },
+    sessions: [{ id: 's', date: '2026-12-27', subjectId: 's-kor', durationSec: 3600, planId: 'sun1' }],
+    weekly: { enabled: true, ...Object.fromEntries(['sun', 'mon', 'wed'].map(k => [k, { plans: [{ id: `${k}1`, label: k, targetMin: 90, order: 0 }] }])) },
     todos: [
       { id: 'a', text: '밤 10시 완료', scope: 'today', done: true, completedAt: at(27, 22).getTime() },
       { id: 'b', text: '미완료', scope: 'today', done: false },
@@ -392,10 +397,26 @@ describe('앱을 안 연 동안의 아이폰 위젯', () => {
     I.week0 = week0;
     night();
     const { raw } = await appAt(at(27, 22, 30)); // 12/27은 일요일
-    await same(raw, [at(27, 23, 50), at(28, 0, 10), at(28, 3, 59), at(28, 4), at(29, 12), at(33, 23, 59), at(34, 0), at(35, 12)]);
+    await same(raw, [at(27, 23, 50), at(28, 0, 10), at(28, 3, 59), at(28, 4), at(29, 12), at(30, 9), at(33, 23, 59), at(34, 0), at(34, 12)]);
     expect(widgetAt(raw, at(28, 0, 10))).toMatchObject({ week: week0 ? 0 : 3600, bySubject: [week0 ? 0 : 3600, 0], done: 1, total: 2 });
     expect(widgetAt(raw, at(28, 4))).toMatchObject({ done: 0, total: 1, todos: ['b'] });
     expect(widgetAt(raw, at(34, 0))).toMatchObject({ week: 0, bySubject: [0, 0] }); // 1/3 일요일
+    expect(widgetAt(raw, at(35, 12))).toMatchObject({ week: 0, average: 0, streak: 0, plans: [], planPct: -1, done: 0, total: 1, todos: ['b'] }); // 이레가 지나면 있는 것만
+  });
+
+  test('아침에 앱을 안 열어도 — 그 요일의 계획이 있고, 어제 끝낸 매일 할 일이 다시 있고, 하루를 쉬면 연속이 끊긴다', async () => {
+    night();
+    const todos = JSON.parse(mockStore['@yeolgong/todos']);
+    mockStore['@yeolgong/todos'] = JSON.stringify([
+      { id: 'every', isTemplate: true, repeatDays: [0, 1, 2, 3, 4, 5, 6], text: '매일 단어' }, { id: 'wed', isTemplate: true, repeatDays: [3], text: '수요일 과제' },
+      { id: 'e27', text: '매일 단어', scope: 'today', done: true, completedAt: at(27, 21).getTime(), templateId: 'every', createdDate: '2026-12-27' }, ...todos,
+    ]);
+    const { raw } = await appAt(at(27, 22, 30));
+    await same(raw, [at(27, 23, 50), at(28, 1, 30), at(28, 8), at(29, 1, 30), at(29, 8), at(30, 1, 30), at(30, 8), at(34, 8)]);
+    expect(widgetAt(raw, at(28, 1, 30))).toMatchObject({ plans: [['mon1', 0]], planPct: 0, streak: 5, done: 2, total: 3 }); // 새벽 — 계획은 오늘, 할 일은 아직 어제
+    expect(widgetAt(raw, at(28, 8))).toMatchObject({ plans: [['mon1', 0]], streak: 5, done: 0, total: 2, todos: ['b', 'new:every'] });
+    expect(widgetAt(raw, at(29, 8))).toMatchObject({ plans: [], planPct: -1, streak: 0 });
+    expect(widgetAt(raw, at(30, 8)).todos).toEqual(['b', 'new:every', 'new:wed']);
   });
 
   test('자정을 넘겨 새벽에 남긴 자료도 새벽 4시에 비운다 — 날짜는 그대로다', async () => {

@@ -9,7 +9,7 @@ import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import { FlexText } from './FlexText';
 import { textHeight } from './fitRows';
-import { fitSize, textWidth } from './fitText';
+import { fitSize, labelStyle, textWidth } from './fitText';
 import { formatShort } from './widgetData';
 import { I } from '../i18n/runtime';
 
@@ -30,6 +30,20 @@ function ProgressBar({ pct, accent, trackColor, height = 8 }) {
       {remainder > 0 && <FlexWidget style={{ flex: remainder, height }} />}
     </FlexWidget>
   );
+}
+
+// 타이머가 도는 중이라는 점. 앞의 이름이 쓸 폭에서 DOT만큼 빼 둔다
+const DOT = 11;
+const LiveDot = ({ color }) => <FlexWidget style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color, marginLeft: DOT - 7 }} />;
+
+// 요약(이번 주·하루 평균·연속)의 글자 크기 [이름, 숫자] — 두 칸에서 「Diese W…  18h 40min」처럼 이름이 끊겼다.
+// 이름부터 줄이고 그래도 모자라면 숫자도 조금 줄인다. 모든 줄이 같은 크기를 쓴다. 9 = 숫자의 앞뒤
+function statsSize(stats, room) {
+  for (let number = 12; number >= 8; number -= 0.5) {
+    const names = stats.map(([name, value]) => { const left = (room - 9 - textWidth(value, number)) * 0.97; return left > 0 || !(room > 0) ? labelStyle(name, left, 12) : { width: 1 }; });
+    if (names.every(n => !n.width)) return [Math.min(...names.map(n => n.fontSize)), number];
+  }
+  return [12, 12];
 }
 
 // 과목 한 줄 (점 + 이름 + 시간), 막대 없이 컴팩트
@@ -101,16 +115,18 @@ export function StudyTimeWidget({ data, width = 0, height = 0 }) {
   // 「목표」라는 말은 라벨 옆에 다 들어갈 때만 — 글꼴을 키운 폰에서는 「오… 목표 67%」가 되었다. 33 = 바깥 여백 24 + 글자 앞뒤 9
   const goalLong = `목표 ${livePct}%`;
   const goalText = width > 0 && textWidth(headerLabel, 13) + textWidth(goalLong, 12) > width - 33 ? I.pct(livePct) : goalLong;
-  // 라벨은 그래도 안 들어가면 자르기 전에 줄인다(9.5까지). 12 = 달리는 중이라는 점
-  const labelRoom = width > 0 ? width - 24 - (hasGoal ? 9 + textWidth(goalText, 12) : 0) - (isRunning ? 12 : 0) : 0;
+  // 라벨은 그래도 안 들어가면 자르기 전에 줄인다(9.5까지)
+  const labelRoom = width > 0 ? width - 24 - (hasGoal ? 9 + textWidth(goalText, 12) : 0) - (isRunning ? DOT : 0) : 0;
+  const stats = [['이번 주', formatShort(weekTotalSec)], ['하루 평균', formatShort(weekAvgSec)], ...(streak > 0 ? [['연속', `${streak}일째`]] : [])].slice(0, lines);
+  const [statName, statNumber] = statsSize(stats, width > 0 ? width - 24 : 0);
 
   return (
     <FlexWidget clickAction="OPEN_APP" style={rootStyle(t, 'center', undefined, fit.pad)}>
       {/* 헤더 (라벨 flex:1로 폭 제약 → 좁은 폭에서 줄바꿈/밀림 방지) */}
       {!fit.bare && <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center' }}>
         <FlexWidget style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
-          <TextWidget text={headerLabel} style={{ fontSize: fitSize(headerLabel, labelRoom, 13, 9.5), color: t.sub, fontWeight: '600' }} maxLines={1} truncate="END" />
-          {isRunning && <FlexWidget style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: accent, marginLeft: 5 }} />}
+          <TextWidget text={headerLabel} style={{ ...labelStyle(headerLabel, labelRoom, 13), color: t.sub, fontWeight: '600' }} maxLines={1} truncate="END" />
+          {isRunning && <LiveDot color={accent} />}
         </FlexWidget>
         {hasGoal && <TextWidget text={goalText} style={{ fontSize: 12, color: accent, fontWeight: '700', marginLeft: 6, paddingRight: 3 }} maxLines={1} />}
       </FlexWidget>}
@@ -128,22 +144,12 @@ export function StudyTimeWidget({ data, width = 0, height = 0 }) {
       {/* 중형: 이번 주 누적 · 하루 평균 (좁은 폭에서 잘리지 않도록 두 줄로 분리) */}
       {isMedium && (
         <FlexWidget style={{ width: 'match_parent', flexDirection: 'column', marginTop: 9 }}>
-          <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center' }}>
-            <FlexText text="이번 주" style={{ fontSize: 12, color: t.sub, fontWeight: '600' }} />
-            <TextWidget text={formatShort(weekTotalSec)} style={{ fontSize: 12, color: t.text, fontWeight: '700', marginLeft: 6, paddingRight: 3 }} maxLines={1} />
-          </FlexWidget>
-          {lines > 1 && (
-            <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
-              <FlexText text="하루 평균" style={{ fontSize: 12, color: t.sub, fontWeight: '600' }} />
-              <TextWidget text={formatShort(weekAvgSec)} style={{ fontSize: 12, color: t.text, fontWeight: '700', marginLeft: 6, paddingRight: 3 }} maxLines={1} />
+          {stats.map(([name, value], i) => (
+            <FlexWidget key={i} style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', ...(i ? { marginTop: 3 } : {}) }}>
+              <FlexText text={name} style={{ fontSize: statName, color: t.sub, fontWeight: '600' }} />
+              <TextWidget text={value} style={{ fontSize: statNumber, color: i === 2 ? accent : t.text, fontWeight: '700', marginLeft: 6, paddingRight: 3 }} maxLines={1} />
             </FlexWidget>
-          )}
-          {lines > 2 && streak > 0 && (
-            <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
-              <FlexText text="연속" style={{ fontSize: 12, color: t.sub, fontWeight: '600' }} />
-              <TextWidget text={`${streak}일째`} style={{ fontSize: 12, color: accent, fontWeight: '700', marginLeft: 6, paddingRight: 3 }} maxLines={1} />
-            </FlexWidget>
-          )}
+          ))}
         </FlexWidget>
       )}
     </FlexWidget>

@@ -1717,7 +1717,7 @@
 "시험 없음":"Brak egzaminu",
 "시험 일정을 추가해보세요":"Dodaj datę egzaminu",
 "목표 {0}%":"{0}% celu",
-"하루 평균":"Średnio dziennie",
+"하루 평균":"Śr. dziennie",
 "연속":"Seria",
 "{0}일째":"{0} {0|dzień|dni|dni}",
 "이번 주 공부량":"Nauka w tym tygodniu",
@@ -1752,5 +1752,8 @@
 "나중에 플래너 > 월간에서 추가·수정할 수 있어":"Egzaminy dodasz lub zmienisz później: Planer > Miesiąc",
 "학교급에 맞춰 넣어 둔 견본이에요 · 편집을 눌러 내 일정으로 바꿔 보세요":"Przykładowy plan dla twojego etapu nauki · dotknij „Edytuj” i zmień go na swój",
 "끝까지 한 정도":"Ukończenie",
-"이론":"Teoria"
+"이론":"Teoria",
+"오늘 공부@@widget":"Nauka dziś",
+"이번 주@@widget":"Ten tydzień",
+"오늘 계획@@widget":"Plan na dziś"
 }

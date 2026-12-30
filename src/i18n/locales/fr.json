@@ -1752,5 +1752,8 @@
 "나중에 플래너 > 월간에서 추가·수정할 수 있어":"Tu pourras ajouter ou modifier tes examens dans Planning > Mois",
 "학교급에 맞춰 넣어 둔 견본이에요 · 편집을 눌러 내 일정으로 바꿔 보세요":"Programme d’exemple pour ton niveau · Touche Modifier pour l’adapter",
 "끝까지 한 정도":"Complétion",
-"이론":"Théorie"
+"이론":"Théorie",
+"오늘 공부@@widget":"Étude du jour",
+"이번 주@@widget":"Cette semaine",
+"오늘 계획@@widget":"Plan du jour"
 }

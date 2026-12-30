@@ -7,7 +7,7 @@ import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import { FlexText } from './FlexText';
 import { fitRows, textHeight } from './fitRows';
-import { columns, fitSize, textWidth } from './fitText';
+import { columns, fitSize, labelStyle, textWidth, wrapStyle } from './fitText';
 import { I } from '../i18n/runtime';
 
 const OPEN_FOCUS_TODOS = { uri: 'yeolgong://open?tab=focus&section=todos' };
@@ -66,9 +66,11 @@ export function TodayTodoWidget({ data, width = 0, height = 0 }) {
 
   // 1x1 컴팩트: 완료 카운트만 (탭 → 앱)
   if (isCompact) {
+    // 이름(다른 나라 말은 두 줄까지)과 숫자가 높이를 나눠 쓴다. 19 = 위아래 여백 16 + 사이 3. 숫자는 줄이지 않는다
+    const head = height > 0 ? wrapStyle('오늘 할 일', width - 16, height - 19 - textHeight(16), I.ko ? 12 : 10, I.ko ? 1 : 2) : null;
     return (
       <FlexWidget clickAction="OPEN_URI" clickActionData={OPEN_FOCUS_TODOS} style={{ ...rootStyle, alignItems: 'center', padding: 8 }}>
-        <TextWidget text="오늘 할 일" style={{ fontSize: I.ko ? 12 : 10, fontWeight: '700', color: t.text, ...(I.ko ? null : { textAlign: 'center' }) }} maxLines={I.ko ? 1 : 2} />
+        <TextWidget text="오늘 할 일" style={{ fontSize: head ? head.fontSize : I.ko ? 12 : 10, fontWeight: '700', color: t.text, ...(I.ko ? null : { textAlign: 'center' }) }} maxLines={head ? head.lines : I.ko ? 1 : 2} />
         <TextWidget
           text={todoTotal > 0 ? `${todoDone}/${todoTotal}` : I.ko ? '없음' : '0'}
           style={{ fontSize: 16, fontWeight: '800', color: allDone ? GOLD : accent, marginTop: 3 }}
@@ -84,7 +86,7 @@ export function TodayTodoWidget({ data, width = 0, height = 0 }) {
     <FlexWidget style={rootStyle}>
       {/* 헤더: 제목(탭 → 앱) + 완료 카운트 */}
       <FlexWidget clickAction="OPEN_URI" clickActionData={OPEN_FOCUS_TODOS} style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center' }}>
-        <FlexText text={title} marginLeft={3} style={{ fontSize: fitSize(title, titleRoom, 12, 9.5), color: t.sub, fontWeight: '600' }} />
+        <FlexText text={title} marginLeft={3} style={{ fontSize: labelStyle(title, titleRoom, 12).fontSize, color: t.sub, fontWeight: '600' }} />
         {todoTotal > 0 && (
           <TextWidget
             text={`${todoDone}/${todoTotal}`}

@@ -7,7 +7,7 @@ import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import { FlexText } from './FlexText';
 import { fitRows, fontScale, textHeight } from './fitRows';
-import { columns, fitSize, textWidth } from './fitText';
+import { columns, fitSize, labelStyle, textWidth } from './fitText';
 import { formatShort } from './widgetData';
 import { I } from '../i18n/runtime';
 
@@ -74,7 +74,7 @@ export function SubjectLauncherWidget({ data, width = 0, height = 0 }) {
     return (
       <FlexWidget clickAction="OPEN_URI" clickActionData={startUri(s.id)} style={base}>
         <FlexWidget style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: s.color || accent }} />
-        <TextWidget text={s.name} style={{ fontSize: 13, color: t.text, fontWeight: '700', marginTop: 5 }} maxLines={1} truncate="END" />
+        <TextWidget text={s.name} style={{ fontSize: labelStyle(s.name, width - 16, 13).fontSize, color: t.text, fontWeight: '700', marginTop: 5 }} maxLines={1} truncate="END" />
       </FlexWidget>
     );
   }
