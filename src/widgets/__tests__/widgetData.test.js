@@ -553,6 +553,17 @@ describe('앱을 안 연 동안의 아이폰 위젯', () => {
       expect(raw).toMatchObject({ totalSec: 3600, weekTotalSec: 3600, streak: 6 });
       expect([raw.runningAnchorMs, raw.runningEndMs, raw.after]).toEqual([undefined, undefined, undefined]);
     });
+
+    test('그리기 시작할 때는 돌고 있었는데 자료를 읽는 사이에 끝났어도 두 번 얹지 않는다', async () => {
+      day([]);
+      const t = timer(at(27, 21)), endMs = at(27, 22).getTime();
+      mockStore['@yeolgong/timerSnapshot'] = JSON.stringify({ savedAt: at(27, 21).getTime(), timers: [t] });
+      jest.setSystemTime(endMs + 20);
+      const once = async () => { const d = await getWidgetData({ ahead: 7, run: t, endMs }); return [d.totalSec, d.weekTotalSec, d.streak, d.after]; };
+      expect(await once()).toEqual([3600, 3600, 6, {}]);
+      day([done(at(27, 21), 3600, { dedupeKey: `complete|cd|${t.startedAt}` })], { streak: 6, lastStudyDate: '2026-12-27' }); // 앱이 먼저 기록했을 때도
+      expect(await once()).toEqual([3600, 3600, 6, {}]);
+    });
   });
 
   test('시험이 일곱 개가 넘어도 아이폰에는 넉넉히 적는다 — 앞의 시험이 지나면 그다음 것이 올라온다', async () => {

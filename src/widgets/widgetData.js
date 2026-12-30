@@ -130,7 +130,9 @@ export const getWidgetData = async ({ ahead = 0, run = null, endMs = 0 } = {}) =
   // 위젯이 스스로 더하면 앱의 셈(기록 기준·시작한 날·연속 일수)과 어긋난다. 달라지는 칸만 담고, 기록되지 않을 타이머면 빈 것이다
   if (run && endMs) {
     const last = phaseEndRecord(run, endMs);
-    const then = last ? withRecords([...ended, last]) : {};
+    // 자료를 읽는 사이에 끝났으면 위에서 이미 넣었다 — 같은 공부를 두 번 얹지 않는다
+    const counted = [...saved, ...ended].some(r => r?.dedupeKey && r.dedupeKey === last?.dedupeKey);
+    const then = last && !counted ? withRecords([...ended, last]) : {};
     data.after = Object.fromEntries(Object.entries(then).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(data[k])));
   }
   return data;
