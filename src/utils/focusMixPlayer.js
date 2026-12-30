@@ -4,7 +4,10 @@
 //   새 소리는 아직 불러오는 중이라 「재생 중」이 아니어서 세션이 꺼지고 새 소리가 안 났다(2026-12-09 TestFlight 1.0.46 신고:
 //   다른 소리를 골라도 안 넘어가고 재생을 다시 눌러야 났다). iOS의 release()는 sharedObjectWillRelease → teardownPlayer에서
 //   AVPlayer를 직접 멈추고 세션은 건드리지 않는다. 안드로이드는 pause()가 세션을 안 끄고 지금 잘 되므로 그대로 멈춘다
-export function createFocusMixPlayer({ open, prepare, onPlaying, onError, pauseOnRelease = true }) {
+// onSession(mix, held): 소리를 트는 동안의 안드로이드 서비스에 알린다(soundKeep). mix가 null이면 끝, held면 전화 같은 끼어들기로
+//   잠깐 멈춘 것이다. ★끼어들기를 「끝」으로 알리지 말 것★ — 서비스는 앱이 안 보일 때 새로 켤 수 없어서, 통화가 끝나 소리가
+//   이어져도 안드로이드 17이 그 소리를 끈다
+export function createFocusMixPlayer({ open, prepare, onPlaying, onError, onSession = () => {}, pauseOnRelease = true }) {
   let current = null;
   let wanted = null;
   let suspended = false;
@@ -33,7 +36,7 @@ export function createFocusMixPlayer({ open, prepare, onPlaying, onError, pauseO
     try { player.release?.(); } catch {}
   }
 
-  function pause() {
+  function halt() {
     revision++;
     wanted = null;
     if (current) {
@@ -44,11 +47,17 @@ export function createFocusMixPlayer({ open, prepare, onPlaying, onError, pauseO
     onPlaying(false);
   }
 
+  function pause() {
+    halt();
+    onSession(null);
+  }
+
   function fail() {
     revision++;
     wanted = null;
     release();
     onPlaying(false);
+    onSession(null);
     onError();
   }
 
@@ -87,14 +96,16 @@ export function createFocusMixPlayer({ open, prepare, onPlaying, onError, pauseO
             wanted = entry.mix;
             setLevel(1);
             onPlaying(true);
+            onSession(entry.mix);
             return;
           }
           if (wanted?.id !== entry.id) return;
           if (status.error || status.playbackState === 'failed') return fail();
           if (status.playing) entry.heard = true;
           else if (entry.heard && status.timeControlStatus === 'paused' && !status.isBuffering && !status.didJustFinish) {
-            pause();
+            halt();
             entry.interrupted = true; // 사용자가 누른 정지와 구분한다
+            onSession(entry.mix, true);
           }
         });
       }
@@ -114,9 +125,14 @@ export function createFocusMixPlayer({ open, prepare, onPlaying, onError, pauseO
       if (wanted?.id === mix.id) return;
       wanted = mix;
       onPlaying(true);
+      onSession(mix);
       if (!suspended) start(mix);
     },
     pause,
+    // 앱으로 돌아왔다 — 뒤에 있는 동안 서비스를 못 켰거나 잃었으면 지금 다시 켠다
+    renew() {
+      if (wanted) onSession(wanted);
+    },
     setVolume(percent) {
       volume = percent / 100;
       setLevel(envelope);
@@ -140,6 +156,7 @@ export function createFocusMixPlayer({ open, prepare, onPlaying, onError, pauseO
       wanted = null;
       suspended = false;
       release();
+      onSession(null);
     },
   };
 }
