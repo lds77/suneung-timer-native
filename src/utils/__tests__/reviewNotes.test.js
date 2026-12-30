@@ -209,3 +209,28 @@ describe('사진을 넣는 사이에 — 닫거나 저장하면', () => {
     expect(pick).toMatch(/addingSince\.current = Date\.now\(\);[\s\S]*finally \{\s*addingSince\.current = 0;/);
   });
 });
+
+// 화면이 꺼지면 expo-audio가 녹음을 잠시 멈춘다. 3분까지 말할 수 있는데 화면은 보통 30초 만에 꺼진다 (2026-12-30 가상 폰: 50초를 말했는데 27초만 남았다)
+describe('오답에 목소리를 녹음하는 동안 화면이 저절로 꺼지지 않는다', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../screens/ReviewNotesScreen.js'), 'utf8').replace(/\r\n/g, '\n');
+  const effect = src.match(/ {2}useEffect\(\(\) => \{\n {4}if \(!recording\) return undefined;[\s\S]*?\n {2}\}, \[recording\]\);/)[0];
+  const run = (recording, fails = false) => {
+    const seen = []; let end;
+    const say = (what) => (tag) => { seen.push(`${what} ${tag}`); return fails ? Promise.reject(new Error('화면을 못 켜 둠')) : Promise.resolve(); };
+    new Function('useEffect', 'recording', 'activateKeepAwakeAsync', 'deactivateKeepAwake', effect)((fn, deps) => { expect(deps).toEqual([recording]); end = fn(); }, recording, say('켜 둠'), say('놓음'));
+    return { seen, end };
+  };
+
+  test('녹음하는 동안에만 켜 두고, 끝나거나 화면을 떠나면 놓는다', () => {
+    expect(run(false)).toEqual({ seen: [], end: undefined });
+    const on = run(true); expect(on.seen).toEqual(['켜 둠 voice-memo']);
+    on.end(); expect(on.seen).toEqual(['켜 둠 voice-memo', '놓음 voice-memo']);
+    expect(src).toMatch(/import \{ activateKeepAwakeAsync, deactivateKeepAwake \} from 'expo-keep-awake';/);
+  });
+
+  test('화면을 못 켜 두는 폰에서도 녹음은 그대로 된다', async () => {
+    const lost = jest.fn(); process.on('unhandledRejection', lost);
+    const on = run(true, true); on.end(); await new Promise((r) => setTimeout(r, 20));
+    process.off('unhandledRejection', lost); expect(lost).not.toHaveBeenCalled();
+  });
+});
