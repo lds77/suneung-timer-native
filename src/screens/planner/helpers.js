@@ -133,13 +133,16 @@ const weekMayMove = (nameLang) => !I.ko || !!nameLang;
  * 앱을 켤 때·백업을 되돌린 뒤의 정리. nameLang은 저장된 설정의 그 칸.
  * 첫날이 바뀌면 「이번 주」가 하루 어긋난다. 이번 주보다 앞선 것을 바로 지웠더니, 월요일부터인 말로 바꾼 사람의 일요일 계획이 지워져 말을 되돌려도 달성률이 돌아오지 않았다.
  * 그래서 어느 첫날로 세어도 이번 주이거나 지난주인 것은 남긴다 — 일요일에 보면 월요일부터 센 지난주가 열사흘 전까지라 두 주를 더 둔다 (2026-12-29)
+ * 첫날이 그대로인 사람도 지난주 것은 남긴다. 일요일에 열면 지난주의 '이번 주만' 계획이 지워져 통계와 플래너의 지난주 달성률이 떨어지고(50%가 0%로),
+ * 토요일 밤에 시작해 자정을 넘긴 '이번 주만' 계획은 일요일 새벽에 사라졌다
  */
-export const tidySavedSchedule = (ws, nameLang) => (weekMayMove(nameLang)
-  ? tidyWeeklySchedule(ws, getWeekStartStr(-2), getWeekStartStr(-2))
-  : tidyWeeklySchedule(ws, getWeekStartStr(0), getWeekStartStr(-1)));
+export const tidySavedSchedule = (ws, nameLang) => {
+  const from = getWeekStartStr(weekMayMove(nameLang) ? -2 : -1);
+  return tidyWeeklySchedule(ws, from, from);
+};
 
 /** 주를 가리지 않고 통째로 보여 주거나 세는 곳(요일별 편집·초기화 안내)에 쓸 시간표 — 위에서 더 남겨 둔 지난 '이번 주만'은 뺀다 */
-export const shownSchedule = (ws, nameLang) => (ws && weekMayMove(nameLang) ? tidyWeeklySchedule(ws, getWeekStartStr(0), '') : ws);
+export const shownSchedule = (ws) => (ws ? tidyWeeklySchedule(ws, getWeekStartStr(0), '') : ws);
 
 // 자정 넘는 일정 여부 (end <= start)
 export const isMidnightCrossing = (start, end) => parseTimeToMin(end) <= parseTimeToMin(start);
@@ -153,8 +156,7 @@ export const spanMinutes = (start, end) => {
 };
 
 // 특정 날짜(요일+주시작)에 이미 점유된 시간대(분 단위 구간) 목록
-// excludeId: 옮기는 계획 자신은 점유에서 제외 (같은 요일 다른 주로 옮길 때 자기충돌 방지)
-export const occupiedIntervalsForDay = (ws, dayKey, weekStartStr, excludeId) => {
+export const occupiedIntervalsForDay = (ws, dayKey, weekStartStr) => {
   const dd = ws[dayKey] || { fixed: [], plans: [] };
   const prevKey = DAY_KEYS[(DAY_KEYS.indexOf(dayKey) - 1 + 7) % 7];
   const prevDd = ws[prevKey] || { fixed: [], plans: [] };
@@ -167,7 +169,7 @@ export const occupiedIntervalsForDay = (ws, dayKey, weekStartStr, excludeId) => 
   return [
     ...carry,
     ...(dd.fixed || []).filter(f => f.start && f.end && isPlanInWeek(f, weekStartStr, dayKey)).map(toIv),
-    ...(dd.plans || []).filter(p => p.start && p.end && p.id !== excludeId && isPlanInWeek(p, weekStartStr, dayKey)).map(toIv),
+    ...(dd.plans || []).filter(p => p.start && p.end && isPlanInWeek(p, weekStartStr, dayKey)).map(toIv),
   ];
 };
 

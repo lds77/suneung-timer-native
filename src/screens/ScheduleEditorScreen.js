@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import KeyboardRoom from '../components/KeyboardRoom';
 import { getTheme } from '../constants/colors';
 import { FIXED_TYPES } from '../constants/presets';
-import { generateId } from '../utils/format';
+import { generateId, getWeekStartStr } from '../utils/format';
 import { buildDefaultSchedule, describeScheduleLoss } from '../utils/scheduleTemplate';
 import { useApp } from '../hooks/useAppState';
 import { Ionicons } from '@expo/vector-icons';
@@ -179,11 +179,12 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
 
   // ── 현재 선택 요일 데이터 ──
   // 이 화면은 주를 가리지 않고 보여 준다 — 저장에 더 남겨 둔 지난 주의 '이번 주만'은 뺀다
-  const shownDay = useCallback((day) => shownSchedule({ [selectedDay]: day }, app.settings.nameLang)[selectedDay], [selectedDay, app.settings.nameLang]);
+  const shownDay = useCallback((day) => shownSchedule({ [selectedDay]: day })[selectedDay], [selectedDay]);
+  const thisWeek = getWeekStartStr(0); // 이 화면을 켜 둔 채 새 주가 되면 다시 고른다
   const dayData = useMemo(() => {
     if (!ws) return emptyDay();
     return shownDay(ws[selectedDay] || emptyDay());
-  }, [ws, selectedDay, shownDay]);
+  }, [ws, selectedDay, shownDay, thisWeek]);
 
   const availableMin = useMemo(() => {
     const fixed = dayData.fixed || [];
@@ -399,7 +400,8 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
       const plans = [...seen].sort((a, b) => a.order - b.order);
       const idx = plans.findIndex(p => p.id === id);
       const newIdx = idx + dir;
-      if (newIdx < 0 || newIdx >= plans.length) return day;
+      // 화면에는 있는데 그사이 새 주가 돼 빠졌을 수 있다(idx -1) — 그대로 바꾸면 옆 계획이 빈 칸이 된다
+      if (idx < 0 || newIdx < 0 || newIdx >= plans.length) return day;
       [plans[idx], plans[newIdx]] = [plans[newIdx], plans[idx]];
       return { ...day, plans: [...plans.map((p, i) => ({ ...p, order: i })), ...(day.plans || []).filter(p => !seen.includes(p))] };
     });
@@ -421,10 +423,14 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
         ...(Array.isArray(b.skipWeeks) && { skipWeeks: b.skipWeeks.map(w => weekKeyNow(w, selectedDay)) }),
       });
       targets.forEach(k => {
+        // 덮어쓰는 것은 화면에 보이는 것뿐이다 — 남겨 둔 지난주 것까지 지우면 지난주 달성률이 바뀐다
+        const old = current[k] || emptyDay();
+        const seen = shownSchedule({ [k]: old })[k];
+        const unseen = (list) => (old[list] || []).filter(b => !(seen[list] || []).includes(b));
         next[k] = {
-          fixed: (src.fixed || []).map(f => ({ ...weekly(f), id: generateId('f_') })),
+          fixed: [...(src.fixed || []).map(f => ({ ...weekly(f), id: generateId('f_') })), ...unseen('fixed')],
           // 베낀 것은 새 계획이다 — 원래 계획으로 한 공부를 이어받지 않게 fromPlan은 두고 간다 (planner/helpers의 planOwns)
-          plans: (src.plans || []).map(({ fromPlan, ...p }) => ({ ...weekly(p), id: generateId('p_') })),
+          plans: [...(src.plans || []).map(({ fromPlan, ...p }) => ({ ...weekly(p), id: generateId('p_') })), ...unseen('plans')],
         };
       });
       return next;
@@ -497,7 +503,7 @@ export default function ScheduleEditorScreen({ visible, onClose }) {
                   const levelLabel = LEVEL_LABELS[app.settings.schoolLevel] || '고등학생';
                   // 사라지는 것을 개수로 적는다 — "설정한 내용은 사라져요"는 흘려보내기 쉽다.
                   // (안드에서는 destructive 빨간 글씨가 안 나오므로 문구가 유일한 신호다)
-                  const loss = describeScheduleLoss(shownSchedule(ws, app.settings.nameLang));
+                  const loss = describeScheduleLoss(shownSchedule(ws));
                   Alert.alert(
                     '기본 시간표로 초기화',
                     `「${levelLabel}」 기본 시간표로 전체 초기화할까요?\n\n학교·식사·취침 시간이 자동으로 채워져요.`

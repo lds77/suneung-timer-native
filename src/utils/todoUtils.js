@@ -120,6 +120,38 @@ export const isTodayVisible = (t, todayStr, startHour = 0) => {
   return true;
 };
 
+// ── 앱을 아직 열지 않은 아침의 위젯 (2026-12-30) ──
+// 하루 정리(applyDailyTodoReset)는 앱을 열어야 돈다. 그 전에 위젯이 저장된 목록을 그대로 읽으면 어제 끝낸 매일 할 일은
+// 빠져 있고 못 끝낸 것은 어제 것이 떴다. 그것을 체크하고 앱을 열면 하루 정리가 지우거나 풀었다 — 날마다 한 체크가 사라진 셈이다.
+// 그래서 위젯은 ★하루 정리를 미리 해 본 목록★을 그리고(저장은 하지 않는다 — 못 한 일을 남기는 것은 앱의 몫이다),
+// 거기서 체크한 것에는 어느 날의 것인지(doneDay)를 적는다. 하루 정리는 그날 것을 지우거나 풀지 않는다.
+const WIDGET_NEW = 'new:'; // 아직 만들어지지 않은 오늘의 반복 할 일 — 뒤에 템플릿 id
+
+export const todosForWidget = (list, settings, now = Date.now()) => {
+  const today = currentTodoDay(settings, now);
+  // 마지막으로 넘긴 날을 모르면(설정을 못 읽음) 있는 그대로 그린다
+  if (!settings?.lastTodoResetDate || settings.lastTodoResetDate === today) return list;
+  return applyDailyTodoReset(list, {
+    today, needsReset: true, startHour: todoDayStartHourOf(settings), newId: (tmpl) => WIDGET_NEW + tmpl.id,
+  }).todos;
+};
+
+/** 위젯의 체크 하나를 저장된 목록에 얹는다. 돌려주는 값: { todos, todo, done, day } — 오늘 목록에 없는 것이면 null */
+export const toggleTodoFromWidget = (list, id, settings, now = Date.now()) => {
+  const day = currentTodoDay(settings, now);
+  const shown = todosForWidget(list, settings, now);
+  const saved = list.find(t => t.id === id);
+  // 어제 그려 둔 위젯을 눌렀거나 그사이 앱이 하루를 넘겼으면 그 번호는 지난 것이다 — 같은 반복 할 일의 오늘 것으로 옮긴다
+  const templateId = saved ? saved.templateId : String(id).startsWith(WIDGET_NEW) ? id.slice(WIDGET_NEW.length) : null;
+  const t = shown.find(x => x.id === id)
+    || (templateId ? shown.find(x => x.templateId === templateId && x.createdDate === day) : null);
+  if (!t) return null;
+  const done = !t.done;
+  const isNew = !list.some(x => x.id === t.id);
+  const todo = { ...t, id: isNew ? generateId('todo_') : t.id, done, completedAt: done ? now : null, doneDay: done ? day : null };
+  return { todos: isNew ? [...list, todo] : list.map(x => (x.id === t.id ? todo : x)), todo, done, day };
+};
+
 // 완료 이력(todoLog) 갱신 — 앱 체크(useAppState.toggleTodo)와 안드 위젯 체크(widgetTaskHandler)가 같이 쓴다.
 // 같은 할 일을 다른 날 또 완료할 수 있다(고정 반복 할 일은 매일 같은 id). 그래서 체크는 그날 기록만 바꾸고,
 // 해제는 가장 최근 완료 기록 하나만 거둔다. ★예전엔 id로 전부 지워, 고정 할 일을 오늘 체크하면 어제 완료가 통계에서 사라졌다★
@@ -288,18 +320,20 @@ export const computeDropIndex = (heights, fromIndex, dy) => {
 // 4) 못 한 일: 넘어가는 날(endedDay = 마지막으로 넘긴 날)에 오늘 탭에 있었는데 끝내 체크하지 못한 항목을
 //    missed로 돌려준다 — 호출부가 todoMissed에 남기고 통계 탭 날짜 상세가 보여 준다.
 //    carried는 지워지지 않고 다음 날로 넘어가는 항목(일반 할 일·기한 지난 목록 할 일)
-// today는 할 일의 하루(currentTodoDay), startHour는 todoDayStartHourOf(settings)
+// 5) 앱을 열기 전에 위젯에서 오늘 것으로 체크한 항목(doneDay)은 2)에서 지우거나 풀지 않는다
+// today는 할 일의 하루(currentTodoDay), startHour는 todoDayStartHourOf(settings). newId는 새 반복 항목의 번호
 // 반환: { todos, changed, missed } — changed면 저장 필요
-export const applyDailyTodoReset = (list, { today, needsReset, endedDay = null, startHour = 0 }) => {
+export const applyDailyTodoReset = (list, { today, needsReset, endedDay = null, startHour = 0, newId = () => generateId('todo_') }) => {
   const todayDay = new Date(today + 'T00:00:00').getDay();
+  const checkedToday = (t) => t.done && t.doneDay === today;
   const isStaleTemplateInstance = (t) =>
     !t.isTemplate && t.templateId && t.createdDate !== today && !t.done;
 
   let next = list.filter(t => !isStaleTemplateInstance(t));
   if (needsReset) {
     next = next
-      .filter(t => t.isTemplate || !t.done || t.repeat || (t.scope != null && t.scope !== 'today'))
-      .map(t => (!t.isTemplate && t.repeat && (t.done || getSubtasks(t).some(s => s.done)))
+      .filter(t => t.isTemplate || !t.done || checkedToday(t) || t.repeat || (t.scope != null && t.scope !== 'today'))
+      .map(t => (!t.isTemplate && t.repeat && !checkedToday(t) && (t.done || getSubtasks(t).some(s => s.done)))
         ? { ...t, done: false, completedAt: null, subtasks: normalizeSubtasks(t.subtasks, true) } : t);
   }
   const generated = [];
@@ -308,7 +342,7 @@ export const applyDailyTodoReset = (list, { today, needsReset, endedDay = null, 
     if (!tmpl.repeatDays.includes(todayDay)) return;
     if (next.some(t => !t.isTemplate && t.templateId === tmpl.id && t.createdDate === today)) return;
     generated.push({
-      id: generateId('todo_'), text: tmpl.text, done: false, completedAt: null,
+      id: newId(tmpl), text: tmpl.text, done: false, completedAt: null,
       repeat: false, subjectId: tmpl.subjectId ?? null, subjectLabel: tmpl.subjectLabel ?? null,
       subjectColor: tmpl.subjectColor ?? null, subjectIcon: tmpl.subjectIcon ?? null,
       priority: tmpl.priority ?? 'normal', scope: 'today', ddayId: null,
@@ -326,7 +360,9 @@ export const applyDailyTodoReset = (list, { today, needsReset, endedDay = null, 
     const missedOn = (t) => !t.isTemplate && !t.done
       // 반복 실행 항목은 그날 만들어진 것만 — 다른 날 것은 그날의 할 일이 아니었다
       && (t.templateId ? t.createdDate === endedDay : isTodayVisible(t, endedDay, startHour));
-    missed = list.filter(missedOn).map(t => ({
+    // 오늘 위젯에서 체크한 일도 어제로는 못 한 일이다. 고정(repeat)은 어제 했는지 여기서 알 수 없어 남기지 않는다
+    const asOfEnded = list.map(t => (checkedToday(t) && !t.repeat ? { ...t, done: false } : t));
+    missed = asOfEnded.filter(missedOn).map(t => ({
       id: t.id, date: endedDay, text: t.text,
       subjectLabel: t.subjectLabel ?? null, subjectColor: t.subjectColor ?? null, scope: t.scope ?? 'today',
       carried: kept.has(t.id) && !t.repeat && !t.templateId,

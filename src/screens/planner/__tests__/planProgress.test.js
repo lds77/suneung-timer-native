@@ -444,6 +444,100 @@ describe('주간의 좁은 칸에서는 앞말이 같은 두 과목의 뒷말이
   });
 });
 
+describe('임시로 배치하는 창에서 지울 때도 「이번 주만」과 「매주」를 묻는다', () => {
+  // 묻지 않고 매주 계획을 통째로 지웠다 — 이번 주에만 시간을 정하던 창이라 그럴 줄 알 수 없다 (2026-12-30)
+  const unplaced = () => { at(MON); return open({ weeklySchedule: { mon: { fixed: [], plans: [plan('p1', { start: null, end: null })] } } }); };
+
+  test('시간을 정하기 전에 — 이번 주만 지우면 다음 주에는 그대로 있다', () => {
+    const s = unplaced();
+    ['배치', '직접 시간 설정하기', '삭제'].forEach(l => s.tap(l));
+    s.answer('이번 주만 삭제');
+    expect(s.schedule().mon.plans).toMatchObject([{ id: 'p1', skipWeeks: [week[0]] }]);
+    expect(s.text()).not.toContain('수학');
+    s.sleepUntil('2026-12-28');
+    expect(s.text()).toContain('시간 미배치수학');
+  });
+  test('배치해 둔 것을 — 이번 주만 지우면 그 자리도 비고, 매주를 고르면 계획이 없어진다', () => {
+    const place = () => {
+      const s = unplaced();
+      ['배치', '직접 시간 설정하기', '수정'].forEach(l => s.tap(l));
+      expect(s.text()).toContain('15:0016:00수학');
+      ['15:0016:', '시간 변경', '직접 시간 설정하기', '삭제'].forEach(l => s.tap(l));
+      return s;
+    };
+    const once = place();
+    once.answer('이번 주만 삭제');
+    expect(once.text()).not.toContain('수학');
+    expect(once.schedule().mon.plans).toHaveLength(1);
+    const all = place();
+    all.answer('매주 삭제');
+    expect(all.schedule().mon.plans).toEqual([]);
+  });
+  test('이번 주에만 있는 계획은 전처럼 한 번만 묻는다', () => {
+    at(MON);
+    const s = open({ weeklySchedule: { mon: { fixed: [], plans: [plan('p1', { start: null, end: null, onlyWeek: week[0] })] } } });
+    ['배치', '직접 시간 설정하기', '삭제'].forEach(l => s.tap(l));
+    s.answer('삭제');
+    expect(s.schedule().mon.plans).toEqual([]);
+  });
+});
+
+describe('토요일과 일요일 사이', () => {
+  const [SAT, SUN] = ['2026-12-26', '2026-12-27'];
+  const sleep = (extra) => ({ id: 'z', type: 'sleep', label: '취침', start: '23:00', end: '07:00', ...extra });
+
+  test.each([['이번 주만 휴무', s => s.schedule().sat.fixed[0].skipWeeks], ['수정', (s) => {
+    s.set('종료 시간', '17:30'); s.tap('수정'); s.answer('이번 주만'); return [s.schedule().sat.fixed.find(f => f.onlyWeek).onlyWeek];
+  }]])('토요일 밤에 연 창의 「%s」을 자정 넘어 눌러도 그 토요일이다', (label, weekOf) => {
+    at(SAT);
+    const s = open({ weeklySchedule: { sat: { plans: [], fixed: [{ id: 'f1', type: 'etc', label: '학원', start: '16:00', end: '17:00' }] } } });
+    s.tap('학원');
+    jest.setSystemTime(new Date(`${SUN}T00:10:00`));
+    s.answer(label);
+    expect(weekOf(s)).toEqual([week[0]]);
+  });
+  test('일요일 새벽으로 넘어온 토요일 밤 일정은 지난주의 것으로 본다 — 격자와 빈 시간', () => {
+    const sunday = (fixed) => {
+      at(SUN);
+      const s = open({ tab: 'weekly', weeklySchedule: { sun: { fixed: [], plans: [plan('p1', { start: null, end: null })] }, sat: { plans: [], fixed } } });
+      const carried = [s.text().includes('↪~07:00'), s.text().includes('↪~09:00')];
+      s.tap('오늘');
+      s.tap('배치');
+      return [...carried, s.find('QuickAssignSheet').props.freeSlots.map(x => x.start)[0]];
+    };
+    expect(sunday([sleep()])).toEqual([true, false, '07:00']);
+    // 지난 토요일만 쉬었으면 일요일 새벽은 비어 있고, 지난 토요일만 9시까지로 고쳤으면 9시까지다. 전에는 거꾸로였다
+    expect(sunday([sleep({ skipWeeks: [week[0]] })])).toEqual([false, false, '06:00']);
+    expect(sunday([sleep({ skipWeeks: [week[0]] }), sleep({ id: 'y', end: '09:00', onlyWeek: week[0] })])).toEqual([false, true, '09:00']);
+    // 이번 토요일(1월 2일)만 쉬는 것은 오늘 새벽과 상관이 없다
+    expect(sunday([sleep({ skipWeeks: [SUN] })])).toEqual([true, false, '07:00']);
+  });
+});
+
+test('매주 계획을 다음 주 같은 요일로 미루면, 그날의 원래 계획과 겹치지 않게 옆 시간에 선다', () => {
+  at(MON);
+  const s = open({ weeklySchedule: { mon: { fixed: [], plans: [plan('p1')] } } });
+  ['수학', '다른 날로', '다음 주'].forEach(l => s.tap(l));
+  const [origin, moved] = s.schedule().mon.plans;
+  expect([origin.start, origin.skipWeeks, moved.onlyWeek]).toEqual(['16:00', [week[0]], '2026-12-27']);
+  expect([moved.start, moved.end]).toEqual(['15:00', '16:00']);
+  expect(s.toasts.pop()).toBe('12월 28일로 미뤘어요 15:00로 조정');
+  // 이번 주의 다른 요일로 미루면 전처럼 같은 시간이다
+  const t = open({ weeklySchedule: { mon: { fixed: [], plans: [plan('p1')] } } });
+  ['수학', '다른 날로', '내일'].forEach(l => t.tap(l));
+  expect(t.schedule().tue.plans).toMatchObject([{ start: '16:00', end: '17:00', onlyWeek: week[0] }]);
+});
+
+test.each(['2026-12-31', '2027-01-29', '2027-01-31'])('%s에 연 디데이 달력도 한 달씩 넘어간다 — 2월을 건너뛰지 않는다', (day) => {
+  at(day);
+  const s = open({ tab: 'monthly', weeklySchedule: {} });
+  s.tap('추가');
+  const months = [];
+  for (let i = 0; i < 4; i++) { months.push(s.text().match(/◀(\d{4}\.\d{2})▶/)[1]); s.tap('▶'); }
+  const first = day.startsWith('2026') ? ['2026.12'] : [];
+  expect(months).toEqual([...first, '2027.01', '2027.02', '2027.03', '2027.04'].slice(0, 4));
+});
+
 describe('앱을 켜 둔 채 날이 바뀌면 플래너도 새 날짜로 그린다', () => {
   test('딱 한 주 뒤 같은 요일에 깨어나도 「이번 주만」 일정은 그 주의 것이다', () => {
     at(MON);

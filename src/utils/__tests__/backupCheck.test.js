@@ -18,6 +18,17 @@ describe('주간 시간표는 모양이 틀린 칸만 걷고 일정은 남긴다
   test('「이번 주만」(onlyWeek)은 글자다', () => {
     [5, true, {}, ['2026-12-27']].forEach(onlyWeek => expect(clean({ onlyWeek, skipWeeks: ['2026-12-20'] })).toEqual(want({ skipWeeks: ['2026-12-20'] })));
   });
+  test('시각은 HH:MM이다 — 계획은 시간 미배치로 남고, 놓을 자리가 없는 고정 일정은 뺀다', () => {
+    const { start, end, ...noTime } = block;
+    [{ start: 800 }, { end: 900 }, { start: '아침' }, { start: {}, end: [] }, { start: true }].forEach(bad =>
+      expect(clean(bad)).toEqual({ enabled: true, tue: { fixed: [], plans: [noTime] } }));
+    expect(clean({ end: '24:00' })).toEqual(want({ end: '24:00' }));
+    expect(clean({ start: null, end: null }).tue.plans).toEqual([{ ...block, start: null, end: null }]); // 앱이 적는 「시간 미배치」
+    // 그대로 두면 플래너가 그 요일을 읽다 멈춘다
+    const { planTotals, occupiedIntervalsForDay } = require('../../screens/planner/helpers');
+    expect(() => occupiedIntervalsForDay(want({ start: 800 }), 'tue', '2026-12-27')).toThrow();
+    expect(() => [occupiedIntervalsForDay(clean({ start: 800 }), 'tue', '2026-12-27'), planTotals(['2026-12-29'], clean({ start: 800 }), [])]).not.toThrow();
+  });
   test('성한 것은 글자까지 그대로고, 요일 칸이 비었거나 깨져 있어도 멈추지 않는다', () => {
     const good = { enabled: true, sun: null, mon: 'x', tue: { order: 1, plans: [{ ...block, onlyWeek: '2026-12-27' }, { id: 'c', skipWeeks: [] }, { id: 'd', onlyWeek: null, skipWeeks: null }], fixed: [null, 'x'] }, wed: { fixed: 'x' }, thu: {} };
     expect(JSON.stringify(cleanBackupSchedule(good))).toBe(JSON.stringify(good));

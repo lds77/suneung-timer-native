@@ -102,7 +102,7 @@ const carryoverGeometry = (end) => {
 // allowScopeChoice: 새 공부계획 추가 시 '이번 주만 / 매주 반복' 선택 표시 (onSave에 scope 포함)
 // recurringEdit: 매주 반복 계획 수정 중 → 저장/삭제 시 '이번 주만 / 매주 전체' 범위 선택
 // fixedOnly: 고정일정 편집 전용 (타입을 fixed로 고정, 타입 토글 숨김)
-function BlockModal({ visible, onClose, onSave, onDelete, initial, subjects, T, minStartTime, planOnly, fixedOnly, allowScopeChoice, recurringEdit }) {
+function BlockModal({ visible, onClose, onSave, onDelete, initial, subjects, T, minStartTime, planOnly, fixedOnly, allowScopeChoice, recurringEdit, recurring }) {
   const { width: winW } = useWindowDimensions();
   const isTablet = winW >= 600;
   const tabletModalW = Math.min(640, Math.round(winW * 0.8));
@@ -410,7 +410,7 @@ function BlockModal({ visible, onClose, onSave, onDelete, initial, subjects, T, 
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
           {isEdit && (
             <TouchableOpacity onPress={() => {
-              if (recurringEdit) {
+              if (recurring) { // 이번 주에만 임시로 배치하는 창에서도 지우는 것은 계획이다 — 묻지 않고 매주 것을 통째로 지웠다
                 Alert.alert('삭제', '매주 반복되는 일정이에요. 어떻게 삭제할까요?', [
                   { text: '이번 주만 삭제', onPress: () => onDelete(initial.id, initial.blockType, 'thisWeek') },
                   { text: '매주 삭제', style: 'destructive', onPress: () => onDelete(initial.id, initial.blockType, 'all') },
@@ -997,6 +997,8 @@ export default function PlannerScreen({ navigation, route }) {
           : b
       ),
     }));
+    // 그 주에 임시로 배치해 둔 자리도 비운다 — 남아 있으면 지운 계획이 그대로 보인다
+    setTempAssignments(prev => { const next = { ...prev }; delete next[makeTKey(weekStart, blockId)]; return next; });
     setModal(null);
   }, [updateDayData]);
 
@@ -1050,15 +1052,15 @@ export default function PlannerScreen({ navigation, route }) {
       const sMin = parseTimeToMin(base.start);
       const eMin = isMidnightCrossing(base.start, base.end) ? 24 * 60 : parseTimeToMin(base.end);
       const durationMin = Math.max(30, eMin - sMin);
-      // 옮길 날의 점유: weeklySchedule(고정+계획) + 임시배치(빈 시간에 배치)까지 포함
-      // (자기 자신은 제외 — 옮기는 계획이 임시배치였다면 onPick에서 해제 예약됐지만 클로저엔 아직 남아있음)
+      // 옮길 날의 점유: weeklySchedule(고정+계획) + 임시배치(빈 시간에 배치)까지 포함.
+      // 원래 날 것은 위에서 비웠다. 옮기는 날에도 같은 매주 계획이 있으면(다음 주 같은 요일) 그 자리는 차 있다 — 빼고 셌더니 둘이 겹쳤다
       const tempIv = Object.entries(tempAssignments)
-        .filter(([k, a]) => tkeyPlan(k) !== plan.id && a.start && a.end && a.dayKey === targetDayKey && tkeyWeek(k) === targetWeekStart)
+        .filter(([k, a]) => a.start && a.end && a.dayKey === targetDayKey && tkeyWeek(k) === targetWeekStart)
         .map(([, a]) => ({ start: parseTimeToMin(a.start), end: isMidnightCrossing(a.start, a.end) ? 24 * 60 : parseTimeToMin(a.end) }));
       // 대상이 오늘이면 현재 시각 이전(지난 시간)은 점유로 취급 → 지난 시간에 배치 방지, 현재 이후 빈 시간으로 자동 이동
       const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
       const pastIv = targetDateStr === getToday() ? [{ start: 0, end: nowMin }] : [];
-      const intervals = [...occupiedIntervalsForDay(next, targetDayKey, targetWeekStart, plan.id), ...tempIv, ...pastIv];
+      const intervals = [...occupiedIntervalsForDay(next, targetDayKey, targetWeekStart), ...tempIv, ...pastIv];
       if (intervalsOverlap(sMin, eMin, intervals)) {
         const slotStart = findFreeStartMin(durationMin, intervals, sMin);
         if (slotStart != null) {
@@ -1410,11 +1412,13 @@ export default function PlannerScreen({ navigation, route }) {
   const fmtMD = (dateStr) => { if (!dateStr) return ''; const [, m, d] = dateStr.split('-'); return I.ko ? `${parseInt(m)}/${parseInt(d)}` : I.md(parseInt(m), parseInt(d)); };
   const ddDateLabel = ddSelectedDates.size === 0 ? '' : ddSelectedDates.size === 1 ? fmtMD(ddStartDate) : `${fmtMD(ddStartDate)} ~ ${fmtMD(ddEndDate)} (${ddComputedDays}일)`;
 
+  // 달력의 달은 언제나 그 달 1일로 둔다 — 29~31일에서 한 달을 넘기면 2월을 건너뛰고 3월이 나왔다
+  const pickerMonthOf = (d) => new Date(d.getFullYear(), d.getMonth(), 1);
   const openAddDDay = (prefillDate) => {
     setEditingDDay(null);
     setDdLabel('');
     setDdSelectedDates(prefillDate ? new Set([prefillDate]) : new Set());
-    setDdPickerMonth(prefillDate ? new Date(prefillDate + 'T00:00:00') : new Date());
+    setDdPickerMonth(pickerMonthOf(prefillDate ? new Date(prefillDate + 'T00:00:00') : new Date()));
     setShowDDayModal(true);
   };
   const openEditDDay = (dd) => {
@@ -1429,7 +1433,7 @@ export default function PlannerScreen({ navigation, route }) {
         d.setDate(d.getDate() + i);
         dates.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
       }
-      setDdPickerMonth(new Date(dd.date + 'T00:00:00'));
+      setDdPickerMonth(pickerMonthOf(new Date(dd.date + 'T00:00:00')));
     }
     setDdSelectedDates(dates);
     setShowDDayModal(true);
@@ -1939,7 +1943,7 @@ export default function PlannerScreen({ navigation, route }) {
 
         {/* ── 계획 추가 — 상시 진입점 (이번 주만/매주 선택 가능) ── */}
         <TouchableOpacity
-          onPress={() => setModal({ dayKey: todayKey, allowScope: true, weekStart: getWeekStartStr(0) })}
+          onPress={() => setModal({ dayKey: todayKey, allowScope: true, weekStart: curWeekStart })}
           style={{
             flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5,
             borderWidth: 1.5, borderColor: T.accent + '50', borderStyle: 'dashed',
@@ -2059,8 +2063,8 @@ export default function PlannerScreen({ navigation, route }) {
                 onPress={isFixed
                   ? () => Alert.alert(item.label, `${item.start}${I.to}${item.end}${isMidnightCrossing(item.start, item.end) ? ' (익일)' : ''}`, [
                       { text: '닫기', style: 'cancel' },
-                      { text: '이번 주만 휴무', onPress: () => handleDeleteThisWeek(todayKey, item.id, getWeekStartStr(0), 'fixed') },
-                      { text: '수정', onPress: () => setModal({ dayKey: todayKey, fixedEdit: true, weekStart: getWeekStartStr(0), initial: { ...item, blockType: 'fixed' } }) },
+                      { text: '이번 주만 휴무', onPress: () => handleDeleteThisWeek(todayKey, item.id, curWeekStart, 'fixed') }, // 누를 때가 아니라 그릴 때의 주 — 토요일 밤에 연 창을 자정 넘어 누르면 다음 토요일이 쉬었다
+                      { text: '수정', onPress: () => setModal({ dayKey: todayKey, fixedEdit: true, weekStart: curWeekStart, initial: { ...item, blockType: 'fixed' } }) },
                       { text: '시간표 편집(매주)', onPress: () => setShowScheduleEditor(true) },
                     ])
                   : () => setPlanSheet({ plan: item, dayKey: todayKey, dateStr: getToday() })}
@@ -2451,6 +2455,7 @@ export default function PlannerScreen({ navigation, route }) {
           fixedOnly={!!modal.fixedEdit}
           allowScopeChoice={!!modal.allowScope}
           recurringEdit={!!(modal.initial?.id && !modal.tempOnly && !modal.initial?.onlyWeek)}
+          recurring={!!(modal.initial?.id && !modal.initial?.onlyWeek)}
           minStartTime={
             (modal.dayKey === todayKey && weekOffset === 0) ? getNowTimeStr() : undefined
           }

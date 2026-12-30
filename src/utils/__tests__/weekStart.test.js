@@ -231,16 +231,16 @@ describe('켤 때의 정리 — 한 주의 첫날이 바뀌었다 돌아와도 �
     expect(occupiedIntervalsForDay(ws, 'mon', '2026-12-28')).toEqual([{ start: 0, end: 420 }]);
   });
 
-  test('한국어로만 쓰면 첫날이 바뀔 일이 없어 하던 그대로다 — 일회성은 이번 주부터, 휴무 표는 지난주부터', () => {
+  test('한국어로만 쓰면 첫날이 바뀔 일이 없다 — 지난주 것까지 남기고 그보다 앞선 것은 걷는다', () => {
     for (let n = 0; n < 14; n++) {
       const today = addDays('2026-12-20', n);
       noon(today);
       setLanguage('ko');
-      const week = weekStartOf(today), days = Array.from({ length: 28 }, (_, i) => addDays(week, i - 21));
+      const week = weekStartOf(today), last = addDays(week, -7), days = Array.from({ length: 28 }, (_, i) => addDays(week, i - 21));
       for (const how of ['켜기', '복원']) {
         const { ws, nameLang } = open('ko', 0, { ws: written(days) }, how);
         expect(nameLang).toBeUndefined();
-        days.forEach(d => expect([today, d, seenOn(ws, d)]).toEqual([today, d, [d >= week ? [d] : [], [...(d < addDays(week, -7) ? ['weekly'] : []), ...(d >= week ? [d] : [])]]]));
+        days.forEach(d => expect([today, d, seenOn(ws, d)]).toEqual([today, d, [d >= last ? [d] : [], [d >= last ? d : 'weekly']]]));
       }
       jest.useRealTimers();
     }

@@ -56,6 +56,47 @@ describe('자정을 넘긴 화면', () => {
   });
 });
 
+describe('타이머 없이 켜 둔 화면도 날이 바뀌면 한 번 다시 그린다 (useDayTurn)', () => {
+  const run = () => {
+    const app = { on: {}, drawn: 0, off: 0 };
+    let day, stop;
+    jest.isolateModules(() => {
+      const react = {
+        useState: (init) => { if (day === undefined) day = init(); return [day, (next) => { if (next !== day) { day = next; app.drawn++; } }]; },
+        useEffect: (fn) => { stop = fn(); },
+      };
+      jest.doMock('react', () => ({ __esModule: true, ...react, default: react }));
+      jest.doMock('react-native', () => ({ AppState: { addEventListener: (name, fn) => { app.on[name] = fn; return { remove: () => { app.off++; } }; } } }));
+      require('../../hooks/useDayTurn').default();
+    });
+    return { app, day: () => day, stop: () => stop() };
+  };
+
+  test('켜 둔 채 자정을 넘기면 1분 안에, 나갔다 돌아오면 그때', () => {
+    jest.useFakeTimers({ now: new Date('2026-12-26T23:58:30') });
+    const { app, day, stop } = run();
+    jest.advanceTimersByTime(60000);
+    expect([day(), app.drawn]).toEqual(['2026-12-26', 0]); // 날짜가 그대로면 그리지 않는다
+    jest.advanceTimersByTime(60000);
+    expect([day(), app.drawn]).toEqual(['2026-12-27', 1]);
+    jest.setSystemTime(new Date('2026-12-28T07:00:00')); // 나가 있는 동안에는 시계가 멈춰 있었다
+    app.on.change('background');
+    expect(day()).toBe('2026-12-27');
+    app.on.change('active');
+    expect([day(), app.drawn]).toEqual(['2026-12-28', 2]);
+    stop();
+    jest.setSystemTime(new Date('2026-12-29T07:00:00'));
+    jest.advanceTimersByTime(120000);
+    expect([day(), app.off]).toEqual(['2026-12-28', 1]);
+  });
+
+  test('앱의 상태를 쥔 AppProvider가 그것을 쓴다', () => {
+    const { program, code } = parse('src/hooks/useAppState.js');
+    const provider = program.body.map(n => n.declaration || n).find(n => n.id?.name === 'AppProvider');
+    expect(provider.body.body.map(code)).toContain('useDayTurn();');
+  });
+});
+
 test('오늘을 보고 세는 useMemo는 모두 날짜를 의존성에 둔다', () => {
   // 「날짜를 아는」 이름: 그릴 때마다 오늘을 보는 값(const today = getToday() 등)과, 그런 이름을 의존성에 둔 메모
   const asksToday = (n) => {

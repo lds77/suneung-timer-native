@@ -509,7 +509,7 @@ export default function SettingsScreen() {
     if (level.id === prev) return;                          // 같은 걸 다시 고름
     if (app.weeklySchedule?.enabled !== true) return;        // 플래너를 안 쓰면 물어볼 게 없다
     if (!hasScheduleTemplate(level.id)) return;              // 기본 시간표가 없는 학교급
-    const made = shownSchedule(app.weeklySchedule, app.settings.nameLang); // 화면에 안 보이는 지난 것은 세지 않는다
+    const made = shownSchedule(app.weeklySchedule); // 화면에 안 보이는 지난 것은 세지 않는다
     const hadContent = hasScheduleContent(made);
     const loss = describeScheduleLoss(made);
     // ★경고는 문구와 버튼 이름으로만 전달된다★ — RN의 style:'destructive'(빨간 글씨)는
@@ -546,7 +546,7 @@ export default function SettingsScreen() {
         ]
       );
     }, 350);
-  }, [app.settings.schoolLevel, app.settings.nameLang, app.weeklySchedule]);
+  }, [app.settings.schoolLevel, app.weeklySchedule]);
   const [photoUsage, setPhotoUsage] = useState(null); // 오답노트 사진 사용량 { count, bytes }
   // 기기 저장공간을 눈에 띄게 쓰기 시작하는 지점에서만 색으로 알린다.
   // ※안드 자동 백업 25MB 상한과는 무관해졌다 — plugins/withAttachmentsNotBackedUp이

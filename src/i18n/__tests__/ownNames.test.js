@@ -2,6 +2,8 @@
 const load = require('./loadInLanguage');
 const { LANGUAGES } = require('../languages');
 
+jest.setTimeout(20000); // 언어마다 앱을 여러 번 켠다. 가상 기기와 함께 돌리면 5초를 넘겨 실패로 나왔다 (2026-12-30)
+
 const OTHERS = LANGUAGES.map(l => l.id).filter(id => id !== 'ko');
 const HANGUL = /[가-힣]/;
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -288,12 +290,12 @@ test('한국어로만 쓰면 켤 때 저장소를 한 번씩만 읽고, 이름�
   }
 });
 
-test('한국어로만 쓰면 설정을 못 읽은 날에도 지난 「이번 주만」을 하던 그대로 걷는다 — 더 남기는 것은 말을 바꿔 본 사람의 것뿐이다', async () => {
+test('한국어로만 쓰면 설정을 못 읽은 날에도 「이번 주만」은 지난주 것까지만 남는다 — 두 주를 남기는 것은 말을 바꿔 본 사람의 것뿐이다', async () => {
   const { getWeekStartStr } = require('../../utils/format'), plan = n => ({ id: 'w' + n, label: '모의고사', targetMin: 60, onlyWeek: getWeekStartStr(n) });
-  const ko = await settled('ko'); ko.week = { ...ko.week, wed: { fixed: [], plans: [plan(-1), plan(0)] } };
+  const ko = await settled('ko'); ko.week = { ...ko.week, wed: { fixed: [], plans: [plan(-2), plan(-1), plan(0)] } };
   for (const how of ['켜기', '복원']) for (const broken of [[], ['settings']]) {
     const { week } = await openApp('ko', toDisk(ko), broken, how);
-    expect([how, broken, week.wed.plans.map(p => p.id)]).toEqual([how, broken, ['w0']]);
+    expect([how, broken, week.wed.plans.map(p => p.id)]).toEqual([how, broken, ['w-1', 'w0']]);
   }
 });
 
