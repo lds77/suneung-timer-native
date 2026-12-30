@@ -1755,5 +1755,8 @@
 "이론":"Theory",
 "오늘 공부@@widget":"Study today",
 "이번 주@@widget":"This week",
-"오늘 계획@@widget":"Today’s plan"
+"오늘 계획@@widget":"Today’s plan",
+"집중 사운드 재생 중":"Focus sound is playing",
+"집중 사운드를 잠시 멈췄어요":"Focus sound is paused",
+"멈추기":"Stop"
 }

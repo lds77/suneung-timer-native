@@ -205,8 +205,8 @@ struct WidgetData {
     var runningEnd: Date? = nil
 
     // App Group UserDefaults에서 JSON 문자열을 읽어 파싱. 실패 시 빈 데이터.
-    static func load() -> WidgetData {
-        return parse(UserDefaults(suiteName: APP_GROUP)?.string(forKey: WIDGET_DATA_KEY))
+    static func load(now: Date = Date()) -> WidgetData {
+        return parse(UserDefaults(suiteName: APP_GROUP)?.string(forKey: WIDGET_DATA_KEY), now: now)
     }
 
     // now를 받는 것은 「앱을 안 연 다음 날」을 확인하기 위해서다 (scripts/widget-shots의 checkMorning)
@@ -214,8 +214,14 @@ struct WidgetData {
         var data = WidgetData()
         guard
             let jsonData = raw?.data(using: .utf8),
-            let obj = (try? JSONSerialization.jsonObject(with: jsonData)) as? [String: Any]
+            var obj = (try? JSONSerialization.jsonObject(with: jsonData)) as? [String: Any]
         else { return data }
+        // 끝나는 시각이 지난 타이머는 이미 끝난 공부다 — 앱이 잠들어 있어 새로 못 적었을 뿐이다.
+        // 앱이 미리 적어 둔 「끝난 뒤의 값」으로 바꿔 읽고 「집중 중」을 거둔다 (widgetData.js의 after. 옛 자료에는 없다)
+        if let after = obj["after"] as? [String: Any], Date(timeIntervalSince1970: dblVal(obj["runningEndMs"]) / 1000) <= now {
+            obj.merge(after) { $1 }
+            obj["runningAnchorMs"] = nil
+        }
         // 앱이 미리 적어 둔 그날의 계획·할 일·연속 일수 (widgetData.js의 next). 이레 넘게 앱을 안 열었거나 옛 자료면 빈 것이다
         let next = obj["next"] as? [[String: Any]] ?? []
         func ahead(_ day: String) -> [String: Any] {
@@ -351,7 +357,12 @@ struct DataProvider: TimelineProvider {
         completion(DataEntry(date: Date(), data: WidgetData.load()))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<DataEntry>) -> Void) {
-        let entry = DataEntry(date: Date(), data: WidgetData.load())
+        let now = Date()
+        var entries = [DataEntry(date: now, data: WidgetData.load(now: now))]
+        // 타이머가 끝난 뒤의 모습도 넣어 둔다. 다음 갱신만 기다리면 끝나고도 한동안 「집중 중」으로 보인다
+        if let end = entries[0].data.runningEnd, end > now {
+            entries.append(DataEntry(date: end, data: WidgetData.load(now: end)))
+        }
         // 앱이 데이터 변동 시 reloadWidget()으로 즉시 갱신하지만, 30분마다 보조 갱신.
         // 자정 직후엔 즉시 리로드해 '오늘' 리셋/D-Day 감소가 최대 30분 밀리지 않도록.
         let cal = Calendar.current
@@ -361,6 +372,6 @@ struct DataProvider: TimelineProvider {
             let justPastMidnight = cal.startOfDay(for: tomorrow).addingTimeInterval(5)
             next = min(in30, justPastMidnight)
         }
-        completion(Timeline(entries: [entry], policy: .after(next)))
+        completion(Timeline(entries: entries, policy: .after(next)))
     }
 }

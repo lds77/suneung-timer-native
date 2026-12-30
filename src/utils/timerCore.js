@@ -491,6 +491,26 @@ export const restoreTimerCore = (timer, gapSec, nowMs = Date.now()) => {
 // 한 번의 실행(타이머 id + 시작 시각)이 끝나며 남기는 기록의 열쇠. 수동 종료·카운트다운 완주·5시간 상한이 같은 열쇠를 쓴다.
 export const runEndKey = (t) => `complete|${t.id}|${t.startedAt}`;
 
+// 달리는 타이머의 지금 페이즈가 nowMs까지 끝났을 때 남는 기록 — 아직 안 끝났거나 기준에 못 미치면 null.
+// 앱이 꺼진 채 끝난 타이머는 앱을 열어야 기록된다. 그 전에 그리는 위젯이 쓴다 — 실제로 끝날 때와 같은 함수로 셈해야
+// 앱을 여는 순간 위젯의 숫자가 달라지지 않는다
+export const phaseEndRecord = (timer, nowMs) => {
+  if (timer?.status !== 'running' || !timer.startedAt) return null;
+  const t = { ...timer, label: timer.label || '', resumedAt: timer.resumedAt || timer.startedAt };
+  if (!(wallElapsedSec(t, nowMs) >= settleTargetSec(t))) return null;
+  let spec = null;
+  if (t.type === 'pomodoro') spec = pomoFlipCore(t, nowMs).workSession;
+  else if (t.type === 'sequence') spec = seqFlipCore({ ...t, elapsedSec: t.totalSec }, nowMs).session;
+  else {
+    const { record, durationSec } = restoreTimerCore(t, 0, nowMs);
+    if (record) {
+      spec = { subjectId: t.subjectId, label: t.label, startedAt: t.startedAt, durationSec, planId: t.planId, todoId: t.todoId,
+        dedupeKey: runEndKey(t), ...spanEndFields(phaseEndAtMs(t, durationSec, nowMs)) };
+    }
+  }
+  return spec && buildSessionRecord(spec, { nowMs });
+};
+
 // 이 실행(또는 같은 타이머의 더 나중 실행)이 이미 끝나 기록됐는가 — 스냅샷이 그보다 뒤처져 있으면
 // 복원·위젯이 같은 공부를 한 번 더 센다 (점검 3-2·4-1).
 // ★「더 나중」까지 보는 이유: 연속모드는 항목마다 시작 시각이 바뀐다. A 항목 때의 스냅샷이 남은 채

@@ -11,6 +11,7 @@ import {
   useAudioRecorder, useAudioRecorderState, useAudioPlayer, useAudioPlayerStatus,
   requestRecordingPermissionsAsync, setAudioModeAsync,
 } from 'expo-audio';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useApp } from '../hooks/useAppState';
 import Toast from '../components/Toast';
 import { getTheme } from '../constants/colors';
@@ -293,6 +294,8 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
   const [playingFile, setPlayingFile] = useState(null);
   const stoppingRef = useRef(false);   // 자동 정지와 사용자 정지가 겹쳐 두 번 저장되는 것 방지
   const startingRef = useRef(false);   // 녹음 시작을 빠르게 두 번 누른 것 막기
+  const openKey = useRef(null);         // 지금 보이는 편집기. 녹음을 준비하는 사이에 닫혔는지 본다
+  useEffect(() => { openKey.current = visible ? editor?.key ?? null : null; }, [visible, editor?.key]);
   const stopPlayback = () => setPlayingFile(null);
 
   // 파일에서 오디오 첨부 — 녹음과 같은 칸을 나눠 쓴다
@@ -360,30 +363,51 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
     // ★빠르게 두 번 누르면 둘째 준비가 실패해 아래 catch가 첫 녹음 중에 집중 사운드를 되살렸다 (2026-12-02 아스트라 검증)
     if (startingRef.current || recorder.isRecording) return;
     startingRef.current = true;
+    const key = editor?.key;
+    const left = () => openKey.current !== key; // 그사이 편집기가 닫혔거나 다른 오답으로 바뀌었다
+    // ★세션을 먼저 되돌린 뒤 재개한다★ — 순서가 바뀌면 소리가 안 난다(finishRecording과 동일).
+    // 예전엔 실패 경로만 이 복구를 빼먹어, prepareToRecordAsync/record가 던지면
+    // 오디오 세션이 녹음 모드로 남아 iOS에서 백색소음이 무음이거나 이어피스로 나갔다
+    const giveBack = async () => {
+      try { await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, shouldPlayInBackground: true }); } catch {}
+      app.resumeSounds?.();
+    };
     try {
       const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) {
         Alert.alert('마이크 권한 필요', '마이크 권한을 허용하면 오답 이유를 음성으로 남길 수 있어요.');
         return;
       }
+      if (left()) return;
       stopPlayback();
       app.suspendSounds?.();   // 백색소음이 녹음에 섞이거나 세션이 충돌하는 것 방지
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync(VOICE_RECORDING_OPTIONS);
+      // ★그대로 켜면 멈출 단추가 없는 녹음이 된다★ — 닫았는데 마이크가 3분 동안 켜져 있고, 그사이 연 다른 오답에 붙을 수 있었다 (2026-12-30)
+      if (left()) {
+        // 아이폰은 준비만 된 녹음기의 stop()을 흘려듣는다. 그대로 두면 다른 오답을 녹음하다 앱을 나갔다 올 때 이 녹음기도 함께 켜진다 — 켰다가 바로 멈춘다
+        try { if (Platform.OS === 'ios') recorder.record(); await recorder.stop(); } catch {}
+        await giveBack();
+        return;
+      }
       recorder.record();
       stoppingRef.current = false;
       setRecording(true);
     } catch {
-      // ★세션을 먼저 되돌린 뒤 재개한다★ — 순서가 바뀌면 소리가 안 난다(finishRecording과 동일).
-      // 예전엔 실패 경로만 이 복구를 빼먹어, prepareToRecordAsync/record가 던지면
-      // 오디오 세션이 녹음 모드로 남아 iOS에서 백색소음이 무음이거나 이어피스로 나갔다
-      try { await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, shouldPlayInBackground: true }); } catch {}
-      app.resumeSounds?.();
+      await giveBack();
       app.showToastCustom('녹음을 시작하지 못했어요', 'paengi');
     } finally {
       startingRef.current = false;
     }
   };
+
+  // 말하는 동안에는 화면을 만지지 않는다 — 화면이 저절로 꺼지면 expo-audio가 녹음을 잠시 멈춰 그 뒤에 한 말이 통째로 빠졌다.
+  // 돌아와도 「녹음 중」 그대로라 알 길이 없었다 (2026-12-30, 두 폰 모두). 녹음하는 동안에는 화면을 켜 둔다
+  useEffect(() => {
+    if (!recording) return undefined;
+    activateKeepAwakeAsync('voice-memo').catch(() => {});
+    return () => { deactivateKeepAwake('voice-memo').catch(() => {}); };
+  }, [recording]);
 
   // 상한(3분) 도달 시 자동 정지 — 잊고 켜둔 녹음이 파일을 키우는 것을 막는다
   useEffect(() => {
@@ -399,7 +423,7 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
       // 오답노트 화면 자체를 벗어나는 경로다
       if (recording) finishRecording({ discard: true });
     }
-  }, [visible, !!editor]);
+  }, [visible, !!editor, recording]); // recording도 본다 — 닫힌 바로 뒤에 켜진 녹음도 멈춘다
   useEffect(() => () => { stopPlayback(); }, []);
 
   const removeAudio = (file) => {

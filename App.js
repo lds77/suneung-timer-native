@@ -32,6 +32,7 @@ import { initialWidgetIntentId } from './src/utils/screenPin';
 import { nextSuneung } from './src/utils/suneungDate';
 import { startedOnTablet } from './src/utils/tabletScreen';
 import { useTabletRotation } from './src/hooks/useTabletRotation';
+import useBack from './src/hooks/useBack';
 import { FONT_MAP, FONT_FAMILY_MAP } from './src/constants/fonts';
 import CharacterAvatar from './src/components/CharacterAvatar';
 import Toast from './src/components/Toast';
@@ -826,6 +827,8 @@ function MainApp() {
   const rememberModeRef = useRef(false);
   rememberModeRef.current = rememberMode;
   useEffect(() => { if (app.pendingModeAction) setRememberMode(false); }, [app.pendingModeAction]);
+  const choosing = !!app.pendingModeAction && !app.settings.modeAutoStart;
+  useBack(choosing, () => app.cancelModeSelect()); // 뒤로 가기 = 「취소」
 
   // 자동 시작: 팝업을 띄우지 않고 저장된 모드로 바로 진행한다.
   // ★렌더 쪽에서도 modeAutoStart면 오버레이를 그리지 않는다★ — 여기서만 막으면 한 프레임 깜빡인다
@@ -907,7 +910,7 @@ function MainApp() {
 
       {/* 전역 집중모드 선택 오버레이 (Modal 대신 absolute View — iOS Modal 중첩 freeze 방지)
           modeAutoStart면 아예 그리지 않는다 — 위 effect가 바로 해소하므로 그리면 한 프레임 깜빡인다 */}
-      {!!app.pendingModeAction && !app.settings.modeAutoStart && (
+      {choosing && (
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#00000088', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24,
           paddingTop: Math.max(24, insets.top + 8), paddingBottom: Math.max(24, insets.bottom + 8), zIndex: 9999 }}>
           {/* 낮은 화면(가로로 든 작은 태블릿)에서는 창이 화면을 넘긴다 → 안에서 넘어가게. 다 들어가면 전과 똑같이 보인다 */}

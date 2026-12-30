@@ -12,6 +12,7 @@ import { workKey } from '../utils/loungeOverlap';
 import { isStudyRoomAvailable, readRoomStatus, subscribeRoomConnection, subscribeRoomLayout } from '../utils/studyRoom';
 import { DEFAULT_MIX, migrateSoundSettings } from '../constants/focusMixes';
 import { createFocusMixPlayer } from '../utils/focusMixPlayer';
+import { keepSound, onSoundStop } from '../utils/soundKeep';
 import { saveSettings, loadSettings, saveSubjects, loadSubjects, saveSessions, loadSessions, saveDDays, loadDDays, saveTodos, loadTodos, saveTodoLog, loadTodoLog, saveTodoMissed, loadTodoMissed, saveCountupFavs, loadCountupFavs, saveFavs, loadFavs, saveWeeklySchedule, loadWeeklySchedule, saveTimerSnapshot, loadTimerSnapshot, clearTimerSnapshot, consumeWidgetTodoDirty, saveReviewNotes, loadReviewNotes, getUnreadableKeys, isUnreadable, namesUnread, newScreen, openScreen, isOpenScreen, resetReadState, reloadWidgetTodos, holdTimerSnapshot } from '../utils/storage';
 import { withTodoStore } from '../utils/todoStore';
 import { getToday, toDateStr, getWeekStartStr, generateId, formatDuration, formatRecordedDuration, liveStreak } from '../utils/format';
@@ -2308,12 +2309,19 @@ export function AppProvider({ children }) {
     prepare: () => setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true }),
     open: source => createAudioPlayer(source),
     onPlaying: setFocusSoundPlaying,
+    onSession: keepSound,
     onError: () => showToastCustom('소리를 재생하지 못했어요. 다시 눌러 주세요.'),
     // ★iOS는 버릴 플레이어를 pause()하지 않는다 — pause()가 오디오 세션 끄기를 예약해 바꾼 새 소리가 안 났다 (focusMixPlayer 주석, 2026-12-09)
     pauseOnRelease: Platform.OS !== 'ios',
+    dropOnStop: Platform.OS !== 'ios', // 안드로이드에서는 멈출 때 플레이어도 놓는다 — 전화가 끝나면 껐던 소리가 되살아났다 (같은 주석, 2026-12-30)
   }), [showToastCustom]);
   useLayoutEffect(() => { soundPlayer.setVolume(settings.soundVolume); }, [soundPlayer, settings.soundVolume]);
   useEffect(() => () => soundPlayer.dispose(), [soundPlayer]);
+  useEffect(() => {
+    const stop = onSoundStop(() => soundPlayer.pause()); // 알림의 「멈추기」
+    const back = AppState.addEventListener('change', s => { if (s === 'active') soundPlayer.renew(); else if (s === 'background') soundPlayer.settle(); });
+    return () => { stop.remove(); back.remove(); };
+  }, [soundPlayer]);
   const playFocusMix = useCallback(mix => {
     setSettings(prev => prev.focusMixId === mix.id ? prev : { ...prev, focusMixId: mix.id });
     soundPlayer.play(mix);

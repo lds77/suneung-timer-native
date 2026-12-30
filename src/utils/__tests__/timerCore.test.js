@@ -503,3 +503,36 @@ describe('shouldHoldPomoSet — 오래 지난 뽀모도로 세트', () => {
     expect(shouldHoldPomoSet({ heldSets: [{}] }, endedAt(0), NOW)).toBe(true);
   });
 });
+
+// 앱이 꺼진 채 끝난 타이머를 위젯이 앱을 열기 전에 센다 (2026-12-30) — 앱을 열었을 때 남는 기록과 같아야 한다
+describe('phaseEndRecord — 지금 페이즈가 끝나면 남는 기록', () => {
+  const { phaseEndRecord } = require('../timerCore');
+  const START = new Date(2026, 11, 27, 23, 30).getTime();
+  const run = (more) => ({ id: 't', status: 'running', startedAt: START, resumedAt: START, elapsedSecAtResume: 0, label: ' 수학 ', subjectId: 's', ...more });
+  const after = (sec) => START + sec * 1000;
+
+  test('카운트다운 — 끝나기 전에는 없고, 끝나면 시작한 날의 기록이다. 멈춘 시간이 있으면 실제 끝도 남는다', () => {
+    const t = run({ type: 'countdown', totalSec: 3600, planId: 'p' });
+    expect(phaseEndRecord(t, after(3599))).toBeNull();
+    expect(phaseEndRecord(t, after(9000))).toMatchObject({ date: '2026-12-27', durationSec: 3600, label: '수학', subjectId: 's', planId: 'p', dedupeKey: `complete|t|${START}` });
+    expect(phaseEndRecord({ ...t, resumedAt: after(1200), elapsedSecAtResume: 600 }, after(4200))).toMatchObject({ durationSec: 3600, spanEndAt: after(4200) });
+  });
+
+  test('기준에 못 미치거나 공부가 아니면 없다', () => {
+    expect(phaseEndRecord(run({ type: 'countdown', totalSec: 299 }), after(9000))).toBeNull();
+    expect(phaseEndRecord(run({ type: 'countdown', totalSec: 30, todoId: 'd' }), after(30)).durationSec).toBe(30);
+    expect(phaseEndRecord(run({ type: 'lap' }), after(6 * 3600))).toBeNull();
+    expect(phaseEndRecord(run({ type: 'pomodoro', pomoPhase: 'break', pomoSet: 1, pomoWorkMin: 25, pomoBreakMin: 5 }), after(9000))).toBeNull();
+    expect(phaseEndRecord(run({ type: 'sequence', seqPhase: 'work', seqIndex: 0, seqTotal: 1, seqItems: [{ isBreak: true, totalSec: 600 }], totalSec: 600 }), after(600))).toBeNull();
+    expect(phaseEndRecord({ ...run({ type: 'countdown', totalSec: 600 }), status: 'paused' }, after(9000))).toBeNull();
+    expect(phaseEndRecord(null, after(0))).toBeNull();
+  });
+
+  test('뽀모도로 세트와 연속 항목은 그 하나, 자유 타이머는 5시간', () => {
+    const second = run({ type: 'pomodoro', pomoPhase: 'work', pomoSet: 1, pomoWorkMin: 25, setStartedAt: after(1800), resumedAt: after(1800) });
+    expect(phaseEndRecord(second, after(3300))).toMatchObject({ date: '2026-12-28', durationSec: 1500, dedupeKey: `pomo|t|${START}|1` });
+    const item = run({ type: 'sequence', seqPhase: 'work', seqIndex: 0, seqTotal: 2, seqItems: [{ totalSec: 2400 }, { totalSec: 600 }], totalSec: 2400 });
+    expect(phaseEndRecord(item, after(2400))).toMatchObject({ durationSec: 2400, dedupeKey: `seq|t|0|${START}` });
+    expect(phaseEndRecord(run({ type: 'free' }), after(6 * 3600)).durationSec).toBe(5 * 3600);
+  });
+});
