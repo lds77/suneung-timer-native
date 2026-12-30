@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '../../..');
-const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+const read = f => fs.readFileSync(path.join(root, f), 'utf8').replace(/\r\n/g, '\n'); // 윈도에서 받으면 줄 끝이 다르다
 const rain = { id: 'rainy-study', name: '비 오는 자습실' };
 
 function load(os, native) {
