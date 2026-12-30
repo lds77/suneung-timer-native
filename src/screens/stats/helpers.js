@@ -65,6 +65,18 @@ export function buildHeatmapWeeks(sessions, hmWeeks, now = new Date()) {
   return weeks;
 }
 
+// 리포트 알림이 말하는 주(달)가 지금에서 얼마나 앞인가 — 주간·월간 탭의 weekOffset·monthOffset (2026-12-31)
+// 리포트는 주의 마지막 날과 말일의 밤 11시에 온다. 다음 날 아침에 누르면 그때의 「이번 주」·「이번 달」은 막 시작한 빈 칸이다.
+// date는 그 주(달)의 첫날. 없으면(전 판이 예약해 둔 알림) 지금 것을 연다
+export function reportOffset(tab, date, now = new Date()) {
+  if (!date) return 0;
+  const [y, m, d] = date.split('-').map(Number);
+  if (tab === 'monthly') return Math.min(0, (y - now.getFullYear()) * 12 + m - 1 - now.getMonth());
+  const noon = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12); // 한낮끼리 견준다 — 서머타임으로 하루가 23·25시간인 때가 있다
+  const days = Math.round((new Date(y, m - 1, d, 12) - addDays(noon, -dayOfWeekIndex(noon))) / 864e5);
+  return Math.min(0, Math.floor(days / 7)) || 0;
+}
+
 // 히트맵 기간 내 최장 연속 공부일
 export function calcLongestStreak(heatmapWeeks) {
   let max = 0, cur = 0;
