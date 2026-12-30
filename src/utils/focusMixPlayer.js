@@ -41,16 +41,29 @@ export function createFocusMixPlayer({ open, prepare, onPlaying, onError, onSess
     try { player.release?.(); } catch {}
   }
 
-  function halt() {
+  // bySystem: 폰이 이미 멈춘 것을 표시에 옮길 때. ★안드로이드에서는 pause()를 다시 부르지 않는다★ — expo-audio 58의 pause()는
+  //   「통화가 끝나면 다시 튼다」는 기억을 지우고 소리 자리까지 내놓아서, 통화 뒤에 소리가 안 돌아온다(56은 불러도 그대로였다)
+  function halt(bySystem = false) {
     revision++;
     wanted = null;
     if (current) {
       current.interrupted = false;
       current.heard = false;
-      current.player.pause();
+      if (!(bySystem && dropOnStop)) current.player.pause();
     }
     onPlaying(false);
   }
+
+  // 폰이 멈췄다 — 통화·다른 앱이 끼어들었거나 이어폰을 뺐다. 끝나면 폰이 다시 틀 수 있으니 플레이어도 서비스도 남긴다
+  function hold(entry) {
+    halt(true);
+    entry.interrupted = true; // 사용자가 누른 정지와 구분한다
+    onSession(entry.mix, true);
+  }
+
+  // 폰이 소리 자리를 안 줘서 틀지도 못했다 — 안드로이드의 expo-audio 58은 통화 중이면 오류도 소식도 없이 안 튼다. 두면 소리 없이 단추만
+  // 켜져 있다. 자리가 나면 스스로 튼다. 앞의 것이 늦게 온 소식일 수 있어, 지금도 안 나는지는 플레이어에 다시 묻는다
+  const refused = entry => dropOnStop && !entry.heard && entry.player.isLoaded && !entry.player.playing;
 
   function pause() {
     const held = current?.interrupted;
@@ -112,11 +125,8 @@ export function createFocusMixPlayer({ open, prepare, onPlaying, onError, onSess
           if (wanted?.id !== entry.id) return;
           if (status.error || status.playbackState === 'failed') return fail();
           if (status.playing) entry.heard = true;
-          else if (entry.heard && status.timeControlStatus === 'paused' && !status.isBuffering && !status.didJustFinish) {
-            halt();
-            entry.interrupted = true; // 사용자가 누른 정지와 구분한다
-            onSession(entry.mix, true);
-          }
+          else if (status.timeControlStatus === 'paused' && !status.isBuffering && !status.didJustFinish
+            && (entry.heard || refused(entry))) hold(entry);
         });
       }
       const alreadyPlaying = current.player.playing;
@@ -125,6 +135,7 @@ export function createFocusMixPlayer({ open, prepare, onPlaying, onError, onSess
         current.player.play();
       }
       await fade(1, ticket);
+      if (ticket === revision && current && refused(current)) hold(current);
     } catch {
       if (ticket === revision) fail();
     }
