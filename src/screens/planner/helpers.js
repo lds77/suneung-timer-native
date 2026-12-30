@@ -123,25 +123,30 @@ export const spanMinutes = (start, end) => {
   return e > s ? e - s : (24 * 60 - s) + e;
 };
 
+// 그날 새벽으로 넘어온 전날 일정이 든 주. 일요일의 전날(토)은 지난주다 — '이번 주만'과 '이번 주만 휴무'를 그 주로 본다.
+// 새 주로 보면 쉬기로 한 토요일 밤 일정이 일요일 새벽에 되살아나고, 그 주만 고친 취침은 사라졌다
+export const carryWeekOf = (dayKey, weekStartStr) => {
+  if (dayKey !== 'sun') return weekStartStr;
+  const d = new Date(weekStartStr + 'T00:00:00');
+  d.setDate(d.getDate() - 7);
+  return toDateStr(d);
+};
+
 // 특정 날짜(요일+주시작)에 이미 점유된 시간대(분 단위 구간) 목록
-// excludeId: 옮기는 계획 자신은 점유에서 제외 (같은 요일 다른 주로 옮길 때 자기충돌 방지)
-export const occupiedIntervalsForDay = (ws, dayKey, weekStartStr, excludeId) => {
+export const occupiedIntervalsForDay = (ws, dayKey, weekStartStr) => {
   const dd = ws[dayKey] || { fixed: [], plans: [] };
   const prevKey = DAY_KEYS[(DAY_KEYS.indexOf(dayKey) - 1 + 7) % 7];
   const prevDd = ws[prevKey] || { fixed: [], plans: [] };
   const toIv = (it) => ({ start: parseTimeToMin(it.start), end: isMidnightCrossing(it.start, it.end) ? 24 * 60 : parseTimeToMin(it.end) });
-  // 전날 자정 넘어온 일정 → 이 날 오전 점유.
-  // 일요일의 전날(토)은 '이전 주' 소속이므로 onlyWeek/skipWeeks 판정도 이전 주 기준으로
-  const carryWeekStart = dayKey === 'sun'
-    ? toDateStr((() => { const d = new Date(weekStartStr + 'T00:00:00'); d.setDate(d.getDate() - 7); return d; })())
-    : weekStartStr;
+  // 전날 자정 넘어온 일정 → 이 날 오전 점유
+  const carryWeekStart = carryWeekOf(dayKey, weekStartStr);
   const carry = [...(prevDd.fixed || []), ...(prevDd.plans || [])]
     .filter(it => it.start && it.end && isMidnightCrossing(it.start, it.end) && isPlanInWeek(it, carryWeekStart))
     .map(it => ({ start: 0, end: parseTimeToMin(it.end) }));
   return [
     ...carry,
     ...(dd.fixed || []).filter(f => f.start && f.end && isPlanInWeek(f, weekStartStr)).map(toIv),
-    ...(dd.plans || []).filter(p => p.start && p.end && p.id !== excludeId && isPlanInWeek(p, weekStartStr)).map(toIv),
+    ...(dd.plans || []).filter(p => p.start && p.end && isPlanInWeek(p, weekStartStr)).map(toIv),
   ];
 };
 

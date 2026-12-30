@@ -143,7 +143,7 @@ describe('정수 칸에 적은 소수 — 기호 앞까지만 쓴다', () => {
   });
 
   // 실제 칸을 그려 한 글자씩 친다 — 다음 글자는 칸에 보이는 글 뒤에 붙으므로, 기호를 지워 보이면 15가 된다
-  const draw = (file, first, box = 0) => {
+  const draw = (file, first, box = 0, min = 1) => {
     const slots = [];
     let i = 0, value = first, Field;
     const slot = (init) => { const n = i++; if (!(n in slots)) slots[n] = typeof init === 'function' ? init() : init; return n; };
@@ -159,9 +159,11 @@ describe('정수 칸에 적은 소수 — 기호 앞까지만 쓴다', () => {
       Field = require(`../../components/${file}`).default;
     });
     const inputs = n => (Array.isArray(n) ? n.flatMap(inputs) : !n?.props ? [] : n.type === 'TextInput' ? [n] : inputs(n.props.children));
-    const input = () => { i = 0; return inputs(Field({ value, onChange: (v) => { value = v; }, min: 1, max: 180, T: {}, colors: {} }))[box].props; };
-    return (text) => {
+    const input = () => { i = 0; return inputs(Field({ value, onChange: (v) => { value = v; }, min, max: 180, T: {}, colors: {} }))[box].props; };
+    return (text, chip) => {
       input().onFocus(); // 누르면 전체가 골라져 첫 글자가 갈아 끼운다
+      if (chip != null) { value = chip; input(); } // 칸을 누른 채 빠른 선택 칩을 눌렀다
+      if (Array.isArray(text)) { text.forEach(left => input().onChangeText(left)); return [value, input().value]; } // 지워 가며 남은 글
       [...text].forEach((ch, n) => { const p = input(); p.onChangeText(((n ? p.value : '') + ch).slice(0, p.maxLength)); });
       const typed = value;
       input().onBlur();
@@ -173,6 +175,15 @@ describe('정수 칸에 적은 소수 — 기호 앞까지만 쓴다', () => {
     expect(draw('NumberField', 25)('45')).toEqual([45, 45, '45']);
     expect(draw('NumberField', 25)('.')).toEqual([25, 25, '25']); // 숫자가 없으면 직전 값
     expect(draw('NumberField', 25)('0')).toEqual([1, 1, '1']);
+  });
+  test('비운 채 「시작」을 누르면 지우다 만 숫자가 아니라 누르던 때의 값이다 — 0을 받는 칸은 0', () => {
+    expect(draw('NumberField', 25)(['2', ''])).toEqual([25, '']); // 칸은 빈 채로 보인다. 전에는 2분이었다
+    expect(draw('NumberField', 25)(['2', '', '4', '40'])).toEqual([40, '40']);
+    expect(draw('NumberField', 25)(['6', ''], 60)).toEqual([60, '']); // 칩을 눌렀으면 그 값
+    expect(draw('NumberField', 30, 0, 0)(['3', ''])).toEqual([0, '']); // 1시간 30분에서 분을 비우면 1시간
+    expect(draw('TimeField', '20:30', 1)(['3', ''])).toEqual(['20:30', '']); // 전에는 20:03
+    expect(draw('TimeField', '20:30', 0)(['2', ''])).toEqual(['20:30', '']); // 전에는 02:30
+    expect(draw('TimeField', '20:30', 0)(['2', '', '9'])).toEqual(['09:30', '9']);
   });
   test('시각 칸', () => {
     POINTS.forEach(p => expect([p, draw('TimeField', '20:30', 1)(`1${p}5`)]).toEqual([p, ['20:01', '20:01', '01']]));

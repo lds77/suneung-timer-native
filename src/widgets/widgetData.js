@@ -4,7 +4,7 @@
 // 무겁게 import하지 않고 AsyncStorage(@yeolgong/*)만 직접 읽는다.
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { isTodayVisible, currentTodoDay, todoDayStartHourOf } from '../utils/todoUtils'; // 순수 함수 — 헤드리스 안전
+import { isTodayVisible, currentTodoDay, todoDayStartHourOf, todosForWidget } from '../utils/todoUtils'; // 순수 함수 — 헤드리스 안전
 import { liveStreak, todoDayOf, getWeekStartStr } from '../utils/format'; // 순수 함수
 import { COUNTUP_MAX_SEC, inStudyBreak, runAlreadyEnded, wallElapsedSec } from '../utils/timerCore'; // 순수 모듈
 import { planOwns } from '../screens/planner/helpers'; // 순수 모듈
@@ -236,14 +236,14 @@ export const getWidgetData = async () => {
 
   // 오늘 할 일 — 앱 오늘 탭과 동일 판정(isTodayVisible, My Day 규칙).
   // 표시 순서도 앱과 동일: 미완료 먼저(배열 순서 = 수동 정렬), 완료는 뒤로. 최대 8개.
-  // 완료 항목은 '완료한 그날'만 표시: 앱은 일일 리셋이 어제 완료분을 지워주지만, 앱을 안 연 날은
-  // 리셋이 안 돈 raw 데이터를 위젯이 읽으므로 이 가드가 없으면 아침 위젯에 어제 체크가 그대로 남는다
+  // 앱을 아직 안 연 날은 일일 리셋이 안 돈 목록이라 미리 해 본 것을 그린다(todosForWidget).
+  // 완료 항목은 '완료한 그날'만 표시: 설정을 못 읽어 그 정리를 못 하면 아침 위젯에 어제 체크가 그대로 남는다
   // ★「오늘」은 할 일의 하루다★ — 설정한 시각(기본 새벽 4시) 전이면 전날 (앱 currentTodoDay와 같은 판정).
   // 위의 공부 시간·계획은 자정 기준 today 그대로
   const sObj = settings && typeof settings === 'object' && !Array.isArray(settings) ? settings : null;
   const todoToday = currentTodoDay(sObj);
   const todoHour = todoDayStartHourOf(sObj);
-  const todoArr = (Array.isArray(todosRaw) ? todosRaw : []).filter(t => t && t.id);
+  const todoArr = todosForWidget((Array.isArray(todosRaw) ? todosRaw : []).filter(t => t && t.id), sObj);
   const doneVisibleToday = (t) => !t.done || (t.completedAt && todoDayOf(t.completedAt, todoHour) === todoToday);
   const todayTodos = todoArr.filter(t => isTodayVisible(t, todoToday, todoHour) && doneVisibleToday(t));
   const todos = [...todayTodos.filter(t => !t.done), ...todayTodos.filter(t => t.done)]

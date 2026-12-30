@@ -29,6 +29,7 @@ import { buildStudyReminderSpecs, isStudyReminderId } from '../utils/studyRemind
 import { createNotifSync } from '../utils/notifSync';
 import useNotifResync from './useNotifResync';
 import useSoonOrOnLeave from './useSoonOrOnLeave';
+import useDayTurn from './useDayTurn';
 import { initLiveActivity, syncLiveActivity, setLiveActivityAway } from '../utils/liveActivity';
 import { syncOngoingNotif } from '../utils/ongoingNotif';
 import { pinScreen, unpinScreen, isScreenPinned, scheduleLockAlarm, cancelLockAlarm, scheduleWidgetRefresh, cancelWidgetRefresh, isScreenOff, awayMsSinceScreenOn, screenWentOffAround, screenStateSupported, armAwayWatch, disarmAwayWatch, isInCall, msSinceCall, consumeInitialWidgetIntent } from '../utils/screenPin';
@@ -197,6 +198,7 @@ export function AppProvider({ children }) {
   const [restoring, setRestoring] = useState(false);
   const restoringRef = useRef(false);
   restoringRef.current = restoring;
+  useDayTurn(); // 아래의 오늘 합계·연속 일수와 이 값을 쓰는 화면들이 새 날짜로 다시 그려진다
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [subjects, setSubjects] = useState([]);
   const [sessions, setSessions] = useState([]);
