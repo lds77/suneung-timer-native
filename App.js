@@ -998,6 +998,13 @@ function Root() {
   const linksReady = !app.loading && app.settings.onboardingDone;
   // 폰의 말이 한국어가 아닌데 한국어로 쓰던 사람 — 홈 화면의 이름이 해외 이름으로 바뀐 것을 한 번 알린다
   useEffect(() => { if (linksReady) showRenamedNotice((...a) => Alert.alert(...a)); }, [linksReady]);
+  // 리포트 알림을 눌렀다 → 통계 탭을 바로 연다(어느 리포트인지는 통계 화면이 고른다). 공부하는 중이면 그대로 둔다 — 글로 알린다(useAppState의 openReport).
+  // 정리 함수로 취소하지 말 것 — 이미 떠 있던 통계 화면이 pendingReportTab을 바로 비워서, 옮기기 전에 이 effect가 정리된다
+  useEffect(() => {
+    if (!linksReady || !app.pendingReportTab || (app.timers || []).some(t => t.status === 'running')) return;
+    const go = () => { if (navigationRef.isReady()) navigationRef.navigate('Stats'); };
+    if (navigationRef.isReady()) go(); else setTimeout(go, 300);
+  }, [linksReady, app.pendingReportTab]);
   // 새로 깐 폰인지는 첫 안내를 마치기 전에 본다 — 마친 뒤에는 전부터 쓰던 사람과 구별되지 않는다
   useEffect(() => { settleChoice(); }, []);
   useEffect(() => {

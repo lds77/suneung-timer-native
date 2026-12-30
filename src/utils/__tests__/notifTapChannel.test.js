@@ -25,10 +25,10 @@ function phone() {
   };
 }
 // 화면 하나: 듣는 effect를 걸고, 기록을 다 읽으면(ready) 켠 뒤에 보는 effect를 돌린다
-function open(p) {
+function open(p, timers = []) {
   const seen = [];
   const scope = {
-    Notifications: p.api, settingsRef: { current: { mainCharacter: 'taco' } },
+    Notifications: p.api, settingsRef: { current: { mainCharacter: 'taco' } }, timersRef: { current: timers },
     setPendingReportTab: tab => seen.push(tab), showToastCustom: (_, char) => seen.push(char), loading: true,
   };
   const evaluate = node => new Function('s', `with (s) { return (${code(node)}); }`)(scope);
@@ -46,6 +46,11 @@ describe('리포트 알림을 누르면', () => {
   test('앱이 켜져 있을 때 — 그 리포트를 한 번 연다', () => {
     const p = phone(), a = open(p);
     a.ready(); p.tap('weeklyReport');
+    expect(a.seen).toEqual(['weekly']);
+  });
+  test('공부하는 중이면 화면은 그대로 두고 글로 알린다', () => {
+    const p = phone(), a = open(p, [{ status: 'running' }]);
+    a.ready(); p.tap('weeklyReport');
     expect(a.seen).toEqual(['weekly', 'taco']);
   });
   test('앱이 꺼져 있을 때 — 기록을 다 읽은 뒤에 연다', () => {
@@ -54,12 +59,12 @@ describe('리포트 알림을 누르면', () => {
     const a = open(p);
     expect(a.seen).toEqual([]);
     a.ready();
-    expect(a.seen).toEqual(['monthly', 'taco']);
+    expect(a.seen).toEqual(['monthly']);
   });
   test('켜지는 사이에 눌러도 두 번 열지 않는다', () => {
     const p = phone(), a = open(p);
     p.tap('weeklyReport'); a.ready();
-    expect(a.seen).toEqual(['weekly', 'taco']);
+    expect(a.seen).toEqual(['weekly']);
   });
   test('화면이 새로 만들어져도 지난 리포트는 다시 안 연다 — 다른 알림을 눌렀을 때도', () => {
     const p = phone(), a = open(p);
@@ -67,6 +72,35 @@ describe('리포트 알림을 누르면', () => {
     const b = open(p); b.ready();
     expect(b.seen).toEqual([]);
     p.tap(null); expect(b.seen).toEqual([]);
+  });
+});
+
+// 통계 탭으로 옮기는 것 — App.js의 Root에 있는 effect를 꺼내 돌린다
+describe('통계 탭으로 바로 간다', () => {
+  const appSource = fs.readFileSync(path.join(__dirname, '../../../App.js'), 'utf8');
+  const root = parser.parse(appSource, { sourceType: 'module', plugins: ['jsx'] }).program.body.find(n => n.id?.name === 'Root').body.body;
+  const effect = root.map(n => n.expression).find(e => e?.callee?.name === 'useEffect' && appSource.slice(e.start, e.end).includes('pendingReportTab'));
+  const at = n => appSource.slice(n.start, n.end);
+  const run = ({ ready = true, linksReady = true, tab = 'weekly', timers = [] } = {}) => {
+    const went = [], nav = { ready };
+    const scope = { linksReady, app: { pendingReportTab: tab, timers }, navigationRef: { isReady: () => nav.ready, navigate: to => went.push(to) } };
+    const cleanup = new Function('s', `with (s) { return (${at(effect.arguments[0])}); }`)(scope)();
+    return { went, nav, cleanup };
+  };
+  beforeEach(() => jest.useFakeTimers()); afterEach(() => jest.useRealTimers());
+  test('켜져 있으면 바로, 켜지는 중이면 화면이 준비된 뒤에', () => {
+    expect(at(effect.arguments[1])).toBe('[linksReady, app.pendingReportTab]');
+    expect(run().went).toEqual(['Stats']);
+    const slow = run({ ready: false });
+    expect(slow.went).toEqual([]); expect(slow.cleanup).toBeUndefined(); // 정리로 취소되면 안 된다
+    slow.nav.ready = true; jest.advanceTimersByTime(400);
+    expect(slow.went).toEqual(['Stats']);
+  });
+  test('공부하는 중 · 첫 안내를 마치기 전 · 누른 리포트가 없을 때는 옮기지 않는다', () => {
+    expect(run({ timers: [{ status: 'running' }] }).went).toEqual([]);
+    expect(run({ timers: [{ status: 'paused' }] }).went).toEqual(['Stats']);
+    expect(run({ linksReady: false }).went).toEqual([]);
+    expect(run({ tab: null }).went).toEqual([]);
   });
 });
 

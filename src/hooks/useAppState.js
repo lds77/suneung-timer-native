@@ -1194,18 +1194,20 @@ export function AppProvider({ children }) {
     return () => sub.remove();
   }, []);
 
-  // 리포트 알림 탭 처리: 알림 탭 → pendingReportTab 설정 + 토스트 안내
+  // 리포트 알림을 눌렀다 → 통계 탭에서 열 리포트를 정한다. 통계 탭으로 옮기는 것은 App.js의 Root가 한다.
+  // 공부하는 중이면 타이머 화면에 그대로 두고 어디서 볼지만 알린다
   const openReport = useCallback((response) => {
     // 폰이 들고 있는 「마지막에 누른 알림」을 지운다 — 두면 화면이 새로 만들어질 때(안드로이드) 지난 리포트가 또 열린다
     try { Notifications.clearLastNotificationResponse(); } catch {}
     const type = response.notification.request.content.data?.type;
     const char = settingsRef.current.mainCharacter || 'toru';
+    const studying = timersRef.current.some(t => t.status === 'running');
     if (type === 'weeklyReport') {
       setPendingReportTab('weekly');
-      showToastCustom('이번 주 공부 리포트예요! 통계 탭에서 확인해봐요', char);
+      if (studying) showToastCustom('이번 주 공부 리포트예요! 통계 탭에서 확인해봐요', char);
     } else if (type === 'monthlyReport') {
       setPendingReportTab('monthly');
-      showToastCustom('이번 달 공부 리포트예요! 통계 탭에서 확인해봐요', char);
+      if (studying) showToastCustom('이번 달 공부 리포트예요! 통계 탭에서 확인해봐요', char);
     }
   }, []);
   useEffect(() => {
