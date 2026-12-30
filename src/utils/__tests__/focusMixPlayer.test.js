@@ -212,6 +212,21 @@ describe('소리를 트는 동안의 서비스', () => {
     player.play(); player.status({ playing: true, timeControlStatus: 'playing' });
     expect(last(onSession)).toEqual([rain]);
   });
+  // expo-audio는 전화에 멈춘 플레이어를 기억했다가 통화가 끝나면 다시 튼다 — 자바스크립트의 pause()는 그 기억을 못 지운다
+  test('전화가 끼어든 동안 알림의 「멈추기」를 누르면, 통화가 끝나도 되살아나지 않는다', async () => {
+    const { engine, onSession, onPlaying, players } = setup();
+    engine.play(rain); await settle();
+    const player = players[0];
+    player.status({ playing: true });
+    player.playing = false; player.status({ playing: false, timeControlStatus: 'paused' });
+    engine.pause();
+    expect(player).toMatchObject({ removed: true, released: true }); // 놓아야 다시 틀 것이 없다
+    expect(last(onSession)).toEqual([null]);
+    player.status({ playing: true, timeControlStatus: 'playing' }); // 늦게 온 소식에도 그대로
+    expect(last(onSession)).toEqual([null]); expect(onPlaying).toHaveBeenLastCalledWith(false);
+    engine.play(rain); await settle(); // 다시 누르면 새로 튼다
+    expect(players).toHaveLength(2); expect(players[1].audible).toBe(true);
+  });
   test('소리가 고장 나거나 앱이 닫히면 끈다', async () => {
     const a = setup();
     a.engine.play(rain); await settle(); a.players[0].status({ error: 'boom' });

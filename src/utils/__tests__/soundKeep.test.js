@@ -1,5 +1,5 @@
 // 집중 사운드를 트는 동안의 안드로이드 서비스 — 이름표(문구)와 연결, 그리고 앱에 실리는 선언까지 본다.
-// 하나라도 빠지면 오류 없이 「안드로이드 17에서 화면을 끄면 소리가 안 나는」 앱이 된다
+// 하나라도 빠지면 오류 없이 「앱을 벗어나면 소리가 끊기는」 앱이 된다
 const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '../../..');
@@ -56,7 +56,9 @@ test('앱 선언: 소리를 트는 서비스와 그 권한이 실린다', () => 
 test('서비스: 종류를 적어 켜고, 앱을 밀어서 닫으면 소리도 끝난다', () => {
   const k = read('modules/sound-keep/android/src/main/java/expo/modules/soundkeep/SoundKeepService.kt');
   expect(k).toContain('ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK');
-  expect(k).toMatch(/override fun onTaskRemoved[\s\S]{0,160}quit\(\)[\s\S]{0,80}killProcess/);
+  expect(k).toMatch(/override fun onTaskRemoved[\s\S]{0,420}\n {4}quit\(\)\n {4}Process\.killProcess/);
+  expect(k).toMatch(/if \(gone != null && main != null && gone != main\) return/); // 알림을 눌러 잠깐 뜬 화면이 사라진 것은 앱을 닫은 것이 아니다
+  expect(k).toContain('giveUp = Runnable { SoundKeepModule.askStop(); quit() }'); // 서비스만 끝내면 17에서 소리 없는 「재생 중」이 된다
   expect(k).toContain('START_NOT_STICKY');
 });
 test('연결: 재생기가 서비스에 알리고, 「멈추기」와 앱으로 돌아온 때를 듣는다', () => {
@@ -66,4 +68,21 @@ test('연결: 재생기가 서비스에 알리고, 「멈추기」와 앱으로 
   expect(block).toMatch(/onSoundStop\(\(\) => soundPlayer\.pause\(\)\)/);
   expect(block).toMatch(/AppState\.addEventListener\('change', s => \{ if \(s === 'active'\) soundPlayer\.renew\(\); \}\)/);
   expect(block).toMatch(/stop\.remove\(\); back\.remove\(\);/);
+});
+
+// 자바스크립트와 네이티브는 글자로 이어진다. 한쪽만 바뀌면 시험도 앱도 오류가 없고, 서비스만 없다
+test('자바스크립트와 네이티브의 이름이 서로 맞는다', () => {
+  const at = 'modules/sound-keep/android/src/main/java/expo/modules/soundkeep/';
+  const m = read(at + 'SoundKeepModule.kt'), s = read(at + 'SoundKeepService.kt'), js = read('src/utils/soundKeep.js');
+  const name = read('modules/sound-keep/index.js').match(/requireOptionalNativeModule\('(\w+)'\)/)[1];
+  expect(m).toContain(`Name("${name}")`);
+  const event = js.match(/addListener\('(\w+)'/)[1];
+  expect(m).toContain(`Events("${event}")`);
+  expect(m).toContain(`sendEvent("${event}")`);
+  for (const f of ['play', 'hold', 'stop']) expect(m).toContain(`Function("${f}")`);
+  const n = fake(); load('android', n).keepSound(rain);
+  const keys = Object.keys(n.play.mock.calls[0][0]);
+  expect(s.match(/val TEXTS = listOf\(([^)]*)\)/)[1].replace(/["\s]/g, '').split(',').sort()).toEqual([...keys].sort());
+  for (const k of keys) expect(s).toContain(`getStringExtra("${k}")`);
+  expect(s).toContain('if (action == STOP) SoundKeepModule.askStop()');
 });
