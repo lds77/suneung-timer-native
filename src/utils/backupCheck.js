@@ -79,22 +79,26 @@ export const tidyPendingResults = (list) => {
   return { sessions, repaired };
 };
 
-// 주간 시간표 — '이번 주만'(onlyWeek)은 글자, '이번 주만 휴무'(skipWeeks)는 글자의 목록이다. 모양이 틀리면 그 칸만 걷고 일정은 남긴다.
-// 목록인 줄 알고 돌다가 플래너·통계·위젯이 함께 멈췄다 (2026-12-29)
+// 주간 시간표 — '이번 주만'(onlyWeek)은 글자, '이번 주만 휴무'(skipWeeks)는 글자의 목록, 시각은 'HH:MM'이다.
+// 모양이 틀리면 그 칸만 걷고 일정은 남긴다. 목록인 줄 알고 돌다가 플래너·통계·위젯이 함께 멈췄다 (2026-12-29)
 export const cleanBackupSchedule = (ws) => {
   const isText = v => typeof v === 'string';
+  const badTime = v => v != null && !(isText(v) && /^\d{1,2}:\d{2}$/.test(v));
   const clean = (block) => {
     if (!isPlainObject(block)) return block; // 빈 칸은 앱을 켤 때 걷는다 (planner/helpers의 tidyWeeklySchedule)
     const b = { ...block };
     if (!optString(b.onlyWeek)) delete b.onlyWeek;
     if (Array.isArray(b.skipWeeks)) b.skipWeeks = b.skipWeeks.filter(isText);
     else if (b.skipWeeks != null) delete b.skipWeeks;
+    if (badTime(b.start) || badTime(b.end)) { delete b.start; delete b.end; } // 계획은 「시간 미배치」로 남는다
     return b;
   };
   return Object.fromEntries(Object.entries(ws).map(([k, day]) => {
     if (!isPlainObject(day)) return [k, day];
     const next = { ...day };
     for (const list of ['fixed', 'plans']) if (Array.isArray(day[list])) next[list] = day[list].map(clean);
+    // 고정 일정은 시각이 없으면 놓을 자리가 없다 — 요일별 편집이 시각으로 줄을 세우다 멈춘다
+    if (Array.isArray(next.fixed)) next.fixed = next.fixed.filter(f => !isPlainObject(f) || (f.start && f.end));
     return [k, next];
   }));
 };

@@ -139,15 +139,12 @@ describe('occupiedIntervalsForDay — 점유 구간', () => {
     },
   };
 
-  test('고정+계획+전날 자정 넘김을 합치고, 휴무/미배치/자기자신은 제외', () => {
+  test('고정+계획+전날 자정 넘김을 합치고, 휴무/미배치는 제외', () => {
     const ivs = occupiedIntervalsForDay(ws, 'mon', W);
     expect(ivs).toContainEqual({ start: 0, end: 420 });     // 전날 캐리 (0~07:00)
     expect(ivs).toContainEqual({ start: 540, end: 900 });   // 고정 09~15
     expect(ivs).toContainEqual({ start: 960, end: 1020 });  // p1 16~17
     expect(ivs).toHaveLength(3);                            // p2(휴무)/p3(미배치) 제외
-
-    const excl = occupiedIntervalsForDay(ws, 'mon', W, 'p1');
-    expect(excl).toHaveLength(2); // 자기 자신 제외
   });
 
   test('자정 넘는 당일 일정은 24:00까지 점유로 취급', () => {

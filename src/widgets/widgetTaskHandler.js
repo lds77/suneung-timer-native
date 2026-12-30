@@ -11,7 +11,7 @@ import { TodayPlanWidget } from './TodayPlanWidget';
 import { TodayTodoWidget } from './TodayTodoWidget';
 import { getWidgetData } from './widgetData';
 import { headlessHeartbeat } from '../utils/studyRoom';
-import { currentTodoDay, recordTodoLog } from '../utils/todoUtils'; // 순수 함수 — 헤드리스 안전
+import { recordTodoLog, toggleTodoFromWidget } from '../utils/todoUtils'; // 순수 함수 — 헤드리스 안전
 import { withTodoStore } from '../utils/todoStore'; // 순수 — 헤드리스 안전
 
 const nameToWidget = {
@@ -30,6 +30,7 @@ export const WIDGET_TODO_DIRTY_KEY = '@yeolgong/widgetTodoDirty';
 // 위젯에서 할일 체크/해제 — 앱이 꺼진 헤드리스에서 storage에 직접 반영.
 // useAppState.toggleTodo와 동일 규칙: done/completedAt + 완료 로그(todoUtils.recordTodoLog — 체크는 그날 기록만,
 // 해제는 가장 최근 완료 하나만 회수, cap 1000). 날짜는 할 일의 하루(설정한 시각 전이면 전날 — currentTodoDay).
+// 앱을 아직 안 연 날의 체크도 오늘 것으로 남는다 (규칙: todoUtils.toggleTodoFromWidget)
 // dirty 플래그를 남겨 앱이 살아 있으면 복귀 시 todos를 재로드하게 한다 (자동저장이 덮어쓰는 것 방지).
 // ★읽고 고쳐 표시를 남기기까지를 한 덩어리로★ — 그 사이 앱의 자동 저장이 끼어들면 체크가 풀린다 (withTodoStore)
 export const toggleTodoInStorage = (id) => withTodoStore(async () => {
@@ -37,11 +38,6 @@ export const toggleTodoInStorage = (id) => withTodoStore(async () => {
     const raw = await AsyncStorage.getItem(TODOS_KEY);
     const todos = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(todos)) return;
-    const t = todos.find(x => x && x.id === id);
-    if (!t) return;
-    const done = !t.done;
-    const completedAt = done ? Date.now() : null;
-    const next = todos.map(x => (x && x.id === id) ? { ...x, done, completedAt } : x);
 
     let log = [];
     try {
@@ -54,9 +50,11 @@ export const toggleTodoInStorage = (id) => withTodoStore(async () => {
       const sRaw = await AsyncStorage.getItem(SETTINGS_KEY);
       settings = sRaw ? JSON.parse(sRaw) : null;
     } catch { settings = null; } // 못 읽으면 기본 시각(todoDayStartHourOf 기본값)으로
-    log = recordTodoLog(log, t, done, currentTodoDay(settings, completedAt ?? Date.now()));
+    const hit = toggleTodoFromWidget(todos.filter(Boolean), id, settings);
+    if (!hit) return; // 오늘 목록에 없는 것 — 다시 그리면 사라진다
+    log = recordTodoLog(log, hit.todo, hit.done, hit.day);
 
-    await AsyncStorage.setItem(TODOS_KEY, JSON.stringify(next));
+    await AsyncStorage.setItem(TODOS_KEY, JSON.stringify(hit.todos));
     await AsyncStorage.setItem(TODO_LOG_KEY, JSON.stringify(log));
     await AsyncStorage.setItem(WIDGET_TODO_DIRTY_KEY, '1');
   } catch {

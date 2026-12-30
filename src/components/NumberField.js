@@ -52,10 +52,12 @@ export default function NumberField({
   const [draft, setDraft] = useState(null);
   // 우리가 마지막으로 올린 값. 부모 value가 이것과 다르면 '외부 변경'(칩 등)이다
   const sentRef = useRef(value);
+  const baseRef = useRef(value); // 칸을 비우면 돌아갈 값 — 누르던 때의 것(그사이 칩을 눌렀으면 그 값)
 
   useEffect(() => {
     if (value === sentRef.current) return;
     sentRef.current = value;
+    baseRef.current = value;
     setDraft((d) => (d === null ? null : String(value)));  // 편집 중이면 draft도 따라간다
   }, [value]);
 
@@ -64,7 +66,9 @@ export default function NumberField({
   const handleChange = useCallback((text) => {
     const typed = typedNumber(text, 4);
     setDraft(typed);
-    if (!/^\d/.test(typed)) return;            // 빈 칸은 아직 확정하지 않는다
+    // 비운 채 「시작」을 누르면 지우다 만 숫자(25 → 2)로 시작했다. 0을 받는 칸은 0, 아니면 누르던 때의 값으로 둔다
+    if (!typed) { commit(min === 0 ? 0 : baseRef.current); return; }
+    if (!/^\d/.test(typed)) return;            // 「.」부터 친 것은 아직 확정하지 않는다
     commit(commitNumberText(typed, { min, max }));
   }, [min, max, commit]);
 
@@ -80,7 +84,7 @@ export default function NumberField({
       <TextInput
         value={draft !== null ? draft : String(value)}
         onChangeText={handleChange}
-        onFocus={() => { setFocused(true); sentRef.current = value; setDraft(String(value)); onFocus?.(); }}
+        onFocus={() => { setFocused(true); sentRef.current = value; baseRef.current = value; setDraft(String(value)); onFocus?.(); }}
         onBlur={handleBlur}
         selectTextOnFocus
         keyboardType="number-pad"

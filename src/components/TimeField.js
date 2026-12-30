@@ -15,7 +15,7 @@
 // draft는 시/분 각각 따로 둔다 — 하나로 합치면 시 칸에서 분 칸으로 넘어갈 때
 // (분 onFocus → 시 onBlur 순서) 남의 draft를 자기 값으로 확정해버린다.
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { View, Text, TextInput, StyleSheet } from 'react-native';
 import { typedNumber, splitHm, commitTimeText } from '../utils/timeInput';
 
@@ -33,13 +33,15 @@ export default function TimeField({ label, value, onChange, T, onFocus, style, a
   const [hDraft, setHDraft] = useState(null);
   const [mDraft, setMDraft] = useState(null);
   const [focusKey, setFocusKey] = useState(null);   // 테두리 강조용
+  const baseRef = useRef(cur);                      // 칸을 비우면 돌아갈 시각 — 누르던 때의 것
 
   const two = (n) => String(n).padStart(2, '0');
 
   const handleChange = useCallback((key) => (raw) => {
     const typed = typedNumber(raw, 2);
     (key === 'h' ? setHDraft : setMDraft)(typed);
-    if (!/^\d/.test(typed)) return;         // 빈 칸은 확정하지 않는다 (지우고 다시 치는 중)
+    if (!typed) { onChange(baseRef.current); return; } // 비운 채 저장하면 지우다 만 숫자(30분 → 3분)가 남았다
+    if (!/^\d/.test(typed)) return;         // 「.」부터 친 것은 확정하지 않는다
     onChange(key === 'h'
       ? commitTimeText(typed, String(m), { prev: cur, maxHour })
       : commitTimeText(String(h), typed, { prev: cur, maxHour }));
@@ -61,7 +63,7 @@ export default function TimeField({ label, value, onChange, T, onFocus, style, a
       <TextInput
         value={draft !== null ? draft : two(val)}
         onChangeText={handleChange(key)}
-        onFocus={() => { setFocusKey(key); (key === 'h' ? setHDraft : setMDraft)(two(val)); onFocus?.(); }}
+        onFocus={() => { setFocusKey(key); baseRef.current = cur; (key === 'h' ? setHDraft : setMDraft)(two(val)); onFocus?.(); }}
         onBlur={handleBlur(key)}
         selectTextOnFocus
         keyboardType="number-pad"

@@ -65,7 +65,7 @@ const open = (tue) => {
   const all = (nodes = tree) => nodes.flatMap(n => (typeof n === 'string' ? [] : [n, ...all(n.children)]));
   const text = n => (typeof n === 'string' ? n : n.children.map(text).join(''));
   return {
-    ws: () => state.ws, text: () => tree.map(text).join(' '),
+    ws: () => state.ws, put: (days) => { state.ws = { ...state.ws, ...days }; render(); }, text: () => tree.map(text).join(' '),
     // 글자가 똑같은 단추 — 겹치면 나중에 그린 것(위에 뜬 창의 것)
     tap: (label, nth = -1) => { const hit = all().filter(n => n.props.onPress && text(n) === label).at(nth); if (!hit) throw new Error(`화면에 없음: ${label}`); hit.props.onPress(); render(); },
     order: (...labels) => labels.map(l => [tree.map(text).join(' ').indexOf(l), l]).sort((a, b) => a[0] - b[0]).map(x => x[1]),
@@ -115,6 +115,27 @@ test('초기화와 학교급 바꾸기의 안내는 보이는 것만 센다', ()
   };
   expect(pick({ enabled: true, tue })).toContain('고정 일정 2개와 반복 계획 3개가 모두 지워져요');
   expect(pick({ enabled: true, tue: { fixed: [], plans: [tue.plans[1]] } })).not.toContain('지워져요');
+});
+test('켜 둔 채 새 주가 되면 지난 「이번 주만」은 빠지고, 그 줄의 순서 단추를 눌러도 옆 계획이 다치지 않는다', () => {
+  const s = open({ fixed: [], plans: [plan('a', '이번 주 특강', { order: 0, onlyWeek: THIS }), plan('b', '국어', { order: 1 }), plan('c', '수학', { order: 2 })] });
+  jest.setSystemTime(new Date('2027-01-03T00:10:00')); // 일요일 — 화면은 아직 다시 그려지지 않았다
+  s.tap('▼', 0);
+  expect(s.ws().tue.plans).toEqual([plan('a', '이번 주 특강', { order: 0, onlyWeek: THIS }), plan('b', '국어', { order: 1 }), plan('c', '수학', { order: 2 })]);
+  expect(s.text()).not.toContain('이번 주 특강');
+  s.tap('▼', 0);
+  expect(s.order('국어', '수학')).toEqual(['수학', '국어']);
+  expect(s.ws().tue.plans.map(p => p.id).sort()).toEqual(['a', 'b', 'c']);
+});
+test('복사해 덮어써도 그 요일에 남겨 둔 지난주 것은 지우지 않는다 — 지난주 달성률이 그것으로 나온다', () => {
+  const s = open(mixed());
+  ['다른 요일에 복사', '수', '복사'].forEach(l => s.tap(l)); // 수요일을 지금 화요일 것으로 채운다
+  const wed = s.ws().wed;
+  const last = [event('w0', '지난 치과', { onlyWeek: LAST }), plan('w1', '지난 수학', { onlyWeek: LAST, targetMin: 90 })];
+  s.put({ wed: { fixed: [...wed.fixed, last[0]], plans: [...wed.plans, last[1]] } });
+  ['다른 요일에 복사', '수', '복사'].forEach(l => s.tap(l));
+  const { fixed, plans } = s.ws().wed;
+  expect([fixed.map(f => f.label), plans.map(p => p.label)]).toEqual([['학원', '이번 병원', '지난 치과'], ['국어', '수학', '영어', '지난 수학']]);
+  expect(planner.planTotals(['2026-12-23'], s.ws(), [{ date: '2026-12-23', planId: 'w1', durationSec: 45 * 60 }]).pct).toBeGreaterThan(0);
 });
 test('다른 요일에 복사할 때 안 보이는 지난 것은 따라가지 않는다', () => {
   const s = open(mixed());
