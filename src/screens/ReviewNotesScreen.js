@@ -385,7 +385,8 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
       await recorder.prepareToRecordAsync(VOICE_RECORDING_OPTIONS);
       // ★그대로 켜면 멈출 단추가 없는 녹음이 된다★ — 닫았는데 마이크가 3분 동안 켜져 있고, 그사이 연 다른 오답에 붙을 수 있었다 (2026-12-30)
       if (left()) {
-        try { await recorder.stop(); } catch {}
+        // 아이폰은 준비만 된 녹음기의 stop()을 흘려듣는다. 그대로 두면 다른 오답을 녹음하다 앱을 나갔다 올 때 이 녹음기도 함께 켜진다 — 켰다가 바로 멈춘다
+        try { if (Platform.OS === 'ios') recorder.record(); await recorder.stop(); } catch {}
         await giveBack();
         return;
       }

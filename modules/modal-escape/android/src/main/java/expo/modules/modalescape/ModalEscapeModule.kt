@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import com.facebook.react.views.modal.ReactModalHostView
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -19,15 +20,27 @@ import java.util.WeakHashMap
 class ModalEscapeModule : Module() {
   private val watched = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
   private val main = Handler(Looper.getMainLooper())
-  private val sweep = Runnable { appContext.currentActivity?.window?.decorView?.let { look(it) } }
+  @Volatile private var gone = false
+  private val focus = ViewTreeObserver.OnWindowFocusChangeListener { soon() }
+  private val sweep = Runnable { if (!gone) appContext.currentActivity?.window?.decorView?.let { look(it) } }
 
   override fun definition() = ModuleDefinition {
     Name("ModalEscape")
     OnActivityEntersForeground { soon() }
-    OnDestroy { main.removeCallbacks(sweep) }
+    // 앱을 다시 불러오면(설정에서 말을 바꿨을 때) 화면은 그대로 있고 이 부품만 새로 생긴다. 걸어 둔 것을 떼지 않으면
+    // 이미 끝난 부품이 불려, appContext를 찾다가 앱이 꺼진다
+    OnDestroy {
+      gone = true
+      main.removeCallbacks(sweep)
+      main.post {
+        for (view in watched) view.viewTreeObserver.removeOnWindowFocusChangeListener(focus)
+        watched.clear()
+      }
+    }
   }
 
   private fun soon() {
+    if (gone) return
     main.removeCallbacks(sweep)
     main.post(sweep)
   }
@@ -35,7 +48,7 @@ class ModalEscapeModule : Module() {
   // 창이 열리면 바로 밑의 화면(또는 창)이 초점을 잃는다. 그때 앱 화면부터 ★모두★ 훑는다 — 초점을 잃은 창의 속만 보면,
   // 그 창 위에 떴지만 그 창의 속이 아닌 것(오답 편집기 위의 사진 확대)을 놓친다
   private fun look(root: View) {
-    if (watched.add(root)) root.viewTreeObserver.addOnWindowFocusChangeListener { soon() }
+    if (watched.add(root)) root.viewTreeObserver.addOnWindowFocusChangeListener(focus)
     scan(root)
   }
 
