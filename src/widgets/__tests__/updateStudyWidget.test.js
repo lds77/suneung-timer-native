@@ -13,7 +13,8 @@ const { runningAnchorMs, runningEndMs, updateAllWidgets } = require('../updateSt
 
 test('아이폰에는 앞으로 이레치를 함께 적는다 — 위젯이 스스로 다시 셈하지 못한다 (widgetMorning.test)', async () => {
   await updateAllWidgets();
-  expect(JSON.parse(mockWritten.widgetData).next).toHaveLength(7);
+  // 할 일의 하루가 아직 안 바뀐 새벽에 돌리면 하루치를 더 적는다(내일부터 이레가 있게)
+  expect([7, 8]).toContain(JSON.parse(mockWritten.widgetData).next.length);
   expect(mockWritten.reloaded).toBe(true);
 });
 
