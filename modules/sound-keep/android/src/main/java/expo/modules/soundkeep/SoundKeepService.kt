@@ -7,11 +7,13 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 
 /** 집중 사운드를 트는 동안의 포그라운드 서비스 — 알림 하나를 띄우고 있을 뿐, 소리는 내지 않는다 */
@@ -23,23 +25,34 @@ class SoundKeepService : Service() {
     val TEXTS = listOf("title", "text", "stop", "channel")
     const val CHANNEL_ID = "focus-sound"
     const val NOTIF_ID = 41101 // 41100은 흐르는 시간 알림(TimerNotif)
-    const val HOLD_MS = 10 * 60 * 1000L
+    const val WAIT_MS = 2 * 60 * 1000L
+    const val CALL_MS = 3 * 60 * 60 * 1000L
   }
 
   private val handler = Handler(Looper.getMainLooper())
-  // 끼어든 채 오래 지났다. 소리도 함께 끝낸다 — 서비스만 끝내면 통화가 끝났을 때 expo-audio가 뒤에서 다시 틀고, 그때는 서비스를 못 켜서
-  // 안드로이드 17에서 「재생 중」인데 아무 소리도 안 나는 앱이 된다
-  private val giveUp = Runnable { SoundKeepModule.askStop(); quit() }
+  private var heldAt = 0L
+  // 끼어든 지 2분이 지났다. 통화 중이면 더 기다린다. 통화도 아니면 다른 앱(동영상·음악)이 소리를 넘겨받은 것이라 돌아오지 않는다 — 끝낸다.
+  // 소리도 함께 끝낸다 — 서비스만 끝내면 expo-audio가 뒤에서 다시 틀 때 서비스를 못 켜서, 안드로이드 17에서 「재생 중」인데 아무 소리도
+  // 안 나는 앱이 된다. 통화가 끝난 뒤에도 「통화 중」으로 남는 폰이 있어 세 시간까지만 기다린다
+  private val look = object : Runnable {
+    override fun run() {
+      val calling = (getSystemService(Context.AUDIO_SERVICE) as AudioManager).mode != AudioManager.MODE_NORMAL
+      if (calling && SystemClock.elapsedRealtime() - heldAt < CALL_MS) { handler.postDelayed(this, WAIT_MS); return }
+      SoundKeepModule.askStop()
+      quit()
+    }
+  }
 
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    handler.removeCallbacks(giveUp)
+    handler.removeCallbacks(look)
     val action = intent?.action
-    if (action == PLAY || action == HOLD) {
+    // 소리를 내는 것은 자바스크립트다 — 앱이 죽어 새로 켜진 자리에 앞 앱의 명령만 다시 온 것이면 알림만 남는다
+    if ((action == PLAY || action == HOLD) && SoundKeepModule.alive()) {
       try {
         front(intent)
-        if (action == HOLD) handler.postDelayed(giveUp, HOLD_MS)
+        if (action == HOLD) { heldAt = SystemClock.elapsedRealtime(); handler.postDelayed(look, WAIT_MS) }
       } catch (_: Throwable) {
         quit()
       }
@@ -61,12 +74,12 @@ class SoundKeepService : Service() {
   }
 
   override fun onDestroy() {
-    handler.removeCallbacks(giveUp)
+    handler.removeCallbacks(look)
     super.onDestroy()
   }
 
   private fun quit() {
-    handler.removeCallbacks(giveUp)
+    handler.removeCallbacks(look)
     if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE)
     stopSelf()
   }

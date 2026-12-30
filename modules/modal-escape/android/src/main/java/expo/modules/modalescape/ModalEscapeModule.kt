@@ -1,5 +1,8 @@
 package expo.modules.modalescape
 
+import android.app.Dialog
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import com.facebook.react.views.modal.ReactModalHostView
@@ -15,30 +18,50 @@ import java.util.WeakHashMap
 // 스스로 닫히지 못하게 해 두면 ESC가 뒤로 가기와 같은 길(onRequestClose)로 간다.
 class ModalEscapeModule : Module() {
   private val watched = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
+  private val main = Handler(Looper.getMainLooper())
+  private val sweep = Runnable { appContext.currentActivity?.window?.decorView?.let { look(it) } }
 
   override fun definition() = ModuleDefinition {
     Name("ModalEscape")
-    OnActivityEntersForeground { appContext.currentActivity?.window?.decorView?.let { it.post { watch(it) } } }
+    OnActivityEntersForeground { soon() }
+    OnDestroy { main.removeCallbacks(sweep) }
   }
 
-  // 창이 열리면 바로 밑의 화면(또는 창)이 초점을 잃는다 — 그때 새로 열린 창을 찾아 챙긴다. 창 위에 뜨는 창도 같은 방법으로
-  private fun watch(root: View) {
-    if (watched.add(root)) root.viewTreeObserver.addOnWindowFocusChangeListener { root.post { check(root) } }
-    check(root)
+  private fun soon() {
+    main.removeCallbacks(sweep)
+    main.post(sweep)
   }
 
-  private fun check(view: View) {
+  // 창이 열리면 바로 밑의 화면(또는 창)이 초점을 잃는다. 그때 앱 화면부터 ★모두★ 훑는다 — 초점을 잃은 창의 속만 보면,
+  // 그 창 위에 떴지만 그 창의 속이 아닌 것(오답 편집기 위의 사진 확대)을 놓친다
+  private fun look(root: View) {
+    if (watched.add(root)) root.viewTreeObserver.addOnWindowFocusChangeListener { soon() }
+    scan(root)
+  }
+
+  private fun guard(dialog: Dialog) {
+    dialog.setCancelable(false)
+    dialog.window?.decorView?.let { look(it) } // 창 위에 뜨는 창
+  }
+
+  private fun scan(view: View) {
     if (view is ReactModalHostView) {
       val dialog = view.dialog ?: return
       if (dialog.isShowing) {
-        dialog.setCancelable(false)
-        dialog.window?.decorView?.let { watch(it) }
+        guard(dialog)
       } else {
-        // 앱에 초점이 없을 때 열려 미리 못 챙긴 창(화면을 나눠 쓰는 중에 뜬 결과 창)이 사라졌다 — 앱에도 닫으라고 알린다
-        view.onRequestCloseListener?.onRequestClose(dialog)
+        // 미리 못 챙긴 창(앱에 초점이 없을 때 열린 것)이 이미 사라졌다. 앱은 열린 줄 아니까 창을 되살려 놓고 닫을지 묻는다 —
+        // 묻기만 하면 「저장하지 않고 닫을까요?」처럼 바로 안 닫히는 창이 안 보이는 채로 남는다
+        val listener = view.onRequestCloseListener ?: return
+        val animation = view.animationType
+        view.animationType = animation // 값은 그대로다. 적으면 창을 새로 만든다
+        view.showOrUpdate()
+        val again = view.dialog ?: return
+        if (again.isShowing) guard(again)
+        listener.onRequestClose(again)
       }
-      return // 창의 속은 그 창의 화면에서 본다
+      return
     }
-    if (view is ViewGroup) for (i in 0 until view.childCount) view.getChildAt(i)?.let { check(it) }
+    if (view is ViewGroup) for (i in 0 until view.childCount) view.getChildAt(i)?.let { scan(it) }
   }
 }

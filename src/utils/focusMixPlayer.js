@@ -4,16 +4,21 @@
 //   새 소리는 아직 불러오는 중이라 「재생 중」이 아니어서 세션이 꺼지고 새 소리가 안 났다(2026-12-09 TestFlight 1.0.46 신고:
 //   다른 소리를 골라도 안 넘어가고 재생을 다시 눌러야 났다). iOS의 release()는 sharedObjectWillRelease → teardownPlayer에서
 //   AVPlayer를 직접 멈추고 세션은 건드리지 않는다. 안드로이드는 pause()가 세션을 안 끄고 지금 잘 되므로 그대로 멈춘다
+// dropOnStop: 멈출 때 플레이어까지 놓을지. ★안드로이드는 true★ — expo-audio는 전화 같은 끼어들기로 제가 멈춘 것을 기억했다가 끝나면 다시
+//   트는데, pause()로는 그 기억이 안 지워진다. 남겨 두면 껐는데 소리가 되살아나고 단추는 꺼져 있다(2026-12-30). ★iOS는 false★ — 멈춘 지
+//   0.1초 안에 다시 틀면 새 플레이어가 위의 「세션 끄기」에 걸려 소리가 안 난다
 // onSession(mix, held): 소리를 트는 동안의 안드로이드 서비스에 알린다(soundKeep). mix가 null이면 끝, held면 전화 같은 끼어들기로
 //   잠깐 멈춘 것이다. ★끼어들기를 「끝」으로 알리지 말 것★ — 서비스는 앱이 안 보일 때 새로 켤 수 없어서, 통화가 끝나 소리가
 //   이어져도 안드로이드가 그 소리를 끈다(soundKeep의 설명)
-export function createFocusMixPlayer({ open, prepare, onPlaying, onError, onSession = () => {}, pauseOnRelease = true }) {
+export function createFocusMixPlayer({ open, prepare, onPlaying, onError, onSession = () => {}, pauseOnRelease = true, dropOnStop = false }) {
   let current = null;
   let wanted = null;
   let suspended = false;
   let revision = 0;
   let volume = 0.7;
   let envelope = 0;
+  let unseen = false; // 앱이 화면에 없다
+  let hurry = null;   // 기다리는 중인 페이드를 바로 끝내는 함수
 
   function setLevel(level) {
     envelope = level;
@@ -50,9 +55,8 @@ export function createFocusMixPlayer({ open, prepare, onPlaying, onError, onSess
   function pause() {
     const held = current?.interrupted;
     halt();
-    // 전화가 끼어든 동안 알림의 「멈추기」를 눌렀다 — expo-audio는 제가 멈춘 것을 기억했다가 통화가 끝나면 다시 튼다.
-    // pause()로는 그 기억이 안 지워지므로 플레이어를 놓는다. 안 그러면 껐는데 소리가 되살아나고 단추는 꺼져 있다 (2026-12-30)
-    if (held) release();
+    // 끼어든 동안 멈췄으면 iOS에서도 놓는다 — 안 그러면 끼어든 것이 끝날 때 되살아난다
+    if (held || dropOnStop) release();
     onSession(null);
   }
 
@@ -65,10 +69,12 @@ export function createFocusMixPlayer({ open, prepare, onPlaying, onError, onSess
     onError();
   }
 
+  // ★안드로이드는 앱이 화면을 떠나면 자바스크립트의 타이머를 멈춘다★ — 재생하자마자 나가면 음량이 0에서, 소리를 바꾸자마자 나가면
+  // 앞 소리에서 멎은 채 돌아올 때까지 그대로였다. 화면을 떠나면 남은 단계를 한 번에 끝낸다(settle)
   async function fade(to, ticket) {
     const from = envelope;
     for (let step = 1; step <= 6; step++) {
-      await new Promise(resolve => setTimeout(resolve, 25));
+      if (!unseen) await new Promise(resolve => { hurry = resolve; setTimeout(resolve, 25); });
       if (ticket !== revision) return;
       setLevel(from + (to - from) * step / 6);
     }
@@ -129,18 +135,26 @@ export function createFocusMixPlayer({ open, prepare, onPlaying, onError, onSess
       if (wanted?.id === mix.id) return;
       wanted = mix;
       onPlaying(true);
+      if (suspended) return; // resume이 튼다
       onSession(mix);
-      if (!suspended) start(mix);
+      start(mix);
     },
     pause,
+    // 앱이 화면을 떠났다
+    settle() {
+      unseen = true;
+      hurry?.();
+    },
     // 앱으로 돌아왔다 — 뒤에 있는 동안 서비스를 못 켰거나 잃었으면 지금 다시 켠다
     renew() {
-      if (wanted) onSession(wanted);
+      unseen = false;
+      if (wanted && !suspended) onSession(wanted);
     },
     setVolume(percent) {
       volume = percent / 100;
       setLevel(envelope);
     },
+    // 목소리를 녹음하는 동안 비켜 준다. 앱이 보이는 동안의 일이라 서비스(「재생 중」 알림)도 내렸다가 resume에서 다시 켠다
     suspend() {
       suspended = true;
       revision++;
@@ -149,11 +163,15 @@ export function createFocusMixPlayer({ open, prepare, onPlaying, onError, onSess
         current.heard = false;
         current.player.pause();
       }
+      if (dropOnStop) release();
+      onSession(null);
     },
     resume() {
       if (!suspended) return;
       suspended = false;
-      if (wanted) start(wanted);
+      if (!wanted) return;
+      onSession(wanted);
+      start(wanted);
     },
     dispose() {
       revision++;

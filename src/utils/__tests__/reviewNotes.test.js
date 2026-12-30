@@ -210,6 +210,44 @@ describe('사진을 넣는 사이에 — 닫거나 저장하면', () => {
   });
 });
 
+// ★녹음을 준비하는 사이(처음에는 0.3초쯤, 권한 창이 뜨면 더 길게) 편집기를 닫으면★ 멈출 단추가 없는 녹음이 켜졌다 (2026-12-30)
+describe('녹음을 준비하는 사이에 편집기가 닫히면 녹음을 켜지 않는다', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../screens/ReviewNotesScreen.js'), 'utf8').replace(/\r\n/g, '\n');
+  const body = src.match(/ {2}const startRecording = async \(\) => \{[\s\S]*?\n {2}\};/)[0];
+  const start = async ({ closeAt, openAfter = null, broken = false }) => {
+    const seen = []; const openKey = { current: 7 }; const startingRef = { current: false };
+    const step = (name) => () => { seen.push(name); if (closeAt === name) openKey.current = openAfter; return Promise.resolve({ granted: true }); };
+    const recorder = { isRecording: false, prepareToRecordAsync: () => (broken ? Promise.reject(new Error('준비 실패')) : step('준비')()), record: () => seen.push('녹음'), stop: step('놓음') };
+    const app = { suspendSounds: () => seen.push('소리 재움'), resumeSounds: () => seen.push('소리 다시'), showToastCustom: (m) => seen.push(m) };
+    await new Function('editor', 'openKey', 'startingRef', 'stoppingRef', 'recorder', 'app', 'requestRecordingPermissionsAsync', 'setAudioModeAsync', 'setRecording', 'stopPlayback', 'canAddAudio', 'Alert', 'VOICE_RECORDING_OPTIONS', 'MAX_AUDIO',
+      body + '\nreturn startRecording();')({ key: 7, attachments: [] }, openKey, startingRef, { current: false }, recorder, app, step('권한'),
+      (m) => { seen.push(m.allowsRecording ? '녹음 모드' : '재생 모드'); return Promise.resolve(); }, (on) => seen.push(`녹음 중 ${on}`), () => {}, () => true, { alert: () => {} }, {}, 3);
+    expect(startingRef.current).toBe(false);
+    return seen;
+  };
+
+  test('그대로 있으면 켠다', async () => {
+    expect(await start({})).toEqual(['권한', '소리 재움', '녹음 모드', '준비', '녹음', '녹음 중 true']);
+  });
+  test('권한 창에서 닫혔으면 아무것도 건드리지 않는다', async () => {
+    expect(await start({ closeAt: '권한' })).toEqual(['권한']);
+  });
+  test('준비하는 사이에 닫히거나 다른 오답으로 바뀌면 녹음기를 놓고 소리를 돌려준다', async () => {
+    for (const openAfter of [null, 8]) expect(await start({ closeAt: '준비', openAfter })).toEqual(['권한', '소리 재움', '녹음 모드', '준비', '놓음', '재생 모드', '소리 다시']);
+  });
+  test('준비에 실패하면 소리를 돌려주고 알린다', async () => {
+    expect(await start({ broken: true })).toEqual(['권한', '소리 재움', '녹음 모드', '재생 모드', '소리 다시', '녹음을 시작하지 못했어요']);
+  });
+  test('닫힌 바로 뒤에 켜진 녹음도 정리한다', () => {
+    const effect = src.match(/ {2}useEffect\(\(\) => \{\n {4}if \(!visible \|\| !editor\) \{[\s\S]*?\n {2}\}, \[[^\]]*\]\);/)[0];
+    const finish = jest.fn(); let deps;
+    const run = (visible, editor, recording) => new Function('useEffect', 'visible', 'editor', 'recording', 'stopPlayback', 'finishRecording', effect)((fn, d) => { deps = d; fn(); }, visible, editor, recording, () => {}, finish);
+    run(true, { key: 7 }, true); expect(finish).not.toHaveBeenCalled(); expect(deps).toEqual([true, true, true]);
+    run(true, null, true); expect(finish).toHaveBeenCalledWith({ discard: true }); expect(deps).toEqual([true, false, true]);
+    expect(src).toMatch(/useEffect\(\(\) => \{ openKey\.current = visible \? editor\?\.key \?\? null : null; \}, \[visible, editor\?\.key\]\);/);
+  });
+});
+
 // 화면이 꺼지면 expo-audio가 녹음을 잠시 멈춘다. 3분까지 말할 수 있는데 화면은 보통 30초 만에 꺼진다 (2026-12-30 가상 폰: 50초를 말했는데 27초만 남았다)
 describe('오답에 목소리를 녹음하는 동안 화면이 저절로 꺼지지 않는다', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '../../screens/ReviewNotesScreen.js'), 'utf8').replace(/\r\n/g, '\n');
