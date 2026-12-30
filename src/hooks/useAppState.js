@@ -2313,12 +2313,13 @@ export function AppProvider({ children }) {
     onError: () => showToastCustom('소리를 재생하지 못했어요. 다시 눌러 주세요.'),
     // ★iOS는 버릴 플레이어를 pause()하지 않는다 — pause()가 오디오 세션 끄기를 예약해 바꾼 새 소리가 안 났다 (focusMixPlayer 주석, 2026-12-09)
     pauseOnRelease: Platform.OS !== 'ios',
+    dropOnStop: Platform.OS !== 'ios', // 안드로이드에서는 멈출 때 플레이어도 놓는다 — 전화가 끝나면 껐던 소리가 되살아났다 (같은 주석, 2026-12-30)
   }), [showToastCustom]);
   useLayoutEffect(() => { soundPlayer.setVolume(settings.soundVolume); }, [soundPlayer, settings.soundVolume]);
   useEffect(() => () => soundPlayer.dispose(), [soundPlayer]);
   useEffect(() => {
     const stop = onSoundStop(() => soundPlayer.pause()); // 알림의 「멈추기」
-    const back = AppState.addEventListener('change', s => { if (s === 'active') soundPlayer.renew(); });
+    const back = AppState.addEventListener('change', s => { if (s === 'active') soundPlayer.renew(); else if (s === 'background') soundPlayer.settle(); });
     return () => { stop.remove(); back.remove(); };
   }, [soundPlayer]);
   const playFocusMix = useCallback(mix => {

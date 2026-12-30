@@ -58,7 +58,10 @@ test('서비스: 종류를 적어 켜고, 앱을 밀어서 닫으면 소리도 �
   expect(k).toContain('ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK');
   expect(k).toMatch(/override fun onTaskRemoved[\s\S]{0,420}\n {4}quit\(\)\n {4}Process\.killProcess/);
   expect(k).toMatch(/if \(gone != null && main != null && gone != main\) return/); // 알림을 눌러 잠깐 뜬 화면이 사라진 것은 앱을 닫은 것이 아니다
-  expect(k).toContain('giveUp = Runnable { SoundKeepModule.askStop(); quit() }'); // 서비스만 끝내면 17에서 소리 없는 「재생 중」이 된다
+  // 끼어든 채 안 돌아오면 소리도 함께 끝낸다 — 서비스만 끝내면 17에서 소리 없는 「재생 중」이 된다. 통화 중이면 더 기다린다
+  expect(k).toMatch(/calling = \(getSystemService\(Context\.AUDIO_SERVICE\) as AudioManager\)\.mode != AudioManager\.MODE_NORMAL\n {6}if \(calling && [^\n]*return \}\n {6}SoundKeepModule\.askStop\(\)\n {6}quit\(\)/);
+  expect(k).toMatch(/if \(action == HOLD\) \{[^\n]*postDelayed\(look, WAIT_MS\)/);
+  expect(k).toContain('&& SoundKeepModule.alive()) {'); // 앱이 죽은 자리에 알림만 되살아나지 않는다
   expect(k).toContain('START_NOT_STICKY');
 });
 test('연결: 재생기가 서비스에 알리고, 「멈추기」와 앱으로 돌아온 때를 듣는다', () => {
@@ -66,7 +69,7 @@ test('연결: 재생기가 서비스에 알리고, 「멈추기」와 앱으로 
   const at = s.indexOf('const soundPlayer = useMemo('); const block = s.slice(at, s.indexOf('const playFocusMix', at));
   expect(block).toContain('onSession: keepSound,');
   expect(block).toMatch(/onSoundStop\(\(\) => soundPlayer\.pause\(\)\)/);
-  expect(block).toMatch(/AppState\.addEventListener\('change', s => \{ if \(s === 'active'\) soundPlayer\.renew\(\); \}\)/);
+  expect(block).toMatch(/AppState\.addEventListener\('change', s => \{ if \(s === 'active'\) soundPlayer\.renew\(\); else if \(s === 'background'\) soundPlayer\.settle\(\); \}\)/);
   expect(block).toMatch(/stop\.remove\(\); back\.remove\(\);/);
 });
 

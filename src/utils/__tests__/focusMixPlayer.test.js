@@ -1,13 +1,13 @@
 import { createFocusMixPlayer } from '../focusMixPlayer';
 
-function setup() {
+function setup(options = {}) {
   const players = [];
   const onPlaying = jest.fn();
   const onError = jest.fn();
   const onSession = jest.fn();
   const prepare = jest.fn().mockResolvedValue();
   const engine = createFocusMixPlayer({
-    onPlaying, onError, onSession, prepare,
+    onPlaying, onError, onSession, prepare, ...options,
     open(source) {
       // ★실제 expo-audio처럼: remove()는 목록에서 빼기만 하고 소리를 멈추지 않는다. 들리는지는 audible로 따로 본다
       //   (playing은 status 갱신이라 늦게 따라올 수 있다). 예전 가짜는 remove()가 멈춰 줘서 실제 버그가 통과했다
@@ -149,7 +149,7 @@ test('iOS: a user pause still pauses (and lets the session go)', async () => {
   expect(players[0].audible).toBe(false);
   expect(session.active).toBe(false);
 });
-test('wiring: the app gives pauseOnRelease false on iOS and true on Android', () => {
+test.each(['pauseOnRelease', 'dropOnStop'])('wiring: the app gives %s false on iOS and true on Android', (option) => {
   const fs = require('fs');
   const path = require('path');
   const parser = require('@babel/parser');
@@ -159,7 +159,7 @@ test('wiring: the app gives pauseOnRelease false on iOS and true on Android', ()
   const decl = provider.body.body.flatMap(n => n.declarations || []).find(n => n.id.name === 'soundPlayer');
   const call = decl.init.arguments[0].body;
   expect(call.callee.name).toBe('createFocusMixPlayer');
-  const prop = call.arguments[0].properties.find(p => p.key?.name === 'pauseOnRelease');
+  const prop = call.arguments[0].properties.find(p => p.key?.name === option);
   expect(prop).toBeDefined();
   const value = os => new Function('Platform', `return (${source.slice(prop.value.start, prop.value.end)});`)({ OS: os });
   expect(value('ios')).toBe(false);
@@ -244,10 +244,87 @@ describe('소리를 트는 동안의 서비스', () => {
     engine.renew();
     expect(onSession).not.toHaveBeenCalled();
   });
-  test('녹음하느라 잠깐 재운 동안에는 끄지 않는다', async () => {
+  test('목소리를 녹음하는 동안에는 「재생 중」 알림도 내리고, 끝나면 다시 켠다', async () => {
     const { engine, onSession } = setup();
     engine.play(rain); await settle(); onSession.mockClear();
-    engine.suspend(); await settle(); engine.resume(); await settle();
-    expect(onSession.mock.calls.filter(c => c[0] === null)).toEqual([]);
+    engine.suspend(); await settle(); engine.renew(); engine.play(tea);
+    expect(onSession.mock.calls).toEqual([[null]]); // 녹음하는 사이에 앱으로 돌아오거나 소리를 골라도 아직이다
+    engine.resume(); await settle();
+    expect(onSession.mock.calls).toEqual([[null], [tea]]);
+    engine.pause(); onSession.mockClear();
+    engine.suspend(); engine.resume(); await settle();
+    expect(onSession.mock.calls.filter(c => c[0])).toEqual([]); // 안 틀고 있었으면 녹음이 끝나도 안 켠다
+  });
+});
+
+// ★expo-audio(안드로이드)는 전화 같은 끼어들기로 제가 멈춘 플레이어에 표를 해 두었다가, 끝나면 표가 있는 것을 다시 튼다★ (AudioModule.kt).
+//   자바스크립트의 pause()는 그 표를 못 지운다. 목록에서 빠진 플레이어(remove)만 다시 틀지 않는다
+describe('안드로이드: 껐으면 어떤 순서로도 되살아나지 않는다', () => {
+  const android = () => {
+    const t = setup({ dropOnStop: true });
+    return { ...t,
+      ring() { for (const p of t.players) if (!p.removed && p.playing) { p.held = true; p.pause(); } },
+      hangUp() { for (const p of t.players) if (!p.removed && p.held) { p.held = false; p.play(); p.status({ playing: true, timeControlStatus: 'playing' }); } },
+      heard: () => t.players.filter(p => p.audible) };
+  };
+  const paused = { playing: false, timeControlStatus: 'paused' };
+
+  test('전화가 끼어든 소식이 오기 전에 「멈추기」를 눌렀을 때', async () => {
+    const t = android();
+    t.engine.play(rain); await settle(); t.players[0].status({ playing: true });
+    t.ring(); t.engine.pause(); t.players[0].status(paused);
+    t.hangUp(); await settle();
+    expect(t.heard()).toEqual([]);
+    expect(t.onPlaying).toHaveBeenLastCalledWith(false); expect(t.onSession).toHaveBeenLastCalledWith(null);
+  });
+  test('끼어든 동안 목소리를 녹음했을 때 — 녹음에도 섞이지 않는다', async () => {
+    const t = android();
+    t.engine.play(rain); await settle(); t.players[0].status({ playing: true });
+    t.ring(); t.players[0].status(paused);
+    t.engine.suspend(); t.hangUp(); await settle();
+    expect(t.heard()).toEqual([]);
+    t.engine.resume(); await settle();
+    expect(t.heard()).toEqual([]); expect(t.onPlaying).toHaveBeenLastCalledWith(false); expect(t.onSession).toHaveBeenLastCalledWith(null);
+  });
+  test('그냥 끼어든 것이면 끝난 뒤에 이어서 난다', async () => {
+    const t = android();
+    t.engine.play(rain); await settle(); t.players[0].status({ playing: true });
+    t.ring(); t.players[0].status(paused); t.hangUp();
+    expect(t.heard()).toHaveLength(1); expect(t.onPlaying).toHaveBeenLastCalledWith(true); expect(t.onSession).toHaveBeenLastCalledWith(rain);
+  });
+  test('껐다가 다시 누르면 고른 음량으로 다시 난다', async () => {
+    const t = android();
+    t.engine.play(rain); await settle(); t.engine.pause(); t.engine.setVolume(35); t.engine.play(rain); await settle();
+    expect(t.heard()).toHaveLength(1); expect(t.heard()[0]).toMatchObject({ volume: 0.35, loop: true });
+    t.engine.suspend(); expect(t.heard()).toEqual([]);
+    t.engine.resume(); await settle(); expect(t.heard()).toHaveLength(1);
+  });
+});
+
+// ★안드로이드는 앱이 화면을 떠나면 자바스크립트의 타이머를 멈춘다★ — 시험에서도 시간을 흘리지 않는다
+describe('소리를 켜거나 바꾸자마자 앱을 나갔을 때', () => {
+  const flush = () => jest.advanceTimersByTimeAsync(0);
+  test('켜자마자 나가도 고른 음량으로 난다', async () => {
+    const { engine, players } = setup({ dropOnStop: true });
+    engine.play(rain); await flush();
+    expect(players[0].volume).toBe(0);
+    engine.settle(); await flush();
+    expect(players[0]).toMatchObject({ audible: true, volume: 0.7 });
+  });
+  test('바꾸자마자 나가도 앞 소리는 끝나고 새 소리가 난다', async () => {
+    const { engine, players } = setup({ dropOnStop: true });
+    engine.play(rain); await settle();
+    engine.play(tea); await flush();
+    expect(players).toHaveLength(1);
+    engine.settle(); await flush();
+    expect(players[0]).toMatchObject({ audible: false, released: true });
+    expect(players[1]).toMatchObject({ source: 20, audible: true, volume: 0.7 });
+  });
+  test('돌아오면 다시 천천히 커진다', async () => {
+    const { engine, players } = setup({ dropOnStop: true });
+    engine.settle(); engine.renew();
+    engine.play(rain); await flush();
+    expect(players[0].volume).toBe(0);
+    await settle(); expect(players[0].volume).toBe(0.7);
   });
 });

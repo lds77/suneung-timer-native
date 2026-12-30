@@ -11,6 +11,11 @@ test('이름표와 파일이 맞고, 창이 스스로 닫히지 못하게 한다
   expect(k).toContain(`package ${pkg}\n`);
   expect(k).toContain(`class ${name.slice(pkg.length + 1)} : Module()`);
   expect(read('android/build.gradle')).toContain(`namespace "${pkg}"`);
-  expect(k).toMatch(/OnActivityEntersForeground \{[^\n]*watch\(/);
+  expect(k).toContain('OnActivityEntersForeground { soon() }');
   expect(k).toContain('dialog.setCancelable(false)');
+  // 초점이 바뀐 창의 속이 아니라 앱 화면부터 모두 훑는다 — 편집기 위의 사진 확대는 편집기의 속이 아니다
+  expect(k).toMatch(/sweep = Runnable \{ appContext\.currentActivity\?\.window\?\.decorView\?\.let \{ look\(it\) \} \}/);
+  expect(k).toContain('addOnWindowFocusChangeListener { soon() }');
+  // 못 챙긴 채 사라진 창은 되살려 놓고 묻는다
+  expect(k).toMatch(/view\.animationType = animation[^\n]*\n {8}view\.showOrUpdate\(\)[\s\S]*listener\.onRequestClose\(again\)/);
 });

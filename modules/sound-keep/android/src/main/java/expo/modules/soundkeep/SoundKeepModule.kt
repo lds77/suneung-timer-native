@@ -13,6 +13,7 @@ import java.lang.ref.WeakReference
 class SoundKeepModule : Module() {
   companion object {
     private var current: WeakReference<SoundKeepModule>? = null
+    fun alive() = current?.get() != null
 
     /** 알림의 「멈추기」를 눌렀거나, 끼어든 채 오래 지났다 — 소리는 자바스크립트가 멈춘다 */
     fun askStop() {
@@ -51,7 +52,7 @@ class SoundKeepModule : Module() {
 
     // 소리를 트는 중 — { title, text, stop, channel }
     Function("play") { o: Map<String, Any?> -> return@Function send(SoundKeepService.PLAY, o) }
-    // 전화 같은 것이 끼어들어 잠깐 멈춤 — 끝나면 이어 틀어야 하니 서비스를 잃지 않는다. 오래 안 돌아오면 스스로 끝낸다
+    // 전화 같은 것이 끼어들어 잠깐 멈춤 — 끝나면 이어 틀어야 하니 서비스를 잃지 않는다. 통화도 아닌데 안 돌아오면 스스로 끝낸다
     Function("hold") { o: Map<String, Any?> -> return@Function send(SoundKeepService.HOLD, o) }
     Function("stop") { return@Function stop() }
   }
