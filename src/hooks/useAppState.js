@@ -280,7 +280,7 @@ export function AppProvider({ children }) {
   const [pendingModeAction, setPendingModeAction] = useState(null);
   const pendingStart = useRef(null); // 위와 같은 것 — 화면이 다시 그려지기를 기다리지 않고 바로 읽는다
   const modeStarting = useRef(false); // 모드를 켜고 타이머가 시작되기를 기다리는 0.05초 — 그 사이에는 모드를 풀지 않는다
-  const [pendingReportTab, setPendingReportTab] = useState(null);
+  const [pendingReport, setPendingReport] = useState(null); // 누른 리포트 알림 { tab, date(그 주·달의 첫날) }
   // 스터디룸 초대 딥링크(yeolgong://join?code=)로 받은 코드 — StatsScreen이 모달을 열고
   // StudyRoomScreen이 소비(입장 제안)한 뒤 클리어. 클립보드 감지와 같은 joinByCode 경로 사용
   const [pendingStudyRoomCode, setPendingStudyRoomCode] = useState(null);
@@ -1199,14 +1199,14 @@ export function AppProvider({ children }) {
   const openReport = useCallback((response) => {
     // 폰이 들고 있는 「마지막에 누른 알림」을 지운다 — 두면 화면이 새로 만들어질 때(안드로이드) 지난 리포트가 또 열린다
     try { Notifications.clearLastNotificationResponse(); } catch {}
-    const type = response.notification.request.content.data?.type;
+    const { type, date } = response.notification.request.content.data || {};
     const char = settingsRef.current.mainCharacter || 'toru';
     const studying = timersRef.current.some(t => t.status === 'running');
     if (type === 'weeklyReport') {
-      setPendingReportTab('weekly');
+      setPendingReport({ tab: 'weekly', date });
       if (studying) showToastCustom('이번 주 공부 리포트예요! 통계 탭에서 확인해봐요', char);
     } else if (type === 'monthlyReport') {
-      setPendingReportTab('monthly');
+      setPendingReport({ tab: 'monthly', date });
       if (studying) showToastCustom('이번 달 공부 리포트예요! 통계 탭에서 확인해봐요', char);
     }
   }, []);
@@ -1951,7 +1951,7 @@ export function AppProvider({ children }) {
         content: {
           title: '이번 주 공부 리포트',
           body: `총 ${timeStr} · ${studyDays}일 공부${compStr}`,
-          data: { type: 'weeklyReport' },
+          data: { type: 'weeklyReport', date: thisWeekDates[0] }, // 다음 날 눌러도 이 주가 열린다(reportOffset)
           sound: 'default',
         },
         trigger,
@@ -2019,7 +2019,7 @@ export function AppProvider({ children }) {
         content: {
           title: `${MONTH_NAMES[month]} 공부 리포트`,
           body: `총 ${timeStr} · ${studyDays}일 공부${compStr}`,
-          data: { type: 'monthlyReport' },
+          data: { type: 'monthlyReport', date: thisMonthDates[0] },
           sound: 'default',
         },
         trigger,
@@ -3573,7 +3573,7 @@ export function AppProvider({ children }) {
       completedResultData, setCompletedResultData,
       pendingModeAction, requestModeSelect, resolveModeSelect, cancelModeSelect,
       updateNotifSettings,
-      pendingReportTab, clearPendingReportTab: () => setPendingReportTab(null),
+      pendingReport, clearPendingReport: () => setPendingReport(null),
       pendingStudyRoomCode, setPendingStudyRoomCode,
       roomFocusActive, blockedRoomMembers,
       roomSeatsSnapshot: roomSeatsSnapshot?.roomId === lounge.membership ? roomSeatsSnapshot : null,

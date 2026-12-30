@@ -25,7 +25,7 @@ import {
   getSessionSubject, fmtDiff, densityDiff, densityPrevLabel, getStreakTitle, stripLeadingEmoji,
   buildHeatmapWeeks, calcLongestStreak, calcPersonalBests,
   analyzeTimeZones, buildMonthCalendarCells, buildHourlyDetail, aggregateSubjectTotals,
-  calcWeekPlanRate, formatHM, formatDetailDate, formatMonthDay, todoRecordDates, weekReportLabels, buildWeekDays,
+  calcWeekPlanRate, formatHM, formatDetailDate, formatMonthDay, todoRecordDates, weekReportLabels, buildWeekDays, reportOffset,
 } from './stats/helpers';
 import { DayDetailContent, SubjectRatioCard, ManualBadge } from './stats/components/DayDetail';
 import { isManualSession, manualSecOf } from '../utils/manualSession';
@@ -71,13 +71,14 @@ export default function StatsScreen() {
   const [tab, setTab] = useState('daily');
   const today = getToday();
 
-  // 리포트 알림 탭 → 해당 탭으로 자동 이동
+  // 리포트 알림을 눌렀다 → 그 알림이 말한 주(달)를 연다. 누른 때의 이번 주·이번 달이 아니다
   useEffect(() => {
-    if (app.pendingReportTab) {
-      setTab(app.pendingReportTab);
-      app.clearPendingReportTab?.();
-    }
-  }, [app.pendingReportTab]);
+    const report = app.pendingReport;
+    if (!report) return;
+    setTab(report.tab);
+    (report.tab === 'monthly' ? setMonthOffset : setWeekOffset)(reportOffset(report.tab, report.date));
+    app.clearPendingReport?.();
+  }, [app.pendingReport]);
 
   // 스터디룸 초대 딥링크 → 모달 열기 (코드 소비/클리어는 StudyRoomScreen이 담당)
   useEffect(() => {
