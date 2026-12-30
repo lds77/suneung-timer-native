@@ -4,9 +4,10 @@ function setup() {
   const players = [];
   const onPlaying = jest.fn();
   const onError = jest.fn();
+  const onSession = jest.fn();
   const prepare = jest.fn().mockResolvedValue();
   const engine = createFocusMixPlayer({
-    onPlaying, onError, prepare,
+    onPlaying, onError, onSession, prepare,
     open(source) {
       // ★실제 expo-audio처럼: remove()는 목록에서 빼기만 하고 소리를 멈추지 않는다. 들리는지는 audible로 따로 본다
       //   (playing은 status 갱신이라 늦게 따라올 수 있다). 예전 가짜는 remove()가 멈춰 줘서 실제 버그가 통과했다
@@ -22,7 +23,7 @@ function setup() {
       return player;
     },
   });
-  return { engine, onPlaying, onError, players, prepare };
+  return { engine, onPlaying, onError, onSession, players, prepare };
 }
 const rain = { id: 'rainy-study', source: 10 };
 const tea = { id: 'tea-room', source: 20 };
@@ -186,4 +187,52 @@ test('a user pause is not undone by a late playing status', async () => {
   engine.pause();
   players[0].status({ playing: true, timeControlStatus: 'playing' });
   expect(onPlaying).toHaveBeenLastCalledWith(false);
+});
+
+// ★안드로이드 17은 서비스 없이 뒤에서 나는 소리를 말없이 끈다 (2026-12-30)★ — 소리를 트는 동안 서비스가 있어야 하고, 멈추면 없어야 한다
+describe('소리를 트는 동안의 서비스', () => {
+  const last = fn => fn.mock.calls.at(-1);
+  test('틀면 켜고, 소리를 바꾸면 새 이름으로, 멈추면 끈다', async () => {
+    const { engine, onSession } = setup();
+    engine.play(rain);
+    expect(onSession.mock.calls).toEqual([[rain]]); // 소리가 나기 전에 — 앱이 보이는 동안에만 켤 수 있다
+    await settle(); engine.play(tea); await settle();
+    expect(last(onSession)).toEqual([tea]);
+    engine.pause();
+    expect(last(onSession)).toEqual([null]);
+  });
+  test('전화가 끼어들면 「잠깐 멈춤」으로 남기고, 끝나면 다시 「재생 중」', async () => {
+    const { engine, onSession, players } = setup();
+    engine.play(rain); await settle();
+    const player = players[0];
+    player.status({ playing: true });
+    onSession.mockClear();
+    player.playing = false; player.status({ playing: false, timeControlStatus: 'paused' });
+    expect(onSession.mock.calls).toEqual([[rain, true]]); // null(끝)이 한 번이라도 끼면 서비스가 꺼지고, 뒤에서는 다시 못 켠다
+    player.play(); player.status({ playing: true, timeControlStatus: 'playing' });
+    expect(last(onSession)).toEqual([rain]);
+  });
+  test('소리가 고장 나거나 앱이 닫히면 끈다', async () => {
+    const a = setup();
+    a.engine.play(rain); await settle(); a.players[0].status({ error: 'boom' });
+    expect(last(a.onSession)).toEqual([null]);
+    const b = setup();
+    b.engine.play(rain); await settle(); b.engine.dispose();
+    expect(last(b.onSession)).toEqual([null]);
+  });
+  test('앱으로 돌아왔을 때 트는 중이면 다시 켜고, 멈춰 있으면 가만히 있는다', async () => {
+    const { engine, onSession } = setup();
+    engine.play(rain); await settle(); onSession.mockClear();
+    engine.renew();
+    expect(onSession.mock.calls).toEqual([[rain]]);
+    engine.pause(); onSession.mockClear();
+    engine.renew();
+    expect(onSession).not.toHaveBeenCalled();
+  });
+  test('녹음하느라 잠깐 재운 동안에는 끄지 않는다', async () => {
+    const { engine, onSession } = setup();
+    engine.play(rain); await settle(); onSession.mockClear();
+    engine.suspend(); await settle(); engine.resume(); await settle();
+    expect(onSession.mock.calls.filter(c => c[0] === null)).toEqual([]);
+  });
 });
