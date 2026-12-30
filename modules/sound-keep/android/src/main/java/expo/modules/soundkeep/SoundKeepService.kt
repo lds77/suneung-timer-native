@@ -27,7 +27,9 @@ class SoundKeepService : Service() {
   }
 
   private val handler = Handler(Looper.getMainLooper())
-  private val giveUp = Runnable { quit() }
+  // 끼어든 채 오래 지났다. 소리도 함께 끝낸다 — 서비스만 끝내면 통화가 끝났을 때 expo-audio가 뒤에서 다시 틀고, 그때는 서비스를 못 켜서
+  // 안드로이드 17에서 「재생 중」인데 아무 소리도 안 나는 앱이 된다
+  private val giveUp = Runnable { SoundKeepModule.askStop(); quit() }
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -50,6 +52,10 @@ class SoundKeepService : Service() {
 
   /** 앱을 밀어서 닫았다. 서비스가 없던 때처럼 앱이 통째로 끝나야 한다 — 그냥 두면 닫은 앱에서 소리가 계속 난다 */
   override fun onTaskRemoved(rootIntent: Intent?) {
+    // 알림을 누르면 expo-notifications의 화면이 따로 떴다 사라진다 — 그런 자리가 지워진 것이면 앱은 그대로 둔다
+    val gone = rootIntent?.component
+    val main = packageManager.getLaunchIntentForPackage(packageName)?.component
+    if (gone != null && main != null && gone != main) return
     quit()
     Process.killProcess(Process.myPid())
   }

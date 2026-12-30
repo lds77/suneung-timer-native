@@ -6,7 +6,7 @@
 //   AVPlayer를 직접 멈추고 세션은 건드리지 않는다. 안드로이드는 pause()가 세션을 안 끄고 지금 잘 되므로 그대로 멈춘다
 // onSession(mix, held): 소리를 트는 동안의 안드로이드 서비스에 알린다(soundKeep). mix가 null이면 끝, held면 전화 같은 끼어들기로
 //   잠깐 멈춘 것이다. ★끼어들기를 「끝」으로 알리지 말 것★ — 서비스는 앱이 안 보일 때 새로 켤 수 없어서, 통화가 끝나 소리가
-//   이어져도 안드로이드 17이 그 소리를 끈다
+//   이어져도 안드로이드가 그 소리를 끈다(soundKeep의 설명)
 export function createFocusMixPlayer({ open, prepare, onPlaying, onError, onSession = () => {}, pauseOnRelease = true }) {
   let current = null;
   let wanted = null;
@@ -48,7 +48,11 @@ export function createFocusMixPlayer({ open, prepare, onPlaying, onError, onSess
   }
 
   function pause() {
+    const held = current?.interrupted;
     halt();
+    // 전화가 끼어든 동안 알림의 「멈추기」를 눌렀다 — expo-audio는 제가 멈춘 것을 기억했다가 통화가 끝나면 다시 튼다.
+    // pause()로는 그 기억이 안 지워지므로 플레이어를 놓는다. 안 그러면 껐는데 소리가 되살아나고 단추는 꺼져 있다 (2026-12-30)
+    if (held) release();
     onSession(null);
   }
 
