@@ -7,6 +7,10 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   default: { getItem: jest.fn((k) => Promise.resolve(mockStore[k] ?? null)) },
 }));
 
+const mockWritten = {}; // 아이폰 위젯이 읽는 자리
+jest.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
+jest.mock('@bacons/apple-targets', () => ({ ExtensionStorage: class { set(key, value) { mockWritten[key] = value; } static reloadWidget() {} } }));
+
 const { getWidgetData, activeRunningInfo } = require('../widgetData');
 
 const todayStr = () => {
@@ -330,6 +334,34 @@ describe('getWidgetData 끝난 실행은 한 번만', () => {
     expect((await getWidgetData()).totalSec).toBe(600);
   });
 
+  test('앱이 꺼진 채 끝난 타이머는 이번 주·과목·계획·연속 일수에도 있다 — 앱이 기록한 뒤와 같은 숫자다', async () => {
+    const day = { settings: { streak: 5, lastStudyDate: '2026-12-18', dailyGoalMin: 20 }, subjects: SUBJECTS,
+      weekly: { enabled: true, sat: { plans: [{ id: 'p', label: '수학', targetMin: 10 }] } } }; // 12/19는 토요일
+    const t = cd({ subjectId: 's-math', planId: 'p' });
+    const nums = (d) => [d.totalSec, d.goalPct, d.weekTotalSec, d.weekAvgSec, d.streak, d.subjects, d.launcherSubjects, d.plans, d.planPct];
+    seed({ ...day, timerSnap: snap(t) });
+    const closed = await getWidgetData();
+    seed({ ...day, settings: { ...day.settings, streak: 6, lastStudyDate: today },
+      sessions: [{ id: 's', date: today, subjectId: 's-math', planId: 'p', durationSec: 600, dedupeKey: `complete|cd|${t.startedAt}` }] });
+    expect(nums(closed)).toEqual(nums(await getWidgetData()));
+    expect(closed).toMatchObject({ totalSec: 600, goalPct: 50, weekTotalSec: 600, streak: 6, planPct: 100 });
+  });
+
+  test('어제 켜 둔 채 끝난 타이머는 어제 공부다 — 오늘 합계에는 없고 이번 주와 연속 일수에 있다', async () => {
+    const start = new Date(2026, 11, 18, 21).getTime();
+    seed({ settings: { streak: 5, lastStudyDate: '2026-12-17' }, timerSnap: snap(cd({ startedAt: start, resumedAt: start, totalSec: 3600 })) });
+    expect(await getWidgetData()).toMatchObject({ totalSec: 0, weekTotalSec: 3600, streak: 6, runningSec: 0 });
+  });
+
+  test('5시간을 채운 자유 타이머도 끝난 공부다', async () => {
+    const start = NOW - 6 * 3600 * 1000;
+    const t = cd({ type: 'free', startedAt: start, resumedAt: start, totalSec: 0 });
+    seed({ timerSnap: snap(t) });
+    expect(await getWidgetData()).toMatchObject({ totalSec: 18000, runningSec: 0 });
+    seed({ timerSnap: snap({ ...t, resumedAt: NOW - 3600 * 1000 }) }); // 아직이면 도는 중이다
+    expect(await getWidgetData()).toMatchObject({ totalSec: 0, runningSec: 3600 });
+  });
+
   test('할 일에 이은 타이머는 30초부터, 29초는 빼고 — 할 일이 없으면 5분 기준', async () => {
     seed({ timerSnap: snap(cd({ totalSec: 30, todoId: 'todo' })) });
     expect((await getWidgetData()).totalSec).toBe(30);
@@ -369,12 +401,13 @@ describe('앱을 안 연 동안의 아이폰 위젯', () => {
   const reset = new Function('data', 'obj', 'now', 'next', 'ahead', 'planItems', 'todoItems', 'strVal', 'intVal', 'daysUntil', 'localDateStr', js);
 
   const shown = (d, launcher) => ({
-    week: d.weekTotalSec, average: d.weekAvgSec, streak: d.streak, bySubject: launcher.map(s => s.weekSec),
+    today: d.totalSec, goal: d.goalPct, top: d.subjects, week: d.weekTotalSec, average: d.weekAvgSec, streak: d.streak, bySubject: launcher.map(s => s.weekSec),
     plans: d.plans.map(p => [p.id, p.doneSec]), planPct: d.planPct, done: d.todoDone, total: d.todoTotal, todos: d.todos.map(t => t.id),
   });
-  const widgetAt = (obj, t) => {
+  const widgetAt = (raw, t) => {
     jest.setSystemTime(t);
-    const data = { ...obj, launcher: obj.launcherSubjects, runningAnchor: null }, next = obj.next ?? [], items = v => v ?? [];
+    const obj = raw.after && raw.runningEndMs <= t ? { ...raw, ...raw.after, runningAnchorMs: 0 } : raw; // parse의 첫머리
+    const data = { ...obj, launcher: obj.launcherSubjects, runningAnchor: obj.runningAnchorMs || null }, next = obj.next ?? [], items = v => v ?? [];
     reset(data, obj, t, next, day => next.find(n => n.day === day) ?? {}, items, items, v => v ?? '', v => v ?? 0, (s, now) => (s ? diffDays(toDateStr(now), s) : null), toDateStr);
     return shown(data, data.launcher);
   };
@@ -454,6 +487,72 @@ describe('앱을 안 연 동안의 아이폰 위젯', () => {
     expect(raw.next.map((n) => n.day)).toEqual(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04']);
     await same(raw, [at(28, 8), at(35, 12)]); // 1월 4일 월요일의 계획도 있다
     expect(widgetAt(raw, at(35, 12)).plans).toEqual([['mon1', 0]]);
+  });
+
+  // 타이머를 켜고 앱을 떠나면 그 뒤로는 앱이 자료를 새로 적지 못한다. 위젯이 끝난 공부를 스스로 더하면 앱의 셈과 어긋난다 (2026-12-30)
+  describe('앱이 잠든 채 끝난 타이머', () => {
+    const { updateAllWidgets } = require('../updateStudyWidget');
+    const day = (sessions, settings) => { night({ dailyGoalMin: 120, streak: 5, lastStudyDate: '2026-12-26', ...settings }); mockStore['@yeolgong/sessions'] = JSON.stringify(sessions); };
+    const timer = (start, more = {}) => ({ id: 'cd', type: 'countdown', status: 'running', label: '수학', subjectId: 's-math', planId: 'sun1',
+      startedAt: start.getTime(), resumedAt: start.getTime(), elapsedSecAtResume: 0, totalSec: 3600, ...more });
+    const leave = async (t, run) => { jest.setSystemTime(t); await updateAllWidgets(run); return JSON.parse(mockWritten.widgetData); };
+    const done = (start, sec = 3600, more = {}) => ({ id: 'n', date: toDateStr(start), startedAt: start.getTime(), durationSec: sec, subjectId: 's-math', planId: 'sun1', ...more });
+
+    test('저녁에 켠 한 시간 — 끝난 뒤의 오늘·이번 주·계획·연속 일수가 앱이 기록한 것과 같고, 이튿날 아침에도 연속이 남는다', async () => {
+      const start = at(27, 21);
+      day([]);
+      const raw = await leave(at(27, 21, 5), timer(start));
+      expect(widgetAt(raw, at(27, 21, 59))).toMatchObject({ today: 0, week: 0, streak: 5, plans: [['sun1', 0]] }); // 도는 동안은 시계가 센다
+      day([done(start)], { streak: 6, lastStudyDate: '2026-12-27' }); // 앱을 열면 이렇게 남는다
+      await same(raw, [at(27, 22), at(27, 23, 50), at(28, 1), at(28, 8), at(29, 8), at(34, 12)]);
+      expect(widgetAt(raw, at(27, 22))).toMatchObject({ today: 3600, goal: 50, week: 3600, streak: 6, planPct: 67 });
+      expect(widgetAt(raw, at(28, 8))).toMatchObject({ today: 0, week: 3600, average: 1800, streak: 6 });
+    });
+
+    test('자정을 넘긴 타이머 — 자정이 지나 자료를 다시 적었어도 시작한 날의 공부다', async () => {
+      const start = at(27, 23, 30);
+      for (const left of [at(27, 23, 35), at(28, 0, 10)]) {
+        day([]);
+        const raw = await leave(left, timer(start));
+        day([done(start)], { streak: 7, lastStudyDate: '2026-12-28' }); // 걸친 두 날을 모두 센다
+        await same(raw, [at(28, 0, 30), at(28, 8), at(29, 8)]);
+        expect(widgetAt(raw, at(28, 8))).toMatchObject({ today: 0, week: 3600, streak: 7 });
+      }
+    });
+
+    test('기록되지 않을 짧은 타이머는 「집중 중」만 거둔다', async () => {
+      day([done(at(27, 10))], { streak: 6, lastStudyDate: '2026-12-27' });
+      const raw = await leave(at(27, 21), timer(at(27, 21), { totalSec: 180, planId: null }));
+      expect(raw.runningAnchorMs).toBe(at(27, 20).getTime());
+      expect(raw.after).toEqual({});
+      await same(raw, [at(27, 21, 3), at(28, 8)]);
+    });
+
+    test('뽀모도로 세트·연속 항목·자유 타이머도 끝나는 때를 안다', async () => {
+      const start = at(27, 14);
+      const cases = [
+        [{ type: 'pomodoro', pomoPhase: 'work', pomoSet: 0, pomoWorkMin: 25, pomoBreakMin: 5, totalSec: 0, planId: null }, 1500],
+        [{ type: 'sequence', seqPhase: 'work', seqIndex: 0, seqTotal: 2, seqItems: [{ label: '수학', totalSec: 2400 }, { label: '국어', totalSec: 600 }], seqBreakSec: 60, totalSec: 2400, planId: null }, 2400],
+        [{ type: 'free', totalSec: 0 }, 5 * 3600],
+      ];
+      for (const [more, sec] of cases) {
+        day([]);
+        const raw = await leave(at(27, 14, 1), timer(start, more));
+        const end = new Date(start.getTime() + sec * 1000);
+        expect(raw.runningEndMs).toBe(end.getTime());
+        day([done(start, sec, more.planId === null ? { planId: null } : {})], { streak: 6, lastStudyDate: '2026-12-27' });
+        await same(raw, [end, at(28, 8)]);
+      }
+    });
+
+    test('돌아온 순간 정산하기 전의 끝난 타이머는 「집중 중」으로 적지 않고 두 번 세지 않는다', async () => {
+      day([]);
+      const t = timer(at(27, 21));
+      mockStore['@yeolgong/timerSnapshot'] = JSON.stringify({ savedAt: at(27, 21).getTime(), timers: [t] });
+      const raw = await leave(at(27, 22, 30), t);
+      expect(raw).toMatchObject({ totalSec: 3600, weekTotalSec: 3600, streak: 6 });
+      expect([raw.runningAnchorMs, raw.runningEndMs, raw.after]).toEqual([undefined, undefined, undefined]);
+    });
   });
 
   test('시험이 일곱 개가 넘어도 아이폰에는 넉넉히 적는다 — 앞의 시험이 지나면 그다음 것이 올라온다', async () => {

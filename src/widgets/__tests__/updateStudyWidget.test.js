@@ -54,9 +54,13 @@ describe('runningEndMs', () => {
     expect(runningEndMs(t)).toBe(NOW - 900_000 + 3_600_000);
   });
 
-  test('자유 타이머/일시정지/타이머 없음은 null (끝이 없거나 정적)', () => {
+  test('자유 타이머는 저절로 끝나는 5시간에', () => {
+    expect(runningEndMs({ status: 'running', type: 'free', resumedAt: NOW, elapsedSecAtResume: 600 })).toBe(NOW - 600_000 + 5 * 3_600_000);
+  });
+
+  test('일시정지/랩/타이머 없음은 null', () => {
     expect(runningEndMs(null)).toBeNull();
-    expect(runningEndMs({ status: 'running', type: 'free', resumedAt: NOW })).toBeNull();
+    expect(runningEndMs({ status: 'running', type: 'lap', resumedAt: NOW })).toBeNull();
     expect(runningEndMs({ status: 'paused', type: 'countdown', resumedAt: NOW, totalSec: 60 })).toBeNull();
   });
 

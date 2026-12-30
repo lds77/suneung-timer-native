@@ -183,7 +183,7 @@ private func checkMorning() {
         let raw = String(data: try! JSONSerialization.data(withJSONObject: saved), encoding: .utf8)
         let d = WidgetData.parse(raw, now: at(day, hour))
         let plan = d.plans.map { $0.id }.joined(), todo = d.todos.map { $0.id }.joined(), exam = d.ddays.map { "\($0.label)\($0.n)" }.joined()
-        return "\(plan) \(d.planPct) \(todo) \(d.todoDone)/\(d.todoTotal) 합\(d.totalSec) 주\(d.weekTotalSec)·\(d.weekAvgSec) 연속\(d.streak) \(exam)"
+        return "\(plan) \(d.planPct) \(todo) \(d.todoDone)/\(d.todoTotal) 합\(d.totalSec) 주\(d.weekTotalSec)·\(d.weekAvgSec) 연속\(d.streak) \(exam)" + (d.runningAnchor == nil ? "" : " 집중 중")
     }
     // precondition은 -O로 만들면 까닭을 안 찍고 멈춘다
     func expect(_ got: String, _ want: String) { if got != want { print("아침 위젯이 다르다: \(got) ≠ \(want)"); exit(1) } }
@@ -198,6 +198,20 @@ private func checkMorning() {
     expect(seen(1, 20), " -1 t2u2 1/2 합0 주60·8 연속13 C0A2B3")       // 시차가 있는 나라로 가 날짜가 뒤로 갔다
     saved["next"] = nil
     expect(seen(3, 8), " -1 t2 0/1 합0 주60·8 연속13 A0B1C-2")         // 옛 앱이 적은 자료
+    // 저녁 8시에 켠 한 시간짜리 타이머. 앱은 그 뒤로 잠들어 있었다 — 9시부터는 앱이 미리 적어 둔 「끝난 뒤의 값」이다
+    saved["next"] = next
+    saved["runningAnchorMs"] = (at(2, 20).timeIntervalSince1970 - 60) * 1000
+    saved["runningEndMs"] = at(2, 21).timeIntervalSince1970 * 1000
+    expect(seen(2, 22), "p2 100 t2u2 1/2 합60 주60·8 연속13 A1B2C-1 집중 중")  // 그 칸이 없는 옛 자료는 전처럼
+    var then: [[String: Any]] = next
+    then[0]["streak"] = 14
+    then[0]["weekAvgSec"] = 732
+    saved["after"] = ["totalSec": 3660, "weekTotalSec": 3660, "weekAvgSec": 915, "streak": 14, "next": then] as [String: Any]
+    expect(seen(2, 20), "p2 100 t2u2 1/2 합60 주60·8 연속13 A1B2C-1 집중 중")
+    expect(seen(2, 21), "p2 100 t2u2 1/2 합3660 주3660·915 연속14 A1B2C-1")
+    expect(seen(3, 8), "p3 0 t3u3 0/2 합0 주3660·732 연속14 A0B1C-2")
+    saved["after"] = [String: Any]()
+    expect(seen(2, 21), "p2 100 t2u2 1/2 합60 주60·8 연속13 A1B2C-1")          // 기록되지 않을 짧은 타이머 — 「집중 중」만 거둔다
     print("아침 위젯 확인")
 }
 

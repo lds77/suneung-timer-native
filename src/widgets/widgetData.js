@@ -7,7 +7,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isTodayVisible, currentTodoDay, todoDayStartHourOf, todosForWidget } from '../utils/todoUtils'; // 순수 함수 — 헤드리스 안전
 import { liveStreak, todoDayOf, getWeekStartStr } from '../utils/format'; // 순수 함수
 import { dayOfWeekIndex } from '../utils/week';
-import { COUNTUP_MAX_SEC, inStudyBreak, runAlreadyEnded, wallElapsedSec } from '../utils/timerCore'; // 순수 모듈
+import { COUNTUP_MAX_SEC, inStudyBreak, phaseEndRecord, runAlreadyEnded, wallElapsedSec } from '../utils/timerCore'; // 순수 모듈
+import { advanceStreak, studyDaysOf } from '../utils/streak'; // 순수 모듈
 import { I } from '../i18n/runtime';
 import { pastName } from '../i18n/ownNames';
 import { planOwns, isPlanInWeek } from '../screens/planner/helpers'; // 순수 모듈
@@ -94,8 +95,9 @@ export const ddayLabel = (n) => {
  * 위젯 렌더에 필요한 모든 '오늘' 데이터 묶음을 AsyncStorage에서 직접 계산.
  * 세 위젯(StudyTime/DDay/SubjectLauncher)이 공유한다.
  * ahead: 앞으로 며칠의 값을 미리 셈해 next에 담는다(아이폰만 — 아래 next의 설명)
+ * run·endMs: 지금 도는 타이머와 그 페이즈가 끝나는 시각. 그때의 값을 after에 담는다(아이폰만)
  */
-export const getWidgetData = async ({ ahead = 0 } = {}) => {
+export const getWidgetData = async ({ ahead = 0, run = null, endMs = 0 } = {}) => {
   const [sessions, settings, subjects, ddays, weekly, timerSnap, todosRaw] = await Promise.all([
     loadJSON(K.SESSIONS, []),
     loadJSON(K.SETTINGS, null),
@@ -105,34 +107,42 @@ export const getWidgetData = async ({ ahead = 0 } = {}) => {
     loadJSON(K.TIMER_SNAPSHOT, null),
     loadJSON(K.TODOS, []),
   ]);
+  const saved = Array.isArray(sessions) ? sessions : [];
+  // 기록 몇 개를 더 남긴 뒤의 자료 — 앱이 기록할 때처럼 연속 일수도 함께 잇는다
+  const withRecords = (records) => {
+    let s = settings;
+    records.forEach(r => {
+      const next = s && advanceStreak(s.streak, s.lastStudyDate, studyDaysOf(r), todayStr());
+      if (next) s = { ...s, streak: next.count, lastStudyDate: next.lastDate };
+    });
+    return dataFrom({ sessArr: [...saved, ...records], settings: s, subjects, ddays, weekly, timerSnap, todosRaw, ahead });
+  };
 
+  // 앱이 꺼진 채 끝난 카운트다운과 5시간을 채운 자유 타이머는 앱을 열어야 기록된다(스냅샷 복원). 그 전에는 여기서 기록된 것으로 친다.
+  // 앱 실행 중 끝나면 스냅샷이 바로 지워지고(useAppState), 이미 기록한 실행이 스냅샷에 뒤처져 남았으면 뺀다 (점검 4-1).
+  // 연속·뽀모도로는 그 뒤의 페이즈가 이어지고 있어 뺀다 (앱을 열 때 정산)
+  const ended = snapTimersOf(timerSnap)
+    .filter(t => (t?.type === 'countdown' || t?.type === 'free') && !runAlreadyEnded(t, saved))
+    .map(t => phaseEndRecord(t, Date.now())).filter(Boolean);
+  const data = withRecords(ended);
+
+  // ★타이머가 끝나는 때에 앱은 대개 잠들어 있다★ — 아이폰 위젯은 그 뒤로도 이 자료로 그리므로, 끝난 뒤의 값을 미리 적어 둔다.
+  // 위젯이 스스로 더하면 앱의 셈(기록 기준·시작한 날·연속 일수)과 어긋난다. 달라지는 칸만 담고, 기록되지 않을 타이머면 빈 것이다
+  if (run && endMs) {
+    const last = phaseEndRecord(run, endMs);
+    const then = last ? withRecords([...ended, last]) : {};
+    data.after = Object.fromEntries(Object.entries(then).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(data[k])));
+  }
+  return data;
+};
+
+const snapTimersOf = (snap) => (Array.isArray(snap?.timers) ? snap.timers : []);
+
+const dataFrom = ({ sessArr, settings, subjects, ddays, weekly, timerSnap, todosRaw, ahead }) => {
   const today = todayStr();
   const subjArr = Array.isArray(subjects) ? subjects : [];
-  const sessArr = Array.isArray(sessions) ? sessions : [];
   const todaySessions = sessArr.filter(s => s && s.date === today);
-  let totalSec = todaySessions.reduce((acc, s) => acc + (s.durationSec || 0), 0);
-
-  // 앱이 꺼진 채 완료된 카운트다운의 잠정 가산 — 세션 기록은 앱을 열어야 이뤄지므로(스냅샷 복원),
-  // 그 전 헤드리스 렌더에서는 완료분을 오늘 합계/계획 달성에 미리 반영한다.
-  // 조건은 복원 시 기록 규칙과 동일(5분 이상 or 계획 연결 30초 이상, date는 시작일 귀속).
-  // 앱 실행 중 완료되면 스냅샷이 즉시 삭제되므로(useAppState) 기록된 세션과 이중계상되지 않는다.
-  // 연속/뽀모는 죽은 스냅샷으로 완료분을 정확히 알 수 없어 제외 (앱 열 때 정산).
-  const snapTimers = Array.isArray(timerSnap?.timers) ? timerSnap.timers : [];
-  const pendingByPlan = {};
-  snapTimers.forEach(t => {
-    if (!t || t.status !== 'running' || t.type !== 'countdown' || !(t.totalSec > 0) || !t.startedAt) return;
-    const resumedAt = t.resumedAt || t.startedAt;
-    if (!resumedAt) return;
-    const sec = wallElapsedSec({ ...t, resumedAt }, Date.now());
-    if (sec < t.totalSec || sec > 24 * 3600) return; // 미완료/좀비 스냅샷 제외
-    // 이미 끝내 기록한 실행 — 스냅샷이 종료보다 뒤처져 남았다. 저장된 세션에 이미 들어 있다 (점검 4-1)
-    if (runAlreadyEnded(t, sessArr)) return;
-    // 기록 기준은 복원과 같다: 5분 이상, 계획·할 일에 이은 타이머는 30초 이상
-    if (!(t.totalSec >= 300 || ((t.planId || t.todoId) && t.totalSec >= 30))) return;
-    if (dateStr(new Date(t.startedAt)) !== today) return;
-    totalSec += t.totalSec;
-    if (t.planId) pendingByPlan[t.planId] = (pendingByPlan[t.planId] || 0) + t.totalSec;
-  });
+  const totalSec = todaySessions.reduce((acc, s) => acc + (s.durationSec || 0), 0);
 
   // 세션 → 과목 매칭: subjectId 우선, 없으면 라벨=과목명 폴백.
   // 연속모드 항목은 subjectId 없이 라벨만 있어서(예: '국어') 폴백 없이는 과목별 합산에서 빠진다.
@@ -234,10 +244,6 @@ export const getWidgetData = async ({ ahead = 0 } = {}) => {
   todaySessions.forEach(s => {
     if (s.planId) doneToday[s.planId] = (doneToday[s.planId] || 0) + (s.durationSec || 0);
   });
-  // 앱이 꺼진 채 완료된 카운트다운의 잠정 가산분 반영 (위 totalSec와 동일 근거)
-  Object.entries(pendingByPlan).forEach(([pid, sec]) => {
-    doneToday[pid] = (doneToday[pid] || 0) + sec;
-  });
 
   // 오늘 할 일 — 앱 오늘 탭과 동일 판정(isTodayVisible, My Day 규칙).
   // 표시 순서도 앱과 동일: 미완료 먼저(배열 순서 = 수동 정렬), 완료는 뒤로. 최대 8개.
@@ -283,7 +289,7 @@ export const getWidgetData = async ({ ahead = 0 } = {}) => {
   // 실행 중 타이머 (강제종료 대비 스냅샷 기반 — 앱이 꺼진 헤드리스 갱신에서도 '집중 중' 표시).
   // 앱에서 직접 호출할 땐 updateAllWidgets가 메모리 타이머로 이 값을 덮어쓴다(스냅샷은 5초 스로틀).
   // 이미 끝내 기록한 실행은 빼고 고른다 — 남은 스냅샷이 「집중 중 10분」을 오늘 합계에 한 번 더 얹었다 (재검토 P2-3)
-  const runInfo = activeRunningInfo(snapTimers.find(t => t && t.type !== 'lap' && t.status === 'running' && !runAlreadyEnded(t, sessArr)));
+  const runInfo = activeRunningInfo(snapTimersOf(timerSnap).find(t => t && t.type !== 'lap' && t.status === 'running' && !runAlreadyEnded(t, sessArr)));
   const runningSec = runInfo ? runInfo.sec : 0;
   const runningLabel = runInfo ? runInfo.label : '';
 

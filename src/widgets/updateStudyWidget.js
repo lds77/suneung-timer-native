@@ -5,7 +5,7 @@
 
 import { Platform } from 'react-native';
 import { pomoPhaseTargetSec } from '../utils/pomo';
-import { inStudyBreak } from '../utils/timerCore';
+import { COUNTUP_MAX_SEC, inStudyBreak } from '../utils/timerCore';
 
 // iOS 위젯 데이터 공유용 App Group (app.config.js APP_GROUP과 반드시 일치)
 const IOS_APP_GROUP = 'group.com.yeolgong.timer';
@@ -23,10 +23,10 @@ export function runningAnchorMs(t, totalSec) {
   return resumedAt - (t.elapsedSecAtResume || 0) * 1000 - (totalSec || 0) * 1000;
 }
 
-// 실행 중 타이머의 현재 페이즈 종료 시각(ms epoch) — 끝나는 시각을 미리 아는 타입만.
+// 실행 중 타이머의 현재 페이즈 종료 시각(ms epoch).
 // 잠금 중엔 앱이 스냅샷을 못 갱신하므로, iOS 위젯이 Text(timerInterval:)로 이 시각에
 // 카운팅을 스스로 멈추게 한다 (타이머 종료 후에도 계속 올라가던 문제 방지).
-// 자유 타이머는 끝이 없어 null (계속 올라가는 게 맞음).
+// 자유 타이머는 5시간에 저절로 끝난다 — 켜 둔 채 잠든 아침에 「9시간」이라고 보이지 않게.
 export function runningEndMs(t) {
   if (!t || t.status !== 'running' || inStudyBreak(t)) return null;
   const resumedAt = t.resumedAt || t.startedAt;
@@ -35,6 +35,7 @@ export function runningEndMs(t) {
   if (t.type === 'countdown') targetSec = t.totalSec || 0;
   else if (t.type === 'pomodoro' && t.pomoPhase === 'work') targetSec = pomoPhaseTargetSec(t);
   else if (t.type === 'sequence' && t.seqPhase === 'work') targetSec = t.totalSec || 0;
+  else if (t.type === 'free') targetSec = COUNTUP_MAX_SEC;
   if (targetSec <= 0) return null;
   return resumedAt - (t.elapsedSecAtResume || 0) * 1000 + targetSec * 1000;
 }
@@ -46,12 +47,14 @@ async function updateIosWidgets(activeTimer) {
     const { ExtensionStorage } = require('@bacons/apple-targets');
     const { getWidgetData } = require('./widgetData');
     const { currentLanguage } = require('../i18n/runtime');
-    const data = await getWidgetData({ ahead: 7 }); // 앱을 안 여는 날에도 그날의 계획과 할 일이 보이게 이레치를 함께 적는다
-    const anchor = runningAnchorMs(activeTimer, data.totalSec);
-    if (anchor) {
-      data.runningAnchorMs = anchor;
-      const endMs = runningEndMs(activeTimer);
-      if (endMs && endMs > anchor) data.runningEndMs = endMs;
+    // 이미 끝난 것은 여기서 「집중 중」이 아니다 — 앱으로 막 돌아온 순간에는 정산하기 전의 타이머가 온다
+    const endMs = runningEndMs(activeTimer);
+    const run = endMs > Date.now() ? activeTimer : null;
+    // 앱을 안 여는 날에도 그날의 계획과 할 일이 보이게 이레치를, 타이머가 끝난 뒤의 값도 함께 적는다
+    const data = await getWidgetData({ ahead: 7, run, endMs });
+    if (run) {
+      data.runningAnchorMs = runningAnchorMs(run, data.totalSec);
+      data.runningEndMs = endMs;
     }
     const storage = new ExtensionStorage(IOS_APP_GROUP);
     // 위젯도 앱 화면과 같은 언어로 (targets/widgets/L10n.swift가 읽는다). ★widgetData보다 먼저 쓸 것★ —
