@@ -161,6 +161,24 @@ describe('다음 날 눌러도 그 리포트의 주와 달이 열린다', () => 
   });
 });
 
+// ★밤 11시에 공부하고 있던 사람도 리포트를 받는다★ — 앱을 보고 있을 때 온 알림을 어떻게 할지는 setNotificationHandler가 정한다
+describe('앱을 보고 있을 때 온 알림', () => {
+  const call = parser.parse(source, { sourceType: 'module', plugins: ['jsx'] }).program.body.map(n => n.expression)
+    .find(e => e?.callee && code(e.callee) === 'Notifications.setNotificationHandler');
+  const { handleNotification } = new Function(`return (${code(call.arguments[0])});`)();
+  const how = type => handleNotification({ request: { content: { data: type ? { type } : null } } });
+  test('리포트는 방해하지 않게 알림창에만, 소리 없이', async () => {
+    for (const type of ['weeklyReport', 'monthlyReport']) {
+      const b = await how(type);
+      expect(b.shouldShowList).toBe(true); // 버리지 않는다
+      expect([b.shouldShowBanner, b.shouldShowAlert, b.shouldPlaySound].some(Boolean)).toBe(false);
+    }
+  });
+  test('타이머 완료 같은 나머지는 보이고 소리도 난다', async () => {
+    expect(await how(null)).toMatchObject({ shouldShowAlert: true, shouldPlaySound: true });
+  });
+});
+
 describe('바로 띄우는 알림의 채널', () => {
   const asked = async (name, os, ...args) => {
     const calls = [];

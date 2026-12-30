@@ -77,8 +77,9 @@ const warnUnreadable = () => {
 Notifications.setNotificationHandler({
   handleNotification: async (notification) => {
     const type = notification.request.content.data?.type;
+    // 리포트는 밤 11시에 온다. 앱을 보고 있으면(대개 공부하는 중) 소리도 배너도 없이 알림창에만 둔다 — 통째로 버리면 그 시각에 공부하던 사람은 온 줄도 모른다 (2026-12-31)
     if (type === 'weeklyReport' || type === 'monthlyReport') {
-      return { shouldShowAlert: false, shouldPlaySound: false, shouldSetBadge: false };
+      return { shouldShowBanner: false, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false };
     }
     return { shouldShowAlert: true, shouldPlaySound: true, shouldSetBadge: false };
   },
