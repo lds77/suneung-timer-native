@@ -10,6 +10,7 @@ import {
   useAudioRecorder, useAudioRecorderState, useAudioPlayer, useAudioPlayerStatus,
   requestRecordingPermissionsAsync, setAudioModeAsync,
 } from 'expo-audio';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useApp } from '../hooks/useAppState';
 import Toast from '../components/Toast';
 import { getTheme } from '../constants/colors';
@@ -382,6 +383,14 @@ export default function ReviewNotesScreen({ visible, onClose, initialSubjectId =
       startingRef.current = false;
     }
   };
+
+  // 말하는 동안에는 화면을 만지지 않는다 — 화면이 저절로 꺼지면 expo-audio가 녹음을 잠시 멈춰 그 뒤에 한 말이 통째로 빠졌다.
+  // 돌아와도 「녹음 중」 그대로라 알 길이 없었다 (2026-12-30, 두 폰 모두). 녹음하는 동안에는 화면을 켜 둔다
+  useEffect(() => {
+    if (!recording) return undefined;
+    activateKeepAwakeAsync('voice-memo').catch(() => {});
+    return () => { deactivateKeepAwake('voice-memo').catch(() => {}); };
+  }, [recording]);
 
   // 상한(3분) 도달 시 자동 정지 — 잊고 켜둔 녹음이 파일을 키우는 것을 막는다
   useEffect(() => {
