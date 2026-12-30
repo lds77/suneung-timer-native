@@ -49,7 +49,7 @@ const phoneFirstDay = () => {
 
 const mirrorFile = () => { const { File, Paths } = require('expo-file-system'); return new File(Paths.document, MIRROR); };
 const readMirror = () => { try { const f = mirrorFile(); return f.exists ? f.textSync().trim() : null; } catch { return null; } };
-const writeMirror = (v) => { try { const f = mirrorFile(); if (!f.exists) f.create(); f.write(v); return true; } catch { return false; } };
+const writeMirror = (v) => { try { const f = mirrorFile(); if (!f.exists) f.create(); f.writeSync(v); return true; } catch { return false; } };
 const dropMirror = () => { try { const f = mirrorFile(); if (f.exists) f.delete(); return true; } catch { return false; } };
 const known = (v) => v === 'auto' || isReady(v);
 

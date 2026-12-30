@@ -185,6 +185,6 @@ exports.listen = async ({ File, Paths }) => {
     }
     result.now = new Date().toISOString();
     if (!done.exists) done.create();
-    done.write(JSON.stringify(result));
+    done.writeSync(JSON.stringify(result));
   }
 };

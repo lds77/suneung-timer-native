@@ -9,7 +9,7 @@ const load = ({ tag, os = 'android', mirror = null, stored = {} }) => {
   }));
   jest.doMock('expo-file-system', () => ({
     Paths: { document: 'doc' },
-    File: class { constructor() { calls.file += 1; } get exists() { return mirror !== null || calls.written !== null; } textSync() { return mirror; } create() {} write(v) { calls.written = v; } delete() { calls.deleted = true; calls.written = null; } },
+    File: class { constructor() { calls.file += 1; } get exists() { return mirror !== null || calls.written !== null; } textSync() { return mirror; } create() {} writeSync(v) { calls.written = v; } delete() { calls.deleted = true; calls.written = null; } },
   }));
   jest.doMock('@react-native-async-storage/async-storage', () => ({ __esModule: true, default: {
     getItem: async (k) => { calls.storage += 1; return stored[k] ?? null; }, setItem: async (k, v) => { calls.set[k] = v; },
@@ -216,7 +216,7 @@ const phone = (tag, { file = null, stored = {} } = {}) => {
     p.boot = load({ tag: p.tag }).boot;
     jest.doMock('expo-file-system', () => ({ Paths: {}, File: class {
       get exists() { return p.file !== null; } textSync() { return p.file; } create() { use('파일 쓰기'); p.file = ''; }
-      write(v) { use('파일 쓰기'); p.file = v; } delete() { use('파일 지우기'); if (p.file === null) throw new Error('없는 파일'); p.file = null; }
+      writeSync(v) { use('파일 쓰기'); p.file = v; } delete() { use('파일 지우기'); if (p.file === null) throw new Error('없는 파일'); p.file = null; }
     } }));
     jest.doMock('@react-native-async-storage/async-storage', () => ({ __esModule: true, default: {
       getItem: async (k) => { p.reads += 1; use('저장소 읽기'); return p.stored[k] ?? null; }, setItem: async (k, v) => { use('저장소 쓰기'); p.stored[k] = v; },

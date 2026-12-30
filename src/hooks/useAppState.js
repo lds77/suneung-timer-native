@@ -77,9 +77,9 @@ Notifications.setNotificationHandler({
   handleNotification: async (notification) => {
     const type = notification.request.content.data?.type;
     if (type === 'weeklyReport' || type === 'monthlyReport') {
-      return { shouldShowAlert: false, shouldPlaySound: false, shouldSetBadge: false };
+      return { shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false };
     }
-    return { shouldShowAlert: true, shouldPlaySound: true, shouldSetBadge: false };
+    return { shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false };
   },
 });
 

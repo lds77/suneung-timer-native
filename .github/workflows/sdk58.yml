@@ -1,0 +1,121 @@
+# 새 도구(Expo SDK 58)로 올렸을 때 어디서 막히는지 미리 본다 — 앱도 스토어도 바뀌지 않는다. 서명도 비밀 값도 쓰지 않는다.
+# 이 파일은 ci/ 가지에만 있다. 결과는 ci-out/ 가지로 올리고, 받은 뒤에 두 가지를 지운다.
+name: sdk58
+on:
+  push:
+    branches: ['ci/sdk58-*']
+concurrency: { group: sdk58, cancel-in-progress: true }
+permissions:
+  contents: write
+env:
+  EXPO_NO_TELEMETRY: '1'
+  APP_VARIANT: preview
+  LANG: en_US.UTF-8
+jobs:
+  raise:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    continue-on-error: true
+    outputs:
+      ok: ${{ steps.up.outputs.ok }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: Raise the packages
+        id: up
+        continue-on-error: true
+        run: |
+          set +e; o=$RUNNER_TEMP/out; mkdir -p "$o"
+          step() { n=$1; shift; echo "== $n"; ( "$@" ) > "$o/$n.log" 2>&1; echo "$n exit $?" | tee -a "$o/summary.txt"; }
+          node -v; npm -v
+          if ! grep -q '"expo": "[~^]58' package.json; then
+            step 1-ci npm ci --ignore-scripts
+            npm pkg delete scripts.postinstall
+            step 2-drop npm uninstall --ignore-scripts react-native-chart-kit react-native-gesture-handler expo-device expo-haptics expo-linear-gradient expo-speech @expo/ngrok
+            npm pkg set overrides.react-dom=19.3.0
+            step 3-expo npx --yes expo install 'expo@^58.0.0' -- --ignore-scripts --legacy-peer-deps
+            step 4-fix npx expo install --fix -- --ignore-scripts --legacy-peer-deps
+            step 5-widget npm install --ignore-scripts --legacy-peer-deps 'react-native-android-widget@^0.26.1' 'babel-preset-expo@~58.0.0' 'react-native-zip-archive@^9.5.3'
+            npm pkg set scripts.postinstall="patch-package && node scripts/fix-reset-cache.js"
+            rm -f patches/expo-image-picker*.patch
+          fi
+          rm -rf node_modules
+          step 6-clean npm ci --legacy-peer-deps
+          step 7-check npx expo install --check
+          step 8-doctor npx --yes expo-doctor@latest
+          step 9-jest npx jest -w 4
+          step 10-android npx expo prebuild --platform android --no-install
+          step 11-ios npx expo prebuild --platform ios --no-install
+          cp package.json package-lock.json "$o/"; cp -r patches "$o/patches"
+          cat "$o/summary.txt"
+          grep -q '6-clean exit 0' "$o/summary.txt" && echo "ok=1" >> "$GITHUB_OUTPUT"
+          true
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: raise, path: '${{ runner.temp }}/out' }
+  android:
+    needs: raise
+    if: needs.raise.outputs.ok == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/download-artifact@v7
+        with: { name: raise, path: '${{ runner.temp }}/raise' }
+      - name: Build
+        continue-on-error: true
+        run: |
+          set +e; mkdir -p $RUNNER_TEMP/out-android
+          df -h / | tail -1; sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true; df -h / | tail -1
+          cp $RUNNER_TEMP/raise/package.json $RUNNER_TEMP/raise/package-lock.json .; rm -rf patches; cp -r $RUNNER_TEMP/raise/patches patches
+          ( npm ci --legacy-peer-deps && npx expo prebuild --platform android --no-install && cd android && ./gradlew assembleRelease --no-daemon --max-workers=4 -PreactNativeArchitectures=x86_64 ) > $RUNNER_TEMP/out-android/android.log 2>&1; echo "android exit $?" | tee $RUNNER_TEMP/out-android/android.txt
+          f=android/app/build/outputs/apk/release/app-release.apk; [ -f "$f" ] && cp "$f" $RUNNER_TEMP/out-android/yeolgong-58.apk; ls -la $RUNNER_TEMP/out-android
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: android, path: '${{ runner.temp }}/out-android' }
+  ios:
+    needs: raise
+    if: needs.raise.outputs.ok == '1'
+    runs-on: macos-26
+    timeout-minutes: 150
+    continue-on-error: true
+    env: { TZ: Asia/Seoul, SHOT_MINUTES: '60', APP_NAME: Amiguma }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: Build
+        continue-on-error: true
+        run: |
+          set +e; o=$RUNNER_TEMP/out-ios; mkdir -p "$o"; sudo xcode-select -s /Applications/Xcode_26.6.app
+          ( set -e; xcodebuild -version; npm ci --legacy-peer-deps; bash scripts/ios-shots/build.sh ) > "$o/ios.log" 2>&1; echo "ios exit $?" | tee "$o/ios.txt"
+          app="$(ls -d sim-app/*.app)"; ls -d "$app"/PlugIns/*.appex >> "$o/ios.txt" || true
+          ( node scripts/ios-shots/run.cjs "$app" iphone ko,en all; node scripts/ios-shots/run.cjs "$app" ipad ko all ) > "$o/shots.log" 2>&1; echo "shots exit $?" | tee -a "$o/ios.txt"
+          tar czf "$o/shots.tar.gz" shots; tail -5 "$o/shots.log"
+          cp ~/Library/Logs/DiagnosticReports/*.ips "$o/" 2>/dev/null || true
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: ios, path: '${{ runner.temp }}/out-ios' }
+  collect:
+    needs: [raise, android, ios]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/download-artifact@v7
+        with: { path: got }
+      - name: Keep
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p got; cd got; find . -type f -size +95M -print -exec split -b 90M {} {}.part- \; -delete; find . -name '*.log' -size +5M -exec gzip {} \;; ls -laR . | tail -60
+          git init -q -b out; git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q --allow-empty -m "sdk58"
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/ci-out/${GITHUB_REF_NAME#ci/}"
