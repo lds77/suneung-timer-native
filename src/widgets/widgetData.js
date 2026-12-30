@@ -172,6 +172,7 @@ export const getWidgetData = async ({ ahead = 0 } = {}) => {
   const topSubjects = Object.values(subjMap).sort((a, b) => b.sec - a.sec).slice(0, 3);
 
   // D-Day 목록: 대표(isPrimary) 먼저 → 임박한 미래 순 → 과거(가까운 순). 최대 6개.
+  // 아이폰(ahead)에는 넉넉히 적어 둔다 — 앱을 안 연 사이에 시험이 지나면 그다음 시험이 올라온다 (SharedData.swift의 rank)
   const ddSorted = (Array.isArray(ddays) ? ddays : [])
     .filter(d => d && d.date)
     .map(d => ({ label: d.label || '', date: d.date, n: daysUntil(d.date), isPrimary: !!d.isPrimary }))
@@ -182,7 +183,7 @@ export const getWidgetData = async ({ ahead = 0 } = {}) => {
       if (au !== bu) return au ? -1 : 1;                            // 미래 우선
       return au ? a.n - b.n : b.n - a.n;                            // 임박/최근 순
     })
-    .slice(0, 6);
+    .slice(0, ahead > 0 ? 12 : 6);
   const dday = ddSorted[0] || null;
 
   // 이번 주(한국어는 일요일 시작 — utils/week.js) 합계 — 총량/하루평균 + 과목별
@@ -265,7 +266,8 @@ export const getWidgetData = async ({ ahead = 0 } = {}) => {
   // (안드로이드 위젯은 그때그때 저장소를 읽는다). 할 일의 하루 다음 날부터 센다 — 새벽 1시라면 그 「다음 날」은 달력의 오늘이다.
   // 낮 12시로 셈한다: 할 일의 하루가 몇 시에 바뀌든 그날이다
   const nextWeek = getWeekStartStr(1);
-  const next = Array.from({ length: ahead }, (_, i) => {
+  const days = ahead > 0 && todoToday !== today ? ahead + 1 : ahead; // 새벽에 적을 때도 내일부터 이레가 있게
+  const next = Array.from({ length: days }, (_, i) => {
     const d = new Date(todoToday + 'T12:00:00'); d.setDate(d.getDate() + i + 1);
     const day = dateStr(d);
     const newWeek = day >= nextWeek;

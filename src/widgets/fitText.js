@@ -50,9 +50,11 @@ export function labelStyle(text, room, size, min = 9.5) {
   return cut(fontSize) ? { fontSize, width: Math.floor(room) } : { fontSize };
 }
 
-// 낱말 사이에서 나누면 몇 줄인지. 한자·가나·태국 글자는 아무 데서나 나뉜다. 한 낱말이 폭보다 길면 들어갈 수 없다
-function linesOf(text, room, size) {
-  const words = WIDE.test(text) || THAI.test(text) ? [...text] : text.split(' ').map((w, i) => (i ? ` ${w}` : w));
+// 낱말 사이에서 나누면 몇 줄인지. 한자·가나는 아무 데서나 나뉜다. 한 낱말이 폭보다 길면 들어갈 수 없다.
+// 태국어는 띄어 쓰지 않지만 안드로이드가 낱말 사전으로 나눈다 — 우리는 그 자리를 모르니 줄마다 끝을 조금 비워 셈한다
+function linesOf(text, width, size) {
+  const thai = THAI.test(text), room = thai ? width * 0.8 : width;
+  const words = WIDE.test(text) || thai ? [...text] : text.split(' ').map((w, i) => (i ? ` ${w}` : w));
   let lines = 1, used = 0;
   for (const word of words) {
     const w = textWidth(word, size), alone = textWidth(word.trimStart(), size);
@@ -62,13 +64,19 @@ function linesOf(text, room, size) {
   return lines;
 }
 
-/** 한 칸짜리의 이름 — room × tall에 max줄까지로 들어가는 가장 큰 글자와 그때의 줄 수. 6으로도 안 들어가면 한 줄로 끝을 자른다 */
+/**
+ * 한 칸짜리의 이름 — room × tall에 max줄까지로 들어가는 가장 큰 글자와, 그때 내줄 수 있는 줄 수.
+ * 줄 수는 어림이 아니라 높이로 정한다 — 글꼴이 어림보다 조금 넓으면 한 줄로 못박은 「Today’s plan」에서 「plan」이 통째로 사라진다.
+ * 글꼴을 두 배로 키운 폰에서도 눈에 보이는 크기 7.5까지는 줄여 본다. 그래도 안 들어가면 그 크기로 높이에 드는 만큼만 보인다
+ */
 export function wrapStyle(text, room, tall, size, max = 2) {
-  for (let s = size; s >= 6; s -= 0.5) {
-    const lines = linesOf(text, room, s);
-    if (lines <= max && lines * textHeight(s) <= tall) return { fontSize: s, lines };
+  const floor = Math.min(6, 7.5 / fontScale());
+  const style = (fontSize) => ({ fontSize, lines: max > 1 ? Math.max(1, Math.floor(tall / textHeight(fontSize))) : 1 });
+  for (let s = size; s >= floor; s -= 0.5) {
+    const lines = linesOf(text, room * 0.97, s); // 글꼴에 따라 조금 넓을 수 있어 3%를 비운다
+    if (lines <= max && lines * textHeight(s) <= tall) return style(s);
   }
-  return { fontSize: Math.max(1, Math.min(size, Math.floor(tall / textHeight(1)))), lines: 1 };
+  return style(Math.max(1, Math.min(floor, Math.floor(tall / textHeight(1)))));
 }
 
 /**

@@ -52,15 +52,19 @@ describe.each(['ko', ...LANGS])('위젯에 앱이 적은 이름 — %s', (l) => 
 
   test('한 칸짜리 할 일·계획은 이름이 낱말째 나오고 숫자와 함께 높이에 든다', () => {
     const wrong = [];
-    for (scale of [1, 1.15, 1.3]) for (const [w, h] of [[74, 88], [80, 100]]) {
-      for (const [name, data] of [['todo', { todos: [], todoDone: 1, todoTotal: 4 }], ['plan', { plans: [], planPct: 45 }], ['plan', { plans: [{ id: 'a', label: 'x', color: '#ff0000', done: true }], planPct: 100 }]]) {
+    const thai = new Intl.Segmenter('th', { granularity: 'word' }); // 안드로이드도 태국어는 낱말 사전으로 나눈다
+    for (scale of [1, 1.15, 1.3, 1.5, 2]) for (const [w, h] of scale > 1.5 ? [[80, 100]] : [[74, 88], [80, 100]]) {
+      for (const [name, data] of [['todo', { todos: [], todoDone: 1, todoTotal: 4 }], ['plan', { plans: [], planPct: 45 }], ['plan', { plans: [], planPct: -1 }], ['plan', { plans: [{ id: 'a', label: 'x', color: '#ff0000', done: true }], planPct: 100 }]]) {
         const [label, number] = nodes(W[name]({ data, width: w, height: h })).flatMap(all).filter(isText);
-        const words = /[\u0e00-\u0e7f\u2e80-\ua4cf]/.test(label.props.text) ? [...label.props.text] : label.props.text.split(' '), gap = words.length === label.props.text.split(' ').length ? ' ' : '';
+        const text = label.props.text, gap = /[\u0e00-\u0e7f\u2e80-\ua4cf]/.test(text) ? '' : ' ';
+        const words = gap ? text.split(' ') : l === 'th' ? [...thai.segment(text)].map((x) => x.segment) : [...text];
         let lines = 1, line = ''; // 낱말을 차례로 채워 줄을 센다
         for (const word of words) { const next = line ? line + gap + word : word; if (line && wide(next, label.s.fontSize) > w - 16) { lines += 1; line = word; } else line = next; }
         const at = `${scale} ${name} ${w}x${h} ${label.props.text}`;
         if (words.some((x) => wide(x, label.s.fontSize) > w - 16) || lines > label.props.maxLines) wrong.push(`${at} 끊김 ${lines}줄/${label.props.maxLines}`);
-        if (lines * tall(label.s.fontSize) + 3 + tall(number.s.fontSize) > h - 16 + 0.01) wrong.push(`${at} 높이`);
+        // 글꼴이 어림보다 넓어 줄이 하나 늘어도 높이를 넘지 않는다
+        if (label.props.maxLines * tall(label.s.fontSize) + (number ? 3 + tall(number.s.fontSize) : 0) > h - 16 + 0.01) wrong.push(`${at} 높이`);
+        if (l !== 'ko' && lines === 1 && 2 * tall(label.s.fontSize) + (number ? 3 + tall(number.s.fontSize) : 0) <= h - 16 && label.props.maxLines < 2) wrong.push(`${at} 한 줄로 못박음`);
         if (label.s.fontSize * scale < 7.5) wrong.push(`${at} 작음 ${label.s.fontSize}`);
       }
     }

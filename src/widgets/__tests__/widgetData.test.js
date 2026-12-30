@@ -434,9 +434,32 @@ describe('앱을 안 연 동안의 아이폰 위젯', () => {
 
   test('새 칸이 없는 옛 자료는 전처럼 — 완료는 자정에, 주간 숫자는 그대로', async () => {
     night();
-    const { nextWeek, todoDay, todoHour, ...old } = (await appAt(at(27, 22, 30))).raw;
+    const { nextWeek, todoDay, todoHour, next, ...old } = (await appAt(at(27, 22, 30))).raw;
+    expect(next).toHaveLength(7);
     expect(widgetAt(old, at(27, 23, 50))).toMatchObject({ week: 3600, done: 1, total: 2 });
-    expect(widgetAt(old, at(28, 0, 10))).toMatchObject({ week: 3600, done: 0, total: 1, todos: ['b'] });
+    expect(widgetAt(old, at(28, 0, 10))).toMatchObject({ week: 3600, average: 3600, streak: 5, plans: [], planPct: -1, done: 0, total: 1, todos: ['b'] });
     expect(widgetAt(old, at(35, 12)).week).toBe(3600);
+  });
+
+  test('시차가 있는 나라로 가 날짜가 뒤로 가도 — 연속 일수와 하루 평균이 0이 되지 않는다', async () => {
+    night();
+    const { raw } = await appAt(at(28, 9));
+    expect(raw.streak).toBe(5);
+    expect(widgetAt(raw, at(27, 16))).toMatchObject({ streak: 5, average: raw.weekAvgSec, week: raw.weekTotalSec, plans: [], done: raw.todoDone });
+  });
+
+  test('새벽에 적은 자료에도 내일부터 이레가 있다', async () => {
+    night();
+    const { raw } = await appAt(at(28, 1));
+    expect(raw.next.map((n) => n.day)).toEqual(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04']);
+    await same(raw, [at(28, 8), at(35, 12)]); // 1월 4일 월요일의 계획도 있다
+    expect(widgetAt(raw, at(35, 12)).plans).toEqual([['mon1', 0]]);
+  });
+
+  test('시험이 일곱 개가 넘어도 아이폰에는 넉넉히 적는다 — 앞의 시험이 지나면 그다음 것이 올라온다', async () => {
+    night();
+    mockStore['@yeolgong/ddays'] = JSON.stringify(Array.from({ length: 9 }, (_, i) => ({ id: `d${i}`, label: `시험${i}`, date: `2027-01-0${i + 1}` })));
+    expect((await appAt(at(27, 22, 30))).raw.ddays.map((d) => d.label)).toEqual(Array.from({ length: 9 }, (_, i) => `시험${i}`));
+    jest.setSystemTime(at(27, 22, 30)); expect((await getWidgetData()).ddays).toHaveLength(6); // 안드로이드는 그때그때 새로 센다
   });
 });

@@ -293,8 +293,8 @@ struct WidgetData {
             let day = ahead(localDateStr(now))
             data.plans = planItems(day["plans"])
             data.planPct = day.isEmpty ? -1 : intVal(day["planPct"])
-            // 하루를 쉬면 연속이 끊긴다. 옛 앱이 적은 자료면 전처럼 둔다
-            if !next.isEmpty {
+            // 하루를 쉬면 연속이 끊긴다. 옛 앱이 적은 자료면 전처럼 두고, 날짜가 뒤로 간 폰(시차가 있는 나라로 갔다)도 그대로 둔다
+            if !next.isEmpty && (daysUntil(snapshotDate, now) ?? 0) < 0 {
                 data.streak = intVal(day["streak"])
                 data.weekAvgSec = intVal(day["weekAvgSec"])
             }

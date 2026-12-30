@@ -25,7 +25,9 @@ codesign --force --sign - "$W/Shots.app"
 UDID="$(xcrun simctl list devices available -j | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const all=Object.entries(JSON.parse(s).devices).filter(([k])=>/iOS/.test(k)).flatMap(([,v])=>v).filter(d=>/^iPhone/.test(d.name));if(!all.length)process.exit(1);console.log(all[all.length-1].udid)})")"
 xcrun simctl bootstatus "$UDID" -b > /dev/null
 xcrun simctl install "$UDID" "$W/Shots.app"
-xcrun simctl launch --console-pty "$UDID" com.yeolgong.widgetshots | tr -d '\r'
+xcrun simctl launch --console-pty "$UDID" com.yeolgong.widgetshots | tr -d '\r' | tee "$W/shots.log"
+# 앱이 도중에 죽어도 simctl은 성공으로 끝날 수 있다 — 끝까지 갔는지는 앱이 찍은 글로 본다
+grep -q '아침 위젯 확인' "$W/shots.log" && grep -q '^끝' "$W/shots.log" || { echo "그림을 끝까지 못 그렸다"; exit 1; }
 C="$(xcrun simctl get_app_container "$UDID" com.yeolgong.widgetshots data)"
 ls -la "$C/Documents"
 tar czf widget-shots.tar.gz -C "$C/Documents" .

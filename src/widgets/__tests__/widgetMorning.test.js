@@ -177,7 +177,7 @@ describe('아이폰 위젯에 미리 적어 두는 앞으로 이레', () => {
       expect(fresh.date).toBe(day);
       expect(values).toEqual(Object.fromEntries(Object.keys(values).map((k) => [k, fresh[k]])));
     }
-    expect(next).toHaveLength(7);
+    expect(next).toHaveLength(new Date(ms).getHours() < 4 ? 8 : 7); // 새벽에는 「내일부터 이레」에 오늘이 더 있다
     expect(Object.keys(next[0]).sort()).toEqual(['day', 'planPct', 'plans', 'streak', 'todoDone', 'todoTotal', 'todos', 'weekAvgSec']);
   });
 

@@ -185,7 +185,8 @@ private func checkMorning() {
         let plan = d.plans.map { $0.id }.joined(), todo = d.todos.map { $0.id }.joined(), exam = d.ddays.map { "\($0.label)\($0.n)" }.joined()
         return "\(plan) \(d.planPct) \(todo) \(d.todoDone)/\(d.todoTotal) 합\(d.totalSec) 주\(d.weekTotalSec)·\(d.weekAvgSec) 연속\(d.streak) \(exam)"
     }
-    func expect(_ got: String, _ want: String) { precondition(got == want, "아침 위젯: \(got) ≠ \(want)") }
+    // precondition은 -O로 만들면 까닭을 안 찍고 멈춘다
+    func expect(_ got: String, _ want: String) { if got != want { print("아침 위젯이 다르다: \(got) ≠ \(want)"); exit(1) } }
     expect(seen(2, 21), "p2 100 t2u2 1/2 합60 주60·8 연속13 A1B2C-1")  // 그날 밤 그대로
     expect(seen(3, 1), "p3 0 t2u2 1/2 합0 주60·7 연속13 A0B1C-2")      // 새벽 1시 — 계획은 오늘, 할 일은 아직 어제
     expect(seen(3, 8), "p3 0 t3u3 0/2 합0 주60·7 연속13 A0B1C-2")
@@ -194,6 +195,7 @@ private func checkMorning() {
     expect(seen(6, 8), "p6 0 t6u6 0/2 합0 주0·0 연속0 B-2A-3C-5")      // 새 주
     expect(seen(9, 23), "p9 0 t9u9 0/2 합0 주0·0 연속0 B-5A-6C-8")
     expect(seen(10, 8), " -1 t2 0/1 합0 주0·0 연속0 B-6A-7C-9")        // 이레가 지나면 있는 것만
+    expect(seen(1, 20), " -1 t2u2 1/2 합0 주60·8 연속13 C0A2B3")       // 시차가 있는 나라로 가 날짜가 뒤로 갔다
     saved["next"] = nil
     expect(seen(3, 8), " -1 t2 0/1 합0 주60·8 연속13 A0B1C-2")         // 옛 앱이 적은 자료
     print("아침 위젯 확인")
