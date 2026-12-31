@@ -24,6 +24,13 @@ workflows:
           mkdir -p "$CM_BUILD_DIR/artifacts"
           npx --yes eas-cli@28.5.0 build --platform ios --profile production --local --non-interactive --output "$CM_BUILD_DIR/artifacts/yeolgong.ipa"
           test -s "$CM_BUILD_DIR/artifacts/yeolgong.ipa"
+      # 만든 IPA를 EAS Submit으로 App Store Connect(TestFlight)에 올린다. ascAppId는 eas.json, ASC 키는 EAS에 있다.
+      # --no-wait: 업로드 뒤 처리는 EAS가 하므로 이 Mac 시간을 쓰지 않는다. 실패해도 IPA는 산출물로 남기려고 ignore_failure.
+      - name: Send the IPA to App Store Connect (TestFlight)
+        ignore_failure: true
+        script: |
+          set -eu
+          npx --yes eas-cli@28.5.0 submit --platform ios --profile production --path "$CM_BUILD_DIR/artifacts/yeolgong.ipa" --non-interactive --no-wait
     artifacts:
       - artifacts/*.ipa
   # 해외판 확인용 — 스토어에 올리는 것이 아니다. 서명도 비밀 값도 쓰지 않는다
