@@ -175,7 +175,7 @@ describe('앱을 보고 있을 때 온 알림', () => {
     }
   });
   test('타이머 완료 같은 나머지는 보이고 소리도 난다', async () => {
-    expect(await how(null)).toMatchObject({ shouldShowAlert: true, shouldPlaySound: true });
+    expect(await how(null)).toMatchObject({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true });
   });
 });
 
