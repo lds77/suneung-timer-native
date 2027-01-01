@@ -15,7 +15,7 @@
   var root = document.documentElement;
   var FROM = root.getAttribute('data-from') || 'exam_timer'; // 어느 쪽에서 스토어로 갔는지 — 스토어가 세어 준다
   var PLAY = 'https://play.google.com/store/apps/details?id=com.yeolgong.timer&referrer=utm_source%3D' + FROM + '%26utm_medium%3Dweb';
-  var APPLE = 'https://apps.apple.com/app/apple-store/id6759892516?pt=128607938&ct=' + FROM + '&mt=8';
+  var APPLE = 'https://apps.apple.com/kr/app/id6759892516?pt=128607938&ct=' + FROM + '&mt=8';
 
   // ?quick 또는 ?quick=60 — 모든 칸을 20초(또는 적은 초)로 줄여 끝까지 가 본다
   function quickSec() {
